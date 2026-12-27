@@ -9,7 +9,7 @@
     "smoke": "node scripts/smoke.mjs",
     "bench": "node scripts/bench.mjs"
   },
-  "description": "Frostline Pass — a Three.js downhill sled sandbox",
+  "description": "Frostline Pass — a Three.js snowmobile, skiing and snowboarding sandbox",
   "type": "module",
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",

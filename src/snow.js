@@ -10,6 +10,8 @@ import {
   vec3,
   vec2,
   normalView,
+  cameraPosition,
+  sin,
   uniform,
   asin,
   atan,
@@ -22,7 +24,7 @@ import {
   fwidth,
 } from 'three/tsl'
 
-export function snow(map, wake, air) {
+export function snow(map, wake, air, detail) {
   map.wrapS = map.wrapT = T.MirroredRepeatWrapping
   map.anisotropy = 4
   const material = new T.MeshStandardNodeMaterial({ roughness: 0.74 })
@@ -30,6 +32,13 @@ export function snow(map, wake, air) {
   const fine = texture(map, point.mul(0.84)).g.sub(0.82)
   const drift = texture(map, point.mul(vec2(0.062, 0.042))).g.sub(0.82)
   const crust = texture(map, point.mul(0.21).add(drift.mul(0.038))).g.sub(0.82)
+  // A longer crosswind pattern rides over the shorter wind-packed crust.
+  // These coordinates stay in world space so the facets never follow the camera.
+  const scoured = texture(
+    detail,
+    vec2(point.x.mul(0.31).add(point.y.mul(0.09)), point.y.mul(1.17).add(drift.mul(0.68))),
+  )
+  const grain = texture(detail, point.mul(0.86))
   const lateral = attribute('lateral', 'float').add(crust.mul(0.11))
   const field = new T.DataTexture(wake.data, width, rows, T.RGFormat)
   field.minFilter = field.magFilter = T.LinearFilter
@@ -73,11 +82,18 @@ export function snow(map, wake, air) {
     .g.sub(0.82)
   const close = smoothstep(1.7, 3, positionLocal.z.negate().sub(contact.y)).oneMinus()
   const local = texture(field, vertexUV).level(0)
-  const bed = ripple.mul(powder.mul(0.28).add(0.18)).mul(close).mul(local.r.mul(5).oneMinus().max(0))
+  const dunes = texture(detail, vec2(positionLocal.x.mul(0.061), positionLocal.z.mul(0.172)))
+    .level(1)
+    .r.sub(0.5)
+  const bed = ripple
+    .mul(powder.mul(0.23).add(0.11))
+    .mul(close)
+    .add(dunes.mul(powder.mul(0.079).add(0.014)))
+    .mul(local.r.mul(5).oneMinus().max(0))
   const roughBank = local.g.mul(bankScale).mul(ripple.mul(2.15).add(1))
   material.positionNode = positionLocal.add(vec3(0, bed.add(roughBank).sub(local.r.mul(cutScale)), 0))
   const packed = powder.oneMinus()
-  const rowsOfSnow = cos(lateral.mul(92))
+  const rowsOfSnow = cos(lateral.mul(92).add(drift.mul(4)))
     .mul(packed)
     .mul(smoothstep(0.015, 0.061, fwidth(lateral)).oneMinus())
   // The floor of a rut is still snow. Change grain, tint and gloss rather
@@ -85,16 +101,18 @@ export function snow(map, wake, air) {
   const pressed = smoothstep(0.01, 0.41, depth)
   const shoulder = smoothstep(0.005, 0.22, lip)
   const value = fine
-    .mul(0.61)
-    .add(crust.mul(0.97))
+    .mul(0.55)
+    .add(scoured.r.sub(0.5).mul(powder.mul(0.2).add(0.106)))
+    .add(grain.r.sub(0.5).mul(0.096))
+    .add(crust.mul(0.76))
     .add(drift.mul(0.76))
-    .add(rowsOfSnow.mul(0.031))
+    .add(rowsOfSnow.mul(0.048))
     .mul(pressed.mul(-0.63).add(1))
     .add(0.99)
     .add(powder.mul(0.071))
     .add(shoulder.mul(0.18))
     .clamp(0.72, 1.27)
-  const tint = mix(vec3(0.81, 0.89, 0.98), vec3(0.55, 0.72, 0.92), pressed)
+  const tint = mix(vec3(0.81, 0.89, 0.98), vec3(0.62, 0.78, 0.94), pressed)
   // A depression collects less skylight near the foot of the raised rim.
   const cavity = smoothstep(0.04, 0.23, depth).mul(shoulder.oneMinus()).mul(0.14)
   const offset = point.mul(vec2(1, -1)).sub(contact.xy).mul(vec2(0.56, 0.42)).mul(contact.w)
@@ -111,8 +129,11 @@ export function snow(map, wake, air) {
     0,
     h.sub(texture(map, driftUV.add(vec2(0, 0.012))).level(4).g).mul(1.7),
   )
+  const facets = scoured.gb.sub(0.5).mul(powder.mul(0.16).add(0.051)).add(grain.gb.sub(0.5).mul(0.079))
   const bump = rippleNormal
-    .mul(powder.mul(1.6).add(1.05))
+    .mul(powder.mul(0.94).add(0.79))
+    .mul(smoothstep(0.014, 0.074, fwidth(point).length()).oneMinus())
+    .add(vec3(facets.x, 0, facets.y))
     .add(
       vec3(
         crust.mul(0.58).add(fine.mul(0.47)).add(rowsOfSnow.mul(0.042)),
@@ -123,12 +144,21 @@ export function snow(map, wake, air) {
     .mul(shoulder.mul(1.5).add(powder).add(1))
     .mul(pressed.mul(-0.68).add(1))
   material.normalNode = normalize(normalView.add(cameraViewMatrix.mul(vec4(bump.add(relief), 0)).xyz))
-  material.roughnessNode = float(0.76)
-    .add(powder.mul(0.13))
+  material.roughnessNode = float(0.69)
+    .add(powder.mul(0.19))
+    .add(grain.r.sub(0.5).mul(0.18))
     .add(shoulder.mul(0.1))
     .sub(pressed.mul(0.24))
     .add(drift.mul(0.55))
     .clamp(0.46, 1)
+  // A sparse glint appears only at a matching view angle. Minification
+  // naturally discards it as neighbouring crystals merge in the mip chain.
+  const sight = normalize(positionWorld.sub(cameraPosition))
+  const flicker = sin(sight.z.mul(78).add(sight.x.mul(29)).add(grain.r.mul(27)))
+  const glint = smoothstep(0.74, 0.95, grain.a)
+    .mul(smoothstep(0.62, 0.98, flicker))
+    .mul(air.sun)
+    .mul(pressed.mul(-0.71).add(1))
   material.emissiveNode = vec3(0.58, 0.73, 0.91)
     .mul(
       smoothstep(0.114, 0.172, fine)
@@ -137,6 +167,7 @@ export function snow(map, wake, air) {
         .add(shoulder.mul(0.13))
         .add(pressed.mul(0.042)),
     )
+    .add(vec3(1.61, 1.37, 0.97).mul(glint))
     .add(air.spill)
   return material
 }
@@ -157,6 +188,7 @@ export function piste(material, start, end, items) {
     for (let i = 0; i < w; i++) {
       const u = cols[i],
         x = u + center(d)
+      let pillow = 0
       let contact = 0,
         drifts = 0
       for (const p of row) {
@@ -166,13 +198,22 @@ export function piste(material, start, end, items) {
         if (t < 3.6) {
           contact = Math.max(contact, Math.exp(-t * 1.39))
           drifts = Math.max(drifts, 0.26 * p.scale * Math.exp(-t * 0.68))
+          if (p.type !== 'Lodge') {
+            const lee = 0.5 + 0.5 * Math.cos(2.2 * (x - p.x) + 0.73 * (d - p.d))
+            const depth = p.type === 'Spruce' ? 0.15 : 0.27
+            pillow = Math.max(pillow, depth * (0.72 + lee * 0.56) * Math.exp(-t * 1.39))
+          }
         }
       }
       const edge = Math.min(1, Math.max(0, (Math.abs(u) - 6) * 0.41))
       const roughness =
         0.12 * Math.sin(x * 2 + d) * Math.cos(1.76 * d - x * 0.83) + 0.14 * Math.sin(x * 0.82 + 0.38 * d)
       const depth = powderDepth(x, d)
-      points.push(x, height(x, d) + drifts * edge + roughness * edge * edge * 0.54 + blanket(depth), -d)
+      points.push(
+        x,
+        height(x, d) + drifts * edge + pillow + roughness * edge * edge * 0.54 + blanket(depth),
+        -d,
+      )
       loose.push(depth)
       occlusion.push(1 - 0.87 * contact - 0.1 * edge)
       lateral.push(u)
@@ -199,7 +240,9 @@ export function panorama(map, air) {
   const narrow = uniform(0)
   const y = asin(dir.y).mul(1.42).add(0.61)
   const x = atan(dir.x, dir.z.negate()).mul(0.47).add(0.415).sub(narrow.mul(0.094))
-  const pixel = texture(map, vec2(x, y)).rgb
+  // Slowly moving cloud veil above the ridge, leaving the mountain fixed.
+  const clouds = smoothstep(0.56, 0.84, y)
+  const pixel = texture(map, vec2(x.add(sin(air.wind.mul(0.004)).mul(0.013).mul(clouds)), y)).rgb
   const sun = vec2(x.sub(0.261).mul(3), y.sub(0.556)).length()
   const glow = smoothstep(0.005, 0.21, sun).oneMinus()
   material.colorNode = pixel.mul(air.warmth.mul(0.51).add(0.67)).add(

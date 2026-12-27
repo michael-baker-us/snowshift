@@ -6,7 +6,7 @@ import { SnowAudio } from './audio.js'
 const $ = (id) => document.getElementById(id)
 const canvas = $('game')
 const dialog = document.querySelector('dialog')
-const input = { turn: 0, tuck: 0, brake: false, zoom: 1 }
+const input = { turn: 0, tuck: 0, throttle: 0, brake: false, zoom: 1 }
 const rides = document.querySelectorAll('[data-ride]')
 for (const name of ['rider', 'wind']) {
   const select = $(name)
@@ -14,7 +14,11 @@ for (const name of ['rider', 'wind']) {
   function sync() {
     input[name] = select.value
     if (name === 'rider') {
-      for (const hint of document.querySelectorAll('.tuck-hint')) hint.hidden = input.rider === 'sled'
+      for (const hint of document.querySelectorAll('.forward')) {
+        const keys = hint.parentElement.querySelector('kbd')
+        hint.textContent =
+          input.rider === 'snowmobile' ? (keys ? 'Throttle' : 'accelerate') : keys ? 'Tuck' : 'tuck'
+      }
       for (const button of rides)
         button.setAttribute('aria-pressed', button.dataset.ride === input.rider)
     }
@@ -54,7 +58,7 @@ function change(next) {
   drag = null
   $('stick').style.display = 'none'
   keys.clear()
-  input.turn = input.tuck = 0
+  input.turn = input.tuck = input.throttle = 0
   input.brake = false
   $('status').style.display = 'none'
   document.activeElement?.blur()
@@ -159,7 +163,7 @@ function hud(s) {
   $('length').textContent = value >= divisor ? (metric ? 'KM' : 'MI') : metric ? 'M' : 'FT'
   document.querySelector('.ticks').style.setProperty('--power', Math.max(4, v / 1.35) + '%')
   const status = $('status')
-  const label = input.brake ? 'Braking' : input.tuck ? 'Tuck' : ''
+  const label = input.brake ? 'Braking' : input.throttle ? 'Throttle' : input.tuck ? 'Tuck' : ''
   if (status.textContent !== label) status.textContent = label
   status.style.display = label ? 'block' : 'none'
 }
@@ -176,7 +180,9 @@ function animate(t) {
   input.turn = clamp(((drag?.turn ?? right - left) * Number($('sensitivity').value)) / 100, -1, 1)
   input.brake = drag?.brake || keys.has('Space') || keys.has('ArrowDown') || keys.has('KeyS')
   const forward = keys.has('ArrowUp') || keys.has('KeyW')
-  input.tuck = input.brake || input.rider === 'sled' ? 0 : forward ? 1 : (drag?.tuck ?? 0)
+  const power = input.brake ? 0 : forward ? 1 : (drag?.tuck ?? 0)
+  input.throttle = input.rider === 'snowmobile' ? power : 0
+  input.tuck = input.rider === 'snowmobile' ? 0 : power
   const s = world.frame(dt, state === 'running', input)
   hud(s)
   sound.update(s, input.brake, false)

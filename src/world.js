@@ -29,12 +29,13 @@ import {
 import { SnowWake } from './wake.js'
 import { knock } from './wind.js'
 import { weather } from './weather.js'
-import { finish } from './finish.js'
+import { snowmobile } from './snowmobile.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Sled, height, tick, approach, mix, clamp } from './pass.js'
 import { panorama } from './snow.js'
 import { effects } from './effects.js'
+import { detailMap } from './materials.js'
 import { forest } from './forest.js'
 
 export async function createWorld(canvas) {
@@ -63,6 +64,7 @@ export async function createWorld(canvas) {
   const gpu = renderer.backend.isWebGPUBackend === true
   canvas.dataset.renderer = gpu ? 'WebGPU' : 'WebGL2'
   const stats = params.has('stats')
+  const detail = detailMap()
   const air = weather()
   const sky = panorama(peaks, air)
   scene.add(sky)
@@ -70,7 +72,7 @@ export async function createWorld(canvas) {
   const haze = smoothstep(0.81, 1, facing).pow(3)
   scene.fogNode = fog(
     blend(vec3(0.166, 0.24, 0.33), vec3(0.84, 0.65, 0.49), haze.mul(air.warmth)),
-    densityFogFactor(0.012),
+    densityFogFactor(0.0114),
   )
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.04
@@ -121,20 +123,19 @@ export async function createWorld(canvas) {
     const visible = phone && !gpu ? step(z, shadow.r) : shadow.compare(z)
     return air.sun.mul(visible.mul(0.79).add(0.21))
   })()
-  scene.add(light, light.target, new T.HemisphereLight(0xa7ccff, 0x687e9b, 1.33))
-  const car = gltf.scene.getObjectByName('Comet')
+  scene.add(light, light.target, new T.HemisphereLight(0xb5d1ff, 0x788ca7, 1.32))
   const environment = peaks.clone()
   environment.mapping = T.EquirectangularReflectionMapping
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
-  const lights = finish(car, environment, powder, atlas)
+  const { body: car, update: drive } = snowmobile(gltf.scene, environment, powder, atlas, detail, peaks)
   scene.add(car)
-  const pose = createRider(scene, kit.scene, powder, environment)
+  const pose = createRider(scene, kit.scene, powder, environment, detail)
   const wake = new SnowWake()
   const full = gpu && !params.has('lite')
   const beauty = full ? pass(scene, camera) : null
   const mistScene = full ? new T.Scene() : scene
-  const course = forest(scene, gltf.scene, powder, atlas, wake, air)
+  const course = forest(scene, gltf.scene, powder, atlas, wake, air, detail, peaks, spindrift)
   const fx = effects(scene, powder, air, wake, {
     snowHeight: course.snowHeight,
     renderer,
@@ -274,12 +275,9 @@ export async function createWorld(canvas) {
     course.syncWake(s)
     const motion = 1 - Math.exp(-runTime * 1.32)
     const pace = s.v / 32
-    car.position.set(s.x, s.y + 0.055 - s.compression * 0.041 + 0.04 * s.powder - 0.022 * s.skid, -s.d)
-    car.rotation.set(s.pitch, s.yaw + (1 - motion) * 0.34, s.roll, 'YXZ')
-    const human = s.skiing || s.board
-    car.visible = !human
-    if (car.visible) lights(s, input.brake)
-    pose(s, time, motion, dt)
+    const human = !s.motor
+    drive(s, motion, input.brake)
+    pose(s, time, motion, dt, car)
     anchorX = approach(anchorX, s.x, 6, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
@@ -288,12 +286,12 @@ export async function createWorld(canvas) {
       input.zoom *
       (human
         ? mix(4.25, 4.85 + pace * 0.67, motion)
-        : mix(8.1 + portrait * 0.82, 7.4 + pace * 1.1 + portrait * 0.9, motion))
+        : mix(5.45 + portrait * 0.93, 6.22 + pace * 1.05 + portrait * 0.68, motion))
     const up =
       input.zoom *
       (human
         ? mix(2.45 + portrait * 0.16, 3.31 + pace * 0.13 - s.tuck * 0.32, motion)
-        : mix(4.58 + portrait * 0.37, 4.59 + pace * 0.26 + portrait * 0.37, motion))
+        : mix(3.23 + portrait * 0.37, 3.94 + pace * 0.31 + portrait * 0.37, motion))
     // A small over-the-shoulder offset keeps both bindings visible on a glide.
     const shoulder = s.board ? -0.84 * motion * input.zoom : 0
     const camX = mix(anchorX, s.x, 0.29) + shoulder

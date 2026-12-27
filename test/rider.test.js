@@ -60,12 +60,12 @@ test('switching gear keeps momentum, position and run distance', () => {
   s.setRider('snowboarder')
   assert.deepEqual(motion(), before)
   assert.ok(s.runners.every((r) => r.plow === 0))
-  s.setRider('sled')
+  s.setRider('snowmobile')
   assert.deepEqual(motion(), before)
-  assert.equal(s.spacing, 0.94)
+  assert.equal(s.spacing, 0.575)
 })
 
-test('a deeper tuck builds more speed and distance on both rides without changing the sled', () => {
+test('a deeper tuck builds more speed and distance on both rides without applying motor throttle', () => {
   function descent(name, tuck) {
     const s = new Sled()
     const wake = new SnowWake()
@@ -87,7 +87,7 @@ test('a deeper tuck builds more speed and distance on both rides without changin
     assert.ok(Math.abs(full.v - before) < 0.1)
     assert.ok(full.tuck > 0 && full.tuck < 1)
   }
-  assert.equal(descent('sled', 1).travel, descent('sled', 0).travel)
+  assert.equal(descent('snowmobile', 1).travel, descent('snowmobile', 0).travel)
 })
 
 test('tucking still allows steering, yields to the brakes and adds no thrust in the air', () => {
@@ -105,7 +105,45 @@ test('tucking still allows steering, yields to the brakes and adds no thrust in 
     const speed = Math.hypot(s.v, s.vx)
     for (let i = 0; i < 60; i++) s.step({ turn: 0, tuck: 1, brake: true }, [], () => {})
     assert.ok(s.tuck < 0.01 && Math.hypot(s.v, s.vx) < speed)
-    s.setRider('sled')
+    s.setRider('snowmobile')
     assert.equal(s.tuck, 0)
   }
+})
+
+test('snowmobile throttle is progressive, loses traction in flight and yields to the brake', () => {
+  function run(throttle, brake = false) {
+    const s = new Sled()
+    const wake = new SnowWake()
+    s.v = 8
+    for (let i = 0; i < 160; i++) {
+      s.step({ turn: 0, throttle, brake }, [], () => {})
+      wake.stamp(s)
+    }
+    return s
+  }
+  const full = run(1),
+    half = run(0.5),
+    coast = run(0)
+  assert.ok(full.travel > half.travel && half.travel > coast.travel)
+  assert.ok(full.v > coast.v + 3)
+  assert.equal(run(1, true).v, run(0, true).v)
+  const v = full.v
+  full.y += 4
+  full.ground = false
+  for (let i = 0; i < 60; i++) full.step({ turn: 0, throttle: 1 }, [], () => {})
+  assert.equal(full.v, v)
+  full.setRider('skier')
+  assert.equal(full.throttle, 0)
+  assert.equal(full.track.plow, 0)
+})
+
+test('snowmobile front skis steer together ahead of the chassis and the belt trails behind', () => {
+  const { s } = ride('snowmobile', 1)
+  assert.ok(s.steering < 0 && s.trackDistance > 0)
+  for (const ski of s.runners) {
+    assert.equal(ski.yaw, s.yaw + s.steering)
+    assert.ok(ski.d > s.d)
+  }
+  assert.equal(s.track.yaw, s.yaw)
+  assert.ok(s.track.d < s.d && s.track.plow > 0)
 })

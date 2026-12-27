@@ -101,8 +101,13 @@ export function clumps(scene, wake, ice) {
         }
         const r = p.radius * Math.min(1, (12 - s.d + p.d) * 0.5)
         transform.position.set(p.x, p.y, -p.d)
-        transform.scale.set(r * 1.25, r * (p.landed ? 0.58 : 0.82), r)
-        transform.rotation.set(p.landed ? 0 : p.spin, p.spin, 0.28 * Math.sin(p.spin))
+        const aspect = 0.93 + 0.32 * Math.sin(p.radius * 473)
+        transform.scale.set(r * (1.96 - aspect), r * (p.landed ? 0.52 : 0.82), r * aspect)
+        transform.rotation.set(
+          p.landed ? 0 : p.spin,
+          p.spin * 0.71,
+          0.46 * Math.sin(p.spin + p.radius * 124),
+        )
         transform.updateMatrix()
         mesh.setMatrixAt(mesh.count++, transform.matrix)
       }

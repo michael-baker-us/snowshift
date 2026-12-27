@@ -55,12 +55,12 @@ test('tracks keep their world coordinates across shifts and reset cleanly', () =
     const j = Math.floor((d - wake.d) * density)
     return wake.data[(i + j * width) * 2]
   }
-  const cut = read(0.94, 1)
+  const cut = read(0.575, 1)
   assert.ok(cut > 0)
   wake.follow(7, 7)
-  assert.equal(read(0.94, 1), cut)
+  assert.equal(read(0.575, 1), cut)
   wake.follow(-0.5, 8)
-  assert.equal(read(0.94, 1), cut)
+  assert.equal(read(0.575, 1), cut)
   wake.clear()
   assert.equal(wake.data.some(Boolean), false)
 })
@@ -82,15 +82,16 @@ test('no grooves while stopped or airborne, landing loads both blades', () => {
   assert.ok(s.runners.every((r) => r.load > 1))
 })
 
-test('a fresh pass cuts into the blanket and puts snow on both shoulders', () => {
+test('front skis and a wide central track compact three lanes and bank loose snow', () => {
   const { wake } = sample()
-  for (const x of [-0.94, 0.94]) {
+  for (const x of [-0.575, 0.575]) {
     assert.ok(wake.offset(x, 1) < -0.03)
     assert.ok(wake.offset(x - 0.21, 1) > 0)
     assert.ok(wake.offset(x + 0.21, 1) > 0)
   }
-  assert.equal(wake.offset(0, 1), 0)
-  assert.equal(wake.offset(0.94, 10), 0)
+  for (const x of [-0.14, 0, 0.14]) assert.ok(wake.offset(x, 1) < -0.03)
+  assert.ok(wake.offset(0, 1) < wake.offset(0.575, 1))
+  assert.equal(wake.offset(0.575, 10), 0)
 })
 
 test('a ski retracing a pressed groove moves less snow and encounters less resistance', () => {

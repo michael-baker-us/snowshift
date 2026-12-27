@@ -64,7 +64,7 @@
       </div>
     </div>
     <div id="rides" role="group" aria-label="Choose your ride">
-      <button data-ride="sled">Sled</button>
+      <button data-ride="snowmobile">Snowmobile</button>
       <button data-ride="skier">Skier</button>
       <button data-ride="snowboarder">Snowboarder</button>
     </div>
@@ -73,11 +73,11 @@
         Drop in <svg><use href="#chev" /></svg>
       </button>
       <div class="help keys">
-        <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint" hidden><i></i> <kbd>↑</kbd> Tuck</span>
+        <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint"><i></i> <kbd>↑</kbd> <span class="forward">Throttle</span></span>
         <i></i> <kbd>Space</kbd> Brake
       </div>
       <div class="help touch">
-        Drag to steer <span class="tuck-hint" hidden><i></i> Up to tuck</span> <i></i> Down to brake
+        Drag to steer <span class="tuck-hint"><i></i> Up to <span class="forward">accelerate</span></span> <i></i> Down to brake
       </div>
     </div>
     <div id="load" role="status">Carving the pass…</div>
@@ -116,7 +116,7 @@
         <label for="rider"
           >Ride
           <select id="rider">
-            <option value="sled">Sled</option>
+            <option value="snowmobile">Snowmobile</option>
             <option value="skier">Skier</option>
             <option value="snowboarder">Snowboarder</option>
           </select>
@@ -141,11 +141,11 @@
         </label>
       </div>
       <div class="help keys">
-        <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint" hidden><i></i> <kbd>↑</kbd> Tuck</span>
+        <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint"><i></i> <kbd>↑</kbd> <span class="forward">Throttle</span></span>
         <i></i> <kbd>Space</kbd> Brake
       </div>
       <div class="help touch">
-        Drag to steer <span class="tuck-hint" hidden><i></i> Up to tuck</span> <i></i> Down to brake
+        Drag to steer <span class="tuck-hint"><i></i> Up to <span class="forward">accelerate</span></span> <i></i> Down to brake
       </div>
       <button id="resume" class="primary">Done</button>
       <button id="reset">Back to start</button>

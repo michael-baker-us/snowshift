@@ -23,6 +23,22 @@ export class SnowAudio {
       this.rustle = channel(3900, 'bandpass')
       this.ski = channel(1800, 'bandpass')
       this.bump = channel(130, 'lowpass')
+      // Filter a pulsed engine cycle and mix in broadband track noise.
+      const engine = ctx.createOscillator()
+      engine.setPeriodicWave(
+        ctx.createPeriodicWave(
+          new Float32Array(9),
+          Float32Array.of(0, 0.58, 0.9, 0.4, 0.27, 0.45, 0.2, 0.15, 0.13),
+        ),
+      )
+      const exhaust = ctx.createBiquadFilter()
+      exhaust.frequency.value = 440
+      const volume = ctx.createGain()
+      volume.gain.value = 0
+      engine.connect(exhaust).connect(volume).connect(ctx.destination)
+      engine.start()
+      this.motor = { rpm: engine.frequency, volume: volume.gain, cut: exhaust.frequency }
+      this.track = channel(580, 'bandpass')
       source.start()
     }
     this.enabled = !this.enabled
@@ -34,6 +50,13 @@ export class SnowAudio {
     if (!this.enabled) return
     const t = this.ctx.currentTime
     const pace = paused ? 0 : s.v / 32
+    const running = !paused && s.motor
+    const throttle = running ? s.throttle : 0
+    this.motor.rpm.setTargetAtTime(27 + pace * 53 + throttle * 66 + Math.sin(19 * t) * 0.68, t, 0.1)
+    this.motor.cut.setTargetAtTime(215 + pace * 204 + throttle * 493, t, 0.12)
+    this.motor.volume.setTargetAtTime(running ? 0.027 + 0.037 * pace + 0.064 * throttle : 0, t, 0.062)
+    this.track.gain.setTargetAtTime(running && s.ground ? pace * 0.083 + throttle * 0.04 : 0, t, 0.09)
+    this.track.cut.setTargetAtTime(410 + pace * 760, t, 0.1)
     const gust = paused ? 0 : Math.abs(s.wind) / 10
     this.wind.cut.setTargetAtTime(235 + pace * 490 + gust * 570, t, 0.16)
     this.rustle.gain.setTargetAtTime(paused ? 0 : s.brush * 0.32, t, 0.045)

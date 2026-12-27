@@ -530,3 +530,10 @@ body[data-state='ready'] #rides {
     margin-top: 6px;
   }
 }
+
+@media (max-width: 370px) {
+  #rides button {
+    padding: 0 9px;
+    font-size: 14px;
+  }
+}

@@ -37,6 +37,24 @@ export function launch(s, blade, impact = 0) {
   }
 }
 
+// Eject from the rear idler. Front skis throw outward, while the belt
+// sheds a narrower, taller plume that grows as the throttle opens.
+export function trackSpray(s, side, impact = 0) {
+  const e = launch(s, s.track, impact)
+  e.x += 0.69 * e.t
+  e.d -= 0.69 * e.c
+  e.y = height(e.x, e.d) + blanket(s.track.depth)
+  e.side = side
+  e.reach = 0.115
+  e.offset = 0.086
+  e.power = Math.min(1.15, e.power + 0.094 + s.throttle * 0.27)
+  e.jet *= 0.54
+  e.rise *= 0.77 + 0.48 * s.throttle
+  e.flux = clamp(e.flux + e.power * 0.46, 0, 1)
+  e.speed *= 0.71
+  return e
+}
+
 export function powderCloud(capacity) {
   let rand = random(7241)
   const pool = Array.from({ length: capacity }, () => ({}))

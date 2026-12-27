@@ -77,7 +77,7 @@ export function weather() {
     update(time, s, car, camera, narrow, dt) {
       const d = s.d
       braking.value = car.visible ? s.brake * 0.43 + 0.044 : 0
-      lamp.value.set(0, 0.41, 1.85).applyQuaternion(car.quaternion).add(car.position)
+      lamp.value.set(0, 0.38, 1.58).applyQuaternion(car.quaternion).add(car.position)
       const azimuth = (0.261 - 0.415 + narrow * 0.094) / 0.47
       camera.updateMatrixWorld()
       sunPoint

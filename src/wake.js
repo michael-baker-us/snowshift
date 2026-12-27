@@ -127,10 +127,13 @@ export class SnowWake {
     this.follow(s.x, s.d)
     const speed = Math.hypot(s.v, s.vx)
     if (!s.ground || speed < 0.12) {
+      s.track.plow = 0
       for (const blade of s.runners) blade.plow = 0
       return
     }
-    for (const runner of s.runners) {
+    const contacts = s.motor ? [...s.runners, s.track] : s.runners
+    for (const runner of contacts) {
+      const track = runner === s.track
       // Press the entire snowboard once. The two edges still emit separately.
       if (s.board && runner.side > 0) break
       const c = Math.cos(runner.yaw ?? s.yaw),
@@ -138,14 +141,17 @@ export class SnowWake {
       const { depth } = runner
       const load = s.board ? 1 + 0.69 * s.compression : runner.load
       const churn = s.board ? Math.max(runner.churn, s.runners[1].churn) : runner.churn
-      const halfWidth = s.ride.width * (1 + 0.428 * churn + 0.263 * depth)
+      const halfWidth = (track ? 0.203 : s.ride.width) * (1 + 0.428 * churn + 0.263 * depth)
       const dig = (255 * penetration(depth, load, churn)) / cutScale
       const cx = ((s.board ? s.x : runner.x) - this.x) * density - 0.5
       const cy = ((s.board ? s.d : runner.d) - this.d) * density - 0.5
-      const reach = s.ride.reach
+      const reach = track ? 0.71 : s.ride.reach
       const tail = reach - 0.08
       const rx = (halfWidth * 1.16 + reach * Math.abs(t)) * density
       const ry = (reach + halfWidth * 1.16 * Math.abs(t)) * density
+      // Paired cleats form a staggered impression. Phase follows belt
+      // travel, so wheelspin smears the pattern and a locked brake skids.
+      const phase = track ? s.trackDistance - 0.575 : 0
       const bias = clamp(runner.slip * 0.21, -0.85, 0.85)
       let moved = 0
       for (let j = Math.max(1, Math.floor(cy - ry)); j <= Math.min(rows - 2, cy + ry); j++) {
@@ -155,9 +161,13 @@ export class SnowWake {
           const along = ((j - cy) * c - (i - cx) * t) / density
           if (along < -tail || along > reach) continue
           const grit = Math.sin((i + this.x * density) * 16.21 + (j + this.d * density) * 1.37)
+          const tread = track
+            ? 0.79 + 0.21 * Math.cos((phase + along + Math.abs(across) * 0.36) * 29.75)
+            : 1
           const pressure =
+            tread *
             clamp((1.1 - Math.abs(across) / halfWidth + grit * 0.062) * 3.2, 0, 1) *
-            clamp((reach - along) * 2.3, 0, 1) *
+            clamp((reach - along) * (s.motor ? 4.5 : 2.3), 0, 1) *
             clamp((tail + along) * 5, 0, 1)
           const k = j * stride + i * 2
           const cut = Math.max(
@@ -189,7 +199,12 @@ export class SnowWake {
         }
       }
       const area = (moved * cutScale) / (255 * density * density * speed * tick)
-      runner.plow = approach(runner.plow, clamp(area / (s.board ? 0.082 : 0.052), 0, 1.8), 14, tick)
+      runner.plow = approach(
+        runner.plow,
+        clamp(area / (track ? 0.103 : s.board ? 0.082 : 0.052), 0, 1.8),
+        14,
+        tick,
+      )
       if (s.board) s.runners[1].plow = runner.plow
     }
     this.changed = true

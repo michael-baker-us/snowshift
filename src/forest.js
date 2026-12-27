@@ -4,7 +4,7 @@ import {
   vec3,
   vec4,
   texture,
-  uv,
+  normalView,
   positionWorld,
   smoothstep,
   mix,
@@ -16,7 +16,10 @@ import {
   uniform,
 } from 'three/tsl'
 import { sway, resetTree } from './wind.js'
-import { length, section, height, center } from './pass.js'
+import { hearth } from './hearth.js'
+import { surfaces } from './materials.js'
+import { cableGeometry, lift } from './lift.js'
+import { length, section, height, center, random } from './pass.js'
 import { surface } from './surface.js'
 import { piste, snow } from './snow.js'
 
@@ -26,30 +29,60 @@ const dummy = new T.Object3D()
 function crown(column, near) {
   const verts = [],
     tex = [],
+    coverage = [],
     indices = []
-  const layers = near ? 26 : 8
-  for (const angle of near ? [0, 0.76, -0.78] : [0]) {
+  const layers = near ? 18 : 8
+  for (const angle of near ? [0, 0.595, -0.608] : [0]) {
     const base = verts.length / 3
     for (let j = 0; j <= layers; j++) {
       for (let i = 0; i <= 8; i++) {
         const u = i / 8,
           v = j / layers
-        const x = (u - 0.5) * 5.56 * (angle ? 0.83 : 1)
+        const x = (u - 0.5) * 5.56 * (angle ? 0.78 : 1)
         const z =
-          Math.sin(v * 28 + column) * 0.21 * (1 - v) + Math.abs(x) * (0.17 + Math.cos(v * 26) * 0.132)
-        const forward = angle === 0 ? 0.45 * (1 - v) : -0.23
+          Math.sin(v * 19 + column) * 0.11 * (1 - v) + Math.abs(x) * (0.15 + Math.cos(v * 15) * 0.08)
+        const forward = angle === 0 ? 0.17 * (1 - v) : -0.065
         verts.push(
           x * Math.cos(angle) + z * Math.sin(angle),
           v * 11 - 0.21,
           z * Math.cos(angle) - x * Math.sin(angle) + forward,
         )
         tex.push(((angle ? (column + 1) % 3 : column) + 0.008 + 0.984 * u) / 3, v)
+        coverage.push(1, 0)
         const k = base + j * 9 + i
         if (i && j) indices.push(k - 10, k - 9, k, k - 10, k, k - 1)
       }
     }
   }
+  // Short curved boughs at staggered azimuths give the near trees real
+  // parallax. Select individual branch bands from the same needle atlas.
+  if (near) {
+    const rand = random(359 + column * 41)
+    for (let b = 0; b < 44; b++) {
+      const a = b * 2.4 + rand() * 0.6
+      const h = 1.61 + b * 0.16 + rand() * 0.36
+      const reach = (2.89 - h * 0.227) * (0.72 + 0.31 * rand())
+      const cell = (column + b) % 3
+      const v = 0.21 + rand() * 0.345
+      const base = verts.length / 3
+      for (let j = 0; j <= 4; j++) {
+        for (let i = 0; i <= 4; i++) {
+          const u = i / 4,
+            w = j / 4 - 0.5
+          const r = 0.08 + reach * u
+          const y = h - u * (0.18 + reach * 0.124) - u * u * 0.29 + w * (0.61 + 0.34 * reach)
+          const k = base + 5 * j + i
+          const z = (w * w * -0.88 + w * 0.84) * u + 0.14 * Math.sin(3 * u + a)
+          verts.push(r * Math.cos(a) - z * Math.sin(a), y, r * Math.sin(a) + z * Math.cos(a))
+          tex.push((cell + 0.5 + (b % 2 ? 1 : -1) * (0.025 + u * 0.444)) / 3, v + w * 0.111)
+          coverage.push(j === 0 || j === 4 || i === 4 ? 0 : 1, 1)
+          if (i && j) indices.push(k - 6, k - 5, k, k - 6, k, k - 1)
+        }
+      }
+    }
+  }
   const geo = new T.BufferGeometry()
+  geo.setAttribute('branch', new T.Float32BufferAttribute(coverage, 2))
   geo.setIndex(indices)
   geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
@@ -57,32 +90,16 @@ function crown(column, near) {
   return geo
 }
 
-export function forest(scene, assets, powder, atlas, wake, air) {
+export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, spindrift) {
+  const smoke = hearth(scene, spindrift, air)
   const lists = new Map(),
     heaps = {},
-    ground = snow(powder, wake, air)
+    ground = snow(powder, wake, air, detail)
   const layer = surface(ground)
   scene.add(layer.mesh)
-  const material = new T.MeshStandardNodeMaterial({
-    vertexColors: true,
-    roughness: 0.84,
-    side: T.DoubleSide,
-  })
-  const c = attribute('color', 'vec3')
-  const grain = texture(
-    powder,
-    positionWorld.xy.add(positionWorld.zz.mul(vec3(0.61, 0.08, 0).xy)).mul(0.38),
-  ).g.sub(0.81)
-  material.colorNode = vec3(1).add(grain.mul(1.36))
-  material.emissiveNode = c
-    .mul(smoothstep(0.78, 0.9, c.r))
-    .mul(smoothstep(0.13, 0.33, c.b).oneMinus())
-    .mul(smoothstep(0.24, 0.39, c.g).mul(1.65).add(0.19))
-  const cloth = new T.MeshStandardNodeMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-    roughness: 0.88,
-  })
+  const { prop, coach, stone, bark: trunk, clothColor } = surfaces(detail, peaks, atlas, air)
+  const cloth = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 0.86 })
+  cloth.colorNode = clothColor
   const response = attribute('weatherMotion', 'vec4')
   const tip = smoothstep(0.05, 0.59, positionGeometry.x)
   const flutter = sin(
@@ -94,16 +111,21 @@ export function forest(scene, assets, powder, atlas, wake, air) {
   const foliage = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, alphaTest: 0.4 })
   atlas.colorSpace = T.SRGBColorSpace
   const needles = texture(atlas)
-  const shade = mix(vec3(0.38, 0.48, 0.63), vec3(0.86, 0.9, 1.03), smoothstep(0.12, 0.8, uv().y))
+  const branch = attribute('branch', 'vec2')
+  const level = positionGeometry.y.div(11).clamp()
+  const shade = mix(vec3(0.29, 0.39, 0.51), vec3(0.83, 0.91, 1.02), smoothstep(0.054, 0.77, level))
+  const rim = smoothstep(-1.75, 0.54, positionGeometry.x).oneMinus().mul(level.mul(0.52).add(0.42))
+  const backlight = vec3(0.59, 0.365, 0.112).mul(rim).mul(air.sun)
+  const variation = texture(detail, positionWorld.xy.mul(0.44)).r.mul(0.33).add(0.84)
   const tipWeight = positionGeometry.xz.length().mul(0.42).clamp(0, 1)
   const bough = sin(positionGeometry.y.mul(3.72).add(positionGeometry.x).sub(air.clock.mul(3.6)))
   const flex = response.y.mul(tipWeight).mul(bough.mul(0.49).add(0.72))
-  const lean = response.x.mul(uv().y.pow(2.4))
+  const lean = response.x.mul(level.pow(2.4))
   foliage.positionNode = positionLocal.add(
     vec3(lean.add(flex), flex.mul(positionGeometry.x).mul(0.45), lean.mul(0.17).add(flex.mul(0.46))),
   )
   const coverage = smoothstep(0.17, 0.64, needles.g)
-  const snowLoss = response.z.oneMinus().mul(coverage).mul(uv().y.oneMinus()).mul(0.58)
+  const snowLoss = response.z.oneMinus().mul(coverage).mul(level.oneMinus()).mul(0.58)
   // Clear only the sight line between the chase camera and sled.
   const sledPoint = uniform(new T.Vector3())
   const behind = positionWorld.z.sub(sledPoint.y)
@@ -113,17 +135,30 @@ export function forest(scene, assets, powder, atlas, wake, air) {
     .mul(smoothstep(2.9, 3.74, positionWorld.y.sub(sledPoint.z).sub(behind.mul(0.43))).oneMinus())
   const occlusion = smoothstep(0.17, 1.63, behind).mul(inPath)
   const visible = occlusion.lessThanEqual(interleavedGradientNoise(screenCoordinate)).select(1, 0)
-  const trunk = new T.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.96, alphaTest: 0.4 })
   trunk.opacityNode = visible
   trunk.positionNode = positionLocal.add(
-    vec3(positionGeometry.y.div(11).max(0).pow(2.4).mul(response.x), 0, 0),
+    vec3(
+      positionGeometry.y
+        .div(11)
+        .max(0)
+        .pow(2.4)
+        .mul(response.x)
+        .add(response.y.mul(positionGeometry.y.max(0).pow(2))),
+      0,
+      0,
+    ),
   )
   foliage.colorNode = vec4(
     needles.rgb
-      .mul(shade)
+      .mul(shade.add(backlight))
+      .mul(variation)
       .mul(mix(vec3(0.64, 0.76, 0.96), vec3(1.15, 1.02, 0.97), air.sun))
       .mul(snowLoss.oneMinus()),
-    needles.a.mul(visible).mul(mix(1, smoothstep(0.117, 0.171, uv().y), response.w)),
+    needles.a
+      .mul(visible)
+      .mul(branch.x)
+      .mul(mix(1, smoothstep(0.072, 0.135, level), response.w))
+      .mul(mix(1, response.w.mul(smoothstep(0.1, 0.34, normalView.z.abs())), branch.y)),
   )
   const wire = new T.MeshStandardMaterial({ color: 0x182638 })
   for (const name of [
@@ -134,7 +169,10 @@ export function forest(scene, assets, powder, atlas, wake, air) {
     'Far1',
     'Far2',
     'Trunk',
-    'Rock',
+    'Scrub',
+    'Rock0',
+    'Rock1',
+    'Rock2',
     'Flag',
     'Lodge',
     'Lift',
@@ -145,20 +183,24 @@ export function forest(scene, assets, powder, atlas, wake, air) {
     const tree = name.startsWith('Pine') || name.startsWith('Far')
     const geo = tree
       ? crown(Number(name.at(-1)), name.startsWith('Pine'))
-      : name === 'Cable' || name === 'Tower'
-        ? new T.BoxGeometry()
+      : name === 'Cable'
+        ? cableGeometry()
         : assets.getObjectByName(name).geometry
     const mat =
-      name === 'Trunk'
+      name === 'Trunk' || name === 'Scrub'
         ? trunk
         : name === 'Flag'
           ? cloth
           : tree
             ? foliage
-            : geo.attributes.color
-              ? material
-              : wire
-    if (tree || name === 'Flag' || name === 'Trunk') {
+            : name === 'Cable'
+              ? wire
+              : name === 'Lift'
+                ? coach
+                : name.startsWith('Rock')
+                  ? stone
+                  : prop
+    if (tree || name === 'Flag' || name === 'Trunk' || name === 'Scrub') {
       geo.setAttribute(
         'weatherMotion',
         new T.InstancedBufferAttribute(new Float32Array(420 * 4), 4).setUsage(T.DynamicDrawUsage),
@@ -179,23 +221,6 @@ export function forest(scene, assets, powder, atlas, wake, air) {
     dummy.scale.set(sx, sy, sz)
     dummy.updateMatrix()
     mesh.setMatrixAt(mesh.count++, dummy.matrix)
-  }
-  function lift(index, time) {
-    const d = index * length + 49
-    const y = height(center(d), d) + 11.6
-    const a = center(d)
-    for (const s of [-1, 1]) {
-      const x = a + s * 18
-      put('Tower', x, y - 6 + s * 1.8, d, 0, 0.34, 12, 0.34)
-      put('Tower', x, y + s * 1.8, d, 0, 0.35, 0.38, 5)
-    }
-    for (const s of [-1, 1]) {
-      put('Cable', a, y, d + s * 2, 0, 142, 0.066, 0.066, 0.1)
-      for (let k = -3; k <= 3; k++) {
-        const u = (((time * 2.76 + 7) % 24) + 24 * k) * s
-        put('Lift', a + u, y + u * 0.1 - 4, d + 2 * s, 0, 1)
-      }
-    }
   }
   let active = [],
     lastShed = -1
@@ -248,7 +273,7 @@ export function forest(scene, assets, powder, atlas, wake, air) {
       for (const obj of Object.values(heaps)) obj.count = 0
       active = []
       for (const [i, l] of lists) {
-        if (i % 3 === 0) lift(i, time)
+        if (i % 3 === 0) lift(put, i, time, sled.wind)
         for (const p of l.items) {
           const dist = p.d - sled.d
           if (p.broken || dist < (p.type === 'Spruce' ? -10 : -4) || dist > 183) continue
@@ -256,11 +281,24 @@ export function forest(scene, assets, powder, atlas, wake, air) {
           let type = p.type
           const dx = Math.abs(p.x - sled.x)
           if (type === 'Lodge' && dist < 0 && dx < 4.6 * p.scale) continue
+          if (
+            (type === 'Spruce' || type === 'Rock') &&
+            dx < 18 &&
+            dist < 40 &&
+            Math.abs(p.x - center(p.d)) > 8.8
+          ) {
+            const a = p.x * 51.32 + p.d * 27.19
+            const x = p.x + Math.cos(a) * 1.12
+            const d = p.d + Math.sin(a) * 1.18
+            const w = air.flow.at(x, d, 0.68)
+            heaps.Scrub.geometry.attributes.weatherMotion.setXYZW(heaps.Scrub.count, 0, w * 0.021, 0, 0)
+            put('Scrub', x, height(x, d) + 0.19, d, a, 0.88 + 0.42 * Math.sin(a * 1.5))
+          }
           if (type === 'Spruce') {
             if (dx > Math.max(20, (dist + 10) * (0.75 * aspect + 0.19) + 6)) continue
             const variant = Math.abs(Math.floor(p.x * 413 + p.d * 201)) % 3
-            const near = dist < 41 && dx < 25
-            const yaw = Math.sin(p.x * 89.7) * 0.13
+            const near = dist < 39 && dx < 23
+            const yaw = Math.sin(p.x * 89.7) * 0.34
             const tree = (near ? 'Pine' : 'Far') + variant
             const shedNow = near && dist > 2 && dist < 30 && dx < 15 && time - lastShed > 0.36
             sway(p, air.flow, dt, shedNow ? shed : null)
@@ -279,12 +317,21 @@ export function forest(scene, assets, powder, atlas, wake, air) {
               p.bend * p.scale,
               p.flex * p.scale,
               p.charge,
-              near ? 1 : 0,
+              near ? Math.min(1, (39 - dist) * 0.095) : 0,
             )
-            put(tree, p.x, p.y, p.d, yaw, p.scale)
+            put(tree, p.x, p.y, p.d, yaw, p.scale * (1 + 0.133 * Math.sin(p.x * 62)), p.scale, p.scale)
             continue
           }
-          if (type === 'Rock' && dist > 100) continue
+          if (type === 'Rock') {
+            if (dist > 94 || dx > Math.max(18, (dist + 10) * (0.73 * aspect + 0.19) + 6)) continue
+            type += Math.abs(Math.floor(p.x * 93 + p.d * 31)) % 3
+          }
+          if (type === 'Lodge') {
+            const sill = p.y + 1.05 * p.scale
+            put(type, p.x, sill, p.d, p.yaw, p.scale)
+            if (dist < 100) smoke.emit(p, sill, time, dist)
+            continue
+          }
           if (type === 'Flag') {
             const wind = air.flow.at(p.x, p.d, 2.4)
             heaps.Flag.geometry.attributes.weatherMotion.setXYZW(
@@ -298,6 +345,7 @@ export function forest(scene, assets, powder, atlas, wake, air) {
           put(type, p.x, p.y, p.d, p.yaw, p.scale)
         }
       }
+      smoke.sync()
       for (const obj of Object.values(heaps)) {
         obj.instanceMatrix.needsUpdate = true
         const motion = obj.geometry.attributes.weatherMotion

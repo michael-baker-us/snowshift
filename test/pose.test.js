@@ -1,3 +1,4 @@
+import { snowmobile } from '../src/snowmobile.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -17,7 +18,7 @@ test('rider rig keeps ankles in the boots and wrists at the gloves through turns
   const root = scene.children[0]
   const pair = (name) => root.children.filter((m) => m.visible && m.name === name)
   const s = new Sled()
-  for (const rider of ['skier', 'snowboarder']) {
+  for (const rider of ['skier', 'snowboarder', 'snowmobile']) {
     s.setRider(rider)
     const type = s.board ? 'Board' : 'Ski'
     pose(s, 0, 0, 0)
@@ -31,7 +32,8 @@ test('rider rig keeps ankles in the boots and wrists at the gloves through turns
       const t = frame / 60
       Object.assign(s, {
         v: 16,
-        tuck: frame < 105 ? 1 : frame < 180 ? 0.5 : 0,
+        throttle: s.motor ? 1 : 0,
+        tuck: s.motor ? 0 : frame < 105 ? 1 : frame < 180 ? 0.5 : 0,
         travel: 16 * t,
         steer: turn,
         edge: turn,
@@ -58,4 +60,50 @@ test('rider rig keeps ankles in the boots and wrists at the gloves through turns
       }
     }
   }
+})
+
+test('the exported snowmobile steers both skis and advances the tread while keeping the driver on the grips', async () => {
+  const load = async (name) => {
+    const data = await readFile(new URL('../src/' + name + '.glb', import.meta.url))
+    return (await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')).scene
+  }
+  const [assets, kit] = await Promise.all([load('alpine'), load('rider')])
+  const scene = new T.Scene(),
+    map = new T.Texture()
+  const { body, update } = snowmobile(assets, map, map, map, map, map)
+  const pose = createRider(scene, kit, map, map)
+  const driver = scene.children[0]
+  const hands = driver.children.filter((child) => child.name === 'Glove')
+  const skis = body.children.filter((child) => child.name === 'SteeringSki')
+  assert.equal(skis.length, 2)
+  assert.equal(hands.length, 2)
+  const tread = body.children.find((child) => child.isInstancedMesh && child.count === 36)
+  // A custom suspension position would override the lug instance transforms.
+  assert.equal(tread.material.positionNode, null)
+  const s = new Sled()
+  update(s, 0, false)
+  const initial = new T.Matrix4(),
+    next = new T.Matrix4()
+  tread.getMatrixAt(0, initial)
+  for (const turn of [-1, 1]) {
+    s.steer = turn
+    s.trackDistance += 0.026
+    update(s, 1, false)
+    pose(s, 1, 1, 1 / 60, body)
+    assert.ok(driver.position.equals(body.position))
+    assert.ok(driver.quaternion.equals(body.quaternion))
+    const bar = body.getObjectByName('Handlebar')
+    for (let i = 0; i < 2; i++) {
+      const expected = new T.Vector3((2 * i - 1) * 0.344, 1.169, 0.021)
+        .applyQuaternion(bar.quaternion)
+        .add(bar.position)
+      assert.ok(expected.distanceTo(hands[i].position) < 0.001)
+      assert.equal(skis[i].rotation.y, s.steering)
+    }
+    tread.getMatrixAt(0, next)
+    assert.ok(!next.equals(initial))
+  }
+  s.setRider('skier')
+  update(s, 1, false)
+  assert.equal(body.visible, false)
 })
