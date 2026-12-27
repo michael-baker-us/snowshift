@@ -25,7 +25,7 @@ The most visible gains came from getting snow, forest silhouettes, glass, and di
 - **Depth and drag.** The piste carries roughly 9–20 cm of snow on a firm base. Each 120 Hz step sweeps two contact areas through a [24 × 20 m moving field](../src/wake.js). One channel records the pressed depth and the other records loose snow along the edges. The ski pushes some material aside, with lateral slip favouring one side. A second pass can move that ridge again. The displaced volume per metre increases drag and changes the runner hiss. Going over a packed groove encounters less resistance. Marks stop in the air.
 - **Surface shape.** A [moving section of finer geometry](../src/surface.js) replaces the closest 18 m of ground. In the centre of the piste the vertex spacing drops from 36 × 50 cm to about 7 × 8 cm. The snow shader raises the banks, lowers the grooves and samples the neighbouring heights to light the slopes. Compression changes the tint and roughness of the snow. A separate shadow plane is no longer needed.
 - **Fragments and spray.** [Small pieces of snow](../src/clumps.js) roll off the skis, fall under gravity and settle on the displaced surface. Each ski also throws its own stream of grains and slower drifting powder. A glide sheds sparse crystals. A skid throws a wider fan to the outside.
-- **Limits.** The field moves with the sled and discards distant tracks. The powder model approximates compression and lateral transport. Airborne fragments are visual effects and do not add mass back to the field.
+- **Limits.** The field moves with the sled and discards distant tracks. The powder model approximates compression and lateral transport. Runner spray is visual. Clumps released from the trees can add loose snow to the active field.
 - **Light.** [Moving cloud shadows](../src/weather.js) travel in world coordinates. The same wind drives the flags, treetops and blowing snow. The brake lamp colours nearby powder. The full WebGPU pipeline samples scene depth along rays toward the projected sun, so trees and moving gondolas interrupt the light shafts. WebGL 2 retains the cloud shadows and brake reflection.
 
 ## Powder and particle research
@@ -48,6 +48,16 @@ The launch history is a 16 KiB circular texture. A WebGPU compute pass writes tw
 
 The full WebGPU path uses [depth-faded off-screen particles](https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-23-high-speed-screen-particles). Fine grains stay at scene resolution. Only the wide, translucent dust layer runs at reduced resolution, 61% on each axis for phones and 75% for desktop. The shader samples scene depth to soften intersections with the sled and trees. The WebGL 2 and lite paths use a surface-clearance fade with normal depth testing. This split keeps the extra render target off the fallback path and limits bandwidth on [tile-based GPUs](https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering).
 
+## Wind and tree contact
+
+[Watch a branch brush](wind-run.mp4) on the opening traverse. This silent clip uses a fixed frame interval in a portrait Chrome viewport. The handoff between the low branches, the powder cloud and the sled is easiest to see around four seconds.
+
+The Wind setting controls the [wind field](../src/wind.js) across the pass. Variable keeps the original moving gusts. Steady left and Steady right apply a 6.5 m/s crosswind in the open. Trees still shelter the leeward side. Calm removes ambient wind while the sled can still kick up snow. On a 2 m grid around the sled, each spruce reduces near-ground wind over a wider region on its downwind side. The shelter weakens with height. Exposed crowns bend with spring damping, outer branches flex more than the trunk, and a strong gust can shake stored snow loose. Each tree has a finite supply that recovers slowly.
+
+[Windblown snow](../src/flurries.js), falling flakes, the runner plume, flags and wind sound use the local wind speed. Loose snow on ridges moves downwind at 12 Hz. The compressed part of the track stays in place. A small lateral force moves the sled more in the air than on the snow.
+
+A glancing pass gives a short rustle, shakes the lower crown and brushes powder onto the near side of the chassis. A trunk impact can shake a higher tier and changes the sled’s direction. While suspended powder drifts away, larger clumps tumble to the ground. Those in the active snow window can refill part of a groove. The canopy contact area, stored snow and chassis coverage are approximations. Individual needles do not participate in collision detection.
+
 ## Measured browser runs
 
 Built with Three.js 0.188.0. Run `npm run build` and `CHROME_CHANNEL=chrome npm run bench -- --carve` on a Mac with Chrome and Playwright WebKit. This sample ran on an Apple M3. Each browser ran for 10 seconds with seven alternating steering inputs and a brake application. The script excludes the first 1.5 seconds and measures requestAnimationFrame intervals.
@@ -58,9 +68,9 @@ Built with Three.js 0.188.0. Run `npm run build` and `CHROME_CHANNEL=chrome npm 
 | WebKit, touch viewport | WebGPU | 703 × 1365 | 17 ms | 17 ms |
 | WebKit, touch viewport | Forced WebGL 2 | 703 × 1365 | 17 ms | 17 ms |
 
-The internal resolution did not drop on these runs. These are short browser frame intervals, with no direct measurement of GPU execution time, sustained heat, battery consumption, or physical iPhone frame rate. Safari in the iPhone 17 simulator selected WebGL 2. Both automated browser interaction tests passed under a project subpath. Eighteen tests cover handling, landings, breakage, continuous collision response, load transfer, drag, snow displacement, spray asymmetry, wind drift, particle lifetime, reset and wake continuity.
+The internal resolution did not drop on these runs. These are short browser frame intervals, with no direct measurement of GPU execution time, sustained heat, battery consumption, or physical iPhone frame rate. Safari in the iPhone 17 simulator selected WebGL 2. Both automated browser interaction tests passed under a project subpath. Twenty-five tests cover handling, landings, breakage, continuous collision response, load transfer, drag, snow displacement, spray asymmetry, wind drift, particle lifetime, wind shelter, branch contact, loose snow transport, reset and wake continuity.
 
-The production folder is about 4.8 MB before HTTP compression. The generated JS bundle is about 972 kB minified and 271 kB gzipped. It triggers Vite's chunk-size warning. The application opens directly into the 3D scene, so splitting code should be evaluated against first visible frame time.
+The production folder is about 4.8 MB before HTTP compression. The generated JS bundle is about 980 kB minified and 274 kB gzipped. It triggers Vite's chunk-size warning. The application opens directly into the 3D scene, so splitting code should be evaluated against first visible frame time.
 
 ## Next decisions for the iPhone app
 

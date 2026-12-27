@@ -34,9 +34,14 @@ export function snow(map, wake, air) {
   const field = new T.DataTexture(wake.data, width, rows, T.RGFormat)
   field.minFilter = field.magFilter = T.LinearFilter
   const origin = uniform(new T.Vector2())
-  const contact = uniform(new T.Vector3())
+  const contact = uniform(new T.Vector4())
   material.userData.sync = (sled) => {
-    contact.value.set(sled.x, sled.d, 1 / (1 + 2 * Math.max(0, sled.y - height(sled.x, sled.d))))
+    contact.value.set(
+      sled.x,
+      sled.d,
+      1 / (1 + 2 * Math.max(0, sled.y - height(sled.x, sled.d))),
+      sled.skiing || sled.board ? 2.25 : 1,
+    )
     if (!wake.changed) return
     origin.value.set(wake.x, wake.d)
     field.needsUpdate = true
@@ -92,7 +97,7 @@ export function snow(map, wake, air) {
   const tint = mix(vec3(0.81, 0.89, 0.98), vec3(0.55, 0.72, 0.92), pressed)
   // A depression collects less skylight near the foot of the raised rim.
   const cavity = smoothstep(0.04, 0.23, depth).mul(shoulder.oneMinus()).mul(0.14)
-  const offset = point.mul(vec2(1, -1)).sub(contact.xy).mul(vec2(0.56, 0.42))
+  const offset = point.mul(vec2(1, -1)).sub(contact.xy).mul(vec2(0.56, 0.42)).mul(contact.w)
   const occlusion = smoothstep(0.02, 1, offset.dot(offset)).oneMinus().mul(contact.z)
   material.colorNode = tint
     .mul(value)

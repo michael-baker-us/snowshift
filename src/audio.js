@@ -20,6 +20,7 @@ export class SnowAudio {
         return { gain: gain.gain, cut: eq.frequency }
       }
       this.wind = channel(300, 'lowpass')
+      this.rustle = channel(3900, 'bandpass')
       this.ski = channel(1800, 'bandpass')
       this.bump = channel(130, 'lowpass')
       source.start()
@@ -33,8 +34,10 @@ export class SnowAudio {
     if (!this.enabled) return
     const t = this.ctx.currentTime
     const pace = paused ? 0 : s.v / 32
-    this.wind.cut.setTargetAtTime(280 + pace * 490, t, 0.16)
-    this.wind.gain.setTargetAtTime(paused ? 0 : 0.024 + 0.39 * pace, t, 0.13)
+    const gust = paused ? 0 : Math.abs(s.wind) / 10
+    this.wind.cut.setTargetAtTime(235 + pace * 490 + gust * 570, t, 0.16)
+    this.rustle.gain.setTargetAtTime(paused ? 0 : s.brush * 0.32, t, 0.045)
+    this.wind.gain.setTargetAtTime(paused ? 0 : 0.018 + 0.39 * pace + 0.108 * gust * gust, t, 0.13)
     const resistance = paused ? 0 : (s.runners[0].plow + s.runners[1].plow) / 2
     this.ski.cut.setTargetAtTime(
       paused ? 1400 : 2100 - 970 * s.powder + 580 * s.skid - 265 * resistance,

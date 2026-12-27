@@ -60,8 +60,8 @@ export function crystals(scene, renderer, air, mobile, snowHeight) {
     const side = sample(2).lessThan(0.93).select(axis.z, axis.z.negate())
     const jet = energy.y.mul(sample(3).mul(0.99).add(0.21)).mul(side)
     const forward = energy.x.mul(sample(4).mul(0.52).add(0.14))
-    const along = sample(5).mul(2.45).sub(1.24).add(forward.mul(distance))
-    const across = jet.mul(distance).add(side.mul(0.17))
+    const along = sample(5).mul(2).sub(1).mul(axis.w).add(forward.mul(distance))
+    const across = jet.mul(distance).add(side.mul(ground.z))
     const x = across
       .mul(axis.x)
       .sub(along.mul(axis.y))
@@ -150,14 +150,14 @@ export function crystals(scene, renderer, air, mobile, snowHeight) {
           e.c,
           e.t,
           e.side,
-          0,
+          e.reach,
           e.speed,
           e.jet,
           e.rise,
           e.flux,
           e.gx,
           e.gd,
-          0,
+          e.offset,
           Math.floor(cursor / slots),
         ],
         k,

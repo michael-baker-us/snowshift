@@ -7,6 +7,40 @@ const $ = (id) => document.getElementById(id)
 const canvas = $('game')
 const dialog = document.querySelector('dialog')
 const input = { turn: 0, brake: false, zoom: 1 }
+const rides = document.querySelectorAll('[data-ride]')
+for (const name of ['rider', 'wind']) {
+  const select = $(name)
+  const key = 'downhill.' + name
+  function sync() {
+    input[name] = select.value
+    if (name === 'rider') {
+      for (const button of rides)
+        button.setAttribute('aria-pressed', button.dataset.ride === input.rider)
+    }
+  }
+  try {
+    const saved = localStorage.getItem(key)
+    if (Array.from(select.options).some((option) => option.value === saved)) select.value = saved
+  } catch {
+    // Storage can be unavailable in private browsing.
+  }
+  sync()
+  select.onchange = () => {
+    sync()
+    try {
+      localStorage.setItem(key, select.value)
+    } catch {
+      // The current session still uses the selection.
+    }
+  }
+}
+for (const button of rides) {
+  button.onclick = () => {
+    $('rider').value = button.dataset.ride
+    $('rider').onchange()
+    button.blur()
+  }
+}
 const sound = new SnowAudio()
 const keys = new Set()
 let world,

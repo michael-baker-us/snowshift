@@ -27,9 +27,9 @@ export function clumps(scene, wake, ice) {
       while (budget[k] >= 1) {
         budget[k]--
         const side = rand() < 0.86 ? e.side : -e.side
-        const front = 1.22 - rand() * 2.41
-        const x = e.x - front * e.t + side * 0.17 * e.c
-        const d = e.d + front * e.c + side * 0.17 * e.t
+        const front = (1 - rand() * 2) * e.reach
+        const x = e.x - front * e.t + side * e.offset * e.c
+        const d = e.d + front * e.c + side * e.offset * e.t
         const radius = (0.013 + rand() ** 2 * (0.033 + 0.048 * e.power)) * (0.86 + e.depth * 0.44)
         const lateral = side * (0.19 + e.jet * (0.08 + rand() * 0.39))
         const forward = (0.1 + rand() * 0.34) * e.speed
@@ -50,7 +50,24 @@ export function clumps(scene, wake, ice) {
         })
       }
     },
-    update(s, dt) {
+    release(x, y, d, force, velocity, side) {
+      for (let i = 0; i < 5 + force * 19; i++) {
+        fragments.push({
+          x: x + (rand() - 0.5) * 0.82,
+          y: y + rand() * 0.44,
+          d: d + (rand() - 0.5) * 1.18,
+          vx: side * (rand() * 1.57 + 0.29) + velocity * 0.16,
+          v: (rand() - 0.6) * 1.86,
+          vy: rand() * 1.7 - 1.25,
+          spin: rand() * 6.28,
+          radius: 0.024 + rand() ** 2 * (0.069 + force * 0.043),
+          canopy: true,
+          landed: false,
+          bounced: false,
+        })
+      }
+    },
+    update(s, dt, field) {
       mesh.count = 0
       for (let j = fragments.length - 1; j >= 0; j--) {
         const p = fragments[j]
@@ -59,6 +76,7 @@ export function clumps(scene, wake, ice) {
           continue
         }
         if (!p.landed) {
+          if (p.canopy) p.vx += (field.at(p.x, p.d, 2) - p.vx) * dt * 0.47
           p.vy -= 9.81 * dt
           p.x += p.vx * dt
           p.d += p.v * dt
@@ -76,7 +94,10 @@ export function clumps(scene, wake, ice) {
             p.vy = entry * 0.21 - 0.12 * p.v
             p.v *= 0.45
             p.vx *= 0.56
-          } else p.landed = true
+          } else {
+            if (p.canopy && !p.landed) wake.settle(p.x, p.d, p.radius)
+            p.landed = true
+          }
         }
         const r = p.radius * Math.min(1, (12 - s.d + p.d) * 0.5)
         transform.position.set(p.x, p.y, -p.d)

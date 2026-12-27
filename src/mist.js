@@ -77,6 +77,7 @@ export function mist(scene, atlas, air, depth, mobile) {
   const live = []
   return {
     emit: cloud.emit,
+    release: cloud.release,
     reset: cloud.reset,
     advance: cloud.update,
     update() {

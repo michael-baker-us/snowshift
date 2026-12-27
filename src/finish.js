@@ -19,11 +19,7 @@ import {
 } from 'three/tsl'
 
 // Sample in object coordinates. Ice remains on each panel as the body rolls.
-export function finish(car, peaks, powder, atlas) {
-  const environment = peaks.clone()
-  environment.mapping = T.EquirectangularReflectionMapping
-  environment.wrapS = T.RepeatWrapping
-  environment.needsUpdate = true
+export function finish(car, environment, powder, atlas) {
   const offset = uniform(0)
   // Local rail heights at both axles, left then right. Deform the springs
   // toward the attachment on the runner and leave the top mounts fixed.
@@ -44,8 +40,14 @@ export function finish(car, peaks, powder, atlas) {
   const crystals = grain.mul(0.68).add(patch.mul(0.32))
   const shelf = smoothstep(0.25, 0.84, normalGeometry.y)
   const grime = smoothstep(0.14, 0.88, p.y).oneMinus()
+  // A branch leaves a patch on the side it touched. Loose powder
+  // blows off the exposed surfaces as the sled picks up speed.
+  const coat = uniform(new T.Vector2())
+  const load = mix(coat.x, coat.y, smoothstep(-0.65, 0.65, p.x))
+  const loose = smoothstep(0.805, 0.932, crystals).mul(load).mul(shelf).mul(1.32)
   const buildup = smoothstep(0.89, 0.968, crystals)
     .mul(grime.mul(0.68).add(shelf.mul(0.48)).add(0.03))
+    .add(loose)
     .clamp()
   const frost = vec3(0.61, 0.72, 0.84)
   let brake
@@ -104,6 +106,7 @@ export function finish(car, peaks, powder, atlas) {
     base.dispose()
   })
   return (s, braking) => {
+    coat.value.set(s.coating[0], s.coating[1])
     offset.value = s.d * 0.012
     travel.value.set(adjust(-0.94, -1, s), adjust(-0.94, 1, s), adjust(0.94, -1, s), adjust(0.94, 1, s))
     brake.setRGB(braking ? 14 : 5.7, braking ? 0.57 : 0.103, 0.023)

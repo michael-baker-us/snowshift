@@ -11,10 +11,12 @@ const stride = 2 * width
 export class SnowWake {
   constructor() {
     this.data = new Uint8Array(stride * rows)
+    this.shift = new Int16Array(width)
     this.clear()
   }
   clear() {
     this.data.fill(0)
+    this.elapsed = 0
     this.x = -12
     this.d = -14
     this.changed = true
@@ -75,6 +77,52 @@ export class SnowWake {
     data[k + stride] = Math.min(255, data[k + stride] + Math.round(amount * (1 - a) * b))
     data[k + stride + 2] = Math.min(255, data[k + stride + 2] + Math.round(amount * a * b))
   }
+  // At 12 Hz transport only loose snow. Use a second row so a packet
+  // cannot move twice in the same gust, and leave compressed tracks alone.
+  drift(field, dt) {
+    this.elapsed += dt
+    if (this.elapsed < 1 / 12) return
+    this.elapsed -= 1 / 12
+    const a = this.data
+    for (let j = 1; j < rows - 1; j++) {
+      const row = j * stride + 1
+      this.shift.fill(0)
+      let touched = false
+      for (let i = 1; i < width - 1; i++) {
+        const mass = a[row + i * 2]
+        if (mass < 5) continue
+        const v = field.at(this.x + (i + 0.5) / density, this.d + (j + 0.5) / density)
+        const amount = Math.floor(mass * clamp((Math.abs(v) - 4.1) * 0.024, 0, 0.19))
+        if (!amount) continue
+        const to = i + Math.sign(v) * (Math.abs(v) > 7 ? 2 : 1)
+        if (to < 1 || to >= width - 1) continue
+        const moved = Math.min(amount, 255 - a[row + to * 2] - this.shift[to])
+        this.shift[i] -= moved
+        this.shift[to] += moved
+        touched = true
+      }
+      if (!touched) continue
+      for (let i = 1; i < width - 1; i++) a[row + i * 2] += this.shift[i]
+      this.changed = true
+    }
+  }
+  // Snow shaken off a bough is loose material. Let the next ski sweep
+  // it up, even when it has fallen into an already pressed track.
+  settle(x, d, radius) {
+    const cx = (x - this.x) * density - 0.5,
+      cy = (d - this.d) * density - 0.5
+    const spread = Math.max(1.6, radius * density * 2.1)
+    if (cx < spread + 1 || cy < spread + 1 || cx > width - 2 - spread || cy > rows - 2 - spread) return
+    for (let j = Math.ceil(cy - spread); j <= cy + spread; j++) {
+      for (let i = Math.ceil(cx - spread); i <= cx + spread; i++) {
+        const weight = 1 - ((i - cx) ** 2 + (j - cy) ** 2) / (spread * spread)
+        if (weight <= 0) continue
+        const k = j * stride + i * 2 + 1
+        this.data[k] = Math.min(255, this.data[k] + Math.round(radius * 520 * weight * weight))
+      }
+    }
+    this.changed = true
+  }
   stamp(s) {
     this.follow(s.x, s.d)
     const speed = Math.hypot(s.v, s.vx)
@@ -82,15 +130,20 @@ export class SnowWake {
       for (const blade of s.runners) blade.plow = 0
       return
     }
-    const c = Math.cos(s.yaw),
-      t = Math.sin(s.yaw)
     for (const runner of s.runners) {
-      const { churn, depth, load } = runner
-      const halfWidth = 0.133 + 0.057 * churn + 0.035 * depth
+      // Press the entire snowboard once. The two edges still emit separately.
+      if (s.board && runner.side > 0) break
+      const c = Math.cos(runner.yaw ?? s.yaw),
+        t = Math.sin(runner.yaw ?? s.yaw)
+      const { depth } = runner
+      const load = s.board ? 1 + 0.69 * s.compression : runner.load
+      const churn = s.board ? Math.max(runner.churn, s.runners[1].churn) : runner.churn
+      const halfWidth = s.ride.width * (1 + 0.428 * churn + 0.263 * depth)
       const dig = (255 * penetration(depth, load, churn)) / cutScale
-      const cx = (runner.x - this.x) * density - 0.5
-      const cy = (runner.d - this.d) * density - 0.5
-      const reach = 1.35
+      const cx = ((s.board ? s.x : runner.x) - this.x) * density - 0.5
+      const cy = ((s.board ? s.d : runner.d) - this.d) * density - 0.5
+      const reach = s.ride.reach
+      const tail = reach - 0.08
       const rx = (halfWidth * 1.16 + reach * Math.abs(t)) * density
       const ry = (reach + halfWidth * 1.16 * Math.abs(t)) * density
       const bias = clamp(runner.slip * 0.21, -0.85, 0.85)
@@ -100,14 +153,18 @@ export class SnowWake {
           const across = ((i - cx) * c + (j - cy) * t) / density
           if (Math.abs(across) > halfWidth * 1.16) continue
           const along = ((j - cy) * c - (i - cx) * t) / density
-          if (along < -1.27 || along > reach) continue
+          if (along < -tail || along > reach) continue
           const grit = Math.sin((i + this.x * density) * 16.21 + (j + this.d * density) * 1.37)
           const pressure =
             clamp((1.1 - Math.abs(across) / halfWidth + grit * 0.062) * 3.2, 0, 1) *
             clamp((reach - along) * 2.3, 0, 1) *
-            clamp((1.27 + along) * 5, 0, 1)
+            clamp((tail + along) * 5, 0, 1)
           const k = j * stride + i * 2
-          const cut = Math.max(0, Math.round(dig * pressure) - this.data[k])
+          const cut = Math.max(
+            0,
+            Math.round(dig * pressure * (s.board ? 1 + (0.45 * s.edge * across) / halfWidth : 1)) -
+              this.data[k],
+          )
           const pickup = Math.round(this.data[k + 1] * pressure)
           if (!cut && !pickup) continue
           this.data[k] += cut
@@ -132,7 +189,8 @@ export class SnowWake {
         }
       }
       const area = (moved * cutScale) / (255 * density * density * speed * tick)
-      runner.plow = approach(runner.plow, clamp(area / 0.052, 0, 1.8), 14, tick)
+      runner.plow = approach(runner.plow, clamp(area / (s.board ? 0.082 : 0.052), 0, 1.8), 14, tick)
+      if (s.board) s.runners[1].plow = runner.plow
     }
     this.changed = true
   }

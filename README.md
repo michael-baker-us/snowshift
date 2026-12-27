@@ -1,16 +1,24 @@
 # Downhill · Frostline Pass
 
-A single, continuous mountain pass for testing a racing sled. Take the clean line through the trees or break through flags and fences. There are no scores, timers, or unlocks.
+A single, continuous mountain pass for skiing, snowboarding, and sledding. Take the clean line through the trees or break through flags and fences. There are no scores, timers, or unlocks.
 
 ![Frostline Pass running in Chrome on WebGPU](docs/frostline.jpg)
 
-[Watch a powder run](docs/powder-run.mp4) · [See the iPhone simulator](docs/iphone-simulator.jpg) · [Rendering research and measurements](docs/rendering.md) · [First visual pass](docs/first-pass.jpg)
+[Watch a branch brush](docs/wind-run.mp4) · [Watch a powder run](docs/powder-run.mp4) · [See the iPhone simulator](docs/iphone-simulator.jpg) · [Rendering research and measurements](docs/rendering.md) · [First visual pass](docs/first-pass.jpg)
 
 ## Ride
 
-Tap **Drop in**. Put a thumb anywhere on the slope and drag sideways to steer. Pull down to brake, including while turning. Lift to release. Tap pause to adjust steering, camera distance, and units. Sound starts off.
+Choose **Sled**, **Skier**, or **Snowboarder** and tap **Drop in**. To switch during a run, pause and change **Ride**. You keep your momentum and distance. The browser remembers your choice when local storage is available.
+
+The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, and brakes by pushing the ski tails apart. The [snowboarder](docs/snowboarder.jpg) leans into longer turns, presses one track, and swings the board across the slope to brake on the heel edge.
+
+Put a thumb anywhere on the slope and drag sideways to steer. Pull down to brake, including while turning. Lift to release. Tap pause to adjust steering, camera distance, wind, and units. Sound starts off.
 
 For a quick snow test, [glide straight](docs/glide.jpg) until you reach the lift. Turn right briefly, then [cut back left](docs/carve.jpg). Watch the outside runner push snow into a ridge and throw clumps off the edge. Try [braking](docs/braking.jpg) as you turn. The more fresh snow you move, the more the sled slows down.
+
+Under **Ride settings → Wind**, choose Calm, Light breeze, Variable (the default), Strong gusts, Steady left, or Steady right. Left and right describe where the wind blows as you face downhill. You can change it while paused. Your browser remembers the choice when local storage is available.
+
+To test the wind, watch the flags and low sheets of blowing snow as a gust crosses the pass. Around 14 m, steer gently right toward the spruce by the lodge. Aim to pass just left of its trunk. A brush shakes snow onto the right side of the sled. A direct trunk hit knocks the sled sideways.
 
 | Desktop | Action |
 | --- | --- |
@@ -63,7 +71,8 @@ The browser loads the checked-in `src/alpine.glb`. The editable Blender scene is
 python3.11 -m venv .venv
 .venv/bin/pip install bpy==4.3.0 'numpy<2'
 .venv/bin/python art/model.py
+.venv/bin/python art/rider.py
 .venv/bin/python art/spindrift.py
 ```
 
-The model script replaces the scene and export. The spindrift script separately rebuilds the snow clump and powder atlas in `src/aggregate.glb` and `src/spindrift.png`. Keep hand-edited variants in separate files. The skyline, powder surface, and three-tree atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party font and Three.js notices ship in [licenses.txt](public/licenses.txt).
+The model script replaces the scene and export. The rider script builds both outfits and their equipment in `src/rider.glb`, baking occlusion into vertex colors. At runtime, `src/rider.js` bends the clothing around the hips, knees, and elbows and keeps the boots aligned with the bindings. The spindrift script separately rebuilds the snow clump and powder atlas in `src/aggregate.glb` and `src/spindrift.png`. Keep hand-edited variants in separate files. The skyline, powder surface, and three-tree atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party font and Three.js notices ship in [licenses.txt](public/licenses.txt).

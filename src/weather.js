@@ -13,6 +13,7 @@ import {
   mix,
 } from 'three/tsl'
 import { random } from './pass.js'
+import { WindField, openWind } from './wind.js'
 
 // One wind field for the light, branches, drifting powder and mist. Sample in
 // world space so a shadow continues across the slope as the camera moves.
@@ -24,6 +25,8 @@ export function weather() {
   clouds.minFilter = clouds.magFilter = T.LinearFilter
   clouds.needsUpdate = true
   const wind = uniform(0)
+  const clock = uniform(0)
+  const flow = new WindField()
   const point = positionWorld.xz.sub(vec2(wind, wind.mul(0.32)))
   const sample = (scale) => {
     const grid = point.mul(scale).add(vec2(12.3, 16.2))
@@ -42,7 +45,7 @@ export function weather() {
   const braking = uniform(0)
   const distance = positionWorld.sub(lamp)
   const spill = vec3(0.96, 0.068, 0.014)
-    .mul(braking.mul(0.43).add(0.044))
+    .mul(braking)
     .mul(smoothstep(0.18, 2.6, distance.dot(distance)).oneMinus())
   const sunUV = uniform(new T.Vector2())
   const aspect = uniform(1)
@@ -51,6 +54,8 @@ export function weather() {
     sun,
     light,
     wind,
+    clock,
+    flow,
     warmth,
     spill,
     // Dither a short radial depth integral to let trees and gondolas break
@@ -69,9 +74,9 @@ export function weather() {
       const halo = smoothstep(0.035, 0.54, radius).oneMinus()
       return vec3(0.29, 0.164, 0.067).mul(visible.div(taps)).mul(halo).mul(warmth.pow(3))
     },
-    update(time, s, car, camera, narrow) {
+    update(time, s, car, camera, narrow, dt) {
       const d = s.d
-      braking.value = s.brake
+      braking.value = car.visible ? s.brake * 0.43 + 0.044 : 0
       lamp.value.set(0, 0.41, 1.85).applyQuaternion(car.quaternion).add(car.position)
       const azimuth = (0.261 - 0.415 + narrow * 0.094) / 0.47
       camera.updateMatrixWorld()
@@ -83,7 +88,10 @@ export function weather() {
       sunUV.value.set(0.5 + sunPoint.x * 0.5, 0.5 - sunPoint.y * 0.5)
       aspect.value = camera.aspect
       const phase = 0.54 * time + 0.019 * d
-      wind.value = time * 4.1 + Math.sin(time * 1.7) * 0.51 + Math.sin(time * 0.6) * 1.6
+      // Accumulate travel so switching direction doesn't teleport cloud shadows.
+      if (time < clock.value) wind.value = 0
+      clock.value = time
+      wind.value += openWind(0, 0, time, flow.condition) * dt
       warmth.value = 0.86 + 0.14 * Math.cos(phase)
     },
   }

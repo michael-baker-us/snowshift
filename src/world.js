@@ -1,5 +1,7 @@
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { createRider } from './rider.js'
+import riderKit from './rider.glb?url'
 import models from './alpine.glb?url'
 import vista from './sky.jpg'
 import grain from './powder.jpg'
@@ -25,6 +27,7 @@ import {
   mix as blend,
 } from 'three/tsl'
 import { SnowWake } from './wake.js'
+import { knock } from './wind.js'
 import { weather } from './weather.js'
 import { finish } from './finish.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
@@ -47,13 +50,14 @@ export async function createWorld(canvas) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(54, 1, 0.1, 410)
   const loader = new T.TextureLoader()
-  const [gltf, peaks, powder, atlas, spindrift, lump] = await Promise.all([
+  const [gltf, peaks, powder, atlas, spindrift, lump, kit] = await Promise.all([
     new GLTFLoader().loadAsync(models),
     loader.loadAsync(vista),
     loader.loadAsync(grain),
     loader.loadAsync(trees),
     loader.loadAsync(densityAtlas),
     new GLTFLoader().loadAsync(aggregate),
+    new GLTFLoader().loadAsync(riderKit),
     renderer.init(),
   ])
   const gpu = renderer.backend.isWebGPUBackend === true
@@ -119,8 +123,13 @@ export async function createWorld(canvas) {
   })()
   scene.add(light, light.target, new T.HemisphereLight(0xa7ccff, 0x687e9b, 1.33))
   const car = gltf.scene.getObjectByName('Comet')
-  const lights = finish(car, peaks, powder, atlas)
+  const environment = peaks.clone()
+  environment.mapping = T.EquirectangularReflectionMapping
+  environment.wrapS = T.RepeatWrapping
+  environment.needsUpdate = true
+  const lights = finish(car, environment, powder, atlas)
   scene.add(car)
+  const pose = createRider(scene, kit.scene, powder, environment)
   const wake = new SnowWake()
   const full = gpu && !params.has('lite')
   const beauty = full ? pass(scene, camera) : null
@@ -207,7 +216,12 @@ export async function createWorld(canvas) {
   }
   resize()
   window.addEventListener('resize', resize)
-  function hit(p, force) {
+  function hit(p, force, kind) {
+    if (p?.type === 'Spruce') knock(p, player, force, air.flow, fx.release)
+    if (kind === 'brush') {
+      shake = Math.max(shake, force * 0.38)
+      return
+    }
     fx.hit(p, force, player)
     shake = force
   }
@@ -243,7 +257,9 @@ export async function createWorld(canvas) {
     }
     time += dt
     const s = player
-    course.update(s, time, camera.aspect)
+    s.setRider(input.rider)
+    air.flow.condition = input.wind
+    course.update(s, time, camera.aspect, dt, fx.release)
     if (playing) {
       accum += dt
       while (accum >= tick) {
@@ -254,19 +270,33 @@ export async function createWorld(canvas) {
       }
       runTime += dt
     }
+    wake.drift(air.flow, dt)
     course.syncWake(s)
     const motion = 1 - Math.exp(-runTime * 1.32)
     const pace = s.v / 32
     car.position.set(s.x, s.y + 0.055 - s.compression * 0.041 + 0.04 * s.powder - 0.022 * s.skid, -s.d)
     car.rotation.set(s.pitch, s.yaw + (1 - motion) * 0.34, s.roll, 'YXZ')
-    lights(s, input.brake)
+    const human = s.skiing || s.board
+    car.visible = !human
+    if (car.visible) lights(s, input.brake)
+    pose(s, time, motion, dt)
     anchorX = approach(anchorX, s.x, 6, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
     anchorY = approach(anchorY, s.y + 0.054 * s.vy - 0.31 * rise - 0.18 * s.compression, 11, dt)
-    const back = input.zoom * mix(8.1 + portrait * 0.82, 7.4 + pace * 1.1 + portrait * 0.9, motion)
-    const up = input.zoom * mix(4.58 + portrait * 0.37, 4.59 + pace * 0.26 + portrait * 0.37, motion)
-    const camX = mix(anchorX, s.x, 0.29)
+    const back =
+      input.zoom *
+      (human
+        ? mix(4.25, 4.85 + pace * 0.67, motion)
+        : mix(8.1 + portrait * 0.82, 7.4 + pace * 1.1 + portrait * 0.9, motion))
+    const up =
+      input.zoom *
+      (human
+        ? mix(2.45 + portrait * 0.16, 3.31 + pace * 0.13, motion)
+        : mix(4.58 + portrait * 0.37, 4.59 + pace * 0.26 + portrait * 0.37, motion))
+    // A small over-the-shoulder offset keeps both bindings visible on a glide.
+    const shoulder = s.board ? -0.84 * motion * input.zoom : 0
+    const camX = mix(anchorX, s.x, 0.29) + shoulder
     const camY = Math.max(anchorY + up, height(camX, s.d - back) + 1.1)
     shake *= Math.exp(-dt * 6)
     camera.position.set(
@@ -282,14 +312,19 @@ export async function createWorld(canvas) {
       dt,
     )
     camRoll = approach(camRoll, -s.edge * 0.059, 5, dt)
-    camera.rotation.set(-look, -(s.x - camX) * 0.1, camRoll, 'YXZ')
+    camera.rotation.set(
+      -look,
+      -(s.x - camX + shoulder) * 0.1 + Math.atan2(shoulder, back) * 0.81,
+      camRoll,
+      'YXZ',
+    )
     camera.fov = 51 + portrait * 11 + motion * (3 + pace * 6)
     camera.updateProjectionMatrix()
     sky.position.copy(camera.position)
     light.target.position.set(s.x, s.y - 4, -s.d - 13)
     light.position.set(-23, 24, -53).add(light.target.position)
-    air.update(time, s, car, camera, portrait)
-    fx.update(s, dt, time)
+    air.update(time, s, car, camera, portrait, dt)
+    fx.update(s, dt, time, playing)
     if (pipeline) pipeline.render()
     else renderer.render(scene, camera)
     return s

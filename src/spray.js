@@ -7,7 +7,11 @@ export function launch(s, blade, impact = 0) {
   const pace = clamp(speed / 13, 0, 1.35)
   const drive = Math.min(1, speed / 4)
   const load = (0.61 + 0.39 * blade.load) * (blade.plow * 0.38 + blade.churn * 0.61)
-  const power = clamp(impact + drive * (load + 0.24 * blade.depth), 0, 1.22)
+  const power = clamp(
+    impact + (s.skiing ? 0.76 : s.board ? 0.84 : 1) * drive * (load + 0.24 * blade.depth),
+    0,
+    1.22,
+  )
   const bias = Math.tanh(blade.slip * 0.44)
   const side = blade.side
   const [gx, gd] = grade(blade.x, blade.d)
@@ -15,8 +19,10 @@ export function launch(s, blade, impact = 0) {
     x: blade.x,
     d: blade.d,
     y: height(blade.x, blade.d) + blanket(blade.depth),
-    c: Math.cos(s.yaw),
-    t: Math.sin(s.yaw),
+    c: Math.cos(blade.yaw ?? s.yaw),
+    t: Math.sin(blade.yaw ?? s.yaw),
+    reach: s.ride.reach - 0.14,
+    offset: s.board ? 0.025 : s.ride.width + 0.037,
     gx,
     gd,
     speed,
@@ -41,8 +47,8 @@ export function powderCloud(capacity) {
     // A dense low sheet breaks into a much slower, suspended cloud.
     const low = rand() < 0.69
     const side = rand() < 0.95 ? e.side : -e.side
-    const along = rand() ** 1.48 * 2.36 - 1.18
-    const across = side * (0.16 + 0.12 * rand())
+    const along = (rand() ** 1.48 * 2 - 1) * e.reach
+    const across = side * (e.offset + 0.09 * rand())
     const dx = across * e.c - along * e.t,
       dd = along * e.c + across * e.t
     const jet = e.jet * side * (0.28 + 0.83 * rand())
@@ -53,6 +59,7 @@ export function powderCloud(capacity) {
     p.vx = jet * e.c - forward * e.t
     p.v = forward * e.c + jet * e.t
     p.vy = p.vx * e.gx + p.v * e.gd + e.rise * (0.4 + 0.72 * rand()) * (low ? 0.61 : 1)
+    p.canopy = false
     p.low = low
     p.side = side
     p.life = (low ? 0.24 : 0.64) + rand() * (low ? 0.24 : 0.54)
@@ -62,6 +69,7 @@ export function powderCloud(capacity) {
     p.seed = rand() * 6.28
     p.size = (0.44 + 0.54 * rand()) * (0.63 + e.power * 0.72)
     p.opacity = (0.29 + 0.43 * e.power) * (low ? 0.96 : 0.46)
+    p.clearance = 0
     p.age = 0
     p.active = true
   }
@@ -80,6 +88,29 @@ export function powderCloud(capacity) {
         puff(e)
       }
     },
+    release(x, y, d, force, velocity, side) {
+      for (let i = 0; i < 4 + force * 13; i++) {
+        const p = pool[cursor++ % capacity]
+        p.x = x + (rand() - 0.5) * 0.82
+        p.d = d + (rand() - 0.5) * 0.91
+        p.y = y + (rand() - 0.5) * 0.55
+        p.vx = side * (0.21 + rand() * 1.2) + velocity * 0.29
+        p.v = (rand() - 0.5) * 1.48
+        p.vy = -0.31 - rand() * 2.84
+        p.angle = rand() * 2 - 1
+        p.spin = rand() * 2 - 1
+        p.seed = rand() * 6.28
+        p.side = side
+        p.tile = Math.floor(rand() * 16)
+        p.size = 0.81 + rand() * 1.15
+        p.opacity = 0.23 + force * 0.39
+        p.age = 0
+        p.life = 1.07 + rand() * 1.29
+        p.active = p.canopy = true
+        p.low = false
+        p.clearance = 1
+      }
+    },
     update(s, dt, wind, wake) {
       for (const p of pool) {
         if (!p.active) continue
@@ -89,11 +120,13 @@ export function powderCloud(capacity) {
           continue
         }
         const phase = p.x * 2.4 + p.d * 1.3 + p.age * 4.2
-        const drag = 1 - Math.exp(-dt * (p.low ? 2.5 : 3.7))
-        p.vx += (wind + 1.42 * Math.cos(phase) - p.side * p.age * 1.75 - p.vx) * drag
+        const local =
+          typeof wind === 'number' ? wind : wind.at(p.x, p.d, p.clearance) * (p.low ? 0.38 : 0.66)
+        const drag = 1 - Math.exp(-dt * (p.canopy ? 1.91 : p.low ? 2.5 : 3.7))
+        p.vx += (local + 1.42 * Math.cos(phase) - p.side * p.age * 1.75 - p.vx) * drag
         p.v += (0.4 * Math.sin(phase) - p.v) * drag
         p.vy += (-0.43 + 0.96 * Math.sin(phase + 0.12 * p.seed) - p.vy) * drag
-        p.vy -= (p.low ? 6.2 : 0.87) * dt
+        p.vy -= (p.canopy ? 3.6 : p.low ? 6.2 : 0.87) * dt
         p.x += p.vx * dt
         p.d += p.v * dt
         p.y += p.vy * dt
