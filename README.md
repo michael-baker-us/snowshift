@@ -1,0 +1,65 @@
+# Downhill · Frostline Pass
+
+A single, continuous mountain pass for testing a racing sled. Take the clean line through the trees or break through flags and fences. There are no scores, timers, or unlocks.
+
+![Frostline Pass running in Chrome on WebGPU](docs/frostline.jpg)
+
+[See the iPhone simulator](docs/iphone-simulator.jpg) · [Rendering research and measurements](docs/rendering.md) · [First visual pass](docs/first-pass.jpg)
+
+## Ride
+
+Tap **Drop in**. Put a thumb anywhere on the slope and drag sideways to steer. Pull down to brake, including while turning. Lift to release. Tap pause to adjust steering, camera distance, and units. Sound starts off.
+
+| Desktop | Action |
+| --- | --- |
+| Enter or Space | Start |
+| A and D, left and right arrows, or pointer drag | Steer |
+| Space, S, or down arrow | Brake |
+| P or Escape | Pause |
+| R | Return to the launch |
+| M | Toggle sound |
+
+## Run locally
+
+Use Node 22.13 or a newer compatible release.
+
+```sh
+npm ci
+npm run dev -- --host 0.0.0.0
+```
+
+Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Append `?stats` to display the backend and frame rate. Try `?webgl&stats` to force fallback or `?lite&stats` to skip the WebGPU post-processing pipeline.
+
+## Publish on GitHub Pages
+
+The [workflow](.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/downhill/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+## Verify
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+For automated browser tests, run the following separately after building. Both scripts start their own temporary preview server.
+
+```sh
+npx playwright install chromium webkit
+npm run smoke
+npm run bench
+```
+
+Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. It does not measure sustained iPhone performance.
+
+## Rebuild the models
+
+The browser loads the checked-in `src/alpine.glb`. The editable Blender scene is [art/Alpine.blend](art/Alpine.blend). To regenerate both files from the procedural model definitions, run `blender -b -P art/model.py` from the repository root using Blender 4.3, or use Blender's Python package.
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/pip install bpy==4.3.0 'numpy<2'
+.venv/bin/python art/model.py
+```
+
+The script replaces the scene and export. Keep hand-edited variants in separate files. The skyline, powder surface, and three-tree atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party font and Three.js notices ship in [licenses.txt](public/licenses.txt).

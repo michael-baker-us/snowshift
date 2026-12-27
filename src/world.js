@@ -1,0 +1,246 @@
+import * as T from 'three/webgpu'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import models from './alpine.glb?url'
+import vista from './sky.jpg'
+import grain from './powder.jpg'
+import trees from './trees.webp'
+import {
+  texture,
+  step,
+  vec2,
+  pass,
+  screenUV,
+  vec3,
+  vec4,
+  positionWorld,
+  cameraPosition,
+  fog,
+  densityFogFactor,
+  normalize,
+  smoothstep,
+  mix as blend,
+} from 'three/tsl'
+import { finish } from './finish.js'
+import { ao } from 'three/addons/tsl/display/GTAONode.js'
+import { bloom } from 'three/addons/tsl/display/BloomNode.js'
+import { Sled, height, tick, approach, mix, clamp } from './pass.js'
+import { panorama } from './snow.js'
+import { effects } from './effects.js'
+import { forest } from './forest.js'
+
+export async function createWorld(canvas) {
+  const phone = matchMedia('(pointer:coarse)').matches
+  const params = new URLSearchParams(location.search)
+  const renderer = new T.WebGPURenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+    forceWebGL: params.has('webgl') || !navigator.gpu,
+  })
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(54, 1, 0.1, 410)
+  const loader = new T.TextureLoader()
+  const [gltf, peaks, powder, atlas] = await Promise.all([
+    new GLTFLoader().loadAsync(models),
+    loader.loadAsync(vista),
+    loader.loadAsync(grain),
+    loader.loadAsync(trees),
+    renderer.init(),
+  ])
+  const gpu = renderer.backend.isWebGPUBackend === true
+  canvas.dataset.renderer = gpu ? 'WebGPU' : 'WebGL2'
+  const stats = params.has('stats')
+  const sky = panorama(peaks)
+  scene.add(sky)
+  const facing = normalize(positionWorld.sub(cameraPosition)).dot(normalize(vec3(-0.29, 0.03, -1)))
+  const haze = smoothstep(0.81, 1, facing).pow(3)
+  scene.fogNode = fog(
+    blend(vec3(0.166, 0.24, 0.33), vec3(0.84, 0.65, 0.49), haze),
+    densityFogFactor(0.012),
+  )
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.04
+  const light = new T.DirectionalLight(0xffd096, 3.35)
+  light.castShadow = true
+  const size = phone ? 1536 : 2048
+  light.shadow.mapSize.set(size, size)
+  Object.assign(light.shadow.camera, { left: -28, right: 28, bottom: -26, top: 26, near: 1, far: 140 })
+  light.shadow.normalBias = 0.038
+  light.shadow.bias = -0.00019
+  light.shadow.radius = 2.1
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = phone && !gpu ? T.BasicShadowMap : T.PCFShadowMap
+  if (phone && !gpu) {
+    // Avoid hardware depth comparison on the WebGL fallback in mobile Safari.
+    light.shadow.filterNode = ({ depthTexture, shadowCoord }) => {
+      depthTexture.compareFunction = null
+      const pixel = shadowCoord.xy.mul(size).sub(0.5)
+      const blendXY = pixel.fract()
+      const test = (u, v) =>
+        step(
+          shadowCoord.z,
+          texture(
+            depthTexture,
+            pixel
+              .floor()
+              .add(vec2(0.5 + u, 0.5 + v))
+              .div(size),
+          ).r,
+        )
+      return blend(
+        blend(test(0, 0), test(1, 0), blendXY.x),
+        blend(test(0, 1), test(1, 1), blendXY.x),
+        blendXY.y,
+      )
+    }
+  }
+  scene.add(light, light.target, new T.HemisphereLight(0xa7ccff, 0x687e9b, 1.33))
+  const car = gltf.scene.getObjectByName('Comet')
+  const lights = finish(car, peaks, powder, atlas)
+  scene.add(car)
+  const fx = effects(scene, powder)
+  const course = forest(scene, gltf.scene, powder, atlas)
+  let pipeline
+  if (gpu && !params.has('lite')) {
+    const beauty = pass(scene, camera)
+    const hdr = beauty.getTextureNode('output')
+    const halo = bloom(hdr, 0.235, 0.52, 0.87)
+    halo.setResolutionScale(phone ? 0.28 : 0.46)
+    let lit = hdr.rgb
+    if (!phone) {
+      // Reconstruct normals from the existing depth target, without a second
+      // geometry pass. Limit AO to local contact points.
+      const contact = ao(beauty.getTextureNode('depth'), null, camera)
+      contact.resolutionScale = 0.5
+      contact.samples.value = 8
+      contact.radius.value = 0.53
+      contact.thickness.value = 0.48
+      lit = lit.mul(contact.getTextureNode().r.mul(0.72).add(0.28))
+    }
+    const edge = screenUV.sub(0.5).length()
+    const falloff = smoothstep(0.14, 0.78, edge).mul(0.28).oneMinus()
+    pipeline = new T.RenderPipeline(renderer, vec4(lit.add(halo.rgb).mul(falloff), 1))
+  }
+  let player,
+    time = 0,
+    accum = 0,
+    runTime = 0,
+    shake = 0,
+    anchorX,
+    anchorY,
+    look,
+    camRoll,
+    portrait
+  function reset() {
+    player = new Sled()
+    fx.reset()
+    course.reset()
+    time = accum = runTime = shake = anchorX = camRoll = 0
+    anchorY = player.y
+    look = 0.339
+  }
+  reset()
+  let density = 1,
+    frameCost = 0.017,
+    sampleCount = 0
+  function resize() {
+    const w = innerWidth,
+      h = innerHeight
+    camera.aspect = w / h
+    portrait = clamp((1.2 - camera.aspect) * 1.33, 0, 1)
+    sky.narrow.value = portrait
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(
+      density * Math.min(devicePixelRatio, phone ? 1.75 : 2, Math.sqrt(2800000 / (w * h))),
+    )
+    renderer.setSize(w, h, false)
+  }
+  resize()
+  window.addEventListener('resize', resize)
+  function hit(p, force) {
+    fx.hit(p, force, player)
+    shake = force
+  }
+  let sampleTime = 0,
+    frames = 0,
+    perfStart = performance.now()
+  function frame(dt, playing, input) {
+    if (stats && dt > 0) {
+      sampleTime = (performance.now() - perfStart) / 1000
+      frames++
+      if (sampleTime > 0.65) {
+        document.querySelector('.pass').textContent =
+          canvas.dataset.renderer + ' · ' + Math.round(frames / sampleTime) + ' FPS'
+        perfStart = performance.now()
+        frames = sampleTime = 0
+      }
+    }
+    // Reduce fill rate on slower phones. Keep touch coordinates in CSS pixels.
+    if (playing && dt > 0) {
+      frameCost = approach(frameCost, dt, 2, dt)
+      if (++sampleCount > 90) {
+        const next = clamp(
+          density + (frameCost > 0.027 ? -0.12 : frameCost < 0.018 ? 0.055 : 0),
+          0.62,
+          1,
+        )
+        if (next !== density) {
+          density = next
+          resize()
+        }
+        sampleCount = 0
+      }
+    }
+    time += dt
+    const s = player
+    course.update(s, time, camera.aspect)
+    if (playing) {
+      accum += dt
+      while (accum >= tick) {
+        s.step(input, course.props, hit)
+        accum -= tick
+      }
+      runTime += dt
+    }
+    lights(s, input.brake)
+    const motion = 1 - Math.exp(-runTime * 1.32)
+    const pace = s.v / 32
+    car.position.set(s.x, s.y + 0.016 - s.compression * 0.041, -s.d)
+    car.rotation.set(s.pitch, s.yaw + (1 - motion) * 0.34, s.roll, 'YXZ')
+    anchorX = approach(anchorX, s.x, 6, dt)
+    // Let the vehicle move vertically in frame on takeoff and soak up landings.
+    const rise = Math.max(0, s.y - height(s.x, s.d))
+    anchorY = approach(anchorY, s.y + 0.054 * s.vy - 0.31 * rise - 0.18 * s.compression, 11, dt)
+    const back = input.zoom * mix(8.1 + portrait * 0.82, 7.4 + pace * 1.1 + portrait * 0.9, motion)
+    const up = input.zoom * mix(4.58 + portrait * 0.37, 4.59 + pace * 0.26 + portrait * 0.37, motion)
+    const camX = mix(anchorX, s.x, 0.29)
+    const camY = Math.max(anchorY + up, height(camX, s.d - back) + 1.1)
+    shake *= Math.exp(-dt * 6)
+    camera.position.set(
+      camX + shake * 0.1 * Math.sin(102 * time),
+      camY + shake * 0.14 * Math.cos(133 * time),
+      -s.d + back,
+    )
+    const ahead = height(s.x, s.d + 13)
+    look = approach(
+      look,
+      mix(0.339 - portrait * 0.035, 0.341 + (s.y - ahead - 4) * 0.026, motion),
+      4,
+      dt,
+    )
+    camRoll = approach(camRoll, -s.steer * 0.045, 5, dt)
+    camera.rotation.set(-look, -(s.x - camX) * 0.1, camRoll, 'YXZ')
+    camera.fov = 51 + portrait * 11 + motion * (3 + pace * 6)
+    camera.updateProjectionMatrix()
+    sky.position.copy(camera.position)
+    light.target.position.set(s.x, s.y - 4, -s.d - 13)
+    light.position.set(-23, 24, -53).add(light.target.position)
+    light.intensity = 3.08 + 0.38 * Math.cos(time * 0.32) + 0.17 * Math.sin(time * 0.93)
+    fx.update(s, dt, time, input.brake)
+    if (pipeline) pipeline.render()
+    else renderer.render(scene, camera)
+    return s
+  }
+  return { frame, reset }
+}

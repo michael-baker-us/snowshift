@@ -1,0 +1,76 @@
+// Check the built site under a project subdirectory, just like GitHub Pages.
+import { preview } from 'vite'
+import { webkit, chromium } from 'playwright'
+import assert from 'node:assert/strict'
+
+const server = await preview({ base: '/downhill/', preview: { host: '127.0.0.1', port: 4388 } })
+const url = server.resolvedUrls.local[0]
+try {
+  for (const mobile of [true, false]) {
+    const browser = mobile
+      ? await webkit.launch()
+      : await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
+    try {
+      const errors = []
+      const page = await browser.newPage({
+        viewport: mobile ? { width: 402, height: 780 } : { width: 1366, height: 768 },
+        isMobile: mobile,
+        hasTouch: mobile,
+      })
+      page.setDefaultTimeout(15000)
+      page.on('pageerror', (e) => errors.push(e.message))
+      page.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text())
+      })
+      page.on('response', (r) => {
+        if (!r.ok() && r.status() !== 304) errors.push(r.url())
+      })
+      const press = (id) => (mobile ? page.tap('#' + id) : page.click('#' + id))
+      await page.goto(url)
+      await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
+      await press('options')
+      await page.selectOption('#unit', 'mi')
+      await press('resume')
+      await press('audio')
+      await press('start')
+      await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) > 5)
+      assert.equal(await page.textContent('#units'), 'MPH')
+      if (mobile) {
+        // Playwright WebKit supports touch taps but not continuous touch drags.
+        await page.mouse.move(130, 430)
+        await page.mouse.down()
+        await page.mouse.move(216, 521, { steps: 6 })
+        await page.waitForSelector('#stick', { state: 'visible' })
+      } else {
+        await page.keyboard.down('ArrowRight')
+        await page.keyboard.down('Space')
+      }
+      await page.waitForSelector('#status', { state: 'visible' })
+      await page.mouse.up()
+      await page.keyboard.up('ArrowRight')
+      await page.keyboard.up('Space')
+      await page.waitForSelector('#status', { state: 'hidden' })
+      await press('hold')
+      await page.waitForSelector('body[data-state=paused]', { state: 'attached' })
+      const value = await page.textContent('#meters')
+      await page.waitForTimeout(220)
+      assert.equal(await page.textContent('#meters'), value)
+      await press('resume')
+      await page.waitForFunction(
+        (previous) => Number(document.querySelector('#meters').textContent) > Number(previous),
+        value,
+      )
+      await press('again')
+      await page.waitForFunction(() => document.querySelector('#meters').textContent === '0')
+      await page.setViewportSize({ width: 844, height: 390 })
+      await press('start')
+      await page.waitForSelector('body[data-state=running]', { state: 'attached' })
+      assert.deepEqual(errors, [])
+      console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')
+    } finally {
+      await browser.close()
+    }
+  }
+} finally {
+  await server.close()
+}

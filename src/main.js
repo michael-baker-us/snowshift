@@ -1,0 +1,148 @@
+import './style.css'
+import { createWorld } from './world.js'
+import { clamp } from './pass.js'
+import { SnowAudio } from './audio.js'
+
+const $ = (id) => document.getElementById(id)
+const canvas = $('game')
+const dialog = document.querySelector('dialog')
+const input = { turn: 0, brake: false, zoom: 1 }
+const sound = new SnowAudio()
+const keys = new Set()
+let world,
+  state = 'loading',
+  drag,
+  last,
+  metric = true
+function change(next) {
+  state = document.body.dataset.state = next
+  drag = null
+  $('stick').style.display = 'none'
+  keys.clear()
+  input.turn = 0
+  input.brake = false
+  $('status').style.display = 'none'
+  document.activeElement?.blur()
+}
+function start() {
+  change('running')
+  last = performance.now()
+}
+function settings() {
+  if (state === 'running') change('paused')
+  dialog.querySelector('h2').textContent = state === 'paused' ? 'Paused' : 'Ride settings'
+  $('resume').textContent = state === 'paused' ? 'Resume' : 'Done'
+  dialog.showModal()
+}
+function restart() {
+  world.reset()
+  change('ready')
+  dialog.close()
+}
+dialog.onclose = () => {
+  if (state === 'paused') start()
+}
+$('resume').onclick = $('close').onclick = () => dialog.close()
+$('again').onclick = $('reset').onclick = restart
+$('start').onclick = start
+$('options').onclick = $('hold').onclick = settings
+$('audio').onclick = () => {
+  const on = sound.toggle()
+  $('audio')
+    .querySelector('use')
+    .setAttribute('href', on ? '#sound' : '#mute')
+  $('audio').setAttribute('aria-label', on ? 'Mute sound' : 'Enable sound')
+  $('audio').blur()
+}
+$('sensitivity').oninput = (e) => ($('percent').textContent = e.target.value + '%')
+$('zoom').oninput = (e) => {
+  input.zoom = Number(e.target.value) / 100
+  $('ratio').textContent = Number(input.zoom.toFixed(2)) + '×'
+}
+$('unit').onchange = (e) => {
+  metric = e.target.value === 'km'
+  $('units').textContent = metric ? 'KM/H' : 'MPH'
+}
+window.addEventListener('keydown', (e) => {
+  if (!world || dialog.open || e.metaKey || e.altKey || e.ctrlKey) return
+  if (e.target instanceof HTMLButtonElement && ['Enter', 'Space'].includes(e.code)) return
+  if (e.repeat) return
+  keys.add(e.code)
+  if (e.code === 'KeyM') $('audio').click()
+  if (e.code === 'KeyR') restart()
+  if (state === 'ready' && ['Space', 'Enter', 'ArrowUp', 'KeyW'].includes(e.code)) {
+    e.preventDefault()
+    start()
+  } else if (state === 'running' && ['Escape', 'KeyP'].includes(e.code)) {
+    e.preventDefault()
+    settings()
+  }
+})
+window.addEventListener('keyup', (e) => keys.delete(e.code))
+window.addEventListener('blur', () => {
+  if (state === 'running') settings()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === 'running') settings()
+})
+canvas.onpointerdown = (e) => {
+  if (state !== 'running' || drag) return
+  canvas.setPointerCapture(e.pointerId)
+  drag = { x: e.clientX, y: e.clientY, turn: 0, brake: false, id: e.pointerId }
+  Object.assign($('stick').style, { display: 'block', left: drag.x + 'px', top: drag.y + 'px' })
+  $('stick').firstElementChild.style.transform = ''
+}
+canvas.onpointermove = (e) => {
+  if (drag?.id !== e.pointerId) return
+  const x = e.clientX - drag.x,
+    y = e.clientY - drag.y
+  drag.turn = clamp(x / Math.min(93, innerWidth * 0.19), -1, 1)
+  drag.brake = y > Math.min(65, innerHeight * 0.108)
+  $('stick').firstElementChild.style.transform =
+    'translate(' + drag.turn * 33 + 'px,' + clamp(y, -34, 34) + 'px)'
+}
+canvas.onlostpointercapture =
+  canvas.onpointerup =
+  canvas.onpointercancel =
+    (e) => {
+      if (e.pointerId !== drag?.id) return
+      drag = null
+      $('stick').style.display = 'none'
+    }
+canvas.oncontextmenu = (e) => e.preventDefault()
+
+function hud(s) {
+  const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
+  $('speed').textContent = Math.round(v * (metric ? 1 : 0.621371))
+  const value = s.travel * (metric ? 1 : 3.28084)
+  const divisor = metric ? 1000 : 5280
+  $('meters').textContent = value >= divisor ? (value / divisor).toFixed(2) : Math.floor(value)
+  $('length').textContent = value >= divisor ? (metric ? 'KM' : 'MI') : metric ? 'M' : 'FT'
+  document.querySelector('.ticks').style.setProperty('--power', Math.max(4, v / 1.35) + '%')
+  $('status').style.display = input.brake ? 'block' : 'none'
+}
+function animate(t) {
+  const dt = clamp((t - last) / 1000, 0, 0.075)
+  last = t
+  if (state === 'paused') {
+    sound.update(null, false, true)
+    requestAnimationFrame(animate)
+    return
+  }
+  const right = keys.has('ArrowRight') || keys.has('KeyD')
+  const left = keys.has('ArrowLeft') || keys.has('KeyA')
+  input.turn = clamp(((drag?.turn ?? right - left) * Number($('sensitivity').value)) / 100, -1, 1)
+  input.brake = drag?.brake || keys.has('Space') || keys.has('ArrowDown') || keys.has('KeyS')
+  const s = world.frame(dt, state === 'running', input)
+  hud(s)
+  sound.update(s, input.brake, false)
+  requestAnimationFrame(animate)
+}
+try {
+  world = await createWorld(canvas)
+  animate((last = performance.now()))
+  change('ready')
+} catch (e) {
+  console.error(e)
+  $('load').textContent = 'Unable to load the pass. Check WebGL and reload.'
+}
