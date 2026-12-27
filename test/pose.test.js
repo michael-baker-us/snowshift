@@ -31,6 +31,7 @@ test('rider rig keeps ankles in the boots and wrists at the gloves through turns
       const t = frame / 60
       Object.assign(s, {
         v: 16,
+        tuck: frame < 105 ? 1 : frame < 180 ? 0.5 : 0,
         travel: 16 * t,
         steer: turn,
         edge: turn,

@@ -6,7 +6,7 @@ import { SnowAudio } from './audio.js'
 const $ = (id) => document.getElementById(id)
 const canvas = $('game')
 const dialog = document.querySelector('dialog')
-const input = { turn: 0, brake: false, zoom: 1 }
+const input = { turn: 0, tuck: 0, brake: false, zoom: 1 }
 const rides = document.querySelectorAll('[data-ride]')
 for (const name of ['rider', 'wind']) {
   const select = $(name)
@@ -14,6 +14,7 @@ for (const name of ['rider', 'wind']) {
   function sync() {
     input[name] = select.value
     if (name === 'rider') {
+      for (const hint of document.querySelectorAll('.tuck-hint')) hint.hidden = input.rider === 'sled'
       for (const button of rides)
         button.setAttribute('aria-pressed', button.dataset.ride === input.rider)
     }
@@ -53,7 +54,7 @@ function change(next) {
   drag = null
   $('stick').style.display = 'none'
   keys.clear()
-  input.turn = 0
+  input.turn = input.tuck = 0
   input.brake = false
   $('status').style.display = 'none'
   document.activeElement?.blur()
@@ -107,6 +108,8 @@ window.addEventListener('keydown', (e) => {
   if (state === 'ready' && ['Space', 'Enter', 'ArrowUp', 'KeyW'].includes(e.code)) {
     e.preventDefault()
     start()
+    // Starting clears the old controls. Keep a held forward key for the drop.
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.add(e.code)
   } else if (state === 'running' && ['Escape', 'KeyP'].includes(e.code)) {
     e.preventDefault()
     settings()
@@ -122,7 +125,7 @@ document.addEventListener('visibilitychange', () => {
 canvas.onpointerdown = (e) => {
   if (state !== 'running' || drag) return
   canvas.setPointerCapture(e.pointerId)
-  drag = { x: e.clientX, y: e.clientY, turn: 0, brake: false, id: e.pointerId }
+  drag = { x: e.clientX, y: e.clientY, turn: 0, tuck: 0, brake: false, id: e.pointerId }
   Object.assign($('stick').style, { display: 'block', left: drag.x + 'px', top: drag.y + 'px' })
   $('stick').firstElementChild.style.transform = ''
 }
@@ -131,7 +134,9 @@ canvas.onpointermove = (e) => {
   const x = e.clientX - drag.x,
     y = e.clientY - drag.y
   drag.turn = clamp(x / Math.min(93, innerWidth * 0.19), -1, 1)
-  drag.brake = y > Math.min(65, innerHeight * 0.108)
+  const range = Math.min(65, innerHeight * 0.108)
+  drag.brake = y > range
+  drag.tuck = clamp((-y / range - 0.2) / 0.8, 0, 1)
   $('stick').firstElementChild.style.transform =
     'translate(' + drag.turn * 33 + 'px,' + clamp(y, -34, 34) + 'px)'
 }
@@ -153,7 +158,10 @@ function hud(s) {
   $('meters').textContent = value >= divisor ? (value / divisor).toFixed(2) : Math.floor(value)
   $('length').textContent = value >= divisor ? (metric ? 'KM' : 'MI') : metric ? 'M' : 'FT'
   document.querySelector('.ticks').style.setProperty('--power', Math.max(4, v / 1.35) + '%')
-  $('status').style.display = input.brake ? 'block' : 'none'
+  const status = $('status')
+  const label = input.brake ? 'Braking' : input.tuck ? 'Tuck' : ''
+  if (status.textContent !== label) status.textContent = label
+  status.style.display = label ? 'block' : 'none'
 }
 function animate(t) {
   const dt = clamp((t - last) / 1000, 0, 0.075)
@@ -167,6 +175,8 @@ function animate(t) {
   const left = keys.has('ArrowLeft') || keys.has('KeyA')
   input.turn = clamp(((drag?.turn ?? right - left) * Number($('sensitivity').value)) / 100, -1, 1)
   input.brake = drag?.brake || keys.has('Space') || keys.has('ArrowDown') || keys.has('KeyS')
+  const forward = keys.has('ArrowUp') || keys.has('KeyW')
+  input.tuck = input.brake || input.rider === 'sled' ? 0 : forward ? 1 : (drag?.tuck ?? 0)
   const s = world.frame(dt, state === 'running', input)
   hud(s)
   sound.update(s, input.brake, false)

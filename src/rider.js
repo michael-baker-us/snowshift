@@ -171,7 +171,7 @@ export function createRider(scene, kit, powder, environment) {
     chest = new T.Quaternion()
   const pelvis = new T.Quaternion(),
     angles = new T.Euler()
-  let tuck = 0,
+  let airborne = 0,
     load = 0,
     follow = 0,
     landing = 0
@@ -183,14 +183,20 @@ export function createRider(scene, kit, powder, environment) {
     const edge = s.edge * 0.58 + s.steer * 0.42
     // Different response times for the feet, hips and shoulders. Let the
     // poles and trailing arm finish a swing after an edge change.
-    if (!motion) tuck = load = follow = landing = 0
+    if (!motion) airborne = load = follow = landing = 0
     load = approach(load, edge, 10, dt)
     follow = approach(follow, load, 5, dt)
     landing = approach(landing, s.compression, s.compression > landing ? 28 : 6, dt)
-    tuck = approach(tuck, s.ground ? 0 : 1, 8, dt)
+    airborne = approach(airborne, s.ground ? 0 : 1, 8, dt)
+    const tuck = s.tuck
     const swing = load - follow
     const flex = clamp(
-      0.32 * pace + 0.4 * Math.abs(load) + 0.37 * s.brake + 0.78 * landing + 0.4 * tuck,
+      0.32 * pace +
+        0.4 * Math.abs(load) +
+        0.37 * s.brake +
+        0.78 * landing +
+        0.4 * airborne +
+        0.55 * tuck,
       0,
       1,
     )
@@ -223,7 +229,7 @@ export function createRider(scene, kit, powder, environment) {
     deck.position.y = 0.128 * Math.abs(Math.sin(deck.rotation.z))
 
     const twist = board ? -0.71 - 0.15 * follow - 0.22 * s.brake : 0.27 * load
-    const lean = board ? 0.36 + 0.18 * flex : 0.33 + 0.51 * flex
+    const lean = board ? 0.36 + 0.18 * flex + 0.34 * tuck : 0.33 + 0.51 * flex + 0.27 * tuck
     const incline = board ? -0.44 * load + 0.12 * s.brake : -0.245 * load
     hips.set(
       (board ? -0.087 - 0.114 * s.brake : 0) + load * (board ? 0.385 : 0.415) - 0.024 * s.brush,
@@ -234,12 +240,14 @@ export function createRider(scene, kit, powder, environment) {
     chest.setFromEuler(angles.set(-lean, twist, incline, 'ZYX'))
     pack.position.copy(hips)
     pack.quaternion.copy(chest)
-    pelvis.setFromEuler(angles.set(-0.035, board ? -1.43 : 0.06 * load, -0.09 * load, 'ZYX'))
+    pelvis.setFromEuler(
+      angles.set(-0.035 - 0.12 * tuck, board ? -1.43 : 0.06 * load, -0.09 * load, 'ZYX'),
+    )
     axis.set(0, 0.035, 0).applyQuaternion(chest).add(hips)
     align(outfit.torso, axis, chest, pelvis)
     helmet.position.set(0, 0.535, -0.067).applyQuaternion(chest).add(hips)
     helmet.rotation.set(
-      0.036 - 0.1 * flex,
+      0.036 - 0.1 * flex + 0.14 * tuck,
       -0.32 * s.steer - (board ? 0.19 + 0.76 * s.brake : 0),
       -0.09 * follow,
       'YXZ',
@@ -285,7 +293,7 @@ export function createRider(scene, kit, powder, environment) {
         .set(side * 0.204, 0.413, 0)
         .applyQuaternion(chest)
         .add(hips)
-      const reach = 0.343 + 0.102 * Math.abs(load) + 0.065 * tuck
+      const reach = 0.343 + 0.102 * Math.abs(load) + 0.065 * airborne
       const wave = 0.027 * Math.sin(s.travel * 0.52 + side) + 0.012 * Math.sin(3 * time)
       if (board) {
         glove.position.set(
@@ -295,11 +303,20 @@ export function createRider(scene, kit, powder, environment) {
         )
       } else {
         glove.position.set(
-          side * (0.138 + 0.14 * Math.abs(load) + 0.105 * tuck),
+          side * (0.138 + 0.14 * Math.abs(load) + 0.105 * airborne),
           -0.36 - 0.062 * inside + 0.074 * pace + wave,
           -0.31 + 0.088 * inside + 0.18 * side * swing - 0.06 * pace,
         )
       }
+      // Bring the skier's hands together in front of the chin. A boarder
+      // folds over the lead knee with the trailing hand alongside the hip.
+      if (board) {
+        axis.set(0.13, -0.36, -0.17)
+        if (side > 0) axis.set(0.03, -0.405, 0.225)
+      } else {
+        axis.set(-side * 0.087, -0.108, -0.34)
+      }
+      glove.position.lerp(axis, tuck)
       // Keep the target within reach even during a hard reversal.
       glove.position.clampLength(0, 0.562).add(shoulder)
       limb(
@@ -308,7 +325,7 @@ export function createRider(scene, kit, powder, environment) {
         glove.position,
         0.3,
         0.27,
-        board ? -0.8 : side * 0.32,
+        board ? -0.8 : side * (0.32 - 0.28 * tuck),
         board ? side * 0.62 : 1,
         twist,
       )
@@ -320,9 +337,10 @@ export function createRider(scene, kit, powder, environment) {
       } else {
         pole.position.copy(glove.position)
         const trail = Math.acos(clamp(pole.position.y / (1.15 * Math.cos(0.12)), 0.22, 0.996))
+        const angle = trail + 0.121 * pace + 0.05 * inside + 0.09 * side * swing
         pole.rotation.set(
-          -trail - 0.121 * pace - 0.05 * inside - 0.09 * side * swing,
-          side * 0.15 - 0.23 * follow,
+          -angle - tuck * (1.43 - angle),
+          side * (0.15 + 0.052 * tuck) - 0.23 * follow,
           side * 0.12,
           'YXZ',
         )

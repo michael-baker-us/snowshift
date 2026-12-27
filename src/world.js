@@ -292,7 +292,7 @@ export async function createWorld(canvas) {
     const up =
       input.zoom *
       (human
-        ? mix(2.45 + portrait * 0.16, 3.31 + pace * 0.13, motion)
+        ? mix(2.45 + portrait * 0.16, 3.31 + pace * 0.13 - s.tuck * 0.32, motion)
         : mix(4.58 + portrait * 0.37, 4.59 + pace * 0.26 + portrait * 0.37, motion))
     // A small over-the-shoulder offset keeps both bindings visible on a glide.
     const shoulder = s.board ? -0.84 * motion * input.zoom : 0
@@ -318,7 +318,7 @@ export async function createWorld(canvas) {
       camRoll,
       'YXZ',
     )
-    camera.fov = 51 + portrait * 11 + motion * (3 + pace * 6)
+    camera.fov = 51 + portrait * 11 + motion * (3 + pace * 6 + s.tuck * 2)
     camera.updateProjectionMatrix()
     sky.position.copy(camera.position)
     light.target.position.set(s.x, s.y - 4, -s.d - 13)

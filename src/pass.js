@@ -160,6 +160,7 @@ export class Sled {
       v: 0,
       vy: 0,
       steer: 0,
+      tuck: 0,
       runners: [runner(-1), runner(1)],
       edge: 0,
       skid: 0,
@@ -183,6 +184,7 @@ export class Sled {
     const ride = rides[name] ?? rides.sled
     if (ride === this.ride) return
     this.ride = ride
+    this.tuck = 0
     this.contactYaw = this.yaw
     for (const blade of this.runners) blade.plow = 0
   }
@@ -215,6 +217,11 @@ export class Sled {
     this.coating[0] *= retained
     this.coating[1] *= retained
     this.brake = approach(this.brake, input.brake ? 1 : 0, 18, h)
+    // A tight carve opens the stance for balance. Drive both the pose and
+    // the physics from the same smoothed amount, including partial thumb input.
+    const forward = input.brake || ride === rides.sled ? 0 : clamp(input.tuck ?? 0, 0, 1)
+    const target = forward * (1 - 0.54 * Math.abs(this.steer))
+    this.tuck = approach(this.tuck, target, input.brake ? 18 : 7, h)
     const previousYaw = this.contactYaw
     // The runners point into the turn before the mass of the sled follows.
     // With no steering, let the tail settle back into line progressively.
@@ -250,15 +257,23 @@ export class Sled {
       // runner and pushing loose snow both dissipate energy.
       // Freshly displaced volume per metre from the preceding contact step.
       const plow = (this.runners[0].plow + this.runners[1].plow) * 0.5
+      const tuck = input.brake ? 0 : this.tuck
       const drag =
         0.047 +
-        0.00215 * speed * speed +
+        0.00215 * speed * speed * (1 - 0.58 * tuck) +
         this.powder * (0.22 + 0.009 * speed * speed) +
         plow * (0.46 + 0.005 * speed * speed) +
         (Math.abs(grip * slip) * 0.43) / Math.max(3, speed) +
         this.brake * ride.brake
       this.drag = drag
-      const along = Math.max(0, speed - drag * h)
+      // Model a rider pushing into the descent at low speed. This fades
+      // into the aerodynamic gain and cannot add thrust on flats or in flight.
+      const push =
+        tuck *
+        clamp(-gd * gravity * 0.34, 0, 1.1) *
+        clamp(1 - speed / 21, 0, 1) *
+        (1 - 0.72 * this.powder)
+      const along = Math.max(0, speed + (push - drag) * h)
       const heading = bearing + (grip * h) / Math.max(speed, 1)
       const glide = along * Math.cos(heading) - gd * gravity * h
       this.v = Math.max(

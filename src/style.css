@@ -209,6 +209,19 @@ strong {
   white-space: nowrap;
   text-shadow: 0 1px 4px #162b4f70;
 }
+.tuck-hint:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+@media (max-width: 375px) {
+  .help {
+    gap: 3px;
+  }
+  .help i {
+    margin: 0 3px;
+  }
+}
 kbd {
   display: inline-block;
   border: 1px solid #ffffffad;

@@ -64,3 +64,48 @@ test('switching gear keeps momentum, position and run distance', () => {
   assert.deepEqual(motion(), before)
   assert.equal(s.spacing, 0.94)
 })
+
+test('a deeper tuck builds more speed and distance on both rides without changing the sled', () => {
+  function descent(name, tuck) {
+    const s = new Sled()
+    const wake = new SnowWake()
+    s.setRider(name)
+    for (let i = 0; i < 600; i++) {
+      s.step({ turn: 0, tuck }, [], () => {})
+      wake.stamp(s)
+    }
+    return s
+  }
+  for (const name of ['skier', 'snowboarder']) {
+    const upright = descent(name, 0)
+    const half = descent(name, 0.5)
+    const full = descent(name, 1)
+    assert.ok(upright.v < half.v && half.v < full.v)
+    assert.ok(upright.travel < half.travel && half.travel < full.travel)
+    const before = full.v
+    full.step({ turn: 0, tuck: 0 }, [], () => {})
+    assert.ok(Math.abs(full.v - before) < 0.1)
+    assert.ok(full.tuck > 0 && full.tuck < 1)
+  }
+  assert.equal(descent('sled', 1).travel, descent('sled', 0).travel)
+})
+
+test('tucking still allows steering, yields to the brakes and adds no thrust in the air', () => {
+  for (const name of ['skier', 'snowboarder']) {
+    const s = new Sled()
+    s.setRider(name)
+    Object.assign(s, { v: 12, ground: false, y: s.y + 3 })
+    for (let i = 0; i < 60; i++) s.step({ turn: 0, tuck: 1 }, [], () => {})
+    assert.equal(s.v, 12)
+    assert.ok(s.tuck > 0.95)
+    for (let i = 0; !s.ground && i < 240; i++) s.step({ turn: 0, tuck: 1 }, [], () => {})
+    assert.ok(s.ground)
+    for (let i = 0; i < 70; i++) s.step({ turn: 1, tuck: 1 }, [], () => {})
+    assert.ok(s.vx > 0 && s.tuck < 0.6)
+    const speed = Math.hypot(s.v, s.vx)
+    for (let i = 0; i < 60; i++) s.step({ turn: 0, tuck: 1, brake: true }, [], () => {})
+    assert.ok(s.tuck < 0.01 && Math.hypot(s.v, s.vx) < speed)
+    s.setRider('sled')
+    assert.equal(s.tuck, 0)
+  }
+})

@@ -12,7 +12,7 @@ Choose **Sled**, **Skier**, or **Snowboarder** and tap **Drop in**. To switch du
 
 The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, and brakes by pushing the ski tails apart. The [snowboarder](docs/snowboarder.jpg) leans into longer turns, presses one track, and swings the board across the slope to brake on the heel edge.
 
-Put a thumb anywhere on the slope and drag sideways to steer. Pull down to brake, including while turning. Lift to release. Tap pause to adjust steering, camera distance, wind, and units. Sound starts off.
+Put a thumb anywhere on the slope and drag sideways to steer. On skis or a snowboard, drag up and hold to tuck for speed. The farther you drag, the lower the rider crouches. Drag diagonally to steer while tucked. Pull down to brake. Lift to release. Tap pause to adjust steering, camera distance, wind, and units. Sound starts off.
 
 For a quick snow test, [glide straight](docs/glide.jpg) until you reach the lift. Turn right briefly, then [cut back left](docs/carve.jpg). Watch the outside runner push snow into a ridge and throw clumps off the edge. Try [braking](docs/braking.jpg) as you turn. The more fresh snow you move, the more the sled slows down.
 
@@ -23,6 +23,7 @@ To test the wind, watch the flags and low sheets of blowing snow as a gust cross
 | Desktop | Action |
 | --- | --- |
 | Enter or Space | Start |
+| Hold W or ↑ | Tuck for speed on skis or a snowboard, including from the start |
 | A and D, left and right arrows, or pointer drag | Steer |
 | Space, S, or down arrow | Brake |
 | P or Escape | Pause |
