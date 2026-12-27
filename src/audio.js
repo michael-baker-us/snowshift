@@ -35,8 +35,22 @@ export class SnowAudio {
     const pace = paused ? 0 : s.v / 32
     this.wind.cut.setTargetAtTime(280 + pace * 490, t, 0.16)
     this.wind.gain.setTargetAtTime(paused ? 0 : 0.024 + 0.39 * pace, t, 0.13)
+    const resistance = paused ? 0 : (s.runners[0].plow + s.runners[1].plow) / 2
+    this.ski.cut.setTargetAtTime(
+      paused ? 1400 : 2100 - 970 * s.powder + 580 * s.skid - 265 * resistance,
+      t,
+      0.075,
+    )
     this.ski.gain.setTargetAtTime(
-      !paused && s.ground ? pace * (0.058 + (brake ? 0.13 : Math.abs(s.steer) * 0.09)) : 0,
+      !paused && s.ground
+        ? pace *
+            (0.027 +
+              resistance * 0.05 +
+              s.brake * 0.095 +
+              s.skid * 0.18 +
+              s.powder * 0.082 +
+              Math.abs(s.edge) * 0.07)
+        : 0,
       t,
       0.05,
     )

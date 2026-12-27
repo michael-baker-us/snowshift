@@ -4,8 +4,12 @@ import models from './alpine.glb?url'
 import vista from './sky.jpg'
 import grain from './powder.jpg'
 import trees from './trees.webp'
+import densityAtlas from './spindrift.png'
+import aggregate from './aggregate.glb?url'
 import {
   texture,
+  Fn,
+  lightShadowMatrix,
   step,
   vec2,
   pass,
@@ -20,6 +24,8 @@ import {
   smoothstep,
   mix as blend,
 } from 'three/tsl'
+import { SnowWake } from './wake.js'
+import { weather } from './weather.js'
 import { finish } from './finish.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
@@ -41,27 +47,31 @@ export async function createWorld(canvas) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(54, 1, 0.1, 410)
   const loader = new T.TextureLoader()
-  const [gltf, peaks, powder, atlas] = await Promise.all([
+  const [gltf, peaks, powder, atlas, spindrift, lump] = await Promise.all([
     new GLTFLoader().loadAsync(models),
     loader.loadAsync(vista),
     loader.loadAsync(grain),
     loader.loadAsync(trees),
+    loader.loadAsync(densityAtlas),
+    new GLTFLoader().loadAsync(aggregate),
     renderer.init(),
   ])
   const gpu = renderer.backend.isWebGPUBackend === true
   canvas.dataset.renderer = gpu ? 'WebGPU' : 'WebGL2'
   const stats = params.has('stats')
-  const sky = panorama(peaks)
+  const air = weather()
+  const sky = panorama(peaks, air)
   scene.add(sky)
   const facing = normalize(positionWorld.sub(cameraPosition)).dot(normalize(vec3(-0.29, 0.03, -1)))
   const haze = smoothstep(0.81, 1, facing).pow(3)
   scene.fogNode = fog(
-    blend(vec3(0.166, 0.24, 0.33), vec3(0.84, 0.65, 0.49), haze),
+    blend(vec3(0.166, 0.24, 0.33), vec3(0.84, 0.65, 0.49), haze.mul(air.warmth)),
     densityFogFactor(0.012),
   )
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.04
   const light = new T.DirectionalLight(0xffd096, 3.35)
+  light.colorNode = air.light.mul(air.warmth)
   light.castShadow = true
   const size = phone ? 1536 : 2048
   light.shadow.mapSize.set(size, size)
@@ -95,15 +105,42 @@ export async function createWorld(canvas) {
       )
     }
   }
+  // Sample the existing sun shadow when the spray first enters the scene.
+  // The fallback on mobile uses manual comparison, like the opaque pass.
+  air.direct = Fn(() => {
+    const map = light.shadow.map?.depthTexture
+    if (!map) return air.sun
+    const coord = lightShadowMatrix(light).mul(vec4(positionWorld, 1))
+    const uv = vec2(coord.x, coord.y.oneMinus())
+    const z = coord.z.sub(0.00048)
+    const shadow = texture(map, uv)
+    const visible = phone && !gpu ? step(z, shadow.r) : shadow.compare(z)
+    return air.sun.mul(visible.mul(0.79).add(0.21))
+  })()
   scene.add(light, light.target, new T.HemisphereLight(0xa7ccff, 0x687e9b, 1.33))
   const car = gltf.scene.getObjectByName('Comet')
   const lights = finish(car, peaks, powder, atlas)
   scene.add(car)
-  const fx = effects(scene, powder)
-  const course = forest(scene, gltf.scene, powder, atlas)
+  const wake = new SnowWake()
+  const full = gpu && !params.has('lite')
+  const beauty = full ? pass(scene, camera) : null
+  const mistScene = full ? new T.Scene() : scene
+  const course = forest(scene, gltf.scene, powder, atlas, wake, air)
+  const fx = effects(scene, powder, air, wake, {
+    snowHeight: course.snowHeight,
+    renderer,
+    phone,
+    spindrift,
+    mistScene,
+    depth: beauty?.getTexture('depth'),
+    ice: lump.scene.getObjectByName('SnowAggregate').geometry,
+  })
   let pipeline
-  if (gpu && !params.has('lite')) {
-    const beauty = pass(scene, camera)
+  if (full) {
+    renderer.setClearColor(0, 0)
+    const hazePass = pass(mistScene, camera)
+    hazePass.setResolutionScale(phone ? 0.61 : 0.75)
+    const spray = hazePass.getTextureNode('output')
     const hdr = beauty.getTextureNode('output')
     const halo = bloom(hdr, 0.235, 0.52, 0.87)
     halo.setResolutionScale(phone ? 0.28 : 0.46)
@@ -120,7 +157,18 @@ export async function createWorld(canvas) {
     }
     const edge = screenUV.sub(0.5).length()
     const falloff = smoothstep(0.14, 0.78, edge).mul(0.28).oneMinus()
-    pipeline = new T.RenderPipeline(renderer, vec4(lit.add(halo.rgb).mul(falloff), 1))
+    pipeline = new T.RenderPipeline(
+      renderer,
+      vec4(
+        lit
+          .mul(spray.a.oneMinus())
+          .add(spray.rgb)
+          .add(halo.rgb)
+          .add(air.shafts(beauty.getTextureNode('depth'), phone))
+          .mul(falloff),
+        1,
+      ),
+    )
   }
   let player,
     time = 0,
@@ -135,6 +183,7 @@ export async function createWorld(canvas) {
   function reset() {
     player = new Sled()
     fx.reset()
+    wake.clear()
     course.reset()
     time = accum = runTime = shake = anchorX = camRoll = 0
     anchorY = player.y
@@ -199,15 +248,18 @@ export async function createWorld(canvas) {
       accum += dt
       while (accum >= tick) {
         s.step(input, course.props, hit)
+        wake.stamp(s)
+        fx.contact(s, tick)
         accum -= tick
       }
       runTime += dt
     }
-    lights(s, input.brake)
+    course.syncWake(s)
     const motion = 1 - Math.exp(-runTime * 1.32)
     const pace = s.v / 32
-    car.position.set(s.x, s.y + 0.016 - s.compression * 0.041, -s.d)
+    car.position.set(s.x, s.y + 0.055 - s.compression * 0.041 + 0.04 * s.powder - 0.022 * s.skid, -s.d)
     car.rotation.set(s.pitch, s.yaw + (1 - motion) * 0.34, s.roll, 'YXZ')
+    lights(s, input.brake)
     anchorX = approach(anchorX, s.x, 6, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
@@ -229,15 +281,15 @@ export async function createWorld(canvas) {
       4,
       dt,
     )
-    camRoll = approach(camRoll, -s.steer * 0.045, 5, dt)
+    camRoll = approach(camRoll, -s.edge * 0.059, 5, dt)
     camera.rotation.set(-look, -(s.x - camX) * 0.1, camRoll, 'YXZ')
     camera.fov = 51 + portrait * 11 + motion * (3 + pace * 6)
     camera.updateProjectionMatrix()
     sky.position.copy(camera.position)
     light.target.position.set(s.x, s.y - 4, -s.d - 13)
     light.position.set(-23, 24, -53).add(light.target.position)
-    light.intensity = 3.08 + 0.38 * Math.cos(time * 0.32) + 0.17 * Math.sin(time * 0.93)
-    fx.update(s, dt, time, input.brake)
+    air.update(time, s, car, camera, portrait)
+    fx.update(s, dt, time)
     if (pipeline) pipeline.render()
     else renderer.render(scene, camera)
     return s

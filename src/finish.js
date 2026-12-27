@@ -1,3 +1,4 @@
+import { height, powderDepth, clamp, blanket, penetration } from './pass.js'
 import * as T from 'three/webgpu'
 import {
   texture,
@@ -24,6 +25,18 @@ export function finish(car, peaks, powder, atlas) {
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
   const offset = uniform(0)
+  // Local rail heights at both axles, left then right. Deform the springs
+  // toward the attachment on the runner and leave the top mounts fixed.
+  const travel = uniform(new T.Vector4())
+  const probe = new T.Vector3()
+  const adjust = (x, z, s) => {
+    probe.set(x, 0, z).applyQuaternion(car.quaternion).add(car.position)
+    if (!s.ground) return -0.066
+    const depth = powderDepth(probe.x, -probe.z)
+    const blade = s.runners[x < 0 ? 0 : 1]
+    const bed = height(probe.x, -probe.z) + blanket(depth) - penetration(depth, blade.load, blade.churn)
+    return clamp(bed - probe.y - 0.006, -0.16, 0.16)
+  }
   const p = positionGeometry
   const coord = vec2(p.x.add(p.y.mul(0.38)), p.z.add(p.y.mul(0.73)))
   const grain = texture(powder, coord.mul(0.98)).g
@@ -53,6 +66,13 @@ export function finish(car, peaks, powder, atlas) {
       clearcoat: paint ? 0.97 : glass ? 1 : 0,
       clearcoatRoughness: glass ? 0.06 : 0.19,
     })
+    if (!glass) {
+      const axle = mix(travel.xy, travel.zw, smoothstep(-0.1, 0.1, p.x))
+      const dz = mix(axle.x, axle.y, p.z.add(1).mul(0.5))
+      const outboard = smoothstep(0.685, 0.782, p.x.abs())
+      const weight = outboard.mul(smoothstep(0.19, 0.666, p.y).oneMinus())
+      material.positionNode = p.add(vec3(0, dz.mul(weight), 0))
+    }
     const color = id === 'Tangerine' ? new T.Color(0xec4409) : base.color
     const surface = vec3(color.r, color.g, color.b)
     material.colorNode = mix(surface.mul(grain.sub(0.82).mul(0.53).add(1)), frost, buildup)
@@ -85,6 +105,7 @@ export function finish(car, peaks, powder, atlas) {
   })
   return (s, braking) => {
     offset.value = s.d * 0.012
+    travel.value.set(adjust(-0.94, -1, s), adjust(-0.94, 1, s), adjust(0.94, -1, s), adjust(0.94, 1, s))
     brake.setRGB(braking ? 14 : 5.7, braking ? 0.57 : 0.103, 0.023)
   }
 }

@@ -8,12 +8,12 @@ import {
   positionWorld,
   smoothstep,
   mix,
-  uniform,
   positionGeometry,
   positionLocal,
   sin,
 } from 'three/tsl'
 import { length, section, height, center } from './pass.js'
+import { surface } from './surface.js'
 import { piste, snow } from './snow.js'
 
 const dummy = new T.Object3D()
@@ -52,10 +52,12 @@ function crown(column, near) {
   return geo
 }
 
-export function forest(scene, assets, powder, atlas) {
+export function forest(scene, assets, powder, atlas, wake, air) {
   const lists = new Map(),
     heaps = {},
-    ground = snow(powder)
+    ground = snow(powder, wake, air)
+  const layer = surface(ground)
+  scene.add(layer.mesh)
   const material = new T.MeshStandardNodeMaterial({
     vertexColors: true,
     roughness: 0.84,
@@ -71,13 +73,14 @@ export function forest(scene, assets, powder, atlas) {
     .mul(smoothstep(0.78, 0.9, c.r))
     .mul(smoothstep(0.13, 0.33, c.b).oneMinus())
     .mul(smoothstep(0.24, 0.39, c.g).mul(1.65).add(0.19))
-  const clock = uniform(0)
   const cloth = new T.MeshStandardNodeMaterial({
     vertexColors: true,
     side: T.DoubleSide,
     roughness: 0.88,
   })
-  const flutter = sin(clock.mul(6.2).sub(positionGeometry.x.mul(12)).add(positionGeometry.y.mul(1.6)))
+  const flutter = sin(
+    air.wind.mul(1.52).sub(positionGeometry.x.mul(12)).add(positionGeometry.y.mul(1.6)),
+  )
   cloth.positionNode = positionLocal.add(
     vec3(0, flutter.mul(0.048), flutter.mul(0.134)).mul(positionGeometry.x),
   )
@@ -85,7 +88,19 @@ export function forest(scene, assets, powder, atlas) {
   atlas.colorSpace = T.SRGBColorSpace
   const needles = texture(atlas)
   const shade = mix(vec3(0.38, 0.48, 0.63), vec3(0.86, 0.9, 1.03), smoothstep(0.12, 0.8, uv().y))
-  foliage.colorNode = vec4(needles.rgb.mul(shade), needles.a)
+  foliage.positionNode = positionLocal.add(
+    vec3(
+      sin(positionLocal.z.mul(0.35).add(air.wind.mul(0.44)))
+        .mul(uv().y.pow(3))
+        .mul(0.135),
+      0,
+      0,
+    ),
+  )
+  foliage.colorNode = vec4(
+    needles.rgb.mul(shade).mul(mix(vec3(0.64, 0.76, 0.96), vec3(1.15, 1.02, 0.97), air.sun)),
+    needles.a,
+  )
   const wire = new T.MeshStandardMaterial({ color: 0x182638 })
   for (const name of [
     'Pine0',
@@ -145,6 +160,8 @@ export function forest(scene, assets, powder, atlas) {
   }
   let active = []
   return {
+    syncWake: ground.userData.sync,
+    snowHeight: (x, d) => layer.bedHeight(x, d).add(ground.userData.displacement(x, d)),
     get props() {
       return active
     },
@@ -152,7 +169,6 @@ export function forest(scene, assets, powder, atlas) {
       for (const list of lists.values()) for (const p of list.items) p.broken = p.struck = false
     },
     update(sled, time, aspect) {
-      clock.value = time
       const from = Math.floor((sled.d - 16) / length)
       const to = Math.floor((sled.d + 196) / length)
       for (const [i, l] of lists)
@@ -170,6 +186,7 @@ export function forest(scene, assets, powder, atlas) {
         lists.set(i, { mesh, items })
         scene.add(mesh)
       }
+      layer.follow(sled.d, lists)
       for (const obj of Object.values(heaps)) obj.count = 0
       active = []
       for (const [i, l] of lists) {

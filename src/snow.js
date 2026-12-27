@@ -1,4 +1,5 @@
-import { center, height } from './pass.js'
+import { density, width, rows, cutScale, bankScale } from './wake.js'
+import { blanket, center, height, powderDepth } from './pass.js'
 import * as T from 'three/webgpu'
 import {
   attribute,
@@ -16,14 +17,12 @@ import {
   mix,
   normalize,
   cameraViewMatrix,
-  sin,
-  abs,
   float,
   cos,
   fwidth,
 } from 'three/tsl'
 
-export function snow(map) {
+export function snow(map, wake, air) {
   map.wrapS = map.wrapT = T.MirroredRepeatWrapping
   map.anisotropy = 4
   const material = new T.MeshStandardNodeMaterial({ roughness: 0.74 })
@@ -32,39 +31,115 @@ export function snow(map) {
   const drift = texture(map, point.mul(vec2(0.062, 0.042))).g.sub(0.82)
   const crust = texture(map, point.mul(0.21).add(drift.mul(0.038))).g.sub(0.82)
   const lateral = attribute('lateral', 'float').add(crust.mul(0.11))
-  const packed = smoothstep(5.5, 9.2, abs(lateral)).oneMinus()
-  const u = lateral.add(sin(point.y.mul(0.103)).mul(1.8)).sub(2.15)
-  const v = lateral.add(sin(point.y.mul(0.164).add(0.8)).mul(1.6)).add(1.33)
-  const rut = smoothstep(0.045, 0.135, abs(abs(u).sub(0.81)).min(abs(abs(v).sub(0.76))))
-    .oneMinus()
-    .mul(packed)
-  const rows = cos(lateral.mul(92))
+  const field = new T.DataTexture(wake.data, width, rows, T.RGFormat)
+  field.minFilter = field.magFilter = T.LinearFilter
+  const origin = uniform(new T.Vector2())
+  const contact = uniform(new T.Vector3())
+  material.userData.sync = (sled) => {
+    contact.value.set(sled.x, sled.d, 1 / (1 + 2 * Math.max(0, sled.y - height(sled.x, sled.d))))
+    if (!wake.changed) return
+    origin.value.set(wake.x, wake.d)
+    field.needsUpdate = true
+    wake.changed = false
+  }
+  const texel = vec2(1 / width, 1 / rows)
+  const wakeUV = point.mul(vec2(1, -1)).sub(origin).mul(texel).mul(density)
+  const mark = texture(field, wakeUV)
+  const depth = mark.r
+  const lip = mark.g
+  const elevation = (uv) => {
+    const f = texture(field, uv).level(0)
+    return f.g.mul(bankScale).sub(f.r.mul(cutScale))
+  }
+  material.userData.displacement = (x, d) => elevation(vec2(x, d).sub(origin).mul(texel).mul(density))
+  const slopeX = elevation(wakeUV.sub(texel.mul(vec2(1, 0)))).sub(
+    elevation(wakeUV.add(texel.mul(vec2(1, 0)))),
+  )
+  const slopeZ = elevation(wakeUV.add(texel.mul(vec2(0, 1)))).sub(
+    elevation(wakeUV.sub(texel.mul(vec2(0, 1)))),
+  )
+  const relief = vec3(slopeX, 0, slopeZ)
+    .mul(density * 0.5)
+    .clamp(-0.86, 0.86)
+  const vertexUV = positionLocal.xz.mul(vec2(1, -1)).sub(origin).mul(texel).mul(density)
+  const powder = attribute('powder', 'float')
+  const ripple = texture(map, positionLocal.xz.mul(vec2(0.18, 0.36)))
+    .level(4)
+    .g.sub(0.82)
+  const close = smoothstep(1.7, 3, positionLocal.z.negate().sub(contact.y)).oneMinus()
+  const local = texture(field, vertexUV).level(0)
+  const bed = ripple.mul(powder.mul(0.28).add(0.18)).mul(close).mul(local.r.mul(5).oneMinus().max(0))
+  const roughBank = local.g.mul(bankScale).mul(ripple.mul(2.15).add(1))
+  material.positionNode = positionLocal.add(vec3(0, bed.add(roughBank).sub(local.r.mul(cutScale)), 0))
+  const packed = powder.oneMinus()
+  const rowsOfSnow = cos(lateral.mul(92))
     .mul(packed)
     .mul(smoothstep(0.015, 0.061, fwidth(lateral)).oneMinus())
+  // The floor of a rut is still snow. Change grain, tint and gloss rather
+  // than subtracting compaction directly from the albedo.
+  const pressed = smoothstep(0.01, 0.41, depth)
+  const shoulder = smoothstep(0.005, 0.22, lip)
   const value = fine
-    .mul(0.83)
-    .add(crust.mul(1.17))
-    .add(drift.mul(0.68))
-    .add(rows.mul(0.024))
-    .sub(rut.mul(0.135))
-  // Blue absorption in compressed snow, with a small warm, sharp reflection on ice.
-  material.colorNode = vec3(0.78, 0.85, 0.94).mul(value.add(0.93)).mul(attribute('ao', 'float'))
-  const bump = vec3(
-    crust.mul(0.33).add(fine.mul(0.31)).add(rows.mul(0.023)),
+    .mul(0.61)
+    .add(crust.mul(0.97))
+    .add(drift.mul(0.76))
+    .add(rowsOfSnow.mul(0.031))
+    .mul(pressed.mul(-0.63).add(1))
+    .add(0.99)
+    .add(powder.mul(0.071))
+    .add(shoulder.mul(0.18))
+    .clamp(0.72, 1.27)
+  const tint = mix(vec3(0.81, 0.89, 0.98), vec3(0.55, 0.72, 0.92), pressed)
+  // A depression collects less skylight near the foot of the raised rim.
+  const cavity = smoothstep(0.04, 0.23, depth).mul(shoulder.oneMinus()).mul(0.14)
+  const offset = point.mul(vec2(1, -1)).sub(contact.xy).mul(vec2(0.56, 0.42))
+  const occlusion = smoothstep(0.02, 1, offset.dot(offset)).oneMinus().mul(contact.z)
+  material.colorNode = tint
+    .mul(value)
+    .mul(cavity.oneMinus())
+    .mul(attribute('ao', 'float'))
+    .mul(occlusion.mul(-0.56).add(1))
+  const driftUV = point.mul(vec2(0.18, 0.36))
+  const h = texture(map, driftUV).level(4).g
+  const rippleNormal = vec3(
+    h.sub(texture(map, driftUV.add(vec2(0.012, 0))).level(4).g),
     0,
-    drift.mul(0.19).sub(fine.mul(0.33)),
+    h.sub(texture(map, driftUV.add(vec2(0, 0.012))).level(4).g).mul(1.7),
   )
-  material.normalNode = normalize(normalView.add(cameraViewMatrix.mul(vec4(bump, 0)).xyz))
-  material.roughnessNode = float(0.72).sub(rut.mul(0.38)).add(drift)
-  material.emissiveNode = vec3(0.58, 0.73, 0.91).mul(
-    smoothstep(0.142, 0.177, fine).mul(smoothstep(0.05, 0.16, crust)),
-  )
+  const bump = rippleNormal
+    .mul(powder.mul(1.6).add(1.05))
+    .add(
+      vec3(
+        crust.mul(0.58).add(fine.mul(0.47)).add(rowsOfSnow.mul(0.042)),
+        0,
+        drift.mul(0.37).sub(fine.mul(0.45)),
+      ),
+    )
+    .mul(shoulder.mul(1.5).add(powder).add(1))
+    .mul(pressed.mul(-0.68).add(1))
+  material.normalNode = normalize(normalView.add(cameraViewMatrix.mul(vec4(bump.add(relief), 0)).xyz))
+  material.roughnessNode = float(0.76)
+    .add(powder.mul(0.13))
+    .add(shoulder.mul(0.1))
+    .sub(pressed.mul(0.24))
+    .add(drift.mul(0.55))
+    .clamp(0.46, 1)
+  material.emissiveNode = vec3(0.58, 0.73, 0.91)
+    .mul(
+      smoothstep(0.114, 0.172, fine)
+        .mul(smoothstep(0.04, 0.14, crust))
+        .mul(air.sun)
+        .add(shoulder.mul(0.13))
+        .add(pressed.mul(0.042)),
+    )
+    .add(air.spill)
   return material
 }
 export function piste(material, start, end, items) {
   const points = [],
     indices = [],
     lateral = [],
+    loose = [],
     occlusion = []
   const cols = []
   for (let i = -50; i <= 50; i++)
@@ -91,15 +166,9 @@ export function piste(material, start, end, items) {
       const edge = Math.min(1, Math.max(0, (Math.abs(u) - 6) * 0.41))
       const roughness =
         0.12 * Math.sin(x * 2 + d) * Math.cos(1.76 * d - x * 0.83) + 0.14 * Math.sin(x * 0.82 + 0.38 * d)
-      const groove = Math.min(
-        Math.abs(Math.abs(u + Math.sin(d * -0.103) * 1.8 - 2.15) - 0.81),
-        Math.abs(Math.abs(u + Math.sin(d * -0.164 + 0.8) * 1.6 + 1.33) - 0.76),
-      )
-      points.push(
-        x,
-        height(x, d) + drifts * edge + roughness * edge - 0.036 * Math.exp(-groove * groove * 18),
-        -d,
-      )
+      const depth = powderDepth(x, d)
+      points.push(x, height(x, d) + drifts * edge + roughness * edge * edge * 0.54 + blanket(depth), -d)
+      loose.push(depth)
       occlusion.push(1 - 0.87 * contact - 0.1 * edge)
       lateral.push(u)
       const k = j * w + i
@@ -108,6 +177,7 @@ export function piste(material, start, end, items) {
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  geo.setAttribute('powder', new T.Float32BufferAttribute(loose, 1))
   geo.setAttribute('ao', new T.Float32BufferAttribute(occlusion, 1))
   geo.setAttribute('lateral', new T.Float32BufferAttribute(lateral, 1))
   geo.setIndex(indices)
@@ -116,7 +186,7 @@ export function piste(material, start, end, items) {
   obj.receiveShadow = true
   return obj
 }
-export function panorama(map) {
+export function panorama(map, air) {
   map.colorSpace = T.SRGBColorSpace
   map.wrapS = T.MirroredRepeatWrapping
   const material = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
@@ -127,7 +197,11 @@ export function panorama(map) {
   const pixel = texture(map, vec2(x, y)).rgb
   const sun = vec2(x.sub(0.261).mul(3), y.sub(0.556)).length()
   const glow = smoothstep(0.005, 0.21, sun).oneMinus()
-  material.colorNode = pixel.mul(1.18).add(vec3(3.5, 2.36, 1.21).mul(glow.pow(3)).mul(pixel.r))
+  material.colorNode = pixel.mul(air.warmth.mul(0.51).add(0.67)).add(
+    vec3(3.5, 2.36, 1.21)
+      .mul(glow.pow(3).mul(air.warmth.pow(4)))
+      .mul(pixel.r),
+  )
   const sky = new T.Mesh(new T.SphereGeometry(340, 48, 24), material)
   sky.narrow = narrow
   sky.renderOrder = -1

@@ -4,6 +4,26 @@ export const mix = (a, b, t) => a + (b - a) * t
 export const approach = (a, b, rate, dt) => mix(a, b, 1 - Math.exp(-rate * dt))
 export const center = (d) => 6 * Math.sin(d * 0.019) - 3 * Math.sin(d * 0.034) + 8 * Math.sin(d * 0.008)
 const sq = (x) => x * x
+// Relative depth of loose snow. The banks collect powder and irregular
+// tongues of windblown snow extend across the hardpack.
+export function powderDepth(x, d) {
+  const u = x - center(d)
+  const bank = clamp((Math.abs(u) - 4.3 + 0.75 * Math.sin(0.35 * d + 0.47 * u)) / 4.9, 0, 1)
+  const dune =
+    Math.sin(0.39 * u + 0.132 * d) + 0.68 * Math.sin(0.83 * u - 0.237 * d + 0.8 * Math.cos(0.21 * d))
+  return clamp(0.06 + 0.86 * bank * bank * (3 - 2 * bank) + 0.36 * sq(Math.max(0, dune - 0.54)), 0, 1)
+}
+
+// Thickness over the hard base, in metres. The pressed floor always retains snow.
+export const blanket = (depth) => 0.085 + 0.115 * depth
+export function penetration(depth, load, churn) {
+  return Math.min(blanket(depth) - 0.012, (0.043 + 0.053 * depth) * load + 0.049 * churn)
+}
+
+export function runner(side) {
+  return { side, x: 0, d: 0, depth: 0, load: 1, plow: 0, churn: 0, slip: 0 }
+}
+
 export function height(x, d) {
   const u = x - center(d)
   const edge = Math.max(0, Math.abs(u) - 7.8)
@@ -99,6 +119,12 @@ export class Sled {
       v: 0,
       vy: 0,
       steer: 0,
+      runners: [runner(-1), runner(1)],
+      edge: 0,
+      skid: 0,
+      drag: 0,
+      powder: 0,
+      brake: 0,
       roll: 0,
       yaw: 0,
       pitch: Math.atan(grade(0, 0)[1]),
@@ -115,18 +141,58 @@ export class Sled {
     this.steer = approach(this.steer, input.turn, 10, h)
     this.hit = Math.max(0, this.hit - h)
     this.compression *= Math.exp(-h * 9)
+    const speed = Math.hypot(this.v, this.vx)
+    const engaged = clamp(speed / 3, 0, 1)
+    this.brake = approach(this.brake, input.brake ? 1 : 0, 18, h)
+    const previousYaw = this.yaw
+    // The runners point into the turn before the mass of the sled follows.
+    // With no steering, let the tail settle back into line progressively.
+    const bearing = Math.atan2(this.vx, Math.max(0.1, this.v))
+    const intoBank = clamp((Math.abs(this.x - center(this.d)) - 8.2) / 2.4, 0, 1)
+    const outward = this.steer * (this.x - center(this.d)) > 0
+    const desired = Math.atan(this.steer * 0.78 * (outward ? 1 - 0.68 * intoBank : 1))
+    this.yaw = approach(this.yaw, -mix(bearing, desired, 0.73) * engaged, this.ground ? 12 : 1.6, h)
+    const yawRate = (this.yaw - previousYaw) / h
+    const cosine = Math.cos(this.yaw),
+      sine = Math.sin(this.yaw)
+    const slip = this.vx * cosine + this.v * sine
+    const left = powderDepth(this.x - 0.94 * cosine, this.d - 0.94 * sine)
+    const right = powderDepth(this.x + 0.94 * cosine, this.d + 0.94 * sine)
+    this.powder = (left + right) * 0.5
+    this.drag = 0
     if (this.ground) {
-      // Project gravity onto the slope. Runners resist lateral slip.
       const gravity = g / (1 + gx * gx + gd * gd)
-      const a = -gd * gravity - 0.055 - 0.0024 * this.v * this.v - (input.brake ? 10 : 0)
-      // A low-speed assist lets the sled start on the uphill face of a lip.
-      this.v = Math.max(0, this.v + h * (input.brake ? a : Math.max(a, 2 - this.v)))
-      const target = this.steer * Math.min(15, this.v * 0.66)
-      const grip = clamp((target - this.vx) * 3.5, -21, 21)
-      this.vx += h * (grip - gx * gravity * 1.45 * Math.min(1, this.v))
-      this.v *= Math.exp(-h * 0.005 * Math.abs(this.vx))
+      const cap = (20 - 6 * this.powder) * (1 - 0.26 * this.brake)
+      const grip = clamp(-slip * 5, -cap, cap)
+      this.edge = approach(this.edge, grip / cap, 14, h)
+      this.skid = approach(this.skid, clamp(Math.abs(slip) / 5, 0, 1), 16, h)
+      // Rotate momentum with a bounded edge force. Scrubbing across the
+      // runner and pushing loose snow both dissipate energy.
+      // Freshly displaced volume per metre from the preceding contact step.
+      const plow = (this.runners[0].plow + this.runners[1].plow) * 0.5
+      const drag =
+        0.047 +
+        0.00215 * speed * speed +
+        this.powder * (0.22 + 0.009 * speed * speed) +
+        plow * (0.46 + 0.005 * speed * speed) +
+        (Math.abs(grip * slip) * 0.43) / Math.max(3, speed) +
+        this.brake * 10.8
+      this.drag = drag
+      const along = Math.max(0, speed - drag * h)
+      const heading = bearing + (grip * h) / Math.max(speed, 1)
+      const glide = along * Math.cos(heading) - gd * gravity * h
+      this.v = Math.max(
+        0,
+        input.brake || this.v >= 2 ? glide : Math.max(glide, this.v + h * (2 - this.v)),
+      )
+      this.vx = along * Math.sin(heading) - gx * gravity * h * engaged
+      if (input.brake && speed < 0.12) this.v = this.vx = 0
       this.vy = gx * this.vx + gd * this.v
-    } else this.vy -= h * g
+    } else {
+      this.vy -= h * g
+      this.edge = approach(this.edge, 0, 7, h)
+      this.skid = 0
+    }
     const previousX = this.x
     this.d += h * this.v
     this.x += h * this.vx
@@ -142,19 +208,19 @@ export class Sled {
       }
     }
     const floor = height(this.x, this.d)
+    let landed = false
     const gap = this.y - floor
     if (gap <= 0.00063) {
       const landing = gx * this.vx + gd * this.v - this.vy
       if (!this.ground && landing > 1.4) {
         this.compression = Math.min(1, landing * 0.12)
-        impact(null, this.compression)
+        landed = true
       }
       this.ground = true
       this.y = floor
     } else this.ground = false
     this.travel += h * Math.hypot(this.v, this.vx, this.vy)
-    const yaw = Math.atan2(-this.vx, Math.max(this.v, 5))
-    this.yaw = approach(this.yaw, yaw, 7, h)
+    const yaw = this.yaw
     this.pitch = approach(
       this.pitch,
       Math.atan(this.ground ? gd * Math.cos(yaw) - gx * Math.sin(yaw) : this.vy / Math.max(4, this.v)),
@@ -163,7 +229,7 @@ export class Sled {
     )
     this.roll = approach(
       this.roll,
-      Math.atan(gx * Math.cos(yaw) + gd * Math.sin(yaw)) - this.steer * 0.056,
+      Math.atan(gx * Math.cos(yaw) + gd * Math.sin(yaw)) - this.edge * 0.084,
       8,
       h,
     )
@@ -202,5 +268,17 @@ export class Sled {
       this.hit = 0.48
       impact(p, 0.97)
     }
+    for (const blade of this.runners) {
+      blade.x = this.x + blade.side * 0.94 * cosine
+      blade.d = this.d + blade.side * 0.94 * sine
+      blade.depth = blade.side < 0 ? left : right
+      // Tail slip includes the sideways sweep behind the centre of mass.
+      blade.slip = slip + yawRate * 0.83
+      blade.load = this.ground ? 1 - blade.side * this.edge * 0.53 + this.compression * 0.69 : 0
+      const digging =
+        0.51 * this.skid + 0.24 * Math.abs(this.edge) + 0.44 * this.brake + 0.24 * blade.depth
+      blade.churn = clamp((digging + 0.42 * this.compression) * blade.load * engaged, 0, 1)
+    }
+    if (landed) impact(null, this.compression)
   }
 }

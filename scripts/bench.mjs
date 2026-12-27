@@ -25,15 +25,33 @@ try {
       })
       await page.goto(url + path)
       await page.click('#start')
-      const result = await page.evaluate(async () => {
+      const result = await page.evaluate(async (carve) => {
         const game = document.querySelector('#game')
         const t0 = performance.now()
         const samples = []
         const initial = [game.width, game.height]
         let last = 0
+        let nextTurn = 0
+        const turns = [
+          [4200, 'ArrowRight'],
+          [4650, 'ArrowLeft'],
+          [5450, 'ArrowRight'],
+          [6250, 'ArrowLeft'],
+          [7030, 'ArrowRight'],
+          [7750, 'ArrowLeft'],
+          [8400, 'ArrowRight'],
+          [9050, 'Space'],
+          [9440, null],
+        ]
         while (last - t0 < 10000) {
           const t = await new Promise(requestAnimationFrame)
           if (last - t0 > 1500) samples.push(t - last)
+          if (carve && nextTurn < turns.length && t - t0 >= turns[nextTurn][0]) {
+            const old = turns[nextTurn - 1]?.[1]
+            const code = turns[nextTurn++][1]
+            if (old) window.dispatchEvent(new KeyboardEvent('keyup', { code: old }))
+            if (code) window.dispatchEvent(new KeyboardEvent('keydown', { code }))
+          }
           last = t
         }
         samples.sort((a, b) => a - b)
@@ -46,7 +64,7 @@ try {
           p95: samples[Math.floor(samples.length * 0.95)],
           m: document.getElementById('meters').textContent,
         }
-      })
+      }, process.argv.includes('--carve'))
       console.log(name, result)
     } finally {
       await browser.close()

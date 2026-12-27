@@ -1,0 +1,128 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Sled, tick, height } from '../src/pass.js'
+import { SnowWake, width, density } from '../src/wake.js'
+
+function sample(turn = 0, brake = false, x = 0, frames = 36) {
+  const sled = new Sled()
+  const wake = new SnowWake()
+  Object.assign(sled, { v: 16, x, y: height(x, 0) })
+  for (let i = 0; i < frames; i++) {
+    sled.step({ turn, brake }, [], () => {})
+    wake.stamp(sled)
+  }
+  const total = [0, 0]
+  wake.data.forEach((v, i) => (total[i % 2] += v))
+  return { sled, wake, cut: total[0], pile: total[1] }
+}
+
+test('glide, carve and skid displace progressively more snow', () => {
+  const glide = sample(),
+    carve = sample(0.33),
+    skid = sample(1)
+  assert.ok(glide.cut > 0 && glide.cut < carve.cut && carve.cut < skid.cut)
+  assert.ok(glide.pile > 0 && glide.pile < carve.pile && carve.pile < skid.pile)
+  assert.ok(glide.sled.drag < carve.sled.drag && carve.sled.drag < skid.sled.drag)
+  assert.ok(skid.sled.v < glide.sled.v)
+  assert.ok(skid.sled.skid > carve.sled.skid)
+})
+
+test('outside edge loads up on either turn and the running direction lags the nose', () => {
+  for (const direction of [-1, 1]) {
+    const { sled: s } = sample(direction)
+    const outside = s.runners.find((r) => r.side === -direction)
+    const inside = s.runners.find((r) => r.side === direction)
+    assert.ok(outside.load > inside.load && outside.churn > inside.churn)
+    assert.ok(-direction * s.yaw > Math.abs(Math.atan2(s.vx, s.v)))
+    assert.equal(Math.sign(outside.slip), -direction)
+  }
+})
+
+test('braking or moving into bank powder increases drag', () => {
+  const glide = sample(),
+    stop = sample(0, true),
+    bank = sample(0, false, 8.4)
+  assert.ok(stop.sled.v < glide.sled.v - 2)
+  assert.ok(stop.pile > glide.pile)
+  assert.ok(bank.sled.powder > glide.sled.powder)
+  assert.ok(bank.sled.drag > glide.sled.drag)
+})
+
+test('tracks keep their world coordinates across shifts and reset cleanly', () => {
+  const { wake } = sample()
+  function read(x, d) {
+    const i = Math.floor((x - wake.x) * density)
+    const j = Math.floor((d - wake.d) * density)
+    return wake.data[(i + j * width) * 2]
+  }
+  const cut = read(0.94, 1)
+  assert.ok(cut > 0)
+  wake.follow(7, 7)
+  assert.equal(read(0.94, 1), cut)
+  wake.follow(-0.5, 8)
+  assert.equal(read(0.94, 1), cut)
+  wake.clear()
+  assert.equal(wake.data.some(Boolean), false)
+})
+
+test('no grooves while stopped or airborne, landing loads both blades', () => {
+  const s = new Sled(),
+    wake = new SnowWake()
+  wake.stamp(s)
+  Object.assign(s, { v: 11, y: s.y + 2, ground: false })
+  for (let i = 0; i < 30; i++) {
+    s.step({ turn: 1 }, [], () => {})
+    wake.stamp(s)
+  }
+  assert.ok(!s.ground && !wake.data.some(Boolean))
+  assert.equal(s.drag, 0)
+  for (let i = 0; i < 3 / tick && !s.ground; i++) s.step({ turn: 0 }, [], () => {})
+  wake.stamp(s)
+  assert.ok(s.ground && wake.data.some(Boolean))
+  assert.ok(s.runners.every((r) => r.load > 1))
+})
+
+test('a fresh pass cuts into the blanket and puts snow on both shoulders', () => {
+  const { wake } = sample()
+  for (const x of [-0.94, 0.94]) {
+    assert.ok(wake.offset(x, 1) < -0.03)
+    assert.ok(wake.offset(x - 0.21, 1) > 0)
+    assert.ok(wake.offset(x + 0.21, 1) > 0)
+  }
+  assert.equal(wake.offset(0, 1), 0)
+  assert.equal(wake.offset(0.94, 10), 0)
+})
+
+test('a ski retracing a pressed groove moves less snow and encounters less resistance', () => {
+  const wake = new SnowWake()
+  function pass() {
+    const s = new Sled()
+    s.v = 13
+    for (let i = 0; i < 14; i++) {
+      s.step({ turn: 0 }, [], () => {})
+      wake.stamp(s)
+    }
+    return s
+  }
+  const first = pass(),
+    next = pass()
+  assert.ok(first.runners[0].plow > next.runners[0].plow)
+  assert.ok(first.drag > next.drag)
+  assert.ok(first.v < next.v)
+})
+
+test('side slip transfers more volume to the leading side of the blade', () => {
+  for (const side of [-1, 1]) {
+    const w = new SnowWake(),
+      s = new Sled()
+    s.v = 10
+    s.runners = [{ x: 0, d: 0, depth: 0.4, load: 1.2, churn: 0.75, slip: side * 5 }]
+    w.stamp(s)
+    const mass = [0, 0]
+    for (let k = 1; k < w.data.length; k += 2) {
+      const x = (Math.floor(k / 2) % width) + 0.5 + w.x * density
+      mass[x * side > 0 ? 0 : 1] += w.data[k]
+    }
+    assert.ok(mass[0] > 2 * mass[1])
+  }
+})

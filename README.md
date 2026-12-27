@@ -4,11 +4,13 @@ A single, continuous mountain pass for testing a racing sled. Take the clean lin
 
 ![Frostline Pass running in Chrome on WebGPU](docs/frostline.jpg)
 
-[See the iPhone simulator](docs/iphone-simulator.jpg) · [Rendering research and measurements](docs/rendering.md) · [First visual pass](docs/first-pass.jpg)
+[Watch a powder run](docs/powder-run.mp4) · [See the iPhone simulator](docs/iphone-simulator.jpg) · [Rendering research and measurements](docs/rendering.md) · [First visual pass](docs/first-pass.jpg)
 
 ## Ride
 
 Tap **Drop in**. Put a thumb anywhere on the slope and drag sideways to steer. Pull down to brake, including while turning. Lift to release. Tap pause to adjust steering, camera distance, and units. Sound starts off.
+
+For a quick snow test, [glide straight](docs/glide.jpg) until you reach the lift. Turn right briefly, then [cut back left](docs/carve.jpg). Watch the outside runner push snow into a ridge and throw clumps off the edge. Try [braking](docs/braking.jpg) as you turn. The more fresh snow you move, the more the sled slows down.
 
 | Desktop | Action |
 | --- | --- |
@@ -48,6 +50,7 @@ For automated browser tests, run the following separately after building. Both s
 npx playwright install chromium webkit
 npm run smoke
 npm run bench
+npm run bench -- --carve
 ```
 
 Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. It does not measure sustained iPhone performance.
@@ -60,6 +63,7 @@ The browser loads the checked-in `src/alpine.glb`. The editable Blender scene is
 python3.11 -m venv .venv
 .venv/bin/pip install bpy==4.3.0 'numpy<2'
 .venv/bin/python art/model.py
+.venv/bin/python art/spindrift.py
 ```
 
-The script replaces the scene and export. Keep hand-edited variants in separate files. The skyline, powder surface, and three-tree atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party font and Three.js notices ship in [licenses.txt](public/licenses.txt).
+The model script replaces the scene and export. The spindrift script separately rebuilds the snow clump and powder atlas in `src/aggregate.glb` and `src/spindrift.png`. Keep hand-edited variants in separate files. The skyline, powder surface, and three-tree atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party font and Three.js notices ship in [licenses.txt](public/licenses.txt).
