@@ -5,7 +5,7 @@ import {
   mix,
   normalize,
   positionWorld,
-  screenUV,
+  vec4,
   sin,
   smoothstep,
   texture,
@@ -16,6 +16,7 @@ import {
 import { clamp } from '../shared/math.ts'
 import { islands, shore } from './chart.ts'
 import { surface, type WindField } from './waves.ts'
+import type { Lights } from './lights.ts'
 import { wash } from './wake.ts'
 import type { Cutter } from './navigation.ts'
 import type { Atmosphere } from './sky.ts'
@@ -50,6 +51,7 @@ export function ocean(
   mirror: T.Texture,
   mobile: boolean,
   wind: WindField,
+  lights: Lights,
 ) {
   // A graded mesh reserves most vertices for the first few wavelengths.
   const n = mobile ? 222 : 312
@@ -95,8 +97,8 @@ export function ocean(
       : micro.mul(0.29)
   const windVisibility = smoothstep(54, 250, d).oneMinus()
   const detail = fine
-    .mul(swell.mul(0.53).add(0.52))
-    .add(micro.mul(0.31))
+    .mul(swell.mul(0.69).add(0.34))
+    .add(micro.mul(0.12).mul(swell.add(0.83)))
     .mul(float(1).sub(smoothstep(55, 390, d).mul(0.55)))
   const grad = slope.add(windSlope.mul(swell).mul(windVisibility)).add(detail).add(wake.slope)
   const normal = normalize(vec3(grad.x.negate(), 1, grad.y.negate()))
@@ -106,17 +108,25 @@ export function ocean(
   // unresolved slope variance broadens the solar lobe and softens grazing reflections.
   const rough = swell.mul(0.008).add(0.016).add(windVisibility.oneMinus().mul(0.123))
   const fresnel = facing.oneMinus().pow(5).mul(rough.oneMinus()).mul(0.974).add(0.021)
-  const distortion = grad.mul(vec2(0.116, 0.237)).mul(float(1).sub(smoothstep(25, 260, d).mul(0.74)))
-  const projected = vec2(screenUV.x, screenUV.y.oneMinus()).add(distortion)
+  // Project the displaced surface into the reflected camera. Rotate
+  // normal offsets into that view as well so orbiting keeps glints attached.
+  const clip = lights.mirror.mul(vec4(positionWorld, 1))
+  const baseUV = clip.xy.div(clip.w.max(0.01)).mul(vec2(0.5, -0.5)).add(0.5)
+  // Pitch changes the vertical angle by twice the wave slope. Suppress
+  // long excursions near land, where the reflected ray hits almost at once.
+  const side = lights.mirror.mul(vec4(grad.x, 0, grad.y, 0)).x
+  const tilt = grad.dot(v.xz)
+  const distortion = vec2(side.mul(0.086), tilt.mul(-0.22))
+    .mul(float(1).sub(smoothstep(25, 260, d).mul(0.68)))
+    .mul(coast.mul(0.81).oneMinus())
+  const projected = baseUV.add(distortion)
   const reflection = texture(mirror, projected.clamp(0.002, 0.998)).rgb
-  const sky = mix(air.haze, air.top, smoothstep(0, 0.78, reflected.y))
+  const sky = air.reflectedSky(reflected)
   const edge = projected.sub(0.5).abs()
-  const mirrored = mix(
-    reflection,
-    sky,
-    smoothstep(0.43, 0.51, edge.x.max(edge.y)).mul(0.68).add(0.12),
-  ).mul(mix(1, 0.46, air.storm))
-  const nDotL = normal.dot(air.sun).max(0)
+  const mirrored = mix(reflection, sky, smoothstep(0.46, 0.528, edge.x.max(edge.y))).mul(
+    mix(1, 0.86, air.storm),
+  )
+  const nDotL = normal.dot(air.sun).max(0).mul(lights.sunlight)
   const half = normalize(v.add(air.sun))
   const a2 = rough.mul(rough)
   const denom = float(1).sub(normal.dot(half).max(0).pow(2).mul(a2.oneMinus()))
@@ -129,6 +139,7 @@ export function ocean(
     .mul(grazing)
     .mul(nDotL)
     .div(facing.add(rough).mul(nDotL.add(rough)))
+    .mul(lights.sunlight)
     .mul(air.sunColor)
     .mul(reflection.g.mul(5).clamp(0, 1))
     .mul(air.storm.mul(0.17).add(0.16))
@@ -142,7 +153,7 @@ export function ocean(
   const body = mix(
     vec3(0.003, 0.018, 0.029),
     vec3(0.012, 0.092, 0.099),
-    coast.mul(0.61).add(hill.mul(0.21)),
+    coast.mul(0.34).add(hill.mul(0.21)),
   )
   const transmission = vec3(0.016, 0.115, 0.124)
     .mul(lip)
@@ -164,6 +175,7 @@ export function ocean(
   const breaker = smoothstep(0.18, 0.38, ridge).mul(swell).mul(0.78)
   const whitecap = residual.add(breaker)
   const runup = coast
+    .mul(swell.mul(0.65).add(0.38).min(1.24))
     .mul(0.86)
     .add(
       sin(coast.mul(15).add(t.mul(1.7)).add(broad.b.mul(5)))
@@ -171,19 +183,22 @@ export function ocean(
         .mul(0.32),
     )
     .mul(hill.mul(0.7).add(0.58))
-  const churn = wake.value.mul(0.87).add(runup).add(whitecap)
+  // A narrow lace of receding wash remains against rock between crests.
+  const fringe = smoothstep(0.62, 1, coast.add(breakup.sub(0.5).mul(0.38)))
+    .mul(0.61)
+    .mul(smoothstep(0.12, 1.24, swell).mul(0.69).oneMinus())
+  const churn = wake.value.mul(0.87).add(runup).add(fringe).add(whitecap)
   const foam = smoothstep(0.42, 1.1, churn.add(frothNoise)).mul(churn.mul(3.2).clamp(0, 1))
   const froth = mix(vec3(0.79, 0.93, 1), vec3(1.14, 1.13, 1.1), churn.clamp(0, 1))
     .mul(air.ambient)
+    .mul(lights.sunlight.mul(0.22).add(0.78))
     .mul(nDotL.mul(0.42).add(0.79))
     .mul(bubbles.mul(0.96).add(0.52))
     .mul(breakup.mul(1.48).add(0.26))
   const water = mix(sea.add(vec3(0.047, 0.182, 0.177).mul(churn).mul(air.ambient)), froth, foam)
-  const glow = relative.length().mul(0.15).negate().exp().mul(breakup).mul(0.65)
-  const result = water
-    .add(glow.mul(vec3(0.063, 0.034, 0.015)))
-    .add(air.flash.mul(vec3(0.22, 0.36, 0.5)).mul(fresnel))
-  mat.colorNode = mix(result, air.haze, air.fog.mul(d).negate().exp().oneMinus())
+  const reflectedLights = lights.reflections(v, normal, facets).mul(foam.mul(0.83).oneMinus())
+  const result = water.add(reflectedLights).add(air.flash.mul(vec3(0.22, 0.36, 0.5)).mul(fresnel))
+  mat.colorNode = mix(result, air.fogColor, air.fog.mul(d).negate().exp().oneMinus())
   return {
     mesh,
     update(b: Cutter) {

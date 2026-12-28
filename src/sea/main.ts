@@ -22,6 +22,7 @@ const view: View = {
   elevation: 0.19,
   zoom: 1,
   ...weather.storm,
+  rate: 0,
   flash: 0,
   strike: -0.53,
 }
@@ -93,6 +94,7 @@ function stop() {
 function menu(freeze: boolean) {
   if (!ready) return
   stop()
+  advanceClock(0, true)
   paused = freeze
   el('h2').textContent = freeze ? 'Paused' : 'Sea conditions'
   el('#resume').textContent = freeze ? 'Resume' : 'Done'
@@ -125,7 +127,7 @@ el('#reset').onclick = reset
 el('#camera').onclick = cycle
 el('#strike').onclick = strike
 el('#sound').onclick = sound
-bindSettings(view)
+const advanceClock = bindSettings(view)
 setPower(b.throttle)
 canvas.onpointerdown = (e) => {
   if (!ready || dialog.open || pointer) return
@@ -250,6 +252,7 @@ async function start() {
       const age = b.time - flashStart
       view.flash = reduced.matches ? 0 : Math.exp(-age * 6.9) * (0.92 + 0.32 * Math.cos(age * 34))
       if (audio?.ctx.state === 'running') audio.update(b, view.rain, age < dt && age >= 0)
+      advanceClock(dt, dialog.open)
       draw(b, view, dt)
       hud(b, view.mode, touched)
     }

@@ -168,22 +168,138 @@ for s in [-1,1]:
         tube((x,y,2.89),(x,y+.135,2.89),.48,dark,METAL,20)
     for i in range(5):ring(1.58*s,-8.64,2.28+.063*i,.385,.036,'z','bb904b')
 save('Kestrel',.85)
-# Make a separate lighthouse, assembled on a cliff at runtime.
-vertical(0,0,-2,3.2,4.6,steel,end=4.32,n=32)
-for i in range(3):
-    vertical(0,0,1.2+5*i,5,3.42-i*.37,white if i!=1 else red,end=3.05-i*.37,n=28)
-    for s in [-1,1]:block(0,s*(3.27-i*.37),3.17+5*i,.86,.33,1.6,dark)
-for z,h,r,c,k in [(16.2,.62,3.3,dark,METAL),(16.82,1.19,1.99,red,PAINT),(18,.29,2.11,dark,METAL),(18.29,2.49,1.73,lamp,LIGHT),(20.78,.28,2.31,red,METAL)]:
-    vertical(0,0,z,h,r,c,k,n=28)
-for i in range(14):
-    a=tau*i/14
-    for z,r,h in [(16.82,3.09,1.09),(18,1.76,2.86)]:
-        vertical(cos(a)*r,sin(a)*r,z,h,.069,dark)
-ring(0,0,17.93,3.09,.062,'z',dark)
-vertical(0,0,21.06,1.33,2.31,red,end=.21,n=28)
-vertical(0,0,22.39,2,.081,dark)
+# Granite footing, limewashed masonry and a cast-iron gallery.
+# The origin is the bedrock platform at the top of the island.
+def gallery(z, radius, posts):
+    for i in range(posts):
+        a = tau*i/posts
+        vertical(radius*cos(a), radius*sin(a), z, 1.07, .041, dark, n=6)
+    for height in [.48, 1.07]:
+        ring(0, 0, z+height, radius, .039, 'z', dark)
+
+def window(x, y, z, w, h, side):
+    block(x,y,z,w+.26,.24,h+.28,'d4cbbb',PAINT)
+    block(x,y+side*.13,z,w+.12,.105,h+.12,dark,METAL)
+    block(x,y+side*.19,z,w,.04,h,'ffc278',GLASS)
+    block(x,y+side*.22,z,w,.046,.065,dark,METAL)
+    block(x,y+side*.22,z,.067,.046,h,dark,METAL)
+    block(x,y+side*.11,z-h*.5-.14,w+.44,.48,.13,grey,METAL)
+
+def lantern(z, radius, paint):
+    # The lens centre is z + 1.28. Thin horizontal rings form the optical drum.
+    vertical(0,0,z-.23,.23,radius+.24,dark,n=32)
+    vertical(0,0,z,2.56,radius*.83,lamp,LIGHT,n=32)
+    for i in range(13):
+        ring(0,0,z+.09+i*.197,radius*.84,.024,'z','d6a563')
+    for i in range(12):
+        a=tau*i/12
+        vertical(radius*cos(a),radius*sin(a),z,2.57,.078,dark,n=6)
+    ring(0,0,z+1.28,radius,.048,'z',dark)
+    vertical(0,0,z+2.56,.21,radius+.35,dark,n=36)
+    vertical(0,0,z+2.77,1.09,radius+.35,paint,end=.36,n=36)
+    for i in range(12):
+        a=tau*i/12
+        rod(((radius+.35)*cos(a),(radius+.35)*sin(a),z+2.78),
+            (.36*cos(a),.36*sin(a),z+3.87),.039,dark)
+    vertical(0,0,z+3.85,.43,.36,dark)
+    vertical(0,0,z+4.27,2.04,.057,dark)
+    vertical(0,0,z+4.32,.18,.4,paint,end=.09)
+    vertical(0,0,z+6.26,.17,.087,'ff4821',LIGHT)
+
+vertical(0,0,-2,2.54,5.27,'625f59',PAINT,end=4.97,n=48)
+for z,h,r,c in [(.54,.24,4.98,grey),(.78,1.3,4.26,'81786b'),(2.08,.25,4.43,steel)]:
+    vertical(0,0,z,h,r,c,PAINT,n=48)
+for i in range(4):
+    z=2.33+4.45*i
+    radius=4.01-.36*i
+    paint=red if i in [1,3] else white
+    vertical(0,0,z,4.45,radius,paint,PAINT,end=radius-.36,n=48)
+    vertical(0,0,z,.12,radius+.061,paint,PAINT,n=48)
+    for side in [-1,1]:
+        if i == 0 and side == -1:
+            continue
+        window(0,side*(radius-.17),z+2.1,.71,1.32,side)
+# Stone portal, recessed door, transom, landings and stair rails.
+block(0,-3.99,3.77,2.1,.41,2.92,'c8bfb0',PAINT)
+block(0,-4.22,3.64,1.61,.11,2.62,dark,METAL)
+block(0,-4.31,3.52,1.39,.091,2.36,'345456',PAINT)
+block(0,-4.33,4.46,.96,.081,.29,'fab773',GLASS)
+block(.48,-4.39,3.31,.14,.11,.18,'be8945',METAL)
+block(0,-4.14,5.26,2.47,.81,.19,grey,PAINT)
+for i in range(10):
+    block(0,-4.45-i*.33,2.22-i*.229,1.87,.38,.26,grey,PAINT)
+for side in [-1,1]:
+    for i in [0,3,6,9]:
+        vertical(.86*side,-4.45-i*.33,2.32-i*.229,.91,.05,dark)
+    rod((.86*side,-4.45,3.23),(.86*side,-7.42,1.169),.06,dark)
+# Short retaining wall around the keeper's yard, with an opening at the steps.
+for i in range(32):
+    if i in [23,24]:
+        continue
+    a,b=tau*i/32,tau*(i+1)/32
+    for h in [.41,.94]:
+        rod((11.48*cos(a),11.48*sin(a),h),(11.48*cos(b),11.48*sin(b),h),.044,steel)
+    vertical(11.48*cos(a),11.48*sin(a),-.04,1.12,.06,dark)
+for i in range(16):
+    a=tau*i/16
+    rod((2.62*cos(a),2.62*sin(a),18.98),(3.53*cos(a),3.53*sin(a),20.19),.127,dark)
+vertical(0,0,20.13,.55,3.76,dark,n=48)
+vertical(0,0,20.68,1.36,2.2,white,PAINT,n=40)
+gallery(20.68,3.61,24)
+lantern(22.04,1.97,red)
+
+# Keeper's quarters. Offset to the east to leave the sea-facing entrance clear.
+block(7.45,0,-.34,5.82,7.95,1.59,'686058',PAINT)
+block(7.45,0,1.92,5.58,7.76,3.16,white,PAINT)
+for s in [-1,1]:
+    for x in [6.16,8.74]:
+        window(x,3.89*s,1.98,.87,1.29,s)
+    block(7.45+s*1.5,0,4.12,3.39,8.38,.25,'993621',METAL,angle=s*.42)
+    for j in range(13):
+        block(7.45+s*1.5,-4+j*.666,4.24,3.39,.046,.072,'612d22',METAL,angle=s*.42)
+    poly([(4.53,s*3.88,3.49),(10.37,s*3.88,3.49),(7.45,s*3.88,4.83)],[(0,1,2)],white,PAINT)
+block(8.54,1.81,4.86,.81,.86,2.33,white,PAINT)
+block(8.54,1.81,6.07,1,1,.21,dark,METAL)
+vertical(-5.7,-1,0,11.35,.083,steel)
+for a in range(3):
+    rod((-5.7,-1,10.41),(-5.7+3.4*cos(a*tau/3),-1+3.4*sin(a*tau/3),0),.016,steel)
+for j in range(3):
+    rod((-6.67,-1,9.8+j*.65),(-4.73,-1,9.8+j*.65),.044,dark)
 save('Beacon',1.35)
 bpy.data.objects['Beacon'].location.x=25
+
+# A smaller cast iron range light on the opposite approach.
+vertical(0,0,-1.67,2.84,3.42,'6a6864',PAINT,end=3.11,n=24)
+vertical(0,0,1.17,6.43,2.54,red,PAINT,end=1.92,n=32)
+vertical(0,0,7.6,2.76,1.92,white,PAINT,end=1.67,n=32)
+for i in range(10):
+    a=tau*i/10
+    rod((2.54*cos(a),2.54*sin(a),1.17),(1.67*cos(a),1.67*sin(a),10.36),.061,steel)
+for z in [2,4.57,7.6,9.6]:
+    vertical(0,0,z,.12,2.69-.096*z,dark,n=32)
+for s in [-1,1]:
+    window(0,s*2.11,5.76,.66,.9,s)
+vertical(0,0,10.36,.42,2.58,dark,n=32)
+gallery(10.78,2.47,16)
+vertical(0,0,10.78,.91,1.49,dark,n=28)
+lantern(11.69,1.29,'324c4a')
+save('RangeLight',.92)
+bpy.data.objects['RangeLight'].location.x=-25
+
+# Reuse the local scanned boulder with a smaller silhouette mesh for talus.
+bpy.ops.import_scene.gltf(filepath=str(Path('art/boulder.glb').resolve()))
+stone=bpy.context.object
+stone.name='Talus'
+stone.data.name='Talus'
+bpy.ops.object.transform_apply(location=False,rotation=True,scale=True)
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.remove_doubles(threshold=.00001)
+bpy.ops.object.mode_set(mode='OBJECT')
+mod=stone.modifiers.new('Talus silhouette','DECIMATE')
+mod.ratio=min(1,148/len(stone.data.polygons))
+bpy.ops.object.modifier_apply(modifier=mod.name)
+stone.location=(0,18,0)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(Path('art/Kestrel.blend').resolve()),compress=True)
 bpy.ops.export_scene.gltf(filepath=str(Path('src/assets/cutter.glb').resolve()),export_format='GLB',export_all_vertex_colors=True,export_yup=True)

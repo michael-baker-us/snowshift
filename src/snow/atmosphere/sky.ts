@@ -23,8 +23,9 @@ import {
   vec3,
 } from 'three/tsl'
 import { lightningAtlas } from '../../shared/lightning.ts'
+import { lightAt, skyColors, starField } from '../../shared/skyLight.ts'
 import { startHours } from './day.ts'
-import { mix as lerp, random, smooth as smoothUnit } from '../../shared/math.ts'
+import { mix as lerp, smooth as smoothUnit } from '../../shared/math.ts'
 
 // Distances are in cloud-space metres. The two layers follow the average
 // grade of this endless run, at different scales for natural parallax.
@@ -47,69 +48,6 @@ const extinction = 1.48
 const shadowSize = 96
 // Clearer weather under the high midday sun.
 const clearing = (sun: T.Vector3) => smooth(0.048, 0.094, sun.y) * 0.13
-const lighting = {
-  afternoon: {
-    direct: [4.85, 4.19, 3.31],
-    diffuse: [0.67, 0.93, 1.45],
-    zenith: [0.015, 0.079, 0.203],
-    horizon: [0.59, 0.63, 0.7],
-    solar: [1, 0.83, 0.64],
-    shadow: [0.133, 0.186, 0.28],
-    ridge: [0.89, 1.01, 1.13],
-    fog: [0.19, 0.31, 0.47],
-  },
-  blue: {
-    direct: [0.36, 0.26, 0.49],
-    diffuse: [0.28, 0.34, 0.71],
-    zenith: [0.009, 0.013, 0.057],
-    horizon: [0.5, 0.11, 0.15],
-    solar: [0.36, 0.091, 0.065],
-    shadow: [0.032, 0.027, 0.078],
-    ridge: [0.45, 0.32, 0.56],
-    fog: [0.104, 0.089, 0.23],
-  },
-  night: {
-    direct: [0.41, 0.56, 0.89],
-    diffuse: [0.097, 0.16, 0.34],
-    zenith: [0.0014, 0.003, 0.014],
-    horizon: [0.031, 0.058, 0.135],
-    solar: [0.028, 0.056, 0.109],
-    shadow: [0.012, 0.019, 0.043],
-    ridge: [0.084, 0.14, 0.29],
-    fog: [0.026, 0.05, 0.117],
-  },
-
-  golden: {
-    direct: [7.9, 5.04, 2.68],
-    diffuse: [0.56, 0.84, 1.39],
-    zenith: [0.011, 0.064, 0.172],
-    horizon: [0.82, 0.52, 0.29],
-    solar: [1, 0.55, 0.19],
-    shadow: [0.078, 0.104, 0.16],
-    ridge: [1.04, 0.98, 0.96],
-    fog: [0.166, 0.24, 0.33],
-  },
-  day: {
-    direct: [5.62, 5.31, 5.04],
-    diffuse: [0.68, 0.95, 1.49],
-    zenith: [0.01, 0.081, 0.24],
-    horizon: [0.35, 0.58, 0.89],
-    solar: [1, 0.95, 0.87],
-    shadow: [0.18, 0.253, 0.36],
-    ridge: [0.79, 1.04, 1.34],
-    fog: [0.21, 0.347, 0.54],
-  },
-  alpine: {
-    direct: [7.8, 2.72, 1.24],
-    diffuse: [0.43, 0.54, 1.02],
-    zenith: [0.034, 0.039, 0.132],
-    horizon: [1.08, 0.28, 0.124],
-    solar: [1, 0.26, 0.081],
-    shadow: [0.083, 0.058, 0.129],
-    ridge: [0.86, 0.6, 0.8],
-    fog: [0.193, 0.161, 0.317],
-  },
-}
 const smooth = (a: number, b: number, x: number) => {
   return smoothUnit((x - a) / (b - a))
 }
@@ -174,33 +112,6 @@ export function sunDirection(narrow: number, hour = startHours.golden, result = 
   const azimuth = reach * lerp(Math.sin(phase), Math.sin((moonTime * Math.PI) / 8), night)
   const elevation = lerp(solarHeight, moonHeight, night)
   return result.set(Math.sin(azimuth), elevation, -Math.cos(azimuth)).normalize()
-}
-
-type SkyColors = Record<keyof typeof lighting.afternoon, T.UniformNode<'vec3', T.Vector3>>
-const stops: [number, keyof typeof lighting][] = [
-  [0, 'day'],
-  [2.5, 'afternoon'],
-  [5.6, 'golden'],
-  [6.8, 'alpine'],
-  [7.65, 'blue'],
-  [9.5, 'night'],
-]
-function lightAt(hour: number, colors: SkyColors) {
-  const distance = Math.abs(hour - 12)
-  let i = 1
-  while (i < stops.length - 1 && distance > stops[i][0]) i++
-  const [a, from] = stops[i - 1],
-    [b, to] = stops[i]
-  const amount = smooth(a, b, distance)
-  for (const key of Object.keys(colors) as (keyof SkyColors)[]) {
-    const first = lighting[from][key],
-      last = lighting[to][key]
-    colors[key].value.set(
-      lerp(first[0], last[0], amount),
-      lerp(first[1], last[1], amount),
-      lerp(first[2], last[2], amount),
-    )
-  }
 }
 
 // Integrate the column through a point on the mid-plane. The column is
@@ -340,15 +251,7 @@ export function atmosphere(
 ) {
   const ridge = skyline()
   const lightning = lightningAtlas()
-  // Sparse, sky-anchored stars. Place them behind both cloud layers.
-  const rng = random(86751)
-  const stars = new Uint8Array(512 ** 2)
-  for (let i = 0; i < 940; i++)
-    stars[Math.floor(rng() * stars.length)] = 24 + Math.floor(231 * rng() ** 4)
-  const starMap = new T.DataTexture(stars, 512, 512, T.RedFormat)
-  starMap.wrapS = starMap.wrapT = T.RepeatWrapping
-  starMap.minFilter = starMap.magFilter = T.LinearFilter
-  starMap.needsUpdate = true
+  const starMap = starField()
   const { field, cirrus: high } = cloudTextures(bytes, highBytes)
   high.minFilter = T.LinearMipmapLinearFilter
   high.generateMipmaps = true
@@ -413,9 +316,7 @@ export function atmosphere(
   const starShift = uniform(0)
   air.night = darkness
   air.powderTint = mix(vec3(1), vec3(0.085, 0.139, 0.252), darkness)
-  const colors = {} as SkyColors
-  for (const [key, value] of Object.entries(lighting.golden))
-    colors[key as keyof SkyColors] = uniform(new T.Vector3(...value))
+  const colors = skyColors()
   const { horizon, zenith } = colors
   const solar = colors.solar.mul(diskVisibility).mul(directSky)
   air.light = mix(colors.diffuse.mul(0.68), colors.direct, air.sun).mul(diskVisibility)

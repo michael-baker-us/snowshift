@@ -198,6 +198,14 @@ try {
       await press('settings')
       await page.click('[data-weather=clear]')
       assert.equal(await page.inputValue('#rain'), '0')
+      assert.equal(await page.inputValue('#cycle'), '0')
+      await page.fill('#light', '1080')
+      assert.equal(await page.textContent('label:has(#light) output'), '18:00')
+      await page.fill('#cycle', '8')
+      await page.waitForFunction(
+        () => document.querySelector<HTMLInputElement>('#light')!.valueAsNumber > 1080,
+      )
+      await page.fill('#cycle', '0')
       await page.fill('#swell', '135')
       await press('resume')
       await press('camera')

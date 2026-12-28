@@ -4,6 +4,26 @@
 
 [Compare the original and revised sea](north-sound-comparison.mp4) in a ten-second portrait WebGPU capture. Both runs use the same inputs at fixed simulation times. The camera starts behind the cutter, moves to the deck and ends in orbit. The recording uses two simulation frames per captured frame, so playback speed tells you nothing about device performance. The [earlier capture](north-sound.mp4) shows the original Kestrel at sea.
 
+### Maritime sky
+
+[Watch the light change](north-sound-sky.mp4) from 15:00 to just after midnight with the 30-second day setting. The [late afternoon](north-sound-sunset.jpg) and [moonlight](north-sound-moon.jpg) frames show the same channel. This WebGPU run uses Clear conditions, 0.32× swell, a lowered chase camera and a hidden HUD. The fixed simulation step makes the clip independent of device frame rate.
+
+The snow courses and North Sound share a [linear colour palette and star field](../src/shared/skyLight.ts), [clock](../src/shared/day.ts) and cloud density data. The [sea sky](../src/sea/sky.ts) projects the layers over a horizontal ocean. It marches 16 samples through low cloud on desktop WebGPU and nine on mobile and Lite. Sunward samples shade the cloud cores. A shorter two- or four-sample integration casts moving patches of light onto the cutter, cliffs and sea. The windows use the upper cloud layer for reflections. The water also reflects the fully drawn sky through the mirrored camera.
+
+The [sun and moon](../src/sea/sun.ts) follow an artistic path framed by the channel. They share a shadow camera that switches direction below the horizon. Frozen stops the astronomical clock while cloud movement, lightning and the lighthouse keep running.
+
+### Atlantic headlands
+
+[View the cliffs from sea level](north-sound-cliffs.jpg), [inspect the rock face up close](north-sound-wall.jpg) or [watch a seven-second run through the channel](north-sound-coast.mp4). The stills use test camera positions. The clip uses the chase camera with the HUD hidden and switches from Clear at 0.22× swell to Storm. These WebGPU captures show the coastline before the maritime sky update. The clip advances the simulation at fixed steps.
+
+The [water-level photograph of the Cliffs of Moher](https://commons.wikimedia.org/wiki/File:Cliffs_of_Moher_seen_from_water.jpg) and the [geopark’s account of the rock layers](https://www.cliffsofmoher.ie/unesco-global-geopark/conservation/geology/) informed the long, near-vertical faces and recessed horizontal seams. The sound is fictional.
+
+- The [headland generator](../src/sea/headlands.ts) spans straight faces between points on the chart. Vertical fractures and local setbacks change the silhouette. The photogrammetry mesh provides the low outcrops around the waterline. Small ledges and loose rocks are visual details. Navigation uses the continuous shoreline.
+- [Cliff materials](../src/sea/cliffs.ts) combine mapped scan detail with bedding at a consistent world scale, wet stone at the tide line and grass on the upper ledges. The [Blender script](../art/coast.py) simplifies [Coastal Cliff 02](https://polyhaven.com/a/coastal_cliff_02) to 5,400 triangles. Download the 1K glTF with its textures and binary sidecar, then run `.venv/bin/python art/coast.py /path/to/coastal_cliff_02.gltf`. The game ships the resulting mesh and local 1K scan textures. See [asset credits](../public/licenses.txt) for the scan and material sources.
+- Run `.venv/bin/python art/shale.py` with NumPy to rebuild the [fracture map](../src/assets/surfaces/shale.png). Four scales of irregular stone blocks and sloping beds create a relief field. The bake stores local slopes and an estimate of how much sky each crevice can see. The material projects that detail across the wall without building a separate mesh for each crack.
+- [Shadows](../src/sea/shelter.ts) come from a cached sun view of the coast and towers near the channel. It updates when the sun direction changes. The map fades at its outer edge. The cutter uses a separate close-range shadow map.
+- The water projects its displaced surface into a second camera reflected about mean sea level. Wave slopes distort the image less near the shore. The planar approximation can misalign reflections on steep waves. [Lighthouse lighting](../src/sea/lights.ts) estimates how far the beam travels before meeting rock and adds broken streaks across wave facets.
+
 ### What the reference shows
 
 The [Thunder Passage showcase](https://www.reddit.com/r/vibecoding/comments/1yq3ahs/thunder_passage_threejs_webgpu_gpt_63_astra/) links to the [creator's preview](https://3ditions.com/notify/thunder-passage). In the [25-second preview](https://3ditions.com/notify-media/thunder-passage/preview-md.mp4), compare the lee of the cliff at 2.5 seconds with the silver path of reflected light around 17.5 seconds. The low viewpoint near 7.5 seconds shows how much of the hull the swell conceals. The wake is mostly darker aerated water with brighter gaps and streaks at 25 seconds. Those are visual observations from the preview.

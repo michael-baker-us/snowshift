@@ -25,6 +25,24 @@ island(-144, -376, 70, 94)
 island(65, 142, 31, 18)
 island(110, 150, 48, 52)
 island(-90, 213, 32, 38)
+// Overlapping headlands continue out of the channel into long cliff runs.
+// Lower shelves break the sheer walls at the mouth of the sound.
+island(-248, -109, 71, 61)
+island(-176, -215, 58, 59)
+island(-262, -249, 85, 73)
+island(-110, -35, 17, 12)
+island(-96, -51, 8, 6)
+island(-84, -65, 5.8, 3.8)
+island(-47, -132, 6.8, 3.4)
+island(98, -40, 23, 26)
+island(67, -54, 8, 7.4)
+island(151, -183, 53, 61)
+island(208, -240, 80, 82)
+island(173, -317, 62, 56)
+island(31, -298, 24, 31)
+island(-197, -330, 60, 66)
+island(-94, -371, 31, 61)
+island(-71, -356, 16, 28)
 const random = rng(517)
 for (let i = 0; i < 52; i++) {
   const a = i * 2.4,
@@ -36,14 +54,23 @@ for (let i = 0; i < 52; i++) {
     island(x, z, radius, radius * (0.55 + random() * 1.5))
 }
 export { islands }
+// Intersect a radial probe with the straight line between two promontories.
+// Each sector stays planar even when the render mesh gains more vertices.
+export const coastSides = 12
+const sector = (2 * Math.PI) / coastSides
+export function coastRotation(p: Island) {
+  return -p.seed * 0.013
+}
+function cape(seed: number, a: number) {
+  return 1 + 0.13 * Math.sin(a * 3 + seed) + 0.082 * Math.sin(a * 5 - seed) + 0.028 * Math.cos(a * 6)
+}
 export function shore(p: Island, a: number) {
-  return (
-    p.radius *
-    (1 +
-      0.128 * Math.sin(a * 3 + p.seed) +
-      0.074 * Math.sin(a * 7 - p.seed) +
-      0.037 * Math.cos(a * 13 + p.seed))
-  )
+  const bearing = a - coastRotation(p)
+  const start = Math.floor(bearing / sector) * sector
+  const t = bearing - start
+  const left = cape(p.seed, start)
+  const right = cape(p.seed, start + sector)
+  return (p.radius * Math.sin(sector)) / (Math.sin(sector - t) / left + Math.sin(t) / right)
 }
 
 // Test the camera boom against the waterline, with enough clearance for

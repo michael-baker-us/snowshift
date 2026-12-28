@@ -130,3 +130,15 @@ Diffuse and OpenGL normal maps.
 Wood Table 001 by Dimitrios Savva and Rico Cilliers
 https://polyhaven.com/a/wood_table_001
 Diffuse map.
+
+Coastal Cliff 02 by Rob Tuytel
+https://polyhaven.com/a/coastal_cliff_02
+Decimated and deformed mesh, diffuse and OpenGL normal maps.
+
+Cliff Side by James Ray Cock, Dario Barresi and Jenelle van Heerden
+https://polyhaven.com/a/cliff_side
+Diffuse and OpenGL normal maps.
+
+Aerial Grass Rock by Rob Tuytel
+https://polyhaven.com/a/aerial_grass_rock
+Diffuse map.

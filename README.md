@@ -2,6 +2,10 @@
 
 ## North Sound
 
+[Watch afternoon turn to moonlight](docs/north-sound-sky.mp4) · [Golden hour](docs/north-sound-sunset.jpg) · [Moonlight](docs/north-sound-moon.jpg)
+
+[See the cliffs from the water](docs/north-sound-cliffs.jpg) · [Watch the channel in clear and stormy weather](docs/north-sound-coast.mp4)
+
 [Compare the updated sea with the original](docs/north-sound-comparison.mp4) · [Ocean rendering notes](docs/rendering.md#north-sound)
 
 Choose **North Sound** on the course selector or add `?level=sea` to the game URL. You start underway at the helm of Kestrel, a 22 m rescue cutter. Try running past the lighthouse, turning across the swell, then cutting back through your wake. The channel opens into unrestricted water beyond the islands.
@@ -16,7 +20,7 @@ Choose **North Sound** on the course selector or add `?level=sea` to the game UR
 | Sound | Tap the speaker | M |
 | Pause or reset | Tap pause, then Resume or Reset boat | P / R |
 
-Open the sliders to change the swell, rain, daylight and camera distance while sailing. Clear, Fog and Storm set the overall conditions. The pause button opens the same panel with simulation time stopped. The logo returns to the mountain.
+Open **Sea conditions** to change swell, rain, time of day and camera distance while sailing. Clear, Fog and Storm each set a starting time. Use **Time of day** to move the sun or moon and **Day cycle** to set the speed. Frozen holds the lighting while the clouds and waves keep moving. Try Clear at 16:30 with a 30-second day to see sunset and moonrise. The pause button opens the same panel with simulation time stopped. The logo returns to the mountain.
 
 The [Blender cutter and lighthouse](art/Kestrel.blend) and the runtime glTF can be rebuilt with `.venv/bin/python art/cutter.py` using Blender's bpy 4.3 package. With NumPy installed, run `.venv/bin/python art/chop.py` for the ripple and foam texture and `.venv/bin/python art/windsea.py` for the WebGL 2 and Lite wind-wave volume. WebGPU computes wind waves at runtime. The built game uses local assets and requires no server beyond static hosting.
 
