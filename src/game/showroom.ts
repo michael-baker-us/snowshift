@@ -1,4 +1,4 @@
-import { posterURL, readStyle } from '../shared/art.ts'
+import { posterURL, readStyle, type ArtStyle } from '../shared/art.ts'
 import { query } from './links.ts'
 import { el } from '../shared/dom.ts'
 import type { Course } from './career.ts'
@@ -39,16 +39,18 @@ function prepare(model: Model, module: Promise<typeof import('./turntable.ts')>)
 export function showroom(stage: HTMLElement, panel: HTMLElement) {
   const tall = matchMedia('(orientation: portrait)')
   let artwork: Course,
+    look: ArtStyle,
     paint = 0,
     generation = 0
   function poster() {
     const id = ++generation
     if (!artwork) return
-    const src = posterURL(artwork, tall.matches, readStyle(query))
+    const src = posterURL(artwork, tall.matches, look)
     // Cancel a pending preview even when the desired image is already on screen.
     if (stage.querySelector('img')?.getAttribute('src') === src) return
     const photo = new Image()
     photo.alt = ''
+    photo.dataset.course = artwork
     photo.fetchPriority = 'high'
     photo.src = src
     const reveal = () => {
@@ -59,7 +61,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
     photo.decode().then(reveal, () => {
       if (id !== generation) return
       photo.onload = reveal
-      photo.src = posterURL(artwork, 'tile', readStyle(query))
+      photo.src = posterURL(artwork, 'tile', look)
     })
   }
   tall.onchange = poster
@@ -199,10 +201,10 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   addEventListener('pagehide', stop)
   return {
     stop,
-    refresh: poster,
-    showPoster(next: Course) {
-      if (next === artwork) return
+    showPoster(next: Course, style = readStyle(query)) {
+      if (next === artwork && style === look) return
       artwork = next
+      look = style
       poster()
     },
     configure(model: Model, swatch: number) {

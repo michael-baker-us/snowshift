@@ -1,5 +1,4 @@
 // Bake from the actual game, without starting 3D renderers in the menu.
-// The original posters remain the default and aren't overwritten.
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -17,26 +16,41 @@ const shots = [
 ] as const
 try {
   for (const style of Object.keys(artStyles)) {
-    if (style === 'original') continue
-    const folder = 'public/scenes/' + style
+    const folder = style === 'original' ? 'public/scenes' : 'public/scenes/' + style
     await mkdir(folder, { recursive: true })
     for (const [level, wide, tall, rider] of shots) {
       if (process.argv[2] && process.argv[2] !== level) continue
-      const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+      if (style === 'original' && level !== 'pass') continue
+      const slalom = level === 'pass'
+      const p = await browser.newPage({
+        viewport: slalom ? { width: 1600, height: 900 } : { width: 1280, height: 720 },
+      })
       try {
         const client = await p.context().newCDPSession(p)
         if (rider) await p.addInitScript((r) => localStorage.setItem('downhill.rider', r), rider)
-        await p.goto(server.resolvedUrls!.local[0] + '?level=' + level + '&preview&style=' + style)
-        await p.waitForSelector('body[data-state=ready] canvas[data-style=' + style + ']')
+        const base = server.resolvedUrls!.local[0] + '?level=' + level + '&style=' + style
+        if (slalom) await p.clock.install()
+        else {
+          await p.goto(base + '&preview')
+          await p.waitForSelector('body[data-state=ready] canvas[data-style=' + style + ']')
+        }
         for (const portrait of [false, true]) {
-          if (portrait) await p.setViewportSize({ width: 630, height: 1188 })
-          if (portrait && level === 'pass') {
-            // Match the chase view in the slalom brief at the first gate.
-            await p.goto(server.resolvedUrls!.local[0] + '?level=pass&event=slalom&style=' + style)
-            await p.click('#wl-go')
+          if (portrait)
+            await p.setViewportSize(slalom ? { width: 840, height: 1584 } : { width: 630, height: 1188 })
+          if (slalom) {
+            // Freeze all four styles at the same point on the first approach.
+            await p.goto(base + '&event=slalom')
+            await p.waitForSelector('#wl-go')
+            await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now() + 250)))
+            await p.evaluate(() => {
+              document.querySelector<HTMLButtonElement>('#wl-go')!.click()
+              document.body.classList.add('wl-photo')
+            })
             await p.keyboard.down('w')
-            await p.evaluate(() => document.body.classList.add('wl-photo'))
-            await p.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) >= 20)
+            // Step normal animation frames so adaptive resolution stays at full detail.
+            await p.clock.runFor(3856)
+            await p.keyboard.up('w')
+            if (Number(await p.textContent('#meters')) < 18) throw Error('Slalom start failed')
           } else {
             await p.evaluate(
               (angle) => postMessage({ type: 'wildline-orbit', angle }, location.origin),
@@ -54,7 +68,8 @@ try {
             await writeFile(folder + '/' + level + suffix + '.webp', Buffer.from(data, 'base64'))
           }
           await shot(portrait ? '-tall' : '', 1)
-          if (!portrait) await shot('-tile', 0.3)
+          if (!portrait) await shot('-tile', 384 / width)
+          if (slalom) await p.clock.resume()
         }
         console.log(style, level)
       } finally {

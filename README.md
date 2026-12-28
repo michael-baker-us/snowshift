@@ -2,13 +2,15 @@
 
 *Find your line. Push your limits.*
 
-[Play Wildline](https://michael-baker-us.github.io/wildline/) · [Start Miniature Slalom](https://michael-baker-us.github.io/wildline/?level=pass&event=slalom&style=miniature)
+[Play Wildline](https://michael-baker-us.github.io/wildline/) · [Compare styles on Frostline Pass](https://michael-baker-us.github.io/wildline/?home=pass) · [Start Miniature Slalom](https://michael-baker-us.github.io/wildline/?level=pass&event=slalom&style=miniature)
 
 ![WILDLINE home screen with Copper Ridge selected](docs/wildline.jpg)
 
 On **Play**, swipe or use the arrows to change course. **Quick start** opens the featured event for that course. Start with **Copper Ridge → Shakedown** for a short rally sprint. **Free ride** and **Survival** are one tap away on the same screen. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
 
-Choose **Play → Art style** to preview **Original**, **Painterly**, **Pixel art** and **Miniature** on the selected course. Your selection applies to all six courses on the next launch and is saved on this device. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Art style** shows four views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art** or **Miniature** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all six courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+
+Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
 For the reference view, start Slalom on Frostline Pass in portrait and hold forward through the first red gate. Pixel art clusters the crust into blocks, Painterly follows the slope with brush marks, and Miniature builds a layer of soft, fibrous snow. Watch the tufts around the gate and behind the bindings. The skis flatten the pile in two grooves and lift it along the edges. Loose snow rolls back into steep cuts, and a second pass meets less resistance. Carving, braking and landing change the powder fan. Nearby gate cloth ripples in the slipstream and struck poles spring back.
 
