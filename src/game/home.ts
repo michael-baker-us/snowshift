@@ -1,5 +1,6 @@
 import './home.css'
 import { ambience } from './ambience.ts'
+import type { Rider } from '../snow/types.ts'
 import { showroom } from './showroom.ts'
 import { el, setText } from '../shared/dom.ts'
 import {
@@ -38,6 +39,7 @@ const paths = {
   sound: 'M11 4 5 9H2v6h3l6 5zM16 9q3 3 0 6m3-9q6 6 0 12',
   mute: 'M11 4 5 9H2v6h3l6 5zM16 10l5 5m0-5-5 5',
   check: 'm4 12 5 5L20 6',
+  reset: 'M3 4v6h6M3.5 10a9 9 0 1 1 1 7',
 }
 function icon(name: keyof typeof paths) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`
@@ -47,7 +49,7 @@ const pages = ['Home', 'Events', 'Cup', 'Garage', 'Profile'] as const
 type Page = (typeof pages)[number]
 const modes = ['Career', 'Free ride', 'Survival']
 const symbols = ['flag', 'free', 'survival'] as const
-const rides = ['snowmobile', 'skier', 'snowboarder']
+const rides: Rider[] = ['snowmobile', 'skier', 'snowboarder']
 let p = loadProfile()
 let course = order.find((id) => id === query.get('home')) ?? 'rally'
 let page: Page = 'Home'
@@ -55,10 +57,10 @@ let mode = 0,
   swatch = p.paint
 let today = daily()
 let rider = readRider()
-function readRider() {
+function readRider(): Rider {
   try {
     const saved = localStorage.getItem('downhill.rider')
-    if (saved && rides.includes(saved)) return saved
+    return rides.find((r) => r === saved) ?? rides[0]
   } catch {}
   return rides[0]
 }
@@ -70,6 +72,10 @@ document.body.innerHTML = `
  <div class="wallet"><button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button><button data-page="Profile" id="account" aria-label="Open profile"><span id="rank"></span>${icon('credits')}<span id="balance"></span></button></div>
 </header>
 <main>
+ <div id="studio" hidden>
+  <span id="studio-status" role="status"></span>
+  <button id="retry-preview" hidden>Retry 3D preview</button>
+ </div>
  <div id="hero">
   <button id="daily"></button>
   <section id="selection">
@@ -83,9 +89,13 @@ document.body.innerHTML = `
   <div id="content"></div>
   <div id="garage" hidden>
    <div id="riders" role="group" aria-label="Ride">${rides.map((r) => `<button data-rider="${r}">${r}</button>`).join('')}</div>
-   <div class="pair"><span>Team color</span><strong id="color-name"></strong></div>
+   <div class="pair"><span>Team color</span><span aria-live="polite"><span id="preview-label" hidden>Preview · </span><strong id="color-name"></strong></span></div>
    <div id="paints" role="group" aria-label="Team color">${paints.map((x, i) => `<button aria-label="${x.name}" data-paint="${i}" style="--paint:${x.color}">${icon('check')}</button>`).join('')}</div>
-   <div class="inspect"><button id="live" aria-pressed="false">View in 3D</button><input aria-label="Rotate 3D view" type="range" min="-160" max="160" id="orbit" disabled></div>
+   <div class="inspect">
+     <label for="orbit">Rotate</label>
+     <input type="range" min="-180" max="180" id="orbit" disabled>
+     <button id="reset-view" aria-label="Reset camera angle" title="Reset camera angle" disabled>${icon('reset')}</button>
+   </div>
    <button id="equip" class="launch"></button>
   </div>
  </section>
@@ -97,7 +107,7 @@ document.body.innerHTML = `
 const panel = el('#panel'),
   content = el('#content'),
   hero = el('#hero')
-const stage = showroom(el('#scene'), el('#live'), el('#orbit'))
+const stage = showroom(el('#scene'), panel)
 let sound: ReturnType<typeof ambience> | undefined
 const wind = el('#wind')
 wind.onclick = () => {
@@ -199,6 +209,21 @@ function configure() {
   el('#riders').hidden = courses[course].ride !== 'Snow'
   pressed('rider', rider)
   pressed('paint', swatch)
+  el('#preview-label').hidden = swatch === p.paint
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-paint]')) {
+    const index = Number(button.dataset.paint)
+    const equipped = index === p.paint
+    button.toggleAttribute('data-equipped', equipped)
+    const label =
+      paints[index].name +
+      (equipped
+        ? ', equipped'
+        : p.owned.includes(index)
+          ? ', owned'
+          : ', ' + paints[index].cost + ' CR')
+    button.setAttribute('aria-label', label)
+    button.title = label
+  }
   setText(el('#color-name'), paint.name)
   const equipButton = el<HTMLButtonElement>('#equip')
   const need = paint.cost - p.credits
@@ -256,7 +281,7 @@ function openPage(next: Page) {
 }
 function select(id: Course) {
   course = id
-  swatch = p.paint
+  if (page !== 'Garage') swatch = p.paint
   sound?.tune(course)
   stage.select(course)
   pressed('id', course)
@@ -302,7 +327,7 @@ document.addEventListener('click', (e) => {
     configure()
   }
   if (d.rider) {
-    rider = d.rider
+    rider = d.rider as Rider
     try {
       localStorage.setItem('downhill.rider', rider)
     } catch {}

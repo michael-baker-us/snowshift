@@ -14,7 +14,7 @@ Swipe on the home screen, press the arrow keys, or pick a destination from the t
 
 **Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
 
-**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Use **Garage** to choose a snow rider or equip a team color across disciplines. Select **View in 3D** to rotate your ride and preview colors before buying. Colors are cosmetic.
+**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Use **Garage** to choose a snow rider or equip a team color across disciplines. The Garage opens in 3D. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
 
 **Profile** lists the five best results per event on this browser. Progress, ski race ghosts and Copper Ridge time-trial and clean-run ghosts are saved in local storage. Clearing site data removes them. Copper Ridge event results offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
@@ -189,7 +189,7 @@ Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An 
 
 | Change | Start here |
 | --- | --- |
-| Game | [Home](src/game/home.ts) uses portrait and landscape captures from the game. The [Garage](src/game/showroom.ts) loads a single interactive preview on request and releases it when you leave. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Each simulation feeds its own physics samples into the shared [session](src/game/session.ts). |
+| Game | [Home](src/game/home.ts) uses portrait and landscape captures from the game. The [Garage](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Each simulation feeds its own physics samples into the shared [session](src/game/session.ts). |
 | Rally | [Drive](src/rally/drive.ts) handles vehicle dynamics. [Recording](src/rally/recording.ts) stores and interpolates poses for ghosts and replays. |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. |
 | Snow rendering | [World](src/snow/world.ts) connects the [camera](src/snow/chase.ts), [lighting](src/snow/atmosphere/lighting.ts), [render passes](src/snow/passes.ts), [scenery](src/snow/scenery/) and [particles](src/snow/particles/). |
@@ -218,13 +218,16 @@ npx playwright install chromium webkit
 npm run smoke
 npm run bench
 npm run bench -- --menu
+npm run bench -- --garage
 npm run bench -- --carve --blizzard
 npm run bench -- --park
 ```
 
-Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. These browser tests do not measure sustained iPhone performance.
+Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
 
 ## Rebuild the models
+
+After changing the Blender vehicle or rider exports, run `npm run bake:garage` to regenerate the five checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files.
 
 The browser loads the checked-in `src/assets/alpine.glb`. The editable Blender scene is [art/Alpine.blend](art/Alpine.blend). To regenerate both files from the procedural model definitions, run `blender -b -P art/model.py` from the repository root using Blender 4.3, or use Blender's Python package.
 

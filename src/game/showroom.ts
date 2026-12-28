@@ -1,16 +1,52 @@
+import { el } from '../shared/dom.ts'
 import type { Course } from './career.ts'
-import { link } from './links.ts'
+import type { Rider } from '../snow/types.ts'
+import type { decode, turntable } from './turntable.ts'
+import apex from '../assets/garage/apex.bin?url'
+import kestrel from '../assets/garage/kestrel.bin?url'
+import skier from '../assets/garage/skier.bin?url'
+import snowboarder from '../assets/garage/snowboarder.bin?url'
+import snowmobile from '../assets/garage/snowmobile.bin?url'
 
-// Browsing never needs a GPU context. Keep the last poster onscreen while
-// the next decodes. Only the most recent selection can win a slow load.
-export function showroom(stage: HTMLElement, live: HTMLButtonElement, orbit: HTMLInputElement) {
+const models = { apex, kestrel, skier, snowboarder, snowmobile }
+type Model = keyof typeof models
+const defaultAngle: Record<Model, number> = {
+  apex: 55,
+  kestrel: -122,
+  skier: 146,
+  snowboarder: 125,
+  snowmobile: 132,
+}
+type Mesh = Awaited<ReturnType<typeof decode>>
+function modelFor(course: Course, rider: Rider): Model {
+  if (course === 'rally') return 'apex'
+  if (course === 'sea' || course === 'wave') return 'kestrel'
+  if (course === 'glacier') return 'snowmobile'
+  return rider
+}
+
+// Share in-flight requests and decoded geometry when switching back to a ride.
+const meshes = new Map<Model, Promise<Mesh>>()
+function prepare(model: Model, module: Promise<typeof import('./turntable.ts')>) {
+  let cached = meshes.get(model)
+  if (!cached) {
+    cached = Promise.all([module, fetch(models[model], { signal: AbortSignal.timeout(15000) })])
+      .then(([studio, response]) => studio.decode(response))
+      .catch((error) => {
+        meshes.delete(model)
+        throw error
+      })
+    meshes.set(model, cached)
+  }
+  return cached
+}
+
+// Only the latest poster or ride selection can replace the current view.
+export function showroom(stage: HTMLElement, panel: HTMLElement) {
   const tall = matchMedia('(orientation: portrait)')
   let course: Course,
     paint = 0,
-    rider = '',
     generation = 0
-  let frame: HTMLIFrameElement | undefined
-  let timer = 0
   function poster() {
     const id = ++generation
     if (!course) return
@@ -30,62 +66,152 @@ export function showroom(stage: HTMLElement, live: HTMLButtonElement, orbit: HTM
     })
   }
   tall.onchange = poster
-  function sync() {
-    frame?.contentWindow?.postMessage(
-      { type: 'wildline-orbit', angle: (orbit.valueAsNumber * Math.PI) / 180, paint, rider },
-      location.origin,
-    )
+  const viewport = el('#studio')
+  const status = el('#studio-status')
+  const retry = el<HTMLButtonElement>('#retry-preview')
+  const orbit = el<HTMLInputElement>('#orbit')
+  const reset = el<HTMLButtonElement>('#reset-view')
+  const main = panel.parentElement!
+  let canvas: HTMLCanvasElement | undefined
+  let studio: ReturnType<typeof turntable> | undefined
+  let mesh: Mesh | undefined
+  let selected: Model | undefined
+  let drawRequest = 0,
+    version = 0,
+    hint = 0
+
+  function draw() {
+    if (!canvas || !studio || !mesh) return
+    studio.draw(mesh, (orbit.valueAsNumber * Math.PI) / 180, paint)
   }
-  function stop(message = 'View in 3D') {
-    clearTimeout(timer)
-    frame?.remove()
-    frame = undefined
-    live.setAttribute('aria-pressed', 'false')
-    live.textContent = message
-    orbit.disabled = true
-    stage.classList.remove('inspecting')
+  function schedule() {
+    if (!drawRequest)
+      drawRequest = requestAnimationFrame(() => {
+        drawRequest = 0
+        draw()
+      })
   }
-  function start() {
-    live.textContent = 'Loading 3D · Cancel'
-    live.setAttribute('aria-pressed', 'true')
-    frame = document.createElement('iframe')
-    frame.tabIndex = -1
-    frame.inert = true
-    frame.title = '3D ride preview'
-    frame.src = link({ level: course, preview: '1', paint: String(paint), lite: '' })
-    stage.append(frame)
-    timer = window.setTimeout(() => stop('Retry 3D view'), 30000)
+  function layout() {
+    viewport.style.left = tall.matches ? '0' : panel.offsetWidth + 'px'
+    viewport.style.height = tall.matches ? panel.offsetTop + 'px' : '100%'
   }
-  orbit.oninput = sync
-  live.onclick = () => (frame ? stop() : start())
-  addEventListener('message', (e) => {
-    if (
-      !frame ||
-      e.origin !== location.origin ||
-      e.source !== frame.contentWindow ||
-      e.data !== 'wildline-ready'
-    )
-      return
-    clearTimeout(timer)
-    sync()
-    stage.classList.add('inspecting')
-    live.textContent = 'Close 3D view'
-    orbit.disabled = false
+  const observer = new ResizeObserver(() => {
+    layout()
+    schedule()
   })
-  addEventListener('pagehide', () => stop())
+  function create(make: typeof turntable) {
+    const surface = document.createElement('canvas')
+    canvas = surface
+    canvas.id = 'turntable'
+    canvas.hidden = true
+    canvas.setAttribute('aria-label', 'Drag to rotate your ride')
+    viewport.prepend(canvas)
+    let start = 0,
+      degrees = 0
+    canvas.onpointerdown = (e) => {
+      if (!e.isPrimary || orbit.disabled) return
+      surface.setPointerCapture(e.pointerId)
+      start = e.clientX
+      degrees = orbit.valueAsNumber
+    }
+    canvas.onpointermove = (e) => {
+      if (!surface.hasPointerCapture(e.pointerId)) return
+      const angle = degrees - ((e.clientX - start) * 310) / surface.clientWidth
+      orbit.valueAsNumber = ((((angle + 540) % 360) + 360) % 360) - 180
+      schedule()
+    }
+    canvas.addEventListener('webglcontextlost', (e) => {
+      if (e.target === canvas) failed()
+    })
+    studio = make(canvas)
+  }
+  function release() {
+    version++
+    clearTimeout(hint)
+    cancelAnimationFrame(drawRequest)
+    drawRequest = 0
+    mesh = undefined
+    observer.disconnect()
+    canvas?.remove()
+    studio?.dispose()
+    canvas = studio = undefined
+    orbit.disabled = reset.disabled = true
+    viewport.removeAttribute('aria-busy')
+  }
+  function failed() {
+    release()
+    status.textContent = '3D preview unavailable'
+    retry.hidden = false
+  }
+  function stop() {
+    release()
+    selected = undefined
+    viewport.hidden = true
+  }
+  // Fetch and compile in parallel. Paint changes during load are picked up
+  // by the first draw without restarting the request or resetting the angle.
+  async function show(model: Model) {
+    const token = ++version
+    selected = model
+    mesh = undefined
+    retry.hidden = true
+    orbit.disabled = reset.disabled = true
+    orbit.valueAsNumber = defaultAngle[model]
+    if (canvas) canvas.hidden = true
+    viewport.hidden = false
+    viewport.setAttribute('aria-busy', 'true')
+    observer.observe(main)
+    observer.observe(panel)
+    status.textContent = ''
+    clearTimeout(hint)
+    hint = window.setTimeout(() => {
+      status.textContent = 'Loading 3D preview…'
+    }, 150)
+    try {
+      const module = import('./turntable.ts')
+      const renderer = module.then((api) => {
+        if (version !== token) return
+        if (!studio) create(api.turntable)
+        return studio?.ready
+      })
+      const [ride] = await Promise.all([prepare(model, module), renderer])
+      if (version !== token || !canvas) return
+      clearTimeout(hint)
+      status.textContent = ''
+      mesh = ride
+      layout()
+      canvas.hidden = false
+      draw()
+      canvas.dataset.model = model
+      orbit.disabled = reset.disabled = false
+      viewport.removeAttribute('aria-busy')
+    } catch (error) {
+      if (version !== token) return
+      console.warn('3D preview failed', error)
+      failed()
+    }
+  }
+  orbit.oninput = schedule
+  reset.onclick = () => {
+    if (selected) orbit.valueAsNumber = defaultAngle[selected]
+    schedule()
+  }
+  retry.onclick = () => {
+    if (selected) void show(selected)
+  }
+  addEventListener('pagehide', stop)
   return {
     stop,
     select(next: Course) {
       if (next === course) return
-      stop()
       course = next
-      orbit.value = course === 'rally' ? '38' : course === 'sea' ? '-38' : '0'
       poster()
     },
-    configure(swatch: number, ride: string) {
+    configure(swatch: number, ride: Rider) {
       paint = swatch
-      rider = ride
-      sync()
+      const model = modelFor(course, ride)
+      if (model !== selected) void show(model)
+      else if (mesh) schedule()
     },
   }
 }

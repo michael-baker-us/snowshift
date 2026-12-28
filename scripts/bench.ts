@@ -3,6 +3,40 @@ import { chromium, webkit, type Page } from 'playwright'
 const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4389 } })
 const url = server.resolvedUrls!.local[0]
 const menu = process.argv.includes('--menu')
+const garage = process.argv.includes('--garage')
+
+// Count from tab selection through a paint opportunity after the real model
+// is drawn. Re-entering the tab uses the decoded mesh and a new GPU context.
+async function measureGarage(page: Page) {
+  for (const course of ['rally', 'pass', 'sea']) {
+    await page.goto(url + '?home=' + course)
+    await page.waitForSelector('#scene img')
+    const result = await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame)
+      const button = document.querySelector<HTMLButtonElement>('nav [data-page=Garage]')!
+      async function open() {
+        const t = performance.now()
+        button.click()
+        while (!document.querySelector('#turntable[data-model]:not([hidden])')) {
+          if (performance.now() - t > 20000) throw new Error('Garage timed out')
+          await frame()
+        }
+        await frame()
+        return Math.round(performance.now() - t)
+      }
+      const firstMs = await open()
+      const t = performance.now()
+      document.querySelector<HTMLButtonElement>('[data-paint="1"]')!.click()
+      await frame()
+      await frame()
+      const paintMs = Math.round(performance.now() - t)
+      document.querySelector<HTMLButtonElement>('nav [data-page=Home]')!.click()
+      await frame()
+      return { firstMs, paintMs, reopenMs: await open() }
+    })
+    console.log(course, result)
+  }
+}
 
 async function measureMenu(page: Page, mobile: boolean) {
   await page.goto(url)
@@ -60,7 +94,7 @@ const configs = [
 ] as const
 try {
   for (const [name, engine, mobile, path] of configs) {
-    if (menu && path) continue
+    if ((garage || menu) && path) continue
     const browser = await engine.launch(
       engine === chromium ? { channel: process.env.CHROME_CHANNEL || undefined } : {},
     )
@@ -75,6 +109,11 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
+      if (garage) {
+        console.log(name)
+        await measureGarage(page)
+        continue
+      }
       if (menu) {
         console.log(name, await measureMenu(page, mobile))
         continue
