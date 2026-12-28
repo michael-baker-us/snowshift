@@ -22,6 +22,7 @@ document.body.innerHTML = markup
 const levelParam = query.get('level')
 const level = levelParam === 'park' || levelParam === 'glacier' ? levelParam : 'pass'
 const game = session(level)
+if (game.event) el('header').append(el('#wl-hud'))
 const forced = level === 'glacier' ? 'snowmobile' : game.event?.ride
 selectLevel(level, game.event?.id === 'pipe')
 setGates(game.event)

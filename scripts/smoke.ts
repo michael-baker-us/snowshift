@@ -380,6 +380,9 @@ try {
       await page.waitForFunction(() =>
         document.querySelector('#wl-hud b')?.textContent?.includes('/20'),
       )
+      const header = await page.locator('header').boundingBox()
+      const timer = await page.locator('#wl-hud').boundingBox()
+      assert.ok(header && timer && timer.y > header.y + header.height, 'Timer overlaps course name')
       await press('again')
       await page.waitForSelector('#wl-hud')
       for (const [level, event, ride] of [
