@@ -1,14 +1,14 @@
-import { snowmobile } from '../src/snowmobile.ts'
+import { snowmobile } from '../src/snow/snowmobile.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Sled } from '../src/pass.ts'
-import { createRider } from '../src/rider.ts'
+import { Sled } from '../src/snow/physics.ts'
+import { createRider } from '../src/snow/rider.ts'
 
 test('rider rig keeps ankles in the boots and wrists at the gloves through turns and landings', async () => {
-  const file = await readFile(new URL('../src/rider.glb', import.meta.url))
+  const file = await readFile(new URL('../src/assets/rider.glb', import.meta.url))
   const kit = await new GLTFLoader().parseAsync(
     file.buffer.slice(file.byteOffset, file.byteOffset + file.length),
     '',
@@ -65,7 +65,7 @@ test('rider rig keeps ankles in the boots and wrists at the gloves through turns
 
 test('the exported snowmobile steers both skis and advances the tread while keeping the driver on the grips', async () => {
   const load = async (name: string) => {
-    const data = await readFile(new URL('../src/' + name + '.glb', import.meta.url))
+    const data = await readFile(new URL('../src/assets/' + name + '.glb', import.meta.url))
     return (await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')).scene
   }
   const [assets, kit] = await Promise.all([load('alpine'), load('rider')])

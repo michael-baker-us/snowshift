@@ -1,0 +1,72 @@
+import type { GameInput } from './types.ts'
+import type { Sled } from './physics.ts'
+import { el, setText } from '../shared/dom.ts'
+import { clockLabel } from './atmosphere/day.ts'
+
+function actionLabel(s: Sled) {
+  if (s.canRise) return 'Get up'
+  if (s.fallen) return s.fallTime <= 0.52 ? 'Rising' : 'Down'
+  if (!s.ground) return 'Trick'
+  return s.air.preload > 0.12 ? 'Pop' : 'Jump'
+}
+
+function statusLabel(s: Sled, input: GameInput) {
+  if (s.fallen) return ''
+  if (s.air.switchStance) return 'Switch'
+  if (input.brake) return 'Braking'
+  if (input.throttle) return 'Throttle'
+  return input.tuck ? 'Tuck' : ''
+}
+
+export function createHud() {
+  const jumpButton = el('#jump')
+  const jumpText = el('#jumpText')
+  const airLabel = el('#airLabel')
+  const speed = el('#speed')
+  const meters = el('#meters')
+  const length = el('#length')
+  const status = el('#status')
+  const ticks = el('.ticks')
+  const face = el('#localTime')
+  let shownPower: number, shownCharge: number, shownMinute: number
+  return function hud(s: Sled, input: GameInput, metric: boolean) {
+    const minute = Math.floor(input.hour * 60)
+    if (shownMinute !== minute) {
+      face.textContent = clockLabel(input.hour)
+      shownMinute = minute
+    }
+    const flying = !s.ground && !s.fallen
+    if (jumpButton.dataset.airborne !== String(flying)) {
+      jumpButton.dataset.airborne = String(flying)
+    }
+    const loading = s.air.preload
+    const action = actionLabel(s)
+    if (jumpText.textContent !== action) {
+      jumpText.textContent = action
+      jumpButton.setAttribute('aria-label', action)
+    }
+    const charge = Math.round(loading * 360)
+    if (charge !== shownCharge) {
+      jumpButton.style.setProperty('--charge', charge + 'deg')
+      shownCharge = charge
+    }
+    setText(
+      airLabel,
+      s.fallen ? 'Wipeout · ' + s.crashReason : flying ? s.air.activeTrick : s.air.label,
+    )
+    const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
+    setText(speed, Math.round(v * (metric ? 1 : 0.621371)))
+    const value = s.travel * (metric ? 1 : 3.28084)
+    const divisor = metric ? 1000 : 5280
+    setText(meters, value >= divisor ? (value / divisor).toFixed(2) : Math.floor(value))
+    setText(length, value >= divisor ? (metric ? 'KM' : 'MI') : metric ? 'M' : 'FT')
+    const power = Math.max(4, Math.round(v / 1.35))
+    if (shownPower !== power) {
+      ticks.style.setProperty('--power', power + '%')
+      shownPower = power
+    }
+    const label = statusLabel(s, input)
+    setText(status, label)
+    status.style.display = label ? 'block' : 'none'
+  }
+}

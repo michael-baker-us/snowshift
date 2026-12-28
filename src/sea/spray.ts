@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { instancedDynamicBufferAttribute as dynamic, smoothstep, texture, uv, vec3 } from 'three/tsl'
-import { rng, clamp, type Cutter } from './navigation.ts'
+import { random as rng, clamp } from '../shared/math.ts'
+import { type Cutter } from './navigation.ts'
 import type { Atmosphere } from './sky.ts'
 
 export function spray(chop: T.Texture, air: Atmosphere, phone: boolean) {

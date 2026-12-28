@@ -313,7 +313,7 @@ bpy.ops.wm.save_as_mainfile(
     filepath=str(Path("art/Summit.blend").resolve()), compress=True
 )
 bpy.ops.export_scene.gltf(
-    filepath=str(Path("src/summit.glb").resolve()),
+    filepath=str(Path("src/assets/summit.glb").resolve()),
     export_format="GLB",
     export_all_vertex_colors=True,
     export_yup=True,

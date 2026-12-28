@@ -1,10 +1,10 @@
-import type { WindMode } from '../src/types.ts'
+import type { WindMode } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Conditions } from '../src/conditions.ts'
-import { weather } from '../src/weather.ts'
-import { lightningAtlas } from '../src/lightning.ts'
-import { openWind } from '../src/wind.ts'
+import { Conditions } from '../src/snow/atmosphere/conditions.ts'
+import { weather } from '../src/snow/atmosphere/weather.ts'
+import { lightningAtlas } from '../src/shared/lightning.ts'
+import { openWind } from '../src/snow/atmosphere/wind.ts'
 
 test('clear, flurries, snowfall, blizzard and fog have distinct visibility and particle loads', () => {
   const modes = (['clear', 'flurry', 'snow', 'blizzard', 'fog'] as const).map((mode) => {

@@ -336,7 +336,7 @@ scenery.build()
 ctx.preferences.filepaths.save_version = 0
 ops.wm.save_as_mainfile(filepath=os.path.abspath("art/Alpine.blend"), compress=True)
 ops.export_scene.gltf(
-    filepath=os.path.abspath("src/alpine.glb"),
+    filepath=os.path.abspath("src/assets/alpine.glb"),
     export_format="GLB",
     export_all_vertex_colors=True,
     export_yup=True,

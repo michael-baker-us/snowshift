@@ -1,14 +1,14 @@
-import { modelMesh } from '../src/render.ts'
+import { modelMesh } from '../src/shared/models.ts'
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { InstancedMesh, Group, Matrix4, Texture } from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { galleries, parkLength, parkHeight, selectLevel, towers } from '../src/park.ts'
-import { section } from '../src/pass.ts'
-import { stands } from '../src/stands.ts'
-import { weather } from '../src/weather.ts'
+import { galleries, parkLength, parkHeight, selectLevel, towers } from '../src/snow/park.ts'
+import { section } from '../src/snow/course.ts'
+import { stands } from '../src/snow/scenery/stands.ts'
+import { weather } from '../src/snow/atmosphere/weather.ts'
 
 afterEach(() => selectLevel('pass'))
 
@@ -29,7 +29,7 @@ test('park service areas stay clear of trees, boulders and chalets', () => {
 })
 
 test('Blender gallery and floodlights stay anchored across streaming seams and restarts', async () => {
-  const data = await readFile(new URL('../src/summit.glb', import.meta.url))
+  const data = await readFile(new URL('../src/assets/summit.glb', import.meta.url))
   const models = await new GLTFLoader().parseAsync(
     data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
     '',

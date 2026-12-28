@@ -1,7 +1,9 @@
-import type { Prop, Impact } from '../src/types.ts'
+import type { Prop, Impact } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled, section, length, center, height, grade, tick } from '../src/pass.ts'
+import { Sled, tick } from '../src/snow/physics.ts'
+import { section, length } from '../src/snow/course.ts'
+import { center, height, grade } from '../src/snow/terrain.ts'
 
 function run(
   s: Sled,

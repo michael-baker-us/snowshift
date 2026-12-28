@@ -3,16 +3,17 @@ import * as T from 'three/webgpu'
 import { densityFogFactor, fog, mix, pass, screenUV, smoothstep, vec4 } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { usesWebGPU } from '../render.ts'
+import { createRenderer, pixelRatio } from '../shared/renderer.ts'
+import { loadClouds } from '../shared/clouds.ts'
 import { atmosphere } from './sky.ts'
 import { ocean } from './water.ts'
 import { channel } from './channel.ts'
-import { boomLength, clamp, ease, waveHeight, type Cutter } from './navigation.ts'
-import model from './cutter.glb?url'
-import rockURL from '../surfaces/rock.jpg'
-import chopURL from './chop.png'
-import cloudURL from '../clouds.bin?url'
-import cirrusURL from '../cirrus.bin?url'
+import { boomLength } from './chart.ts'
+import { clamp, approach } from '../shared/math.ts'
+import { waveHeight, type Cutter } from './navigation.ts'
+import model from '../assets/cutter.glb?url'
+import rockURL from '../assets/surfaces/rock.jpg'
+import chopURL from '../assets/chop.png'
 
 export interface View {
   mode: 'Chase' | 'Deck' | 'Orbit'
@@ -29,33 +30,19 @@ export interface View {
 }
 
 export async function renderSea(canvas: HTMLCanvasElement) {
-  const mobile = matchMedia('(pointer:coarse)').matches
-  const params = new URLSearchParams(location.search)
-  const renderer = new T.WebGPURenderer({
-    canvas,
-    alpha: false,
-    antialias: true,
-    powerPreference: 'high-performance',
-    forceWebGL: params.has('webgl') || !navigator.gpu,
-  })
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(51, 1, 0.18, 2800)
   const mirrorCam = camera.clone()
   const loader = new T.TextureLoader()
-  const read = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer())
-  const [asset, chop, rock, clouds, thin] = await Promise.all([
-    new GLTFLoader().loadAsync(model),
-    loader.loadAsync(chopURL),
-    loader.loadAsync(rockURL),
-    read(cloudURL),
-    read(cirrusURL),
-    renderer.init(),
-  ])
-  const gpu = usesWebGPU(renderer)
-  const lite = !gpu || params.has('lite')
-  canvas.dataset.renderer = gpu ? 'WebGPU' : 'WebGL2'
-  renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.1
+  const [{ renderer, gpu, mobile, lite: requestedLite, stats }, asset, chop, rock, [clouds, thin]] =
+    await Promise.all([
+      createRenderer(canvas, 1.1),
+      new GLTFLoader().loadAsync(model),
+      loader.loadAsync(chopURL),
+      loader.loadAsync(rockURL),
+      loadClouds(),
+    ])
+  const lite = !gpu || requestedLite
   renderer.shadowMap.enabled = !lite
   renderer.shadowMap.type = T.PCFShadowMap
   chop.wrapS = chop.wrapT = T.RepeatWrapping
@@ -92,9 +79,7 @@ export async function renderSea(canvas: HTMLCanvasElement) {
     const w = innerWidth,
       h = innerHeight
     camera.aspect = w / h
-    renderer.setPixelRatio(
-      quality * Math.min(devicePixelRatio, mobile ? 1.7 : 1.5, Math.sqrt(2048000 / (w * h))),
-    )
+    renderer.setPixelRatio(quality * pixelRatio(mobile ? 1.7 : 1.5, 2048000))
     renderer.setSize(w, h, false)
     mirror.setSize(Math.round(w * (mobile ? 0.55 : 0.42)), Math.round(h * (mobile ? 0.55 : 0.42)))
   }
@@ -118,7 +103,7 @@ export async function renderSea(canvas: HTMLCanvasElement) {
           quality = next
           resize()
         }
-        if (params.has('stats')) document.title = Math.round(fps) + ' FPS · ' + canvas.dataset.renderer
+        if (stats) document.title = Math.round(fps) + ' FPS · ' + canvas.dataset.renderer
         elapsed = frames = 0
       }
     }
@@ -137,8 +122,8 @@ export async function renderSea(canvas: HTMLCanvasElement) {
     mode = view.mode
     const portrait = clamp((1.24 - camera.aspect) * 1.6, 0, 1)
     const bridge = mode === 'Deck'
-    yaw = snap ? b.heading : ease(yaw, b.heading, bridge ? 10 : 4, dt)
-    base = snap ? b.y : ease(base, b.y, reduced.matches ? 1.2 : 2.8, dt)
+    yaw = snap ? b.heading : approach(yaw, b.heading, bridge ? 10 : 4, dt)
+    base = snap ? b.y : approach(base, b.y, reduced.matches ? 1.2 : 2.8, dt)
     const a = yaw + view.angle
     if (bridge) {
       eye.set(0, 6.09, -4.96).applyQuaternion(port.ship.quaternion).add(port.ship.position)
@@ -154,7 +139,7 @@ export async function renderSea(canvas: HTMLCanvasElement) {
     } else {
       const reach = (31 + portrait * 9) * view.zoom
       const clear = boomLength(b.x, b.z, a, reach)
-      boom = snap ? clear : Math.min(clear, ease(boom, clear, 2.9, dt))
+      boom = snap ? clear : Math.min(clear, approach(boom, clear, 2.9, dt))
       const rise = view.elevation * reach + 0.73 * (reach - boom)
       const fwd = mode === 'Chase' ? 5 * (1 - Math.min(1, Math.abs(view.angle) * 1.9)) : 0
       eye.set(b.x - Math.sin(a) * boom, base + rise + 2, b.z + Math.cos(a) * boom)

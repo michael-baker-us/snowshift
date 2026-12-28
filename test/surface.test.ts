@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DynamicDrawUsage, InterleavedBufferAttribute } from 'three/webgpu'
-import { surface } from '../src/surface.ts'
-import { piste } from '../src/snow.ts'
-import { length } from '../src/pass.ts'
+import { surface } from '../src/snow/surface.ts'
+import { piste } from '../src/snow/snow.ts'
+import { length } from '../src/snow/course.ts'
 
 test('the moving snow mesh meets the piste across section changes and restart', () => {
   const layer = surface()

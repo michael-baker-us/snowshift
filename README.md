@@ -103,7 +103,7 @@ To test the wind, watch the flags and low sheets of blowing snow as a gust cross
 
 ## Run locally
 
-Use Node 22.13 or a newer compatible release. The game, tests and browser tools use strict TypeScript. Vite bundles the game for browsers, and Node runs the tests and scripts with type stripping. Keep local imports explicit, such as `./pass.ts`, and use `import type` for type-only imports. The Blender generators remain Python scripts.
+Use Node 22.13 or a newer compatible release. The game, tests and browser tools use strict TypeScript. Vite bundles the game for browsers, and Node runs the tests and scripts with type stripping. Keep local imports explicit, such as `./physics.ts`, and use `import type` for type-only imports. The Blender generators remain Python scripts.
 
 ```sh
 npm ci
@@ -111,6 +111,18 @@ npm run dev -- --host 0.0.0.0
 ```
 
 Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Append `?stats` to display the backend and frame rate. Try `?webgl&stats` to force fallback or `?lite&stats` to skip the WebGPU post-processing pipeline.
+
+## Source layout
+
+[The entry point](src/entry.ts) loads one sandbox based on the `level` URL parameter. Each sandbox owns its markup, styles, input handling, settings and HUD.
+
+| Change | Start here |
+| --- | --- |
+| Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. |
+| Snow rendering | [World](src/snow/world.ts) connects the [camera](src/snow/chase.ts), [lighting](src/snow/atmosphere/lighting.ts), [render passes](src/snow/passes.ts), [scenery](src/snow/scenery/) and [particles](src/snow/particles/). |
+| North Sound | [Navigation](src/sea/navigation.ts) advances the cutter. The [chart](src/sea/chart.ts) supplies the shoreline for both collisions and [rendering](src/sea/render.ts). |
+| Common code | [Shared modules](src/shared/) handle renderer setup, cloud textures, model lookup, math and DOM updates. They have no dependencies on either sandbox. |
+| Models and textures | [Art scripts](art/) write runtime files into [src/assets](src/assets/). See the rebuild instructions below. |
 
 ## Publish on GitHub Pages
 
@@ -140,7 +152,7 @@ Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwri
 
 ## Rebuild the models
 
-The browser loads the checked-in `src/alpine.glb`. The editable Blender scene is [art/Alpine.blend](art/Alpine.blend). To regenerate both files from the procedural model definitions, run `blender -b -P art/model.py` from the repository root using Blender 4.3, or use Blender's Python package.
+The browser loads the checked-in `src/assets/alpine.glb`. The editable Blender scene is [art/Alpine.blend](art/Alpine.blend). To regenerate both files from the procedural model definitions, run `blender -b -P art/model.py` from the repository root using Blender 4.3, or use Blender's Python package.
 
 ```sh
 python3.11 -m venv .venv
@@ -152,6 +164,6 @@ python3.11 -m venv .venv
 .venv/bin/python art/clouds.py
 ```
 
-[The park generator](art/park.py) builds [Summit.blend](art/Summit.blend) and `src/summit.glb`. Keep the Floodlight and Gallery mesh origins, vertex colours and UVs when editing. The shader reads the material ID and spectator animation phase from UV.x and the movement weight from UV.y. [The venue renderer](src/venue.ts) uses the jump dimensions to place the flags, paint and tracks. The [floodlight shader](src/stands.ts) uses the same tower locations as the mesh instances. Each pair lights the snow, rider and vehicle without extra shadow maps. To see the effect, select Summit Park and set Start time to Moonlight.
+[The park generator](art/park.py) builds [Summit.blend](art/Summit.blend) and `src/assets/summit.glb`. Keep the Floodlight and Gallery mesh origins, vertex colours and UVs when editing. The shader reads the material ID and spectator animation phase from UV.x and the movement weight from UV.y. [The venue renderer](src/snow/scenery/venue.ts) uses the jump dimensions to place the flags, paint and tracks. The [floodlight shader](src/snow/scenery/stands.ts) uses the same tower locations as the mesh instances. Each pair lights the snow, rider and vehicle without extra shadow maps. To see the effect, select Summit Park and set Start time to Moonlight.
 
-The model script replaces the scene and export. It loads [art/scenery.py](art/scenery.py) to build the lodge, lift, trees, rocks, and course markers. Most scenery carries baked occlusion in the vertex colors and a surface ID in the first UV coordinate. Rocks use the original UVs from the simplified [boulder mesh](art/boulder.glb). The generator stores snow cover, height and ridge variation in the red, green and blue channels. Keep these attributes when editing the scenery. The bark, timber and stone maps in `src/surfaces/` ship with the build. The rider script builds both outfits and their equipment in `src/rider.glb`, baking occlusion into vertex colors. At runtime, `src/rider.ts` bends the clothing around the hips, knees, and elbows and keeps the boots aligned with the bindings. The spindrift script separately rebuilds the snow clump and powder atlas in `src/aggregate.glb` and `src/spindrift.png`. Keep hand-edited variants in separate files. The [cloud generator](art/clouds.py) bakes the local density maps `src/clouds.bin` and `src/cirrus.bin`. The sky renderer projects the moving layers above a distant mountain panorama. The snow texture and evergreen atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party asset, font and Three.js notices ship in [licenses.txt](public/licenses.txt).
+The model script replaces the scene and export. It loads [art/scenery.py](art/scenery.py) to build the lodge, lift, trees, rocks, and course markers. Most scenery carries baked occlusion in the vertex colors and a surface ID in the first UV coordinate. Rocks use the original UVs from the simplified [boulder mesh](art/boulder.glb). The generator stores snow cover, height and ridge variation in the red, green and blue channels. Keep these attributes when editing the scenery. The bark, timber and stone maps in `src/assets/surfaces/` ship with the build. The rider script builds both outfits and their equipment in `src/assets/rider.glb`, baking occlusion into vertex colors. At runtime, `src/snow/rider.ts` bends the clothing around the hips, knees, and elbows and keeps the boots aligned with the bindings. The spindrift script separately rebuilds the snow clump and powder atlas in `src/assets/aggregate.glb` and `src/assets/spindrift.png`. Keep hand-edited variants in separate files. The [cloud generator](art/clouds.py) bakes the local density maps `src/assets/clouds.bin` and `src/assets/cirrus.bin`. The sky renderer projects the moving layers above a distant mountain panorama. The snow texture and evergreen atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party asset, font and Three.js notices ship in [licenses.txt](public/licenses.txt).

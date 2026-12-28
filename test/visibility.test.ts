@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { length } from '../src/pass.ts'
-import { buildPiste } from '../src/snow.ts'
-import { lift, liftProfile } from '../src/lift.ts'
+import { length } from '../src/snow/course.ts'
+import { buildPiste } from '../src/snow/snow.ts'
+import { lift, liftProfile } from '../src/snow/scenery/lift.ts'
 import {
   branchDetail,
   horizon,
@@ -10,7 +10,7 @@ import {
   sceneryEnd,
   streamCourse,
   visibility,
-} from '../src/visibility.ts'
+} from '../src/snow/scenery/visibility.ts'
 
 test('scenery fades before the terrain ends and remains visible past the old cutoffs', () => {
   for (const [type, old] of [

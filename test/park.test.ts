@@ -1,10 +1,12 @@
-import { RideControls } from '../src/controls.ts'
-import type { Drive, Rider } from '../src/types.ts'
+import { RideControls } from '../src/snow/controls.ts'
+import type { Drive, Rider } from '../src/snow/types.ts'
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled, section, height, center, tick } from '../src/pass.ts'
-import { lines, parkLength, selectLevel } from '../src/park.ts'
-import { flick } from '../src/aerial.ts'
+import { Sled, tick } from '../src/snow/physics.ts'
+import { section } from '../src/snow/course.ts'
+import { height, center } from '../src/snow/terrain.ts'
+import { lines, parkLength, selectLevel } from '../src/snow/park.ts'
+import { flick } from '../src/snow/aerial.ts'
 
 afterEach(() => selectLevel('pass'))
 const step = (s: Sled, input: Partial<Drive> = {}) => s.step(input, [], () => {})

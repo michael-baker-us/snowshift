@@ -1,11 +1,7 @@
-// Metres, seconds and radians. North is -Z, positive helm turns to starboard.
-export const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
-export const ease = (a: number, b: number, rate: number, dt: number) =>
-  a + (b - a) * (1 - Math.exp(-rate * dt))
-export function rng(seed: number) {
-  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-}
+import { approach, clamp } from '../shared/math.ts'
+import { islands, shore } from './chart.ts'
 
+// Metres, seconds and radians. North is -Z, positive helm turns to starboard.
 // Cross seas riding on a longer swell. The second harmonic sharpens
 // the crests. The water vertex shader consumes these same coefficients.
 export const waves = [
@@ -32,75 +28,6 @@ export function waveHeight(x: number, z: number, t: number, swell: number) {
     y += w.a * (s + 0.18 * (s * s - 0.5))
   }
   return y * swell
-}
-
-// The same shoreline profile drives collision, cliff generation and surf.
-export interface Island {
-  x: number
-  z: number
-  radius: number
-  high: number
-  seed: number
-}
-const islands: Island[] = []
-function island(x: number, z: number, radius: number, high: number) {
-  islands.push({ x, z, radius, high, seed: islands.length * 17.42 + 2 })
-}
-island(-68, -125, 23, 12)
-island(-124, -79, 36, 51)
-island(-171, -128, 63, 70)
-island(-105, -38, 12, 19)
-island(86, -68, 28, 41)
-island(109, -124, 45, 77)
-island(55, -111, 10, 17)
-island(-37, -240, 10, 22)
-island(78, -320, 62, 66)
-island(-144, -376, 70, 94)
-island(65, 142, 31, 18)
-island(110, 150, 48, 52)
-island(-90, 213, 32, 38)
-const random = rng(517)
-for (let i = 0; i < 52; i++) {
-  const a = i * 2.4,
-    r = 322 + random() * 750
-  const radius = 12 + random() * 104
-  const x = Math.sin(a) * r,
-    z = Math.cos(a) * r
-  if (islands.every((p) => Math.hypot(x - p.x, z - p.z) > radius + p.radius + 16))
-    island(x, z, radius, radius * (0.55 + random() * 1.5))
-}
-export { islands }
-export function shore(p: Island, a: number) {
-  return (
-    p.radius *
-    (1 +
-      0.128 * Math.sin(a * 3 + p.seed) +
-      0.074 * Math.sin(a * 7 - p.seed) +
-      0.037 * Math.cos(a * 13 + p.seed))
-  )
-}
-
-// Test the camera boom against the waterline, with enough clearance for
-// a jutting ledge. Shortening the boom also raises the eye over the deck.
-export function boomLength(x: number, z: number, angle: number, reach: number, rocks = islands) {
-  const s = Math.sin(angle),
-    c = Math.cos(angle)
-  let length = reach
-  for (const p of rocks) {
-    const dx = x - p.x,
-      dz = z - p.z
-    if (Math.abs(dx) > 1.26 * p.radius + length + 6 || Math.abs(dz) > 1.26 * p.radius + length + 6)
-      continue
-    for (let d = 3; d < length + 6; d += 2) {
-      const u = dx - d * s,
-        v = dz + d * c
-      if (Math.hypot(u, v) < shore(p, Math.atan2(v, u)) + 2.3) {
-        length = Math.min(length, Math.max(2, d - 6))
-        break
-      }
-    }
-  }
-  return length
 }
 
 export const step = 1 / 90
@@ -154,9 +81,9 @@ export class Cutter {
     const dt = step
     this.time += dt
     this.hit = Math.max(0, this.hit - dt)
-    this.swell = ease(this.swell, seaState, 0.52, dt)
-    this.rudder = ease(this.rudder, clamp(steer, -1, 1), 4.6, dt)
-    this.rpm = ease(this.rpm, clamp(this.throttle, -0.5, 1), 1.55, dt)
+    this.swell = approach(this.swell, seaState, 0.52, dt)
+    this.rudder = approach(this.rudder, clamp(steer, -1, 1), 4.6, dt)
+    this.rpm = approach(this.rpm, clamp(this.throttle, -0.5, 1), 1.55, dt)
     const s = Math.sin(this.heading),
       c = Math.cos(this.heading)
     const lateral = this.vx * c + this.vz * s
@@ -168,7 +95,7 @@ export class Cutter {
     const sway = -lateral * (0.76 + 0.13 * Math.abs(lateral)) - 0.91 * Math.sin(this.roll)
     this.vx += (surge * s + sway * c) * dt
     this.vz += (-surge * c + sway * s) * dt
-    this.yawRate = ease(this.yawRate, this.rudder * (0.026 * ahead + 0.115 * this.rpm), 1.8, dt)
+    this.yawRate = approach(this.yawRate, this.rudder * (0.026 * ahead + 0.115 * this.rpm), 1.8, dt)
     this.heading += this.yawRate * dt
     this.x += this.vx * dt
     this.z += this.vz * dt
@@ -190,11 +117,11 @@ export class Cutter {
           nz = Math.sin(a)
         this.x -= gap * nx
         this.z -= gap * nz
-        const approach = Math.min(0, nx * this.vx + nz * this.vz)
-        this.vx -= 1.19 * approach * nx
-        this.vz -= 1.19 * approach * nz
-        this.yawRate -= 0.006 * f * approach * (nx * c + nz * s)
-        if (approach < -1) this.hit = 1.15
+        const closing = Math.min(0, nx * this.vx + nz * this.vz)
+        this.vx -= 1.19 * closing * nx
+        this.vz -= 1.19 * closing * nz
+        this.yawRate -= 0.006 * f * closing * (nx * c + nz * s)
+        if (closing < -1) this.hit = 1.15
       }
     }
     this.speed = this.vx * s - this.vz * c

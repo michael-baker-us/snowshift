@@ -1,14 +1,36 @@
-import type { WindMode } from '../src/types.ts'
+import { cloudTextures } from '../src/shared/clouds.ts'
+import type { WindMode } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import * as T from 'three/webgpu'
-import { bakeShadow, cloudSample, sunlight, sunDirection, shadowCache } from '../src/sky.ts'
-import { advanceHour, clockLabel, dayLengths, startHours } from '../src/day.ts'
-import { weather } from '../src/weather.ts'
+import {
+  bakeShadow,
+  cloudSample,
+  sunlight,
+  sunDirection,
+  shadowCache,
+} from '../src/snow/atmosphere/sky.ts'
+import { advanceHour, clockLabel, dayLengths, startHours } from '../src/snow/atmosphere/day.ts'
+import { weather } from '../src/snow/atmosphere/weather.ts'
 
-const volume = await readFile(new URL('../src/clouds.bin', import.meta.url))
-const sheet = await readFile(new URL('../src/cirrus.bin', import.meta.url))
+const volume = await readFile(new URL('../src/assets/clouds.bin', import.meta.url))
+const sheet = await readFile(new URL('../src/assets/cirrus.bin', import.meta.url))
+
+test('both skies receive tileable textures and reject incomplete cloud data', () => {
+  const { field, cirrus } = cloudTextures(volume, sheet)
+  assert.equal(field.image.data, volume)
+  assert.equal(field.wrapR, T.RepeatWrapping)
+  assert.equal(cirrus.image.data, sheet)
+  for (const texture of [field, cirrus]) {
+    assert.equal(texture.wrapS, T.RepeatWrapping)
+    assert.equal(texture.wrapT, T.RepeatWrapping)
+    assert.equal(texture.format, T.RedFormat)
+    assert.equal(texture.magFilter, T.LinearFilter)
+  }
+  assert.throws(() => cloudTextures(volume.subarray(1), sheet), /cloud volume/)
+  assert.throws(() => cloudTextures(volume, sheet.subarray(1)), /upper cloud field/)
+})
 
 test('the sunlight probe filters seamlessly on all three axes of the Blender field', () => {
   assert.equal(volume.length, 72 ** 3)

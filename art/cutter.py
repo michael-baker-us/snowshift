@@ -186,4 +186,4 @@ save('Beacon',1.35)
 bpy.data.objects['Beacon'].location.x=25
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(Path('art/Kestrel.blend').resolve()),compress=True)
-bpy.ops.export_scene.gltf(filepath=str(Path('src/sea/cutter.glb').resolve()),export_format='GLB',export_all_vertex_colors=True,export_yup=True)
+bpy.ops.export_scene.gltf(filepath=str(Path('src/assets/cutter.glb').resolve()),export_format='GLB',export_all_vertex_colors=True,export_yup=True)

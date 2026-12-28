@@ -12,8 +12,10 @@ import {
   uv,
   vec3,
 } from 'three/tsl'
-import { modelMesh } from '../render.ts'
-import { islands, rng, shore, type Cutter } from './navigation.ts'
+import { modelMesh } from '../shared/models.ts'
+import { islands, shore } from './chart.ts'
+import { random as rng } from '../shared/math.ts'
+import { type Cutter } from './navigation.ts'
 
 function cliffs(rock: T.Texture) {
   const pos: number[] = [],

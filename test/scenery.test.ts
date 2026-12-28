@@ -1,16 +1,17 @@
-import { modelMesh } from '../src/render.ts'
+import { modelMesh } from '../src/shared/models.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { cableGeometry, cableY, lift, liftProfile } from '../src/lift.ts'
-import { flagMotion } from '../src/gates.ts'
-import { detailMap } from '../src/materials.ts'
-import { piste } from '../src/snow.ts'
-import { center, height, length, liftOffset, section } from '../src/pass.ts'
+import { cableGeometry, cableY, lift, liftProfile } from '../src/snow/scenery/lift.ts'
+import { flagMotion } from '../src/snow/scenery/gates.ts'
+import { detailMap } from '../src/snow/scenery/materials.ts'
+import { piste } from '../src/snow/snow.ts'
+import { center, height } from '../src/snow/terrain.ts'
+import { length, liftOffset, section } from '../src/snow/course.ts'
 
 test('the Blender export carries the surface tags and baked colours used by the scenery shaders', async () => {
-  const data = await readFile(new URL('../src/alpine.glb', import.meta.url))
+  const data = await readFile(new URL('../src/assets/alpine.glb', import.meta.url))
   const { scene } = await new GLTFLoader().parseAsync(
     data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
     '',

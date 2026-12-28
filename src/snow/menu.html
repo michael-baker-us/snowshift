@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+  <symbol id="sound" viewBox="0 0 24 24">
+    <path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14" />
+  </symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5" /></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.2" d="M8 6v12m8-12v12" /></symbol>
+  <symbol id="tune" viewBox="0 0 24 24">
+    <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
+    <circle cx="8.5" cy="7" r="2.5" />
+    <circle cx="15.5" cy="17" r="2.5" />
+  </symbol>
+  <symbol id="return" viewBox="0 0 24 24"><path d="M3.5 4v6h6M4 9a8.5 8.5 0 1 1 .7 8" /></symbol>
+  <symbol id="chev" viewBox="0 0 24 24">
+    <path d="m4 4 7 8-7 8m9-16 7 8-7 8" stroke-width="3.8" />
+  </symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0" /></symbol>
+</svg>
+<canvas id="game" aria-label="Downhill snow sandbox"></canvas>
+<div class="shade"></div>
+<header>
+  <div class="brand">
+    <div class="logo"><img src="./mountain.svg" alt="" />DOWNHILL</div>
+    <div class="pass"><span id="levelName">Frostline Pass</span> <time id="localTime">06:24</time></div>
+  </div>
+  <nav>
+    <button id="audio" class="round" aria-label="Enable sound" title="Sound (M)">
+      <svg><use href="#mute" /></svg>
+    </button>
+    <button id="again" class="round" aria-label="Restart" title="Restart (R)">
+      <svg><use href="#return" /></svg>
+    </button>
+    <button id="options" class="round" aria-label="Settings" title="Ride settings">
+      <svg><use href="#tune" /></svg>
+    </button>
+    <button id="hold" class="round" aria-label="Pause" title="Pause (Esc)">
+      <svg><use href="#pause" /></svg>
+    </button>
+  </nav>
+</header>
+<div class="instruments">
+  <div class="speed">
+    <div><strong id="speed">0</strong> <span id="units">KM/H</span></div>
+    <div class="ticks"></div>
+  </div>
+  <div class="distance">
+    <div><strong id="meters">0</strong> <span id="length">M</span></div>
+    <small
+      ><svg><use href="#flag" /></svg> Distance</small
+    >
+  </div>
+</div>
+<div id="levels" role="group" aria-label="Choose your course">
+  <button data-level="pass"><svg viewBox="0 0 24 24"><path d="m2 19 8-14 5 9 3-5 5 10H2ZM7 11l3 2 3-2"/></svg>Frostline Pass</button>
+  <button data-level="park"><svg viewBox="0 0 24 24"><path d="M2 19q8 0 12-9v9H2Zm14-13 2-1m3 0 1 1"/></svg>Summit Park</button>
+  <button id="sea"><svg viewBox="0 0 24 24"><path d="M3 14 12 10l9 4-3 5H6zM7 12V6h10v6M12 6V2M2 22l5-1 5 1 5-1 5 1"/></svg>North Sound</button>
+</div>
+<div id="airLabel"></div>
+<button id="jump" aria-label="Jump or perform trick">
+  <svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7M5 21l7-7 7 7"/></svg>
+  <span id="jumpText">Jump</span>
+</button>
+<div id="trickHint">
+  <span class="touch">Release Jump  ·  Steer in air  ↔ Spin  ↕ Flip</span>
+  <span class="keys">J Jump　In air　← → Spin　↑ ↓ Flip　or WASD</span>
+</div>
+<div id="rides" role="group" aria-label="Choose your ride">
+  <button data-ride="snowmobile">Snowmobile</button>
+  <button data-ride="skier">Skier</button>
+  <button data-ride="snowboarder">Snowboarder</button>
+</div>
+<div id="intro">
+  <button id="start" class="primary">
+    Drop in <svg><use href="#chev" /></svg>
+  </button>
+  <div class="help keys">
+    <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint"><i></i> <kbd>↑</kbd> <span class="forward">Throttle</span></span>
+    <i></i> <kbd>Space</kbd> Brake
+  </div>
+  <div class="help touch">
+    Drag to steer <span class="tuck-hint"><i></i> Up to <span class="forward">accelerate</span></span> <i></i> Down to brake
+  </div>
+</div>
+<div id="load" role="status">Carving the pass…</div>
+<div id="stick" class="stick" aria-hidden="true"><div></div></div>
+<div id="speedStick" class="stick" aria-hidden="true"><div></div></div>
+<div id="status">Braking</div>
+<dialog>
+  <div class="row">
+    <h2>Ride settings</h2>
+    <button id="close" class="round" aria-label="Close">
+      <svg><path d="m6 6 12 12m0-12L6 18" /></svg>
+    </button>
+  </div>
+  <div>
+    <label>Steering sensitivity <output id="percent">100%</output></label>
+    <input
+      id="sensitivity"
+      aria-label="Steering sensitivity"
+      type="range"
+      min="50"
+      max="160"
+      value="100"
+      step="5"
+    />
+    <label>Camera distance <output id="ratio">1.0×</output></label>
+    <input
+      id="zoom"
+      aria-label="Camera distance"
+      type="range"
+      min="85"
+      max="135"
+      value="100"
+      step="5"
+    />
+    <label for="cloudSpeed">Cloud speed <output id="cloudRate">1×</output></label>
+    <input id="cloudSpeed" type="range" min="0" max="300" value="100" step="10" />
+    <label for="timeSpeed">Time speed <output id="timeRate">1 day in 10 min</output></label>
+    <input id="timeSpeed" type="range" min="0" max="8" value="4" step="1" />
+  </div>
+  <div class="conditions">
+    <label for="rider"
+      >Ride
+      <select id="rider">
+        <option value="snowmobile">Snowmobile</option>
+        <option value="skier">Skier</option>
+        <option value="snowboarder">Snowboarder</option>
+      </select>
+    </label>
+    <label for="weather"
+      >Weather
+      <select id="weather">
+        <option value="clear">Clear</option>
+        <option value="flurry" selected>Flurries</option>
+        <option value="snow">Snowfall</option>
+        <option value="blizzard">Blizzard</option>
+        <option value="thunder">Thunderstorm</option>
+        <option value="fog">Fog</option>
+      </select>
+    </label>
+    <label for="wind"
+      >Wind
+      <select id="wind">
+        <option value="calm">Calm</option>
+        <option value="breeze">Light breeze</option>
+        <option value="variable" selected>Variable</option>
+        <option value="gusty">Strong gusts</option>
+        <option value="left">Steady left</option>
+        <option value="right">Steady right</option>
+      </select>
+    </label>
+    <label for="lighting"
+      >Start time
+      <select id="lighting">
+        <option value="dawn">Dawn</option>
+        <option value="golden" selected>Golden hour</option>
+        <option value="day">Daylight</option>
+        <option value="sunset">Sunset</option>
+        <option value="alpine">Alpenglow</option>
+        <option value="night">Moonlight</option>
+        <option value="midnight">Midnight</option>
+      </select>
+    </label>
+    <label for="unit"
+      >Units
+      <select id="unit">
+        <option value="km">Metric</option>
+        <option value="mi">Imperial</option>
+      </select>
+    </label>
+  </div>
+  <div class="help keys">
+    <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint"><i></i> <kbd>↑</kbd> <span class="forward">Throttle</span></span>
+    <i></i> <kbd>Space</kbd> Brake
+  </div>
+  <div class="help touch">
+    Drag to steer <span class="tuck-hint"><i></i> Up to <span class="forward">accelerate</span></span> <i></i> Down to brake
+  </div>
+  <div class="help touch split-hint">Second thumb controls speed · In air ↔ Spin ↕ Flip</div>
+  <div class="help split-hint">Repeat for a double · Opposite for a 180 on skis or board</div>
+  <button id="resume" class="primary">Done</button>
+  <button id="reset">Back to start</button>
+</dialog>

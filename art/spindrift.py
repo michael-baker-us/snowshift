@@ -8,7 +8,7 @@ from pathlib import Path
 import bpy
 from mathutils import noise, Vector
 
-root = Path(__file__).resolve().parents[1] / "src"
+root = Path(__file__).resolve().parents[1] / "src" / "assets"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rng = random.Random(527)
 # Fuse a cluster of differently sized grains, then simplify for instancing.

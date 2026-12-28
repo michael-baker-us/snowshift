@@ -1,24 +1,21 @@
+import { el } from '../shared/dom.ts'
+import { bindSettings, weather } from './settings.ts'
+import { createHud } from './hud.ts'
 import './helm.css'
 import markup from './helm.html?raw'
 import { renderSea, type View } from './render.ts'
-import { Cutter, clamp, ease, step } from './navigation.ts'
+import { Cutter, step } from './navigation.ts'
+import { clamp, approach } from '../shared/math.ts'
 import { seaAudio } from './audio.ts'
 
 document.title = 'North Sound · Kestrel'
 document.body.innerHTML = markup
 for (const svg of document.querySelectorAll('button svg')) svg.setAttribute('viewBox', '0 0 24 24')
-const el = <E extends HTMLElement = HTMLElement>(selector: string) =>
-  document.querySelector<E>(selector)!
+const hud = createHud()
 const canvas = el<HTMLCanvasElement>('#water')
 const dialog = el<HTMLDialogElement>('dialog')
-const touch = matchMedia('(pointer:coarse)').matches
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const power = el<HTMLInputElement>('#power input')
-const weather = {
-  clear: { storm: 0, fog: 0, light: 0.96, rain: 0, swell: 0.34 },
-  haze: { storm: 0.46, fog: 0.88, light: 0.68, rain: 0.06, swell: 0.63 },
-  storm: { storm: 0.86, fog: 0, light: 0.61, rain: 0.55, swell: 1.04 },
-}
 const view: View = {
   mode: 'Chase',
   angle: -0.32,
@@ -32,7 +29,6 @@ let b = new Cutter()
 let paused = false,
   ready = false,
   steering = 0,
-  command = b.throttle,
   touched = false
 let nextFlash = 6.5,
   flashStart = -5,
@@ -51,10 +47,9 @@ let pointer:
     }
   | undefined
 function setPower(n: number, snap = true) {
-  command = clamp(n, -0.5, 1)
-  if (snap && Math.abs(command) < 0.017) command = 0
-  b.throttle = command
-  const pct = Math.round(command * 100)
+  b.throttle = clamp(n, -0.5, 1)
+  if (snap && Math.abs(b.throttle) < 0.017) b.throttle = 0
+  const pct = Math.round(b.throttle * 100)
   power.value = String(pct)
   el('#power output').textContent = pct + '%'
   el('#track b').style.top = (100 - pct) / 1.5 + '%'
@@ -130,31 +125,8 @@ el('#reset').onclick = reset
 el('#camera').onclick = cycle
 el('#strike').onclick = strike
 el('#sound').onclick = sound
-const presets = document.querySelectorAll<HTMLButtonElement>('[data-weather]')
-function settings() {
-  for (const k of ['swell', 'rain', 'light', 'zoom'] as const) {
-    const slider = el<HTMLInputElement>('#' + k)
-    const update = () => {
-      slider.value = String(Math.round(view[k] * 100))
-      slider.previousElementSibling!.textContent =
-        k === 'swell' || k === 'zoom' ? view[k].toFixed(2) + '×' : slider.value + '%'
-    }
-    slider.oninput = () => {
-      view[k] = slider.valueAsNumber / 100
-      if (k !== 'zoom') for (const button of presets) button.setAttribute('aria-pressed', 'false')
-      update()
-    }
-    update()
-  }
-}
-for (const button of presets)
-  button.onclick = () => {
-    for (const p of presets) p.setAttribute('aria-pressed', String(p === button))
-    Object.assign(view, weather[button.dataset.weather as keyof typeof weather])
-    settings()
-  }
-settings()
-setPower(command)
+bindSettings(view)
+setPower(b.throttle)
 canvas.onpointerdown = (e) => {
   if (!ready || dialog.open || pointer) return
   const orbit = view.mode === 'Orbit' || e.button === 2 || e.shiftKey
@@ -163,7 +135,7 @@ canvas.onpointerdown = (e) => {
     x: e.clientX,
     y: e.clientY,
     orbit,
-    power: command,
+    power: b.throttle,
     angle: view.angle,
     elevation: view.elevation,
   }
@@ -250,38 +222,6 @@ rudder.onlostpointercapture = () => {
   helmTouch = undefined
   steering = 0
 }
-const ticks = Array.from({ length: 21 }, () => {
-  const mark = document.createElement('span')
-  el('#ticks').append(mark)
-  return mark
-})
-function hud() {
-  const deg = ((((b.heading * 180) / Math.PI) % 360) + 360) % 360
-  el('#heading').textContent = String(Math.round(deg) % 360).padStart(3, '0') + '°'
-  const start = Math.floor(deg / 15) * 15 - 45
-  for (let j = 0; j < ticks.length; j++) {
-    const a = start + j * 5,
-      dir = (a + 360) % 360
-    const text = dir % 90 === 0 ? 'NESW'[dir / 90] : dir % 15 === 0 ? String(dir) : ''
-    if (ticks[j].textContent !== text) ticks[j].textContent = text
-    ticks[j].style.left = (a - deg) * 3 - 18 + 'px'
-  }
-  el('#speed strong').textContent = (Math.abs(b.speed) * 1.94384).toFixed(1)
-  el('#distance').textContent =
-    (b.speed < -0.1 ? 'Astern · ' : '') + (b.distance / 1852).toFixed(2) + ' nm'
-  el('#rudder i').style.left = 50 + b.rudder * 50 + '%'
-  el('#hint').textContent = b.hit
-    ? 'Hull impact'
-    : view.mode === 'Orbit'
-      ? 'Drag to orbit'
-      : Math.abs(b.rudder) > 0.035
-        ? (b.rudder < 0 ? 'Port ' : 'Starboard ') + Math.round(Math.abs(b.rudder) * 35) + '°'
-        : touched
-          ? 'Midships'
-          : touch
-            ? 'Drag to steer'
-            : 'WASD  /  Drag to steer'
-}
 let last = 0
 async function start() {
   const draw = await renderSea(canvas)
@@ -298,9 +238,9 @@ async function start() {
       const throttle = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
       const steer = steering + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
       if (steer || throttle) touched = true
-      if (throttle) setPower(command + throttle * dt * 0.66, false)
+      if (throttle) setPower(b.throttle + throttle * dt * 0.66, false)
       if (!pointer?.orbit && view.mode !== 'Orbit' && touched)
-        view.angle = ease(view.angle, 0, 2.25, dt)
+        view.angle = approach(view.angle, 0, 2.25, dt)
       accumulator += dt
       while (accumulator >= step) {
         b.advance(steer, view.swell)
@@ -311,7 +251,7 @@ async function start() {
       view.flash = reduced.matches ? 0 : Math.exp(-age * 6.9) * (0.92 + 0.32 * Math.cos(age * 34))
       if (audio?.ctx.state === 'running') audio.update(b, view.rain, age < dt && age >= 0)
       draw(b, view, dt)
-      hud()
+      hud(b, view.mode, touched)
     }
     requestAnimationFrame(frame)
   }

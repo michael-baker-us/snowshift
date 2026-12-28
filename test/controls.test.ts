@@ -1,7 +1,7 @@
-import type { Drive } from '../src/types.ts'
+import type { Drive } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { RideControls } from '../src/controls.ts'
+import { RideControls } from '../src/snow/controls.ts'
 
 function start() {
   const controls = new RideControls()

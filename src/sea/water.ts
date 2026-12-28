@@ -16,7 +16,9 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
-import { clamp, islands, shore, waves, type Cutter } from './navigation.ts'
+import { clamp } from '../shared/math.ts'
+import { islands, shore } from './chart.ts'
+import { waves, type Cutter } from './navigation.ts'
 import type { Atmosphere } from './sky.ts'
 
 function field(size: number) {

@@ -1,3 +1,4 @@
+import { cloudTextures } from '../shared/clouds.ts'
 import * as T from 'three/webgpu'
 import {
   Fn,
@@ -13,23 +14,15 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
-import { lightningAtlas } from '../lightning.ts'
-import { clamp } from './navigation.ts'
+import { lightningAtlas } from '../shared/lightning.ts'
+import { clamp } from '../shared/math.ts'
 
 export function atmosphere(
   bytes: Uint8Array<ArrayBuffer>,
   thin: Uint8Array<ArrayBuffer>,
   lite: boolean,
 ) {
-  const field = new T.Data3DTexture(bytes, 72, 72, 72)
-  field.format = T.RedFormat
-  field.minFilter = field.magFilter = T.LinearFilter
-  field.wrapR = field.wrapS = field.wrapT = T.RepeatWrapping
-  field.needsUpdate = true
-  const cirrus = new T.DataTexture(thin, 768, 768, T.RedFormat)
-  cirrus.wrapS = cirrus.wrapT = T.RepeatWrapping
-  cirrus.minFilter = cirrus.magFilter = T.LinearFilter
-  cirrus.needsUpdate = true
+  const { field, cirrus } = cloudTextures(bytes, thin)
   const time = uniform(0),
     swell = uniform(1),
     flash = uniform(0),

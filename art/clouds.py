@@ -38,7 +38,7 @@ for zs in grid:
             density = sum(a * b * c * field(x, y, z) for x, a in xs for y, b in ys for z, c in zs)
             volume.append(max(0, min(255, round(128 + 151 * density))))
 
-(Path(__file__).resolve().parents[1] / "src" / "clouds.bin").write_bytes(volume)
+(Path(__file__).resolve().parents[1] / "src" / "assets" / "clouds.bin").write_bytes(volume)
 
 # A separate deck of thinner, turbulent high clouds. Preserve the fine edges
 # at grazing angles without paying to march a second 3D volume on a phone.
@@ -61,4 +61,4 @@ for ys in grid:
     for xs in grid:
         density = sum(a * b * cirrus(x, y) for x, a in xs for y, b in ys)
         sheet.append(max(0, min(255, round(128 + 153 * density))))
-(Path(__file__).resolve().parents[1] / "src" / "cirrus.bin").write_bytes(sheet)
+(Path(__file__).resolve().parents[1] / "src" / "assets" / "cirrus.bin").write_bytes(sheet)

@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled, tick, height } from '../src/pass.ts'
-import { SnowWake, width, density } from '../src/wake.ts'
+import { Sled, tick } from '../src/snow/physics.ts'
+import { height } from '../src/snow/terrain.ts'
+import { SnowWake, width, density } from '../src/snow/wake.ts'
 
 function sample(turn = 0, brake = false, x = 0, frames = 36) {
   const sled = new Sled()

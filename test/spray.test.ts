@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled, tick, height, blanket, powderDepth } from '../src/pass.ts'
-import { SnowWake } from '../src/wake.ts'
-import { launch, powderCloud } from '../src/spray.ts'
+import { Sled, tick } from '../src/snow/physics.ts'
+import { height, blanket, powderDepth } from '../src/snow/terrain.ts'
+import { SnowWake } from '../src/snow/wake.ts'
+import { launch, powderCloud } from '../src/snow/particles/spray.ts'
 
 function drive(turn: number, brake = false, x = 0) {
   const s = new Sled(),

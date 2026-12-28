@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { boomLength, Cutter, islands, shore, step, waveHeight } from '../src/sea/navigation.ts'
+import { boomLength, islands, shore } from '../src/sea/chart.ts'
+import { Cutter, step, waveHeight } from '../src/sea/navigation.ts'
 
 test('long swells lift the hull and a cross sea rolls it without destabilizing it', () => {
   const boat = new Cutter()
