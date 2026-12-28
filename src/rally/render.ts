@@ -1,0 +1,201 @@
+import * as T from 'three/webgpu'
+import {
+  cameraPosition,
+  positionWorld,
+  densityFogFactor,
+  fog,
+  normalize,
+  mix,
+  vec3,
+  float,
+} from 'three/tsl'
+import { createRenderer, pixelRatio } from '../shared/renderer.ts'
+import { loadClouds } from '../shared/clouds.ts'
+import { atmosphere } from '../sea/sky.ts'
+import { approach, clamp } from '../shared/math.ts'
+import { stageFloor, highlands } from './land.ts'
+import { forest } from './forest.ts'
+import { signage } from './signs.ts'
+import { vehicle } from './car.ts'
+import { dust } from './dust.ts'
+import { position, ground, terrain, section } from './stage.ts'
+import type { RallyCar } from './drive.ts'
+import chopURL from '../assets/chop.png'
+
+export async function rallyView(canvas: HTMLCanvasElement) {
+  const [{ renderer, mobile, lite, gpu, stats }, [cloud, thin], chop, land] = await Promise.all([
+    createRenderer(canvas, 1.06),
+    loadClouds(),
+    new T.TextureLoader().loadAsync(chopURL),
+    stageFloor(),
+  ])
+  chop.wrapS = chop.wrapT = T.RepeatWrapping
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(58, 1, 0.085, 2360)
+  const air = atmosphere(cloud, thin, mobile || lite)
+  // Capture the hemisphere seen in the hood or rear glass. Layers omit the
+  // car, particles and fine gravel, so the probe cannot reflect itself.
+  const size = mobile ? 192 : 352
+  const probe = lite
+    ? null
+    : new T.RenderTarget(size, size, {
+        type: gpu ? T.HalfFloatType : T.UnsignedByteType,
+        generateMipmaps: true,
+        minFilter: T.LinearMipmapLinearFilter,
+      })
+  const mirror = new T.PerspectiveCamera(120, 1, 0.14, 2280)
+  mirror.layers.set(1)
+  const [car, trees, hills, signs] = await Promise.all([
+    vehicle(air, chop, probe?.texture),
+    forest(mobile || lite, air.time),
+    highlands(),
+    signage(air.time),
+  ])
+  // Project the moving cloud layers along the same light vector as the shadows.
+  land.mat.colorNode = land.mat.colorNode!.mul(air.column.mul(0.52).add(0.48))
+  const debris = dust(chop, mobile || lite, air.sun)
+
+  const sun = new T.DirectionalLight(0xffddac, 5.42)
+  const ambient = new T.HemisphereLight(0xcfe3ff, 0xcf9464, 1.92)
+  renderer.shadowMap.enabled = !lite
+  renderer.shadowMap.type = T.PCFShadowMap
+  for (const object of [sun, ambient, air.mesh, hills, ...signs])
+    object.traverse((child) => child.layers.enable(1))
+  sun.shadow.autoUpdate = false
+  sun.castShadow = !lite
+  sun.shadow.mapSize.setScalar(mobile || !gpu ? 1024 : 2048)
+  sun.shadow.radius = 1.65
+  sun.shadow.bias = -0.00022
+  sun.shadow.normalBias = 0.033
+  Object.assign(sun.shadow.camera, { left: -36, right: 36, bottom: -36, top: 36, near: 2, far: 182 })
+  sun.shadow.camera.updateProjectionMatrix()
+  scene.add(
+    air.mesh,
+    car.root,
+    hills,
+    debris.mesh,
+    sun,
+    sun.target,
+    ambient,
+    ...land.meshes,
+    ...trees,
+    ...signs,
+  )
+  const view = normalize(positionWorld.sub(cameraPosition))
+  const glow = view.dot(air.sun).max(0).pow(7)
+  const haze = mix(vec3(0.274, 0.39, 0.51), vec3(0.96, 0.766, 0.575), glow)
+  const density = float(0.00305).add(glow.mul(0.0017)).add(view.y.negate().max(0).mul(0.002))
+  scene.fogNode = fog(haze, densityFogFactor(density))
+  let quality = 1,
+    frames = 0,
+    elapsed = 0
+  function resize() {
+    renderer.setPixelRatio(quality * pixelRatio(mobile ? 1.65 : 1.5, 1800000))
+    renderer.setSize(innerWidth, innerHeight, false)
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+  }
+  addEventListener('resize', resize)
+  resize()
+  let yaw = 0,
+    base = ground(0, 0),
+    age = 0,
+    ease = 0
+  const target = new T.Vector3()
+  let captured = -Infinity,
+    previousHood = false
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  return (b: RallyCar, dt: number, preview: boolean, hood: boolean) => {
+    age += dt
+    elapsed += dt
+    frames++
+    if (elapsed > 1.24) {
+      const fps = frames / elapsed
+      if (stats) document.title = Math.round(fps) + ' FPS · ' + canvas.dataset.renderer
+      const q = clamp(quality + (fps < 35 ? -0.1 : fps > 54 ? 0.045 : 0), 0.63, 1)
+      if (q !== quality) {
+        quality = q
+        resize()
+      }
+      frames = elapsed = 0
+    }
+    air.update(age, 0, 0.24, 0, 14.27, 0)
+    land.update(b)
+    car.update(b)
+    debris.update(b, dt)
+    const p = position(b.s, b.r)
+    const portrait = clamp(1.35 - camera.aspect, 0, 1)
+    const desired = p.a + b.yaw * 0.73 + Math.atan2(b.slide, Math.max(5, b.speed)) * 0.39
+    yaw = b.time === 0 ? desired : approach(yaw, desired, 6.1, dt)
+    ease = preview ? 1 : approach(ease, 0, 5, dt)
+    base = b.time === 0 ? b.y : approach(base, b.y, 15, dt)
+    const a = yaw + ease * (0.32 + 0.064 * Math.cos(age * 0.24) - portrait * 0.37)
+    const reach = 7.48 + portrait * 1.55 + b.speed * 0.019 - ease * 0.36 + portrait * ease * 1.67
+    const shake = reduced ? 0 : b.impact ** 3 * 0.18 * Math.sin(age * 63)
+    const pitch = (ground(b.s + 9, b.r) - ground(b.s - 3, b.r)) / 12
+    if (hood && !preview) {
+      camera.position.set(
+        p.x + Math.sin(b.heading) * 0.86,
+        b.y + 1.44 + b.pitch,
+        p.z - Math.cos(b.heading) * 0.86,
+      )
+      target.set(
+        p.x + Math.sin(b.heading) * 24,
+        b.y + 1.26 + pitch * 24 + b.pitch * 2,
+        p.z - Math.cos(b.heading) * 24,
+      )
+      camera.fov = 74 + b.speed * 0.19
+    } else {
+      camera.position.set(
+        p.x - Math.sin(a) * reach,
+        base + 2.87 + portrait * 0.51 - pitch * reach - ease * 1.13 + shake,
+        p.z + Math.cos(a) * reach,
+      )
+      camera.position.y = Math.max(camera.position.y, ground(b.s - reach, b.r) + 1.05)
+      const look = (1 - ease) * (4.5 + b.speed * 0.091) + ease * 0.65
+      target.set(
+        p.x + Math.sin(yaw) * look,
+        base + 0.48 + look * (0.08 + pitch) + ease * (0.67 - 0.52 * portrait),
+        p.z - Math.cos(yaw) * look,
+      )
+      camera.fov = 51 + portrait * 16 + (reduced ? 0 : Math.min(16, b.speed * 0.42)) - ease * 6
+    }
+    camera.lookAt(target)
+    camera.updateProjectionMatrix()
+    air.mesh.position.copy(camera.position)
+    hills.position.copy(camera.position)
+    sun.target.position.set(p.x + Math.sin(p.a) * 14, b.y, p.z - Math.cos(p.a) * 14)
+    sun.position.copy(sun.target.position).addScaledVector(air.sun.value, 87)
+    for (let j = 0; j < terrain.length; j++) {
+      const gap = terrain[j].start - b.s
+      land.meshes[j].visible = gap >= -235 && gap < 610
+      signs[j].visible = gap >= -143 && gap < 360
+    }
+    if (probe && (age - captured >= (mobile ? 1 / 24 : 1 / 45) || hood !== previousHood)) {
+      previousHood = hood
+      captured = age
+      const along = hood ? 1.53 : -1.65
+      mirror.position.set(
+        p.x + along * Math.sin(b.heading),
+        b.y + (hood ? 1.14 : 1.46),
+        p.z - along * Math.cos(b.heading),
+      )
+      mirror.rotation.set(hood ? 0.46 : 1.39, -b.heading, 0, 'YXZ')
+      mirror.updateMatrixWorld()
+      car.mirror.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
+      const centre = Math.floor(b.s / section) + 1
+      for (let i = 0; i < trees.length; i++) {
+        trees[i].visible = Math.abs(i - centre) <= 1
+      }
+      renderer.setRenderTarget(probe)
+      renderer.render(scene, mirror)
+      renderer.setRenderTarget(null)
+    }
+    for (let i = 0; i < trees.length; i++) {
+      const gap = terrain[i].start - b.s
+      trees[i].visible = gap >= -143 && gap < 410
+    }
+    sun.shadow.needsUpdate = !lite
+    renderer.render(scene, camera)
+  }
+}

@@ -824,13 +824,23 @@ body[data-state='running'] #airLabel:not(:empty) {
 @media (max-width: 690px) and (min-height: 551px) {
   body[data-state='ready'] #levels {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(6, 1fr);
     width: min(94vw, 366px);
   }
-  #levels button { justify-content: center; }
+  #levels button {
+    justify-content: center;
+    grid-column: span 2;
+    padding: 0;
+    font-size: clamp(12px, 3.3vw, 14px);
+  }
+  #levels [data-level] { grid-column: span 3; }
+  #levels svg { display: none; }
 }
 
-@media (max-width: 690px) and (max-height: 550px) {
-  #levels button { padding: 0 1.7vw; font-size: clamp(12px, 2.5vw, 15px); }
+@media (min-width: 691px) and (max-width: 800px), (max-width: 690px) and (max-height: 550px) {
+  #levels button {
+    padding: 0 1.25vw;
+    font-size: clamp(11px, 2.38vw, 15px);
+  }
   #levels svg { display: none; }
 }

@@ -1,5 +1,44 @@
 # Frostline Pass rendering study
 
+## Copper Ridge
+
+[Watch the stage](copper-ridge.mp4) in a fixed-step browser capture. The clip cuts from chase view in the opening turns to the hood camera approaching the first bridge. Playback speed is independent of device performance.
+
+### Asset review
+
+The two runs use identical steering, brake, throttle and camera inputs. Open the images to compare the valley canopy and rear panel in the first row, then the bridge joints, exposed rock and hood reflections in the second.
+
+| Camera | Previous | Revised |
+| --- | --- | --- |
+| Chase at 0:06.033 | [![Previous valley](copper-ridge-before.jpg)](copper-ridge-before.jpg) | [![Revised valley](copper-ridge.jpg)](copper-ridge.jpg) |
+| Hood at 0:30.166 | [![Previous bridge](copper-ridge-bridge-before.jpg)](copper-ridge-bridge-before.jpg) | [![Revised bridge](copper-ridge-bridge.jpg)](copper-ridge-bridge.jpg) |
+
+- **Car.** [Blender builds the body and wheel](../art/rally.py) separately, with curved glass, formed roof and hood panels, wheel arches, brake rotors, quick-release pins and light guides. The [paint shader](../src/rally/car.ts) reads the surface identifiers exported with the mesh. Grime builds up over the lower panels with distance.
+- **Reflections.** A [second camera](../src/rally/render.ts) looks up from the rear glass in chase view and forward from the hood in hood view. It renders nearby trees, the sky and stage structures. The 192 px touch and 352 px desktop captures use mip levels to soften reflections on paint. Directions outside the camera view blend into a sky approximation. Lite skips this pass.
+- **Forest.** Nearby fir branches and grass move with gusts. For the valley, the [Blender bake](../art/rally_forest.py) renders two [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) crowns into one transparent atlas. The [distant trees](../src/rally/forest.ts) still use crossed planes. The mountains use the shared masked panorama.
+- **Rock.** Seven [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) scans are reduced to about 680 triangles each, retaining their UVs for the albedo and normal maps. The [steep banks on the approach to the third split](copper-ridge-cut.jpg) use a vertical projection of [Rock Face 03](https://polyhaven.com/a/rock_face_03). Terrain vertices carry contact shading near rocks and tree roots.
+- **Stage furniture.** [The first split](copper-ridge-split.jpg) shows the open span, piers and girders. [The truss](../src/rally/signs.ts) uses [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) at a common scale across different beam lengths. Pennants flex around their poles and the tape sags between stakes.
+
+To regenerate the crowns and low-polygon rocks, unpack the 1K glTF downloads for Fir Tree 01 and Rock Moss Set 02 with their binary and texture sidecars. From the project root, run `.venv/bin/python art/rally_forest.py /path/to/fir_tree_01.gltf /path/to/rock_moss_set_02.gltf`. The large source models stay outside the shipped game. [Asset credits](../public/licenses.txt) list the local maps.
+
+### Gravel and suspension
+
+[TheSixthAxis describes how traffic moves loose gravel to the outside of a corner](https://www.thesixthaxis.com/2019/01/28/getting-schooled-in-dirt-rally-2-0s-realistic-racing/). On Copper Ridge the [road profile](../src/rally/stage.ts) starts with two worn paths that cut toward the inside of each bend. The crown, banking, corrugations and raised gravel lips affect the four wheel heights sampled by the [120 Hz driving model](../src/rally/drive.ts). The front contacts sample loose material to adjust grip. The course starts in the same condition every run.
+
+The [surface shader](../src/rally/land.ts) blends the [Dry Ground Rocks](https://polyhaven.com/a/dry_ground_rocks) scan into the aggregate, and uses relief from [Muddy Tracks](https://polyhaven.com/a/muddy_tracks) to break up the clay. The mesh samples the central road every 12.5 cm across and 50 cm along its length. Normal maps carry finer texture. Damp hollows catch the sun and have an approximate sky reflection at grazing angles. The moving cloud field from North Sound shades the terrain, while nearby objects cast shadows from a directional light.
+
+Fresh [tire impressions](../src/rally/tracks.ts) use a 256 × 512 single-channel height texture covering 16 × 32 m. All four contact paths cut into it, leaving raised edges. Braking, sliding and wheelspin widen the cuts. The shader displaces vertices and derives the local slope from adjacent samples. These fresh impressions are visual and fade 19–26 m behind the car. The suspension follows the pre-existing ruts.
+
+### Spray and debris
+
+[NVIDIA’s discussion of translucent particle overdraw](https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-23-high-speed-screen-particles) informed the [spray budget](../src/rally/dust.ts). The touch configuration limits dust to 194 sprites and gravel to 170 instanced stones. Fine dust loses velocity, rises and drifts. Larger pieces arc back to the road and bounce. Emission varies with loose material, slip and wheelspin and falls off when the car lifts clear of the surface.
+
+### Browser checks
+
+The automated keyboard run finished in 1:49.808 with no penalties. Under a GitHub Pages project path, both mobile WebKit and desktop Chromium loaded the stage from the course selector, switched cameras, paused, recovered and restarted. A separate Chromium touch check exercised steering while holding Drift, then braking, with WebGL 2 and Lite enabled.
+
+In a 402 × 816 touch viewport on a Mac, the opening straight rendered into a 663 × 1346 buffer. Median browser frame intervals were 17 ms in WebKit on WebGPU and 16.7 ms in Chrome on WebGPU and forced WebGL 2. These short samples cover seconds 1.6–5.4 after launch. Sustained frame rates and thermals on a physical iPhone remain unmeasured.
+
 ## North Sound
 
 [Compare the original and revised sea](north-sound-comparison.mp4) in a ten-second portrait WebGPU capture. Both runs use the same inputs at fixed simulation times. The camera starts behind the cutter, moves to the deck and ends in orbit. The recording uses two simulation frames per captured frame, so playback speed tells you nothing about device performance. The [earlier capture](north-sound.mp4) shows the original Kestrel at sea.

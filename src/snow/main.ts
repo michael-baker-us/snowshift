@@ -59,7 +59,7 @@ function chooseLevel(level: string | null) {
   if (world) restart()
 }
 chooseLevel(levelParam)
-for (const course of ['sea', 'wave'])
+for (const course of ['sea', 'wave', 'rally'])
   el('#' + course).onclick = () => {
     const url = new URL(location.href)
     url.searchParams.set('level', course)

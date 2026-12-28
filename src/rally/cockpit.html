@@ -1,0 +1,80 @@
+<canvas id="race" aria-label="Copper Ridge dirt rally stage"></canvas>
+<div class="shade"></div>
+<header>
+  <a href="?level=pass" title="All courses" aria-label="All courses"
+    ><img src="./mountain.svg" alt="" />Downhill</a
+  >
+  <nav>
+    <button id="sound" aria-label="Sound" title="Sound (M)" aria-pressed="false">
+      <svg>
+        <path d="M3 9h4l5-4v14l-5-4H3z" />
+        <path class="off" d="m16 10 5 5m-5 0 5-5" />
+        <path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12" />
+      </svg>
+    </button>
+    <button id="camera" aria-label="Switch camera" title="Switch camera (C)" aria-pressed="false">
+      <svg>
+        <path d="M3 7h4l2-3h6l2 3h4v13H3z" />
+        <circle cx="12" cy="13" r="4" />
+      </svg>
+    </button>
+    <button id="pause" aria-label="Pause" title="Pause (Esc)">
+      <svg><path d="M8 5v14m8-14v14" stroke-width="4" /></svg>
+    </button>
+  </nav>
+</header>
+<div id="intro">
+  <div>
+    <span class="eyebrow">SS 01 &nbsp; / &nbsp; Dirt Rally</span>
+    <h1>Copper Ridge</h1>
+    <div class="meta">2.64 km <i></i> Gravel <i></i> 20 turns</div>
+    <div id="record"></div>
+  </div>
+  <div class="launch">
+    <button id="start" class="cta">
+      Start stage<svg><path d="m4 4 8 8-8 8m9-16 8 8-8 8" stroke-width="3.5" /></svg>
+    </button>
+    <div class="keys">WASD or arrows to drive · Space to drift</div>
+    <div class="touch">Drag to steer · Auto throttle</div>
+  </div>
+</div>
+<div id="driving">
+  <div id="timing">
+    <b id="time"></b><span id="left"></span>
+    <div id="progress"><i></i></div>
+  </div>
+  <div id="pace">
+    <span id="arrow"
+      ><svg><path d="M5 21v-5a8 8 0 0 1 8-8h7m-6-6 6 6-6 6" stroke-width="3.2" /></svg></span
+    ><b></b><small></small>
+  </div>
+  <div id="message" role="status"></div>
+  <div id="gauge">
+    <div id="revs"><i></i></div>
+    <div id="numbers"><b id="speed"></b><span>km/h</span><em id="gear"></em></div>
+  </div>
+  <div id="steer" class="touch">
+    <svg><path d="m9 5-7 7 7 7m6-14 7 7-7 7" /></svg><i></i>
+  </div>
+  <div class="pedals touch"><button id="slide">Drift</button><button id="brake">Brake</button></div>
+</div>
+<div id="loading" role="status">Loading Copper Ridge…</div>
+<dialog>
+  <span class="eyebrow">SS 01 &nbsp; / &nbsp; Copper Ridge</span>
+  <h2>Paused</h2>
+  <div id="results"></div>
+  <div id="help">
+    <p class="keys">
+      Use W to accelerate, S to brake, and A and D to steer. Hold Space to slide through a tight turn.
+    </p>
+    <p class="touch">
+      Drag left or right to steer. The car accelerates until you press Brake. Hold Drift to slide
+      through a tight turn.
+    </p>
+    <p>Watch the turn calls. A 2 is tight and a 6 is fast.</p>
+  </div>
+  <button id="resume" class="cta">Resume</button>
+  <button id="recover">Return to road &nbsp; +4 s</button>
+  <button id="restart">Restart stage</button>
+  <a href="?level=pass">All courses ↗</a>
+</dialog>
