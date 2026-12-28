@@ -5,6 +5,7 @@ import * as T from 'three/webgpu'
 import {
   pass,
   uniform,
+  renderGroup,
   cameraPosition,
   positionWorld,
   densityFogFactor,
@@ -114,7 +115,9 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
   const glow = view.dot(air.sun).max(0).pow(7)
   const haze = mix(vec3(0.274, 0.39, 0.51), vec3(0.96, 0.766, 0.575), glow)
   const density = float(0.00305).add(glow.mul(0.0017)).add(view.y.negate().max(0).mul(0.002))
-  const fogScale = uniform(1)
+  // Fog changes with the camera, even for static batches whose material
+  // uniforms stay cached between draws (rocks, gravel and course signs).
+  const fogScale = uniform(1).setGroup(renderGroup)
   scene.fogNode = fog(haze, densityFogFactor(density.mul(fogScale)))
   const flow = new T.Vector3()
   const art = artPass(renderer, scene, camera)
