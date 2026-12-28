@@ -1,12 +1,13 @@
 import { Aerial } from './aerial.js'
-import { inPark, parkHeight, parkLength, lip } from './park.js'
+import { inPark, parkHeight, parkLength, pastLip } from './park.js'
 import { growForest } from './woodland.js'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
 export const clamp = (a, lo, hi) => Math.max(lo, Math.min(hi, a))
 export const mix = (a, b, t) => a + (b - a) * t
 export const approach = (a, b, rate, dt) => mix(a, b, 1 - Math.exp(-rate * dt))
-export const center = (d) => inPark ? 0 : 6 * Math.sin(d * 0.019) - 3 * Math.sin(d * 0.034) + 8 * Math.sin(d * 0.008)
+export const center = (d) =>
+  inPark ? 0 : 6 * Math.sin(d * 0.019) - 3 * Math.sin(d * 0.034) + 8 * Math.sin(d * 0.008)
 const sq = (x) => x * x
 // Relative depth of loose snow. The banks collect powder and irregular
 // tongues of windblown snow extend across the hardpack.
@@ -30,7 +31,7 @@ export function runner(side) {
 }
 
 export function height(x, d) {
-  if (inPark) return parkHeight(x,d)
+  if (inPark) return parkHeight(x, d)
   const u = x - center(d)
   const edge = Math.max(0, Math.abs(u) - 7.8)
   const bank = ((edge * edge) / (20 + edge)) * 0.54 * (1 + 0.37 * Math.sin(0.07 * d + 0.11 * x))
@@ -85,16 +86,17 @@ export function section(index) {
   }
   if (inPark) {
     // Keep the entire landing and both bypass lanes clear.
-    for (const side of [-1,1]) {
+    for (const side of [-1, 1]) {
       if (index % 3 === 1 && side === 1) add('Lodge', 21, 51, 1.1, -0.56)
-      for (let i=0; i<37;i++) {
-        const t = rand()*length
-        const bank = side*(16.5 + rand()*22)
-        if (props.some(p => sq(p.x-bank)+sq(p.d-base-t)<(p.type==='Lodge'?49:12))) continue
-        add(i%9 ? 'Spruce' : 'Rock', bank,t, 0.68+rand()*0.93,rand()*6)
+      for (let i = 0; i < 37; i++) {
+        const t = rand() * length
+        const bank = side * (16.5 + rand() * 22)
+        if (props.some((p) => sq(p.x - bank) + sq(p.d - base - t) < (p.type === 'Lodge' ? 49 : 12)))
+          continue
+        add(i % 9 ? 'Spruce' : 'Rock', bank, t, 0.68 + rand() * 0.93, rand() * 6)
       }
     }
-    return growForest(props,center,random(747+index*5527))
+    return growForest(props, center, random(747 + index * 5527))
   }
   if (index === 0) {
     add('Lodge', 12, 26, 1.04, -0.48)
@@ -257,24 +259,27 @@ export class Sled {
     const slope = grade(this.x, this.d)
     const [gx, gd] = slope
     const g = 9.81
-    const jump=input.jump && !this.heldJump
-    this.heldJump=!!input.jump
-    if(jump && this.ground && !this.air.cooldown) {
-      this.ground=false
-      this.unload=0
-      this.vy=Math.min(6.4,gx*this.vx+gd*this.v+4.85)
-    } else if(jump && this.air.airtime>0 && this.air.airtime<0.1 && !this.manualJump) {
-      this.vy=Math.min(6.4,this.vy+2.6)
+    // A single pop per press. Allow 100 ms of grace at an automatic
+    // takeoff, without allowing extra thrust during the rest of a jump.
+    const jump = input.jump && !this.heldJump
+    this.heldJump = !!input.jump
+    if (jump && this.ground && !this.air.cooldown) {
+      this.ground = false
+      this.unload = 0
+      this.vy = Math.min(6.4, gx * this.vx + gd * this.v + 4.85)
+    } else if (jump && this.air.airtime > 0 && this.air.airtime < 0.1 && !this.manualJump) {
+      this.vy = Math.min(6.4, this.vy + 2.6)
     }
-    if(jump) this.manualJump=true
-    if(this.ground) this.manualJump=false
+    if (jump) this.manualJump = true
+    if (this.ground) this.manualJump = false
     // The knees or suspension follow small ripples. At a convex crest
     // accumulate only the drop in terrain velocity that gravity can't follow.
     if (this.ground && this.slope) {
       const drop = (this.slope[0] - gx) * this.vx + (this.slope[1] - gd) * this.v
       const previousUnload = this.unload
       this.unload = Math.max(0, previousUnload + drop - g * h)
-      const runIn = inPark && this.d%length >= lip-1 && this.d%length < lip
+      const toLip = inPark ? -pastLip(this.d) : Infinity
+      const runIn = toLip > 0 && toLip <= 1
       if (this.unload > 1.45 && !runIn) {
         this.ground = false
         this.vy = gx * this.vx + gd * this.v + this.unload
@@ -297,7 +302,9 @@ export class Sled {
     this.compression *= Math.exp(-h * 9)
     const speed = Math.hypot(this.v, this.vx)
     const engaged = clamp(speed / 3, 0, 1)
-    const highSpeedDrag = inPark ? 0.089 * sq(Math.max(0,speed-14)) : 0.017 * sq(Math.max(0, speed - 19))
+    const highSpeedDrag = inPark
+      ? 0.089 * sq(Math.max(0, speed - 14))
+      : 0.017 * sq(Math.max(0, speed - 19))
     const retained = Math.exp(
       -h * (0.065 + speed * 0.026 + Math.abs(this.wind) * 0.04 + this.compression * 1.4),
     )
@@ -342,7 +349,7 @@ export class Sled {
     this.drag = 0
     if (this.ground) {
       const gravity = g / (1 + gx * gx + gd * gd)
-      const load = 1 - 0.25 * this.unload + 0.12 * this.compression
+      const load = 1 - 0.25 * Math.min(1.45, this.unload) + 0.12 * this.compression
       const cap = (ride.cap - 6 * this.powder) * (1 - 0.26 * this.brake) * load
       const grip = clamp(-slip * ride.grip, -cap, cap)
       this.edge = approach(this.edge, grip / cap, 14, h)
@@ -412,17 +419,18 @@ export class Sled {
     const floor = height(this.x, this.d)
     // A cut park lip ends contact at the edge. Sample the last length
     // of the takeoff only, excluding the drop behind the deck.
-    if (inPark && this.ground && this.v>3) {
-      const past = this.d % length - lip
-      if(past>=0 && past < h*this.v) {
-        const k = this.vx/this.v
-        const x = this.x-k*past, d = this.d-past
-        const slope = (height(x,d)-height(x-0.7*k,d-0.7))/0.7
-        if(slope > -0.17) {
+    if (inPark && this.ground && this.v > 3) {
+      const past = pastLip(this.d)
+      if (past >= 0 && past < h * this.v) {
+        const k = this.vx / this.v
+        const x = this.x - k * past,
+          d = this.d - past
+        const slope = (height(x, d) - height(x - 0.7 * k, d - 0.7)) / 0.7
+        if (slope > -0.17) {
           this.ground = false
           this.unload = 0
-          this.vy = Math.min(0.235,slope)*this.v
-          this.y = Math.max(floor+0.001,height(x,d)+past*slope)
+          this.vy = Math.min(0.265, slope * 0.8) * this.v
+          this.y = Math.max(floor + 0.001, height(x, d) + past * slope)
         }
       }
     }
@@ -449,7 +457,7 @@ export class Sled {
       this.ground = true
       this.y = floor
     }
-    this.air.step(this,input.trick,h)
+    this.air.step(this, input.trick, h, this.y - floor)
     this.travel += h * Math.hypot(this.v, this.vx, this.vy)
     if (this.motor)
       this.trackDistance +=

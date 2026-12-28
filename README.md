@@ -1,12 +1,29 @@
-# Downhill · Frostline Pass
+# Downhill · Frostline Pass & Summit Park
 
-A single, continuous mountain pass for skiing, snowboarding, and snowmobiling. Take the clean line through the trees or break through flags and fences. There are no scores, timers, or unlocks.
+Choose a course before you drop in. **Frostline Pass** winds through alpine trees, gates, lodges and lifts. **Summit Park** is a competition-style jump line with painted lips, floodlights and groomed landing zones. Both are endless sandboxes for snowmobiles, skis and snowboards.
+
+[Watch a run through Summit Park](docs/summit-park.mp4)
 
 ![Snowmobile at the top of Frostline Pass on WebGPU](docs/pass-launch.jpg)
 
 [Compare all six weather settings](docs/weather.mp4) · [Watch a full day on the pass](docs/day-cycle.mp4) · [Alpenglow in portrait](docs/alpenglow.jpg) · [Watch the longer view downhill](docs/draw-distance.mp4) · [Under the lift](docs/pass-lift.jpg) · [Birches and spruces](docs/mixed-woods.jpg) · [Rendering research and measurements](docs/rendering.md)
 
 Earlier builds · [Watch a branch brush](docs/wind-run.mp4) · [Watch a powder run](docs/powder-run.mp4) · [See the iPhone simulator](docs/iphone-simulator.jpg) · [First visual pass](docs/first-pass.jpg)
+
+## Jumps and tricks
+
+In Summit Park, aim between the blue lines and hold forward to build speed. The ramps launch you automatically. Each 288 m stretch has an opening tabletop, a ramp with a lower right side, two quick jumps and a big-air finale. Use the outside lanes to bypass a jump. Restart to choose a different course, or add `?level=park` to the game URL to open Summit Park directly.
+
+Jump and trick controls work on both courses. On a phone, tap **Jump** to hop or swipe from the button to jump straight into a trick. Once airborne, the button changes to **Flip**. Tap it for a backflip or swipe it to choose a trick. You can keep steering with your other thumb.
+
+| Move | Swipe from Jump or Flip | Keyboard |
+| --- | --- | --- |
+| Jump | Tap on the ground | J |
+| Left or right 360 | Left or right | Q or E |
+| Frontflip | Up | F |
+| Backflip | Down | B |
+
+Start another trick as the first one finishes to chain rotations. A clean landing keeps your speed. Touching down mid-rotation costs momentum.
 
 ## Ride
 
@@ -74,6 +91,7 @@ npx playwright install chromium webkit
 npm run smoke
 npm run bench
 npm run bench -- --carve --blizzard
+npm run bench -- --park
 ```
 
 Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. It does not measure sustained iPhone performance.

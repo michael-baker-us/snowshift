@@ -26,7 +26,9 @@ try {
       if (process.argv.includes('--blizzard')) {
         await page.addInitScript(() => localStorage.setItem('downhill.weather', 'blizzard'))
       }
-      await page.goto(url + path)
+      const course = new URL(url + path)
+      if (process.argv.includes('--park')) course.searchParams.set('level', 'park')
+      await page.goto(course.href)
       await page.click('#start')
       const result = await page.evaluate(async (carve) => {
         const game = document.querySelector('#game')

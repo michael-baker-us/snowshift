@@ -1,3 +1,4 @@
+import { venue, courseDye } from './venue.js'
 import { inPark, selectLevel } from './park.js'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -10,6 +11,7 @@ import trees from './trees.webp'
 import densityAtlas from './spindrift.png'
 import aggregate from './aggregate.glb?url'
 import {
+  uniform,
   texture,
   Fn,
   lightShadowMatrix,
@@ -184,6 +186,11 @@ export async function createWorld(canvas) {
   const full = gpu && !params.has('lite')
   const beauty = full ? pass(scene, camera) : null
   const mistScene = full ? new T.Scene() : scene
+  air.park = uniform(0)
+  air.dye = courseDye()
+  const stadium = new T.Group()
+  scene.add(stadium)
+  let arrange
   const course = forest(scene, gltf.scene, powder, atlas, wake, air, detail, peaks, spindrift, maps)
   const fx = effects(scene, powder, air, wake, {
     snowHeight: course.snowHeight,
@@ -243,11 +250,14 @@ export async function createWorld(canvas) {
   function reset(level) {
     const old = inPark
     selectLevel(level)
+    air.park.value = inPark ? 1 : 0
+    stadium.visible = inPark
+    if (inPark && !arrange) arrange = venue(stadium, air)
     player = new Sled()
     air.conditions.reset()
     fx.reset()
     wake.clear()
-    course.reset(old!==inPark)
+    course.reset(old !== inPark)
     time = accum = runTime = shake = anchorX = lead = camRoll = 0
     anchorY = player.y
     look = 0.297
@@ -289,7 +299,7 @@ export async function createWorld(canvas) {
       sampleTime = (performance.now() - perfStart) / 1000
       frames++
       if (sampleTime > 0.65) {
-        document.querySelector('.pass').textContent =
+        document.querySelector('#levelName').textContent =
           canvas.dataset.renderer + ' · ' + Math.round(frames / sampleTime) + ' FPS'
         perfStart = performance.now()
         frames = sampleTime = 0
@@ -325,8 +335,8 @@ export async function createWorld(canvas) {
       accum += dt
       while (accum >= tick) {
         s.step(input, course.props, hit)
-        input.jump=false
-        input.trick=null
+        input.jump = false
+        input.trick = null
         wake.stamp(s)
         fx.contact(s, tick)
         accum -= tick
@@ -347,15 +357,22 @@ export async function createWorld(canvas) {
     lead = approach(lead, reduced ? 0 : anticipation, 8, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
-    anchorY = approach(anchorY, s.y + 0.054 * s.vy - Math.min(1.7,0.22 * rise) - 0.18 * s.compression, 11, dt)
+    anchorY = approach(
+      anchorY,
+      s.y + 0.054 * s.vy - Math.min(1.7, 0.22 * rise) - 0.18 * s.compression,
+      11,
+      dt,
+    )
     const framing = inPark ? 1.14 : 1
     const back =
-      framing * input.zoom *
+      framing *
+      input.zoom *
       (human
         ? mix(4.25, 4.85 + pace * 0.67, motion)
         : mix(5.45 + portrait * 0.93, 6.22 + pace * 1.05 + portrait * 0.68, motion))
     const up =
-      framing * input.zoom *
+      framing *
+      input.zoom *
       (human
         ? mix(2.45 + portrait * 0.16, 3.31 + pace * 0.13 - s.tuck * 0.32, motion)
         : mix(3.23 + portrait * 0.37, 3.94 + pace * 0.31 + portrait * 0.37, motion))
@@ -372,7 +389,7 @@ export async function createWorld(canvas) {
     const ahead = height(s.x, s.d + 13)
     look = approach(
       look,
-      mix(0.297 - portrait * 0.021, 0.312 + clamp((s.y - ahead - 4) * 0.026,-0.1,0.16), motion),
+      mix(0.297 - portrait * 0.021, 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16), motion),
       4,
       dt,
     )
@@ -386,6 +403,7 @@ export async function createWorld(canvas) {
     camera.fov = 56 + portrait * 10 + (reduced ? 0 : motion * (pace * 5 + s.tuck * 2))
     camera.updateProjectionMatrix()
     course.sightLine(s, camera)
+    if (inPark) arrange(s)
     aimShadow(s, sky.sun.value)
     air.update(time, s, car, camera, sky, dt)
     const { x, y, z } = air.diffuse.value

@@ -210,7 +210,7 @@ export function createRider(scene, kit, powder, environment, detail = powder) {
     follow = approach(follow, load, 5, dt)
     landing = approach(landing, s.compression, s.compression > landing ? 28 : 6, dt)
     airborne = approach(airborne, s.ground ? 0 : 1, 8, dt)
-    const tuck = Math.max(s.tuck,(s.air?.tuck ?? 0)*0.95)
+    const tuck = Math.max(s.tuck, (s.air?.tuck ?? 0) * 0.95)
     const swing = load - follow
     const flex = clamp(
       0.32 * pace +
@@ -237,7 +237,7 @@ export function createRider(scene, kit, powder, environment, detail = powder) {
     const bed = s.ground ? blanket(powderDepth(s.x, s.d)) - Math.min(pressed * 0.74, s.travel) : 0.062
     root.position.set(s.x, s.y + bed + 0.005, -s.d)
     root.rotation.set(pitch, yaw, roll, 'YXZ')
-    if (!motor) rotateTrick(root,s)
+    if (!motor) rotateTrick(root, s)
     if (motor && vehicle) {
       root.position.copy(vehicle.position)
       root.quaternion.copy(vehicle.quaternion)

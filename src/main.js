@@ -1,4 +1,5 @@
 import './style.css'
+import { flick, trickKeys } from './aerial.js'
 import { RideControls } from './controls.js'
 import { advanceHour, clockLabel, rateLabel, startHours } from './day.js'
 import { createWorld } from './world.js'
@@ -59,9 +60,38 @@ let world,
   state = 'loading',
   last,
   metric = true
+let jumpTouch
+const levels = document.querySelectorAll('[data-level]')
+const levelParam = new URLSearchParams(location.search).get('level')
+function chooseLevel(level) {
+  input.level = level === 'park' ? 'park' : 'pass'
+  for (const button of levels) {
+    const active = button.dataset.level === input.level
+    button.setAttribute('aria-pressed', active)
+    if (active) $('levelName').textContent = button.textContent
+  }
+  document.title = 'Downhill · ' + $('levelName').textContent
+  if (world) restart()
+}
+chooseLevel(levelParam)
+for (const button of levels)
+  button.onclick = () => {
+    if (state !== 'ready') return
+    const level = button.dataset.level
+    if (level !== input.level) {
+      const url = new URL(location.href)
+      url.searchParams.set('level', level)
+      history.replaceState(null, '', url)
+      chooseLevel(level)
+    }
+    button.blur()
+  }
 function change(next) {
   state = document.body.dataset.state = next
   controls.reset()
+  jumpTouch = null
+  input.jump = false
+  input.trick = null
   stick.style.display = speedStick.style.display = 'none'
   keys.clear()
   input.turn = input.tuck = input.throttle = 0
@@ -81,7 +111,7 @@ function settings() {
 }
 function restart() {
   input.hour = startHours[input.lighting]
-  world.reset()
+  world.reset(input.level)
   change('ready')
   dialog.close()
 }
@@ -144,6 +174,10 @@ window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLButtonElement && ['Enter', 'Space'].includes(e.code)) return
   if (e.repeat) return
   keys.add(e.code)
+  if (state === 'running') {
+    if (e.code === 'KeyJ') input.jump = true
+    if (trickKeys[e.code]) input.trick = trickKeys[e.code]
+  }
   if (e.code === 'KeyM') $('audio').click()
   if (e.code === 'KeyR') restart()
   if (state === 'ready' && ['Space', 'Enter', 'ArrowUp', 'KeyW'].includes(e.code)) {
@@ -163,6 +197,38 @@ window.addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && state === 'running') settings()
 })
+const jumpButton = $('jump')
+jumpButton.onpointerdown = (e) => {
+  if (state !== 'running' || jumpTouch || e.button !== 0) return
+  e.preventDefault()
+  jumpButton.setPointerCapture(e.pointerId)
+  const inAir = jumpButton.dataset.airborne === 'true'
+  jumpTouch = { id: e.pointerId, x: e.clientX, y: e.clientY, inAir }
+  if (!inAir) input.jump = true
+}
+jumpButton.onpointermove = (e) => {
+  if (jumpTouch?.id !== e.pointerId || jumpTouch.sent) return
+  const move = flick(e.clientX - jumpTouch.x, e.clientY - jumpTouch.y)
+  if (move) {
+    input.trick = move
+    jumpTouch.sent = true
+  }
+}
+jumpButton.onpointerup = (e) => {
+  if (jumpTouch?.id !== e.pointerId) return
+  const move = flick(e.clientX - jumpTouch.x, e.clientY - jumpTouch.y)
+  if (!jumpTouch.sent && (move || jumpTouch.inAir)) input.trick = move ?? 'back'
+  jumpTouch = null
+}
+jumpButton.onlostpointercapture = jumpButton.onpointercancel = (e) => {
+  if (jumpTouch?.id === e.pointerId) jumpTouch = null
+}
+jumpButton.oncontextmenu = (e) => e.preventDefault()
+jumpButton.onclick = (e) => {
+  if (e.detail !== 0 || state !== 'running' || e.pointerType) return
+  if (jumpButton.dataset.airborne === 'true') input.trick = 'back'
+  else input.jump = true
+}
 function drawStick(el, point) {
   el.style.display = point ? 'block' : 'none'
   if (!point) return
@@ -198,6 +264,12 @@ function show(id, value) {
   if (el.textContent !== String(value)) el.textContent = value
 }
 function hud(s) {
+  const flying = !s.ground
+  if (jumpButton.dataset.airborne !== String(flying)) {
+    jumpButton.dataset.airborne = flying
+    show('jumpText', flying ? 'Flip' : 'Jump')
+  }
+  show('airLabel', s.air.label)
   const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
   show('speed', Math.round(v * (metric ? 1 : 0.621371)))
   const value = s.travel * (metric ? 1 : 3.28084)
@@ -238,6 +310,7 @@ function animate(t) {
 }
 try {
   world = await createWorld(canvas)
+  if (input.level === 'park') world.reset(input.level)
   animate((last = performance.now()))
   change('ready')
 } catch (e) {

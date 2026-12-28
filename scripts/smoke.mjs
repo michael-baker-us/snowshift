@@ -138,6 +138,32 @@ try {
       if (mobile) await page.mouse.up()
       else await page.keyboard.up('ArrowUp')
       await page.waitForSelector('#status', { state: 'hidden' })
+      await press('again')
+      await page.click('[data-level="park"]')
+      assert.equal(await page.textContent('#levelName'), 'Summit Park')
+      assert.equal(new URL(page.url()).searchParams.get('level'), 'park')
+      await press('start')
+      if (mobile) {
+        const button = await page.locator('#jump').boundingBox()
+        const x = button.x + button.width / 2
+        const y = button.y + button.height / 2
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x - 42, y)
+        await page.mouse.up()
+      } else {
+        await page.keyboard.press('j')
+        await page.keyboard.press('q')
+      }
+      await page.waitForFunction(() =>
+        document.querySelector('#airLabel').textContent.includes('Left 360'),
+      )
+      await page.waitForFunction(() =>
+        document.querySelector('#airLabel').textContent.includes('Landed'),
+      )
+      await press('again')
+      await page.click('[data-level="pass"]')
+      assert.equal(await page.textContent('#levelName'), 'Frostline Pass')
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')
     } finally {

@@ -42,9 +42,9 @@ export function streamCourse(prepare, attach, release) {
   }
   return {
     live,
-    clear(){
-      for(const part of live.values())release(part)
-      pending=null
+    clear() {
+      for (const part of live.values()) release(part)
+      pending = null
       live.clear()
       props.clear()
     },

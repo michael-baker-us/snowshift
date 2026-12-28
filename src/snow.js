@@ -1,3 +1,4 @@
+import { lines, parkLength } from './park.js'
 import { density, width, rows, cutScale, bankScale } from './wake.js'
 import { blanket, center, height, powderDepth } from './pass.js'
 import * as T from 'three/webgpu'
@@ -120,6 +121,15 @@ export function snow(map, wake, air, detail) {
     .mul(cavity.oneMinus())
     .mul(attribute('ao', 'float'))
     .mul(occlusion.mul(-0.56).add(1))
+  if (air.dye) {
+    const dyeUV = vec2(point.x.div(24).add(0.5), point.y.negate().div(parkLength * lines.length))
+    const ink = texture(air.dye, dyeUV.add(grain.gb.sub(0.5).mul(vec2(0.004, 0.0004))))
+      .r.mul(air.park)
+      .mul(grain.r.mul(0.27).add(0.82))
+      .mul(pressed.mul(-0.34).add(1))
+      .clamp()
+    material.colorNode = material.colorNode.mul(mix(vec3(1), vec3(0.012, 0.35, 0.89), ink))
+  }
   const driftUV = point.mul(vec2(0.18, 0.36))
   const h = texture(map, driftUV).level(4).g
   const rippleNormal = vec3(
@@ -171,6 +181,14 @@ export function snow(map, wake, air, detail) {
     .mul(air.night.mul(-0.8).add(1))
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))
+  if (air.dye) {
+    // Broad pools under the two floodlight towers, repeated with the venue.
+    const along = point.y.negate().mod(parkLength)
+    const lamp = (x, d) =>
+      smoothstep(0, 370, vec2(point.x.sub(x), along.sub(d)).length().pow(2)).oneMinus()
+    const spill = lamp(6, 24).add(lamp(-6, 45)).mul(air.park).mul(air.night)
+    material.emissiveNode = material.emissiveNode.add(vec3(0.11, 0.16, 0.23).mul(spill))
+  }
   return material
 }
 // Build a full-resolution tile incrementally while it is outside the view.

@@ -427,10 +427,10 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
       return active
     },
     reset(levelChanged) {
-      if(levelChanged){
+      if (levelChanged) {
         stream.clear()
         layer.reset()
-        active.length=0
+        active.length = 0
       }
       smoke.reset()
       lastShed = -1
