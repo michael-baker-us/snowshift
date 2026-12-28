@@ -167,9 +167,10 @@ export function snow(map, wake, air, detail) {
         .add(shoulder.mul(0.13))
         .add(pressed.mul(0.042)),
     )
-    .add(vec3(1.61, 1.37, 0.97).mul(glint))
+    .add(air.solar.add(0.66).mul(glint))
+    .mul(air.night.mul(-0.8).add(1))
     .add(air.spill)
-    .add(amber)
+    .add(amber.mul(air.lampStrength))
   return material
 }
 // Build a full-resolution tile incrementally while it is outside the view.

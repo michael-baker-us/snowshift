@@ -13,7 +13,7 @@ import {
 } from 'three/tsl'
 
 // Sample in object coordinates. Ice remains on each panel as the body rolls.
-export function finish(car, environment, powder, atlas, detail, peaks) {
+export function finish(car, environment, powder, atlas, detail, peaks, air) {
   const offset = uniform(0)
   const travel = uniform(new T.Vector2())
   const cache = new Map()
@@ -87,7 +87,7 @@ export function finish(car, environment, powder, atlas, detail, peaks) {
     )
     material.metalnessNode = float(paint ? 0.23 : base.metalness).mul(buildup.oneMinus())
     if (glass) {
-      material.emissiveNode = reflection(peaks, atlas, offset)
+      material.emissiveNode = reflection(peaks, atlas, offset, air)
         .mul(vec3(0.106, 0.158, 0.195))
         .mul(buildup.oneMinus())
     }
@@ -98,6 +98,6 @@ export function finish(car, environment, powder, atlas, detail, peaks) {
     coat.value.set(s.coating[0], s.coating[1])
     offset.value = s.d * 0.012
     travel.value.set(skis[0].position.y, skis[1].position.y)
-    brake.setRGB(braking ? 14 : 5.7, braking ? 0.57 : 0.103, 0.023)
+    brake.setRGB(5.7 + 8.3 * braking, 0.103 + 0.467 * braking, 0.023)
   }
 }

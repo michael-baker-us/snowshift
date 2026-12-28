@@ -1,3 +1,4 @@
+import { uploadActive } from './uploads.js'
 import * as T from 'three/webgpu'
 import {
   attribute,
@@ -202,7 +203,7 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
   const level = positionGeometry.y.div(11).clamp()
   const shade = mix(vec3(0.29, 0.39, 0.51), vec3(0.83, 0.91, 1.02), smoothstep(0.054, 0.77, level))
   const rim = smoothstep(-1.75, 0.54, positionGeometry.x).oneMinus().mul(level.mul(0.52).add(0.42))
-  const backlight = vec3(0.59, 0.365, 0.112).mul(rim).mul(air.sun)
+  const backlight = air.solar.mul(0.6).mul(rim).mul(air.sun)
   const fleck = texture(
     detail,
     positionGeometry.xy.add(positionGeometry.z.mul(0.19)).add(form.z).mul(0.67),
@@ -285,7 +286,8 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
   const extra = smoothstep(-0.08, 0.08, response.w.sub(threshold))
   const matte = mix(1, extra, shell).mul(mix(1, branchMask, twig))
   const sunlit = coverage.mul(air.sun).mul(rim).mul(0.24)
-  const tint = mix(vec3(0.64, 0.79, 0.93), vec3(1.06, 0.996, 0.94), air.sun)
+  const ambientTint = air.diffuse.mul(vec3(1.02, 0.91, 0.68))
+  const tint = ambientTint.add(air.solar.mul(air.sun).mul(0.39))
   // Reduce the white cap selectively on exposed branches. Bare needles
   // range from olive in sheltered pockets to blue-green on the ridge.
   const washed = smoothstep(0.07, 0.63, needles.g)
@@ -299,7 +301,7 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
       .mul(shade.add(backlight))
       .mul(variation)
       .mul(tint)
-      .add(vec3(0.95, 0.69, 0.42).mul(sunlit))
+      .add(air.solar.mul(sunlit))
       .mul(snowLoss.oneMinus()),
     needles.a
       .mul(visible)
@@ -313,8 +315,9 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
     mat.maskNode = show
     mat.receivedShadowNode = air.shadowFade
   }
-  // Apply the same sight-line clearance to the lodge as to trunks.
-  prop.maskNode = show.and(visible.greaterThan(0))
+  // A gate just passed can sweep across the whole portrait view.
+  // Clear the camera sight line without removing shadows on the snow.
+  prop.maskNode = cloth.maskNode = show.and(visible.greaterThan(0))
   foliage.maskShadowNode = reveal.mul(smoothstep(0, 0.56, response.w)).greaterThan(noise)
   for (const name of [
     'Pine0',
@@ -364,27 +367,13 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
                     ? stone
                     : prop
     if (name === 'Flag')
-      geo.setAttribute(
-        'hoist',
-        new T.InstancedBufferAttribute(new Float32Array(420), 1).setUsage(T.DynamicDrawUsage),
-      )
-    if (tree)
-      geo.setAttribute(
-        'crownForm',
-        new T.InstancedBufferAttribute(new Float32Array(420 * 4), 4).setUsage(T.DynamicDrawUsage),
-      )
+      geo.setAttribute('hoist', new T.InstancedBufferAttribute(new Float32Array(420), 1))
+    if (tree) geo.setAttribute('crownForm', new T.InstancedBufferAttribute(new Float32Array(420 * 4), 4))
     if (tree || bare || name === 'Flag' || name === 'Trunk' || name === 'Scrub') {
-      geo.setAttribute(
-        'weatherMotion',
-        new T.InstancedBufferAttribute(new Float32Array(420 * 4), 4).setUsage(T.DynamicDrawUsage),
-      )
+      geo.setAttribute('weatherMotion', new T.InstancedBufferAttribute(new Float32Array(420 * 4), 4))
     }
-    geo.setAttribute(
-      'rangeWeight',
-      new T.InstancedBufferAttribute(new Float32Array(420), 1).setUsage(T.DynamicDrawUsage),
-    )
+    geo.setAttribute('rangeWeight', new T.InstancedBufferAttribute(new Float32Array(420), 1))
     const obj = new T.InstancedMesh(geo, mat, 420)
-    obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
     obj.frustumCulled = false
     obj.castShadow = !name.startsWith('Far') && name !== 'Glazing'
     obj.receiveShadow = true
@@ -392,6 +381,7 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
     scene.add(obj)
     heaps[name] = obj
   }
+  const batches = Object.values(heaps)
   function put(type, x, y, d, ry, sx, sy = sx, sz = sx, rz = 0, rx = 0, weight = 1) {
     if (weight <= 0) return
     const mesh = heaps[type]
@@ -461,8 +451,12 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
         lastShed = time
         release(...args)
       }
-      for (const obj of Object.values(heaps)) obj.count = 0
+      for (const obj of batches) obj.count = 0
       active.length = 0
+      // Exponential fog transmits less than 0.1% of the light by this
+      // distance. Keep streaming the full pass as the weather clears.
+      const fogEnd = 2.8 / air.fogDensity.value + 20
+      const limit = Math.min(sceneryEnd, fogEnd)
       for (const [i, l] of lists) {
         const start = i * length - sled.d
         if (start > horizon) {
@@ -471,24 +465,27 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
         }
         // surface.follow only changes draw ranges once every three metres.
         if (start > 12) l.mesh.visible = true
+        if (start > limit + 12) continue
         for (const p of l.margins) {
           const dist = p.d - sled.d
-          if (dist < -retain) continue
-          const weight = p.ridge ? visibility('Spruce', dist, p.scale) : fade(dist, 73, 118)
+          if (dist < -retain || dist >= limit) continue
+          const weight =
+            (p.ridge ? visibility('Spruce', dist, p.scale) : fade(dist, 73, 118)) *
+            fade(dist, fogEnd - 16, fogEnd)
           if (!weight) continue
           const wind = air.flow.at(p.x, p.d, 6 * p.scale)
           canopy(p, false, wind * p.scale * 0.042, 0, 1, 0, weight)
         }
         if (i % 3 === 0) {
           const dist = start + 49
-          if (dist > -retain && dist < sceneryEnd)
-            lift(put, i, time, air.flow, visibility('Lift', dist, 1))
+          if (dist > -retain && dist < limit)
+            lift(put, i, time, air.flow, visibility('Lift', dist, 1) * fade(dist, fogEnd - 16, fogEnd))
         }
         for (const p of l.items) {
           const dist = p.d - sled.d
-          if (p.broken || dist < -retain || dist >= sceneryEnd) continue
+          if (p.broken || dist < -retain || dist >= limit) continue
           if (dist < 7 && dist > -7) active.push(p)
-          const weight = visibility(p.type, dist, p.scale)
+          const weight = visibility(p.type, dist, p.scale) * fade(dist, fogEnd - 16, fogEnd)
           if (!weight) continue
           const type = p.type
           const dx = Math.abs(p.x - sled.x)
@@ -616,14 +613,16 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
         }
       }
       smoke.sync()
-      heaps.Flag.geometry.attributes.hoist.needsUpdate = true
-      for (const obj of Object.values(heaps)) {
-        obj.instanceMatrix.needsUpdate = true
-        obj.geometry.attributes.rangeWeight.needsUpdate = true
-        const motion = obj.geometry.attributes.weatherMotion
-        if (motion) motion.needsUpdate = true
-        const form = obj.geometry.attributes.crownForm
-        if (form) form.needsUpdate = true
+      for (const obj of batches) {
+        const count = obj.count
+        obj.visible = count > 0
+        if (!count) continue
+        const attrs = obj.geometry.attributes
+        uploadActive(obj.instanceMatrix, count)
+        uploadActive(attrs.rangeWeight, count)
+        if (attrs.hoist) uploadActive(attrs.hoist, count)
+        if (attrs.weatherMotion) uploadActive(attrs.weatherMotion, count)
+        if (attrs.crownForm) uploadActive(attrs.crownForm, count)
       }
     },
   }

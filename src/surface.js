@@ -18,7 +18,9 @@ const stride = 9,
 export function surface(material) {
   const geo = new T.BufferGeometry()
   const data = new Float32Array(rows * pitch)
-  const buffer = new T.InterleavedBuffer(data, stride).setUsage(T.DynamicDrawUsage)
+  // DynamicDrawUsage forces a transfer every frame in the node renderer.
+  // Only follow() changes this grid, once per three metres of travel.
+  const buffer = new T.InterleavedBuffer(data, stride)
   let offset = 0
   for (const [name, size] of Object.entries(fields)) {
     geo.setAttribute(name, new T.InterleavedBufferAttribute(buffer, size, offset))

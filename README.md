@@ -4,7 +4,7 @@ A single, continuous mountain pass for skiing, snowboarding, and snowmobiling. T
 
 ![Snowmobile at the top of Frostline Pass on WebGPU](docs/pass-launch.jpg)
 
-[Watch the longer view downhill](docs/draw-distance.mp4) · [Watch the clouds cross the pass](docs/sky-run.mp4) · [Portrait view](docs/sky-portrait.jpg) · [Under the lift](docs/pass-lift.jpg) · [Birches and spruces](docs/mixed-woods.jpg) · [Rendering research and measurements](docs/rendering.md)
+[Compare all six weather settings](docs/weather.mp4) · [Watch a full day on the pass](docs/day-cycle.mp4) · [Alpenglow in portrait](docs/alpenglow.jpg) · [Watch the longer view downhill](docs/draw-distance.mp4) · [Under the lift](docs/pass-lift.jpg) · [Birches and spruces](docs/mixed-woods.jpg) · [Rendering research and measurements](docs/rendering.md)
 
 Earlier builds · [Watch a branch brush](docs/wind-run.mp4) · [Watch a powder run](docs/powder-run.mp4) · [See the iPhone simulator](docs/iphone-simulator.jpg) · [First visual pass](docs/first-pass.jpg)
 
@@ -14,11 +14,23 @@ Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To swi
 
 The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, and brakes by pushing the ski tails apart. The [snowboarder](docs/snowboarder.jpg) leans into longer turns, presses one track, and swings the board across the slope to brake on the heel edge.
 
-Put a thumb anywhere on the slope and drag sideways to steer. On the snowmobile, drag up to open the throttle and drag diagonally to steer under power. On skis or a snowboard, drag up and hold to tuck for speed. The farther you drag, the lower the rider crouches. Drag diagonally to steer while tucked. Pull down to brake. Lift to release. Tap pause to adjust steering, camera distance, wind, and units. Sound starts off.
+**One thumb** — Drag anywhere on the slope. Steer sideways, slide up to apply throttle or tuck, and pull down to brake. A short pull feathers the brake. A longer pull brings you to a stop. Drag diagonally to combine steering and speed. The control follows long swipes so you can reverse direction without going back across the screen.
+
+**Two thumbs** — Touch down first with your steering thumb, then slide the other thumb up or down for speed. Lift either thumb to release its control. [Watch a two-thumb run](docs/handling.mp4).
+
+Pause to adjust steering sensitivity, camera distance, wind, and units. The browser remembers steering sensitivity. Sound starts off.
 
 On the snowmobile, try coasting to the lift, then accelerate and turn. The front skis cut two thin grooves. The rear track presses a wider tread between them and throws a plume of powder as you add power. Pull down to brake and watch the tail light reflect on the snow.
 
-Under **Ride settings → Wind**, choose Calm, Light breeze, Variable (the default), Strong gusts, Steady left, or Steady right. Left and right describe where the wind blows as you face downhill. You can change it while paused. Your browser remembers the choice when local storage is available.
+Choose **Ride settings → Weather** at the launch or while paused. Flurries is the default. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. Tap the speaker for audio. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
+
+Under **Ride settings → Wind**, choose Calm, Light breeze, Variable (the default), Strong gusts, Steady left, or Steady right. Variable brings stronger gusts in Blizzard and Thunderstorm. Other wind choices override those gusts. Left and right describe where the wind blows as you face downhill. You can change it while paused. The browser remembers both weather and wind when local storage is available.
+
+In **Ride settings**, choose **Start time** to jump to Dawn, Golden hour, Daylight, Sunset, Alpenglow, Moonlight, or Midnight. The clock beside the pass name advances even before you drop in. Restarting returns to the selected time.
+
+**Time speed** defaults to one day in 10 minutes. Slide all the way right for a 30-second day or all the way left to freeze the current light. Real time advances one game second per second. Opening settings holds the clock. Your browser saves the start time and speed when storage is available.
+
+**Cloud speed** independently adjusts drift from 0× to 3×. Set it to 0× to watch the sun move through stationary clouds while the flags and snow keep moving. Calm stops the drift at any speed.
 
 To test the wind, watch the flags and low sheets of blowing snow as a gust crosses the pass. Around 14 m, steer gently right toward the spruce by the lodge. Aim to pass just left of its trunk. A brush shakes snow onto the right side of the snowmobile. A direct trunk hit knocks the snowmobile sideways.
 
@@ -61,7 +73,7 @@ For automated browser tests, run the following separately after building. Both s
 npx playwright install chromium webkit
 npm run smoke
 npm run bench
-npm run bench -- --carve
+npm run bench -- --carve --blizzard
 ```
 
 Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. It does not measure sustained iPhone performance.

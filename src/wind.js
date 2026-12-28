@@ -2,7 +2,7 @@ import { clamp, mix } from './pass.js'
 
 // Gusts travel across the slope. The high canopy sees the open flow.
 // Near the ground a porous windbreak forms downstream of each spruce.
-export function openWind(x, d, time, condition = 'variable') {
+export function openWind(x, d, time, condition = 'variable', gale = 0) {
   // Positive crosswind blows toward the right of the downhill view.
   if (condition === 'calm') return 0
   if (condition === 'left') return -6.5
@@ -14,7 +14,7 @@ export function openWind(x, d, time, condition = 'variable') {
     2.35 + 2.85 * squall + 5.9 * gust * gust + 0.61 * Math.sin(3.1 * time + 0.32 * d - 0.39 * x)
   if (condition === 'breeze') return 1.1 + 0.18 * natural
   if (condition === 'gusty') return 5.6 + 0.91 * natural
-  return natural
+  return natural + gale * (8.1 - natural * 0.16)
 }
 
 const cols = 25,
@@ -24,7 +24,9 @@ const cols = 25,
 export class WindField {
   constructor() {
     this.condition = 'variable'
+    this.gale = 0
     this.flow = new Float32Array(cols * rows)
+    this.exposed = new Float32Array(cols * rows)
     this.time = this.x = this.d = 0
   }
   update(time, s, trees) {
@@ -33,9 +35,17 @@ export class WindField {
     this.d = Math.floor(s.d / cell) * cell - 14
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
-        this.flow[j * cols + i] = openWind(this.x + i * cell, this.d + j * cell, time, this.condition)
+        this.flow[j * cols + i] = openWind(
+          this.x + i * cell,
+          this.d + j * cell,
+          time,
+          this.condition,
+          this.gale,
+        )
       }
     }
+    // Reuse the same gust samples at altitude, before adding tree shelter.
+    this.exposed.set(this.flow)
     for (const tree of trees) {
       // Bare birches let most of a gust pass between the branches.
       const density = tree.type === 'Birch' ? 0.18 : 0.61
@@ -64,14 +74,17 @@ export class WindField {
     const u = (x - this.x) / cell,
       v = (d - this.d) / cell
     if (u < 0 || v < 0 || u >= cols - 1 || v >= rows - 1)
-      return openWind(x, d, this.time, this.condition)
+      return openWind(x, d, this.time, this.condition, this.gale)
     const i = Math.floor(u),
       j = Math.floor(v),
       k = i + j * cols
     const f = this.flow
     const near = mix(mix(f[k], f[k + 1], u - i), mix(f[k + cols], f[k + cols + 1], u - i), v - j)
     const high = clamp((above - 0.6) / 8, 0, 1)
-    return high ? mix(near, openWind(x, d, this.time, this.condition), high) : near
+    if (!high) return near
+    const e = this.exposed
+    const open = mix(mix(e[k], e[k + 1], u - i), mix(e[k + cols], e[k + cols + 1], u - i), v - j)
+    return mix(near, open, high)
   }
 }
 

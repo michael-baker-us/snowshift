@@ -34,7 +34,7 @@
     <header>
       <div class="brand">
         <div class="logo"><img src="./mountain.svg" alt="" />DOWNHILL</div>
-        <div class="pass">Frostline Pass</div>
+        <div class="pass">Frostline Pass <time id="localTime">06:24</time></div>
       </div>
       <nav>
         <button id="audio" class="round" aria-label="Enable sound" title="Sound (M)">
@@ -81,7 +81,8 @@
       </div>
     </div>
     <div id="load" role="status">Carving the pass…</div>
-    <div id="stick"><div></div></div>
+    <div id="stick" class="stick" aria-hidden="true"><div></div></div>
+    <div id="speedStick" class="stick" aria-hidden="true"><div></div></div>
     <div id="status">Braking</div>
     <dialog>
       <div class="row">
@@ -111,6 +112,10 @@
           value="100"
           step="5"
         />
+        <label for="cloudSpeed">Cloud speed <output id="cloudRate">1×</output></label>
+        <input id="cloudSpeed" type="range" min="0" max="300" value="100" step="10" />
+        <label for="timeSpeed">Time speed <output id="timeRate">1 day in 10 min</output></label>
+        <input id="timeSpeed" type="range" min="0" max="8" value="4" step="1" />
       </div>
       <div class="conditions">
         <label for="rider"
@@ -119,6 +124,17 @@
             <option value="snowmobile">Snowmobile</option>
             <option value="skier">Skier</option>
             <option value="snowboarder">Snowboarder</option>
+          </select>
+        </label>
+        <label for="weather"
+          >Weather
+          <select id="weather">
+            <option value="clear">Clear</option>
+            <option value="flurry" selected>Flurries</option>
+            <option value="snow">Snowfall</option>
+            <option value="blizzard">Blizzard</option>
+            <option value="thunder">Thunderstorm</option>
+            <option value="fog">Fog</option>
           </select>
         </label>
         <label for="wind"
@@ -130,6 +146,18 @@
             <option value="gusty">Strong gusts</option>
             <option value="left">Steady left</option>
             <option value="right">Steady right</option>
+          </select>
+        </label>
+        <label for="lighting"
+          >Start time
+          <select id="lighting">
+            <option value="dawn">Dawn</option>
+            <option value="golden" selected>Golden hour</option>
+            <option value="day">Daylight</option>
+            <option value="sunset">Sunset</option>
+            <option value="alpine">Alpenglow</option>
+            <option value="night">Moonlight</option>
+            <option value="midnight">Midnight</option>
           </select>
         </label>
         <label for="unit"
@@ -147,6 +175,7 @@
       <div class="help touch">
         Drag to steer <span class="tuck-hint"><i></i> Up to <span class="forward">accelerate</span></span> <i></i> Down to brake
       </div>
+      <div class="help touch split-hint">Second thumb controls speed</div>
       <button id="resume" class="primary">Done</button>
       <button id="reset">Back to start</button>
     </dialog>

@@ -4,7 +4,6 @@ import {
   texture,
   smoothstep,
   vec2,
-  vec3,
   uv,
   positionView,
   mix,
@@ -67,12 +66,9 @@ export function mist(scene, atlas, air, depth, mobile) {
   }
   material.opacityNode = extinction.mul(edge).mul(fade)
   const ray = positionWorld.sub(cameraPosition).normalize()
-  const alignment = ray
-    .dot(vec3(-0.33, 0.31, -0.89))
-    .max(0)
-    .pow(8)
-  const sunlit = vec3(1.08, 1.03, 0.96).add(vec3(0.92, 0.67, 0.39).mul(alignment))
-  const light = mix(vec3(0.44, 0.62, 0.91), sunlit, air.direct.mul(air.warmth))
+  const alignment = ray.dot(air.direction).max(0).pow(8)
+  const sunlit = mix(air.diffuse, air.solar, 0.52).add(air.solar.mul(alignment.mul(0.65).add(0.23)))
+  const light = mix(air.diffuse.mul(0.69), sunlit, air.direct)
   material.colorNode = light.mul(bake.g.mul(-0.25).add(1.08)).add(air.spill.mul(0.92))
   const live = []
   return {

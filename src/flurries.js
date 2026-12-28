@@ -1,3 +1,4 @@
+import { uploadActive } from './uploads.js'
 import * as T from 'three/webgpu'
 import {
   instancedDynamicBufferAttribute as dynamic,
@@ -16,7 +17,9 @@ import { height, center, blanket, powderDepth, clamp, random } from './pass.js'
 const wrap = (x, span) => x - span * Math.floor(x / span)
 export function flurries(scene, weather, wake, powder, stamp, phone) {
   const flow = weather.flow
-  const count = phone ? 1330 : 2040
+  const baseCount = phone ? 1330 : 2040
+  const count = baseCount * 4
+  const front = weather.conditions
   const pos = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
   const style = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4)
   const flakes = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false })
@@ -28,7 +31,7 @@ export function flurries(scene, weather, wake, powder, stamp, phone) {
   flakes.opacityNode = texture(stamp)
     .a.mul(shape.y)
     .mul(smoothstep(0.49, 2, positionView.z.negate()))
-  flakes.colorNode = light.mul(1.18).add(weather.spill)
+  flakes.colorNode = light.mul(1.18).mul(weather.powderTint).add(weather.spill)
   const fall = new T.Sprite(flakes)
   fall.frustumCulled = false
   fall.count = count
@@ -45,7 +48,7 @@ export function flurries(scene, weather, wake, powder, stamp, phone) {
   const u = uv().sub(vec2(sheet.w, 0))
   const streak = texture(powder, u.mul(vec2(0.28, 0.18))).g
   const swirl = texture(powder, u.mul(vec2(0.96, 0.57)).add(vec2(0, weather.clock.mul(0.053)))).g
-  veil.colorNode = light
+  veil.colorNode = light.mul(weather.powderTint)
   veil.opacityNode = texture(stamp)
     .a.mul(smoothstep(1.47, 1.87, streak.add(swirl)))
     .mul(sheet.z)
@@ -61,7 +64,8 @@ export function flurries(scene, weather, wake, powder, stamp, phone) {
     phase: rand() * 6.28,
     fall: 0.4 + rand() * 0.75,
     size: 0.011 + rand() ** 4 * 0.033,
-    low: i % 3 === 0,
+    low: i < baseCount && i % 3 === 0,
+    descent: 0,
     offset: 0,
     vx: 0,
   }))
@@ -75,11 +79,17 @@ export function flurries(scene, weather, wake, powder, stamp, phone) {
   }))
   return {
     reset() {
-      for (const f of seeds) f.offset = f.vx = 0
+      for (const f of seeds) f.offset = f.vx = f.descent = 0
       for (const g of trails) g.offset = g.velocity = 0
     },
     update(s, dt, time) {
-      for (let i = 0; i < n; i++) {
+      const amount = Math.min(count, Math.round(baseCount * front.snow))
+      fall.visible = amount > 0
+      fall.count = amount
+      drift.visible = front.clear < 1
+      const squall = front.squall
+      const heavy = clamp((front.snow - 1) / 1.6, 0, 1)
+      for (let i = 0; i < n && drift.visible; i++) {
         const g = trails[i]
         const d = wrap(i * 0.68 - s.d + 6, n * 0.68) + s.d - 6
         const u = wrap(g.start + g.offset, 36) - 18
@@ -89,19 +99,34 @@ export function flurries(scene, weather, wake, powder, stamp, phone) {
         g.offset += g.velocity * dt * 0.81
         const power = clamp((Math.abs(g.velocity) - 1.65) * 0.145, 0, 1)
         const depth = powderDepth(x, d)
-        const opacity = power * (0.29 + 0.34 * depth) * clamp((18 - Math.abs(u)) / 3, 0, 1)
-        const lift = power * (0.16 + 0.13 * Math.sin(g.phase + time * 2.6))
+        const opacity =
+          (1 - front.clear) *
+          power *
+          (0.29 + 0.34 * depth + squall * 0.19) *
+          clamp((18 - Math.abs(u)) / 3, 0, 1)
+        const lift = power * (0.16 + 0.13 * Math.sin(g.phase + time * 2.6) + squall * 0.59)
         spots.setXYZ(i, x, height(x, d) + blanket(depth) + 0.08 + lift, -d)
-        sizes.setXYZW(i, g.width, g.height * (0.47 + power), opacity, g.offset * 0.082 + g.phase)
+        sizes.setXYZW(
+          i,
+          g.width,
+          g.height * (0.47 + power + squall * 1.9),
+          opacity,
+          g.offset * 0.082 + g.phase,
+        )
       }
       spots.needsUpdate = sizes.needsUpdate = true
-      for (let i = 0; i < count; i++) {
+      if (!amount) return
+      const groundResponse = 1 - Math.exp(-dt * 6.5)
+      const airResponse = 1 - Math.exp(-dt * 3.6)
+      for (let i = 0; i < amount; i++) {
         const f = seeds[i]
         const x = wrap(f.x + f.offset - s.x, 24) - 12 + s.x
         const d = wrap(f.d - s.d, 22) + s.d - 8
-        const drop = wrap(f.y - time * f.fall - s.y, 14) - 3
+        const downward = f.fall * (1 + 0.54 * heavy + squall)
+        f.descent += dt * downward
+        const drop = wrap(f.y - f.descent - s.y, 14) - 3
         const gust = flow.at(x, d, f.low ? 0 : drop + 2)
-        f.vx += (gust * (f.low ? 0.86 : 0.68) - f.vx) * (1 - Math.exp(-dt * (f.low ? 6.5 : 3.6)))
+        f.vx += (gust * (f.low ? 0.86 : 0.68) - f.vx) * (f.low ? groundResponse : airResponse)
         f.offset += dt * (f.vx + 0.41 * Math.sin(time * 2.1 + f.phase))
         const lift = clamp((Math.abs(f.vx) - 1.9) * 0.29, 0, 1)
         const y = f.low
@@ -111,13 +136,20 @@ export function flurries(scene, weather, wake, powder, stamp, phone) {
             0.029 +
             (0.07 + lift * 0.37) * Math.abs(Math.sin(f.phase + time * 4.4))
           : s.y + drop
-        const radius = f.size * (f.low ? 0.71 : 1)
-        const tail = radius * (1.18 + 0.014 * s.v) + Math.abs(f.vx) * 0.003
+        const radius = f.size * (f.low ? 0.71 : 1 + heavy * 0.68 - squall * 0.24)
+        const tail = radius * (1.18 + 0.014 * s.v) + Math.abs(f.vx) * (0.003 + 0.008 * squall)
         const alpha = (0.65 + 0.25 * Math.sin(f.phase + time * 4.6)) * (f.low ? lift : 1)
         pos.setXYZ(i, x, y, -d)
-        style.setXYZW(i, radius, alpha, tail, Math.atan2(f.vx, f.fall) + 0.14 * Math.sin(f.phase + time))
+        style.setXYZW(
+          i,
+          radius,
+          alpha,
+          tail,
+          Math.atan2(f.vx, downward) + 0.14 * Math.sin(f.phase + time),
+        )
       }
-      pos.needsUpdate = style.needsUpdate = true
+      uploadActive(pos, amount)
+      uploadActive(style, amount)
     },
   }
 }

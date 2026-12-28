@@ -131,11 +131,11 @@ export class SnowWake {
       for (const blade of s.runners) blade.plow = 0
       return
     }
-    const contacts = s.motor ? [...s.runners, s.track] : s.runners
-    for (const runner of contacts) {
-      const track = runner === s.track
-      // Press the entire snowboard once. The two edges still emit separately.
-      if (s.board && runner.side > 0) break
+    // Press the entire snowboard once. The two edges still emit separately.
+    const contacts = s.board ? 1 : s.runners.length + (s.motor ? 1 : 0)
+    for (let contact = 0; contact < contacts; contact++) {
+      const track = contact === s.runners.length
+      const runner = track ? s.track : s.runners[contact]
       const c = Math.cos(runner.yaw ?? s.yaw),
         t = Math.sin(runner.yaw ?? s.yaw)
       const { depth } = runner

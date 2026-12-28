@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { DynamicDrawUsage } from 'three/webgpu'
 import { surface } from '../src/surface.js'
 import { piste } from '../src/snow.js'
 import { length } from '../src/pass.js'
@@ -11,8 +12,14 @@ test('the moving snow mesh meets the piste across section changes and restart', 
     sections.set(i, { mesh: piste(undefined, i * length, (i + 1) * length, []) })
   }
   const fine = layer.mesh.geometry.attributes.position
+  // Three's node renderer uploads DynamicDrawUsage buffers even if the
+  // version hasn't changed. Moving within a strip must do neither.
+  assert.notEqual(fine.data.usage, DynamicDrawUsage)
   for (const d of [0, 3, 63, 66, 69, 72, 0]) {
+    const version = fine.data.version
     layer.follow(d, sections)
+    layer.follow(d + 2.99, sections)
+    assert.equal(fine.data.version, version + 1)
     const end = -fine.getZ(fine.count - 1)
     const id = Math.floor(end / length)
     const next = sections.get(id).mesh.geometry

@@ -10,13 +10,35 @@ The most visible gains came from getting snow, forest silhouettes, glass, and di
 
 ## Sky and moving weather
 
-[Watch the clouds cross the pass](sky-run.mp4) · [Portrait frame on WebGPU](sky-portrait.jpg) · [WebGL 2 opening](pass-portrait.jpg)
+[Compare the weather presets](weather.mp4) at the same frozen time of day. The portrait WebGPU clip goes from Clear to Flurries, Snowfall, Fog, Blizzard and Thunderstorm. It includes a lightning flash and the game’s Web Audio mix.
 
-The clip opens with a fixed camera in gusty wind, then follows the skier under the lift. It was captured in Chrome on WebGPU at 24 fixed simulation frames per second. The playback speed is independent of capture time.
+[Weather](../src/conditions.js) blends cloud cover, snowfall, gust intensity and haze in simulation time. The default Variable wind strengthens in storms, with shelter still computed around trees. An explicit wind setting takes precedence. The [snow system](../src/flurries.js) draws an active subset of a preallocated particle pool. Blizzard can draw up to 5,320 sprites on touch devices, with longer streaks in a crosswind. Clear leaves ski tracks and contact spray intact.
+
+[Lightning](../src/lightning.js) uses four procedurally generated branching patterns. Each strike lights the clouds, fog and slope. Distance sets the delay of the [filtered noise](../src/audio.js) used for thunder. Reduced motion suppresses the visual pulse while preserving the audio. Changing the weather cancels pending strikes and thunder.
+
+[Watch the day cycle](day-cycle.mp4) · [Earlier lighting presets](alpine-light.mp4) · [Alpenglow on the descent](alpenglow.jpg) · [Earlier cloud study](sky-run.mp4)
+
+The portrait clip follows the clock continuously from dawn back to dawn with a light breeze. Chrome rendered it on WebGPU at the 30-second day setting. The video plays at twice that speed.
+
+The [clock](../src/day.js) uses simulation time and keeps running at the launch. Opening ride settings pauses the clock. The sun traces a low winter arc across the downhill camera, with a narrower path in portrait. Its path is composed for this view and does not predict the sky at a particular location. The sky and ground interpolate between six colour palettes. The shadow camera moves to the rising moon while both disks are below the peaks. Stars drift behind the clouds, and the porch lamps brighten as daylight fades.
 
 The [Blender script](../art/clouds.py) bakes periodic noise into a 72³ density field and a separate 768² high cloud map. Both ship with the game. The [sky shader](../src/sky.js) traces 15 samples through the lower cloud layer on desktop WebGPU and nine in touch or lite mode on WebGPU. WebGL 2 projects five horizontal slices of the same volume at different heights, which avoids repeated 3D texture filtering. Each step estimates the light reaching the cloud from the sun and accumulates scattered light from front to back. The higher clouds drift at a different speed. Mist passes in front of the lower slopes. Calm stops the wind drift while camera motion still changes the viewing angle.
 
-The [lighting system](../src/weather.js) samples both layers along the sun direction once per frame. Cloud cover dims the directional light and softens the shafts. Small patches of shade across the piste still use a separate wind-driven noise field. The cloud layers follow the mean downhill grade so the endless descent stays within view of the weather. The distant peaks and the environment used for reflections still come from the original image. A traced skyline blends the image into the simulated sky.
+The low layer starts about 517 m above the mean grade. The high layer sits about 1,692 m above it. Both follow the mean slope so the rider can descend indefinitely. [Wind aloft](../src/weather.js) responds gradually to gusts, and the layers drift on different headings. At 1× the lower and upper cloud textures drift 71% and 73% more slowly than in the earlier study under the same steady wind. The cloud speed slider multiplies the distance traveled each frame. It leaves the powder, flags and treetops alone.
+
+One direction controls the active disk, directional light, cast shadows, powder scattering and shafts. The renderer projects light along that direction every frame. It blends two 96 × 96 shadow maps from adjacent half-hours, packed into a single two-channel texture. Each map integrates 12 samples per column through the Blender volume. The next map is built a few rows per frame and cached for later cycles. Rotating the view invalidates this cache, which holds at most 432 KiB of pixel data. The snow, trees and spray project toward the sun and sample that texture and the upper cloud field. A matching camera probe controls glare and haze. The low cloud shadow is a filtered approximation. The finest wisps of the high layer appear only in the sky.
+
+The distant peaks and base environment for glossy materials still use a photograph. A traced skyline blends the peaks into the sky. The windshield, cabin and gondola windows also reflect the moving high clouds and sun with a single cloud lookup. Lodge lighting and its spill on the snow dim in daylight.
+
+## Handling and frame pacing
+
+[Two-thumb run](handling.mp4) · [Controls](../src/controls.js) · [Contact physics](../src/pass.js)
+
+At 120 Hz the simulation compares the old and new slopes along the current velocity. When gravity cannot keep up with a falling slope, the remaining difference in vertical speed accumulates. Up to 1.45 m/s the rider or suspension absorbs it, with progressively lighter edge grip. Beyond that threshold the rider leaves the ground. On landing, the normal impulse removes motion into the slope and preserves motion along it. The camera follows the resulting travel direction, including during a heel stop.
+
+The near snow mesh changes once per three metres. Its 3.91 MB vertex buffer now uploads only on those changes. Scenery and snowfall update only active entries in pooled instance buffers. Wind above the trees and sheltered wind near the ground share a sampled grid. In dense fog, scenery fades after light transmission falls below 0.1%. Terrain streaming continues to the normal horizon.
+
+The renderer checks average frame intervals every 1.2 seconds during play. Above 24 ms it reduces pixel density. Three consecutive intervals below 18 ms allow a small increase. The contact simulation and touch coordinates stay independent of render resolution.
 
 ## Snowmobile
 
@@ -112,17 +134,17 @@ A glancing pass gives a short rustle, shakes the lower crown and brushes powder 
 
 ## Measured browser runs
 
-Built with Three.js 0.188.0. Run `npm run build` and `CHROME_CHANNEL=chrome npm run bench -- --carve` on a Mac with Chrome and Playwright WebKit. This sample ran on an Apple M3 with both cloud layers enabled. Each browser ran for 10 seconds with seven alternating steering inputs and a brake application. The script excludes the first 1.5 seconds and measures requestAnimationFrame intervals.
+Built with Three.js 0.188.0. Run `npm run build` and `CHROME_CHANNEL=chrome npm run bench -- --carve --blizzard` on a Mac with Chrome and Playwright WebKit. This sample ran on an Apple M3 in Blizzard with Variable wind and the default day cycle. Each browser ran for 10 seconds with seven alternating steering inputs and a brake application. The script excludes the first 1.5 seconds and measures requestAnimationFrame intervals.
 
 | Browser on Mac | Backend | Drawing buffer | Median | 95th percentile |
 | --- | --- | --- | --- | --- |
 | Chrome | WebGPU | 1440 × 900 | 16.7 ms | 16.8 ms |
-| WebKit, touch viewport | WebGPU | 703 × 1365 | 17 ms | 23 ms |
-| WebKit, touch viewport | Forced WebGL 2 | 703 × 1365 → 619 × 1201 | 18 ms | 40 ms |
+| WebKit, touch viewport | WebGPU | 703 × 1365 | 17 ms | 17 ms |
+| WebKit, touch viewport | Forced WebGL 2 | 703 × 1365 | 17 ms | 20 ms |
 
-Both WebGPU runs held resolution. The WebGL 2 fallback reduced its drawing buffer during this test and showed more uneven frame pacing. A separate trial with extra shadow culling gave inconsistent results across browsers, so this build retains the simpler shadow pass. These are short browser frame intervals, with no direct measurement of GPU execution time, sustained heat, battery consumption, or physical iPhone frame rate. Safari in the iPhone 17 simulator selected WebGL 2. Both automated browser interaction tests passed under a project subpath. Forty-nine tests cover snowmobile power and steering, scenery exports, cable alignment, flag response, forest variation, lift clearance, distance transitions, streaming, cloud transport and lighting, texture generation, rider poses, handling, landings, breakage, continuous collision response, load transfer, drag, snow displacement, spray asymmetry, wind drift, particle lifetime, wind shelter, branch contact, loose snow transport, reset and wake continuity.
+All three runs held their starting resolution. In earlier runs, both WebKit backends have sometimes reduced the drawing buffer during turns. These are short browser frame intervals, with no direct measurement of GPU execution time, sustained heat, battery consumption, or physical iPhone frame rate. Safari in the iPhone 17 simulator selected WebGL 2. Both automated browser interaction tests passed under a project subpath. Fifty-eight tests cover weather transitions, wind overrides, lightning timing, clock speed and rollover, sun and moon movement, snowmobile power and steering, scenery exports, cable alignment, flag response, forest variation, lift clearance, distance transitions, streaming, cloud transport and lighting, texture generation, rider poses, handling, landings, breakage, continuous collision response, load transfer, drag, snow displacement, spray asymmetry, wind drift, particle lifetime, wind shelter, branch contact, loose snow transport, reset and wake continuity.
 
-The production folder is about 10.1 MB before HTTP compression. The generated JS bundle is about 1,030 kB minified and 292 kB gzipped. It triggers Vite's chunk-size warning. The application opens directly into the 3D scene, so splitting code should be evaluated against first visible frame time.
+The production folder is about 10.1 MB before HTTP compression. The generated JS bundle is about 1,040 kB minified and 297 kB gzipped. It triggers Vite's chunk-size warning. The application opens directly into the 3D scene, so splitting code should be evaluated against first visible frame time.
 
 ## Next decisions for the iPhone app
 

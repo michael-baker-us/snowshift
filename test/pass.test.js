@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled, section, length, center, height, tick } from '../src/pass.js'
+import { Sled, section, length, center, height, grade, tick } from '../src/pass.js'
 
 function run(s, seconds, input = {}, obstacles = [], onHit = () => {}) {
   for (let i = 0; i < seconds / tick; i++) {
@@ -79,4 +79,75 @@ test('sustained steering and repeated collisions stay continuous', () => {
     assert.ok(hits > 5)
     assert.ok(s.d > 1000)
   }
+})
+
+test('all rides change edges promptly and settle on release', () => {
+  for (const ride of ['snowmobile', 'skier', 'snowboarder']) {
+    const s = new Sled()
+    s.setRider(ride)
+    s.v = 16
+    run(s, 0.1, { turn: 1 })
+    assert.ok(s.vx > 0.7)
+    run(s, 0.25, { turn: 1 })
+    run(s, 0.4, { turn: -1 })
+    assert.ok(s.vx < 0, ride)
+    run(s, 0.5)
+    assert.ok(Math.abs(s.vx) < 1 && Math.abs(s.steer) < 0.01)
+  }
+})
+
+test('brake travel scales drag and stopping, including the snowboard heel stop', () => {
+  for (const ride of ['snowmobile', 'skier', 'snowboarder']) {
+    const speeds = [0, 0.25, 0.6, 1].map((brake) => {
+      const s = new Sled()
+      s.v = 12
+      s.setRider(ride)
+      run(s, 0.5, { brake })
+      assert.ok(Math.abs(s.brake - brake) < 0.001)
+      return s.v
+    })
+    assert.ok(speeds.slice(1).every((speed, i) => speed < speeds[i]))
+  }
+})
+
+test('small ripples keep contact, while sustained crests launch all three rides', () => {
+  for (const rider of ['snowmobile', 'skier', 'snowboarder']) {
+    const s = new Sled()
+    s.setRider(rider)
+    let airborne = 0,
+      landings = 0
+    for (let i = 0; i < 30 / tick; i++) {
+      run(s, tick, { throttle: 1, tuck: 1 })
+      if (!s.ground) airborne++
+      else if (airborne) {
+        assert.ok(airborne * tick >= 0.1, rider)
+        airborne = 0
+        landings++
+      }
+    }
+    assert.ok(landings >= 3)
+  }
+})
+
+test('a slow tree contact cannot launch the rider sideways and glances retain speed', () => {
+  function hit(speed, offset) {
+    const s = new Sled()
+    s.v = speed
+    const tree = { type: 'Spruce', scale: 1, x: offset, d: 0.45, y: height(0, 0.45) }
+    run(s, tick, {}, [tree])
+    assert.ok(tree.struck)
+    return Math.hypot(s.v, s.vx)
+  }
+  assert.ok(hit(1, 0) < 1)
+  assert.ok(hit(15, 0.95) > hit(15, 0))
+})
+
+test('landing removes only the velocity into the surface', () => {
+  const s = new Sled()
+  Object.assign(s, { ground: false, y: s.y + 0.01, vy: -9, v: 11 })
+  run(s, tick)
+  assert.ok(s.ground && s.compression > 0)
+  const [gx, gd] = grade(s.x, s.d)
+  assert.ok(Math.abs(s.vy - gx * s.vx - gd * s.v) < 1e-8)
+  assert.ok(Math.hypot(s.vx, s.vy, s.v) < Math.hypot(11, 9))
 })

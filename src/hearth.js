@@ -32,7 +32,7 @@ export function hearth(scene, atlas, air) {
   const fog = texture(atlas, local.mul(0.98).add(0.5).add(cell).mul(0.25))
   const soot = mix(vec3(0.18, 0.22, 0.28), vec3(0.62, 0.57, 0.51), air.sun)
   const powder = mix(vec3(0.44, 0.58, 0.82), vec3(1.48, 1.31, 1.13), air.direct)
-  mat.colorNode = mix(soot, powder, plume)
+  mat.colorNode = mix(soot, powder, plume).mul(air.powderTint)
   mat.opacityNode = fog.r
     .add(fog.g.mul(0.17))
     .mul(smoothstep(0.2, 0.49, local.length()).oneMinus())

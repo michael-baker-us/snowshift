@@ -124,7 +124,10 @@ export function crystals(scene, renderer, air, mobile, snowHeight) {
     .mul(varying(position.w))
     .mul(smoothstep(0.55, 1.55, positionView.z.negate()))
   const bright = mix(vec3(0.42, 0.63, 0.96), vec3(1.32, 1.23, 1.11), air.direct)
-  material.colorNode = bright.mul(varying(style.w).mul(2.15).add(0.91)).add(air.spill)
+  material.colorNode = bright
+    .mul(air.powderTint)
+    .mul(varying(style.w).mul(2.15).add(0.91))
+    .add(air.spill)
   let cursor = 0,
     last = -2
   return {

@@ -69,7 +69,7 @@ function bogies(model) {
   }
 }
 
-export function snowmobile(assets, environment, powder, atlas, detail, peaks) {
+export function snowmobile(assets, environment, powder, atlas, detail, peaks, air) {
   const body = assets.getObjectByName('Snowmobile')
   const bar = assets.getObjectByName('Handlebar')
   const ski = assets.getObjectByName('SteeringSki')
@@ -77,7 +77,7 @@ export function snowmobile(assets, environment, powder, atlas, detail, peaks) {
   const wheels = bogies(assets.getObjectByName('Spokes'))
   const skis = [ski, ski.clone()]
   body.add(bar, track.mesh, wheels.mesh, ...skis)
-  const lights = finish(body, environment, powder, atlas, detail, peaks)
+  const lights = finish(body, environment, powder, atlas, detail, peaks, air)
   const probe = new T.Vector3()
   function update(s, motion, brake) {
     body.visible = s.motor

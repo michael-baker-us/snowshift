@@ -19,6 +19,8 @@ export class SnowAudio {
         source.connect(eq).connect(gain).connect(ctx.destination)
         return { gain: gain.gain, cut: eq.frequency }
       }
+      this.rumble = channel(95, 'lowpass')
+      this.crack = channel(590, 'bandpass')
       this.wind = channel(300, 'lowpass')
       this.rustle = channel(3900, 'bandpass')
       this.ski = channel(1800, 'bandpass')
@@ -46,9 +48,15 @@ export class SnowAudio {
     else this.ctx.suspend()
     return this.enabled
   }
-  update(s, brake, paused) {
+  update(s, brake, paused, conditions) {
     if (!this.enabled) return
     const t = this.ctx.currentTime
+    const rumble = paused ? 0 : conditions.rumble
+    const crack = paused ? 0 : conditions.crack
+    this.rumble.gain.setTargetAtTime(1.45 * rumble, t, 0.043)
+    this.rumble.cut.setTargetAtTime(82 + 86 * rumble, t, 0.084)
+    this.crack.gain.setTargetAtTime(0.42 * crack, t, 0.012)
+    this.crack.cut.setTargetAtTime(218 + 840 * crack, t, 0.031)
     const pace = paused ? 0 : s.v / 32
     const running = !paused && s.motor
     const throttle = running ? s.throttle : 0

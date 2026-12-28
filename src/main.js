@@ -1,4 +1,6 @@
 import './style.css'
+import { RideControls } from './controls.js'
+import { advanceHour, clockLabel, rateLabel, startHours } from './day.js'
 import { createWorld } from './world.js'
 import { clamp } from './pass.js'
 import { SnowAudio } from './audio.js'
@@ -6,13 +8,14 @@ import { SnowAudio } from './audio.js'
 const $ = (id) => document.getElementById(id)
 const canvas = $('game')
 const dialog = document.querySelector('dialog')
-const input = { turn: 0, tuck: 0, throttle: 0, brake: false, zoom: 1 }
+const input = { turn: 0, tuck: 0, throttle: 0, brake: 0, zoom: 1 }
 const rides = document.querySelectorAll('[data-ride]')
-for (const name of ['rider', 'wind']) {
+for (const name of ['rider', 'weather', 'wind', 'lighting']) {
   const select = $(name)
   const key = 'downhill.' + name
   function sync() {
     input[name] = select.value
+    if (name === 'lighting') input.hour = startHours[select.value]
     if (name === 'rider') {
       for (const hint of document.querySelectorAll('.forward')) {
         const keys = hint.parentElement.querySelector('kbd')
@@ -48,18 +51,21 @@ for (const button of rides) {
 }
 const sound = new SnowAudio()
 const keys = new Set()
+const controls = new RideControls()
+const stick = $('stick')
+const speedStick = $('speedStick')
+let sensitivity = 1
 let world,
   state = 'loading',
-  drag,
   last,
   metric = true
 function change(next) {
   state = document.body.dataset.state = next
-  drag = null
-  $('stick').style.display = 'none'
+  controls.reset()
+  stick.style.display = speedStick.style.display = 'none'
   keys.clear()
   input.turn = input.tuck = input.throttle = 0
-  input.brake = false
+  input.brake = 0
   $('status').style.display = 'none'
   document.activeElement?.blur()
 }
@@ -74,6 +80,7 @@ function settings() {
   dialog.showModal()
 }
 function restart() {
+  input.hour = startHours[input.lighting]
   world.reset()
   change('ready')
   dialog.close()
@@ -93,7 +100,37 @@ $('audio').onclick = () => {
   $('audio').setAttribute('aria-label', on ? 'Mute sound' : 'Enable sound')
   $('audio').blur()
 }
-$('sensitivity').oninput = (e) => ($('percent').textContent = e.target.value + '%')
+function savedSlider(id, update) {
+  const slider = $(id)
+  const key = 'downhill.' + id
+  try {
+    slider.value = localStorage.getItem(key) ?? slider.value
+  } catch {
+    // The default works without storage.
+  }
+  slider.oninput = () => update(slider.valueAsNumber)
+  slider.oninput()
+  slider.onchange = () => {
+    try {
+      localStorage.setItem(key, slider.value)
+    } catch {
+      // The current session still uses the selection.
+    }
+  }
+}
+savedSlider('cloudSpeed', (value) => {
+  input.cloudSpeed = value / 100
+  $('cloudRate').textContent = input.cloudSpeed + '×'
+})
+savedSlider('timeSpeed', (value) => {
+  input.timeSpeed = value
+  $('timeRate').textContent = rateLabel(value)
+  $('timeSpeed').setAttribute('aria-valuetext', rateLabel(value))
+})
+savedSlider('sensitivity', (value) => {
+  sensitivity = value / 100
+  $('percent').textContent = value + '%'
+})
 $('zoom').oninput = (e) => {
   input.zoom = Number(e.target.value) / 100
   $('ratio').textContent = Number(input.zoom.toFixed(2)) + '×'
@@ -126,66 +163,77 @@ window.addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && state === 'running') settings()
 })
+function drawStick(el, point) {
+  el.style.display = point ? 'block' : 'none'
+  if (!point) return
+  el.style.transform = `translate3d(${point.x}px, ${point.y}px, 0) translate(-50%, -50%)`
+  const radius = 32 / Math.max(1, Math.hypot(point.turn, point.drive))
+  el.firstElementChild.style.transform = `translate(${point.turn * radius}px, ${-point.drive * radius}px)`
+}
 canvas.onpointerdown = (e) => {
-  if (state !== 'running' || drag) return
+  if (state !== 'running' || (controls.stick && controls.speed) || e.button !== 0) return
   canvas.setPointerCapture(e.pointerId)
-  drag = { x: e.clientX, y: e.clientY, turn: 0, tuck: 0, brake: false, id: e.pointerId }
-  Object.assign($('stick').style, { display: 'block', left: drag.x + 'px', top: drag.y + 'px' })
-  $('stick').firstElementChild.style.transform = ''
+  controls.press(e.pointerId, e.clientX, e.clientY, innerWidth, innerHeight, sensitivity)
+  drawStick(stick, controls.stick)
+  drawStick(speedStick, controls.speed)
 }
 canvas.onpointermove = (e) => {
-  if (drag?.id !== e.pointerId) return
-  const x = e.clientX - drag.x,
-    y = e.clientY - drag.y
-  drag.turn = clamp(x / Math.min(93, innerWidth * 0.19), -1, 1)
-  const range = Math.min(65, innerHeight * 0.108)
-  drag.brake = y > range
-  drag.tuck = clamp((-y / range - 0.2) / 0.8, 0, 1)
-  $('stick').firstElementChild.style.transform =
-    'translate(' + drag.turn * 33 + 'px,' + clamp(y, -34, 34) + 'px)'
+  const point = controls.move(e.pointerId, e.clientX, e.clientY)
+  if (point) drawStick(point === controls.stick ? stick : speedStick, point)
 }
 canvas.onlostpointercapture =
   canvas.onpointerup =
   canvas.onpointercancel =
     (e) => {
-      if (e.pointerId !== drag?.id) return
-      drag = null
-      $('stick').style.display = 'none'
+      controls.release(e.pointerId)
+      drawStick(stick, controls.stick)
+      drawStick(speedStick, controls.speed)
     }
 canvas.oncontextmenu = (e) => e.preventDefault()
 
+const ticks = document.querySelector('.ticks')
+let shownPower
+function show(id, value) {
+  const el = $(id)
+  if (el.textContent !== String(value)) el.textContent = value
+}
 function hud(s) {
   const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
-  $('speed').textContent = Math.round(v * (metric ? 1 : 0.621371))
+  show('speed', Math.round(v * (metric ? 1 : 0.621371)))
   const value = s.travel * (metric ? 1 : 3.28084)
   const divisor = metric ? 1000 : 5280
-  $('meters').textContent = value >= divisor ? (value / divisor).toFixed(2) : Math.floor(value)
-  $('length').textContent = value >= divisor ? (metric ? 'KM' : 'MI') : metric ? 'M' : 'FT'
-  document.querySelector('.ticks').style.setProperty('--power', Math.max(4, v / 1.35) + '%')
+  show('meters', value >= divisor ? (value / divisor).toFixed(2) : Math.floor(value))
+  show('length', value >= divisor ? (metric ? 'KM' : 'MI') : metric ? 'M' : 'FT')
+  const power = Math.max(4, Math.round(v / 1.35))
+  if (shownPower !== power) {
+    ticks.style.setProperty('--power', power + '%')
+    shownPower = power
+  }
   const status = $('status')
   const label = input.brake ? 'Braking' : input.throttle ? 'Throttle' : input.tuck ? 'Tuck' : ''
   if (status.textContent !== label) status.textContent = label
   status.style.display = label ? 'block' : 'none'
 }
+const face = $('localTime')
+let shownMinute
 function animate(t) {
   const dt = clamp((t - last) / 1000, 0, 0.075)
   last = t
-  if (state === 'paused') {
+  if (state === 'paused' || (dialog.open && state === 'ready')) {
     sound.update(null, false, true)
     requestAnimationFrame(animate)
     return
   }
-  const right = keys.has('ArrowRight') || keys.has('KeyD')
-  const left = keys.has('ArrowLeft') || keys.has('KeyA')
-  input.turn = clamp(((drag?.turn ?? right - left) * Number($('sensitivity').value)) / 100, -1, 1)
-  input.brake = drag?.brake || keys.has('Space') || keys.has('ArrowDown') || keys.has('KeyS')
-  const forward = keys.has('ArrowUp') || keys.has('KeyW')
-  const power = input.brake ? 0 : forward ? 1 : (drag?.tuck ?? 0)
-  input.throttle = input.rider === 'snowmobile' ? power : 0
-  input.tuck = input.rider === 'snowmobile' ? 0 : power
+  controls.read(input, keys, sensitivity)
+  if (!dialog.open && !document.hidden) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
+  const minute = Math.floor(input.hour * 60)
+  if (shownMinute !== minute) {
+    face.textContent = clockLabel(input.hour)
+    shownMinute = minute
+  }
   const s = world.frame(dt, state === 'running', input)
   hud(s)
-  sound.update(s, input.brake, false)
+  sound.update(s, input.brake, false, world.conditions)
   requestAnimationFrame(animate)
 }
 try {

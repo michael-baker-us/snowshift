@@ -77,7 +77,7 @@ export function detailMap() {
 
 // Visible sky and the dark treeline below it, with a bright slope reflected
 // underneath. Unlike an environment cube the horizon moves past the glass.
-export function reflection(peaks, atlas, shift) {
+export function reflection(peaks, atlas, shift, air) {
   const ray = reflect(normalize(positionWorld.sub(cameraPosition)), normalize(normalWorld))
   const azimuth = atan(ray.x, ray.z)
   const sky = texture(
@@ -89,7 +89,8 @@ export function reflection(peaks, atlas, shift) {
   const edge = smoothstep(0, 0.14, h)
     .mul(smoothstep(0.86, 1, h).oneMinus())
     .mul(pine.a)
-  const horizon = mix(sky, pine.rgb.mul(0.32), edge)
+  const reflected = air ? air.reflectedSky(ray, sky) : sky
+  const horizon = mix(reflected, pine.rgb.mul(0.32), edge)
   return mix(vec3(0.21, 0.31, 0.43), horizon, smoothstep(-0.69, 0.04, ray.y))
 }
 
@@ -121,7 +122,7 @@ export function surfaces(detail, peaks, atlas, air, maps) {
   const relief = (amount) => normalize(normalView.add(vec3(pits.x, pits.y, 0).mul(amount)))
   const prop = new T.MeshStandardNodeMaterial({ side: T.DoubleSide })
   const flaked = smoothstep(0.77, 0.94, grit.r).mul(paint).mul(patch.r)
-  const windows = reflection(peaks, atlas, positionWorld.x.mul(0.011))
+  const windows = reflection(peaks, atlas, positionWorld.x.mul(0.011), air)
   // Interior light falls off toward the sill and behind the curtains.
   const curtain = sin(p.x.add(p.z).mul(39)).mul(0.16).add(0.74)
   const dusk = smoothstep(1.24, 2.57, p.y).mul(0.77).add(0.25)
@@ -152,9 +153,10 @@ export function surfaces(detail, peaks, atlas, air, maps) {
     .mul(vec3(1.67, 1.12, 0.54))
     .mul(curtain)
     .mul(dusk)
+    .mul(air.lampStrength)
     .add(windows.mul(0.19))
     .mul(lamp)
-    .add(brass.mul(0.32))
+    .add(brass.mul(air.lampStrength).mul(0.32))
 
   const coach = new T.MeshStandardNodeMaterial()
   const glazing = new T.MeshStandardNodeMaterial({
@@ -167,7 +169,7 @@ export function surfaces(detail, peaks, atlas, air, maps) {
   const ice = smoothstep(0.12, 0.25, p.y.add(3.292).abs().add(stain.mul(0.11))).oneMinus()
   glazing.opacityNode = ice.mul(0.22).add(0.68).add(grazing.mul(0.31)).clamp()
   glazing.colorNode = vec3(0.009, 0.032, 0.049).add(ice.mul(0.089))
-  const view = reflection(peaks, atlas, positionWorld.x.mul(0.012))
+  const view = reflection(peaks, atlas, positionWorld.x.mul(0.012), air)
   const pane = p.y.add(4)
   const tint = smoothstep(0.63, 1.9, pane).mul(0.67).add(0.38)
   const reflected = view

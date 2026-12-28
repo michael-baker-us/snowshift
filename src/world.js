@@ -16,7 +16,6 @@ import {
   vec2,
   pass,
   screenUV,
-  vec3,
   vec4,
   positionWorld,
   cameraPosition,
@@ -93,6 +92,7 @@ export async function createWorld(canvas) {
   const stats = params.has('stats')
   const detail = detailMap()
   const air = weather()
+  const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
   const sky = atmosphere(peaks, air, new Uint8Array(cloudData), new Uint8Array(highData), detail, {
     gpu,
     mobile: phone || params.has('lite'),
@@ -100,14 +100,11 @@ export async function createWorld(canvas) {
   scene.add(sky)
   const facing = normalize(positionWorld.sub(cameraPosition)).dot(sky.sun)
   const haze = smoothstep(0.81, 1, facing).pow(3)
-  scene.fogNode = fog(
-    blend(vec3(0.166, 0.24, 0.33), vec3(0.84, 0.65, 0.49), haze.mul(air.warmth)),
-    densityFogFactor(0.00665),
-  )
+  scene.fogNode = fog(blend(air.fog, air.haze, haze.mul(air.warmth)), densityFogFactor(air.fogDensity))
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.04
   const light = new T.DirectionalLight(0xffd096, 3.35)
-  light.colorNode = air.light.mul(air.warmth)
+  light.colorNode = air.light
   light.castShadow = true
   const size = phone ? 1536 : 2048
   light.shadow.mapSize.set(size, size)
@@ -160,12 +157,21 @@ export async function createWorld(canvas) {
     const visible = phone && !gpu ? step(z, shadow.r) : shadow.compare(z)
     return air.sun.mul(visible.mul(0.79).add(0.21))
   })()
-  scene.add(light, light.target, new T.HemisphereLight(0xb5d1ff, 0x788ca7, 1.32))
+  const fill = new T.HemisphereLight()
+  scene.add(light, light.target, fill)
   const environment = peaks.clone()
   environment.mapping = T.EquirectangularReflectionMapping
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
-  const { body: car, update: drive } = snowmobile(gltf.scene, environment, powder, atlas, detail, peaks)
+  const { body: car, update: drive } = snowmobile(
+    gltf.scene,
+    environment,
+    powder,
+    atlas,
+    detail,
+    peaks,
+    air,
+  )
   scene.add(car)
   const pose = createRider(scene, kit.scene, powder, environment, detail)
   const wake = new SnowWake()
@@ -189,7 +195,7 @@ export async function createWorld(canvas) {
     hazePass.setResolutionScale(phone ? 0.61 : 0.75)
     const spray = hazePass.getTextureNode('output')
     const hdr = beauty.getTextureNode('output')
-    const halo = bloom(hdr, 0.235, 0.52, 0.87)
+    const halo = bloom(hdr, 0.18, 0.49, 1.08)
     halo.setResolutionScale(phone ? 0.28 : 0.46)
     let lit = hdr.rgb
     if (!phone) {
@@ -223,23 +229,26 @@ export async function createWorld(canvas) {
     runTime = 0,
     shake = 0,
     anchorX,
+    lead,
     anchorY,
     look,
     camRoll,
     portrait
   function reset() {
     player = new Sled()
+    air.conditions.reset()
     fx.reset()
     wake.clear()
     course.reset()
-    time = accum = runTime = shake = anchorX = camRoll = 0
+    time = accum = runTime = shake = anchorX = lead = camRoll = 0
     anchorY = player.y
-    look = 0.339
+    look = 0.297
   }
   reset()
   let density = 1,
-    frameCost = 0.017,
-    sampleCount = 0
+    sampleTimeSec = 0,
+    sampleCount = 0,
+    headroom = 0
   function resize() {
     const w = innerWidth,
       h = innerHeight
@@ -247,10 +256,11 @@ export async function createWorld(canvas) {
     portrait = clamp((1.2 - camera.aspect) * 1.33, 0, 1)
     sky.resize(portrait)
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(
+    renderer.setDrawingBufferSize(
+      w,
+      h,
       density * Math.min(devicePixelRatio, phone ? 1.75 : 2, Math.sqrt(2800000 / (w * h))),
     )
-    renderer.setSize(w, h, false)
   }
   resize()
   window.addEventListener('resize', resize)
@@ -279,24 +289,29 @@ export async function createWorld(canvas) {
     }
     // Reduce fill rate on slower phones. Keep touch coordinates in CSS pixels.
     if (playing && dt > 0) {
-      frameCost = approach(frameCost, dt, 2, dt)
-      if (++sampleCount > 90) {
-        const next = clamp(
-          density + (frameCost > 0.027 ? -0.12 : frameCost < 0.018 ? 0.055 : 0),
-          0.62,
-          1,
-        )
+      // Use wall time so a struggling phone needn't wait 90 slow frames.
+      // Allow a longer stable interval before spending the savings again.
+      sampleTimeSec += dt
+      sampleCount++
+      if (sampleTimeSec >= 1.2) {
+        const average = sampleTimeSec / sampleCount
+        headroom = average < 0.018 ? headroom + 1 : 0
+        const next = clamp(density + (average > 0.024 ? -0.1 : headroom >= 3 ? 0.05 : 0), 0.62, 1)
         if (next !== density) {
           density = next
           resize()
+          headroom = 0
         }
-        sampleCount = 0
+        sampleCount = sampleTimeSec = 0
       }
     }
     time += dt
     const s = player
     s.setRider(input.rider)
+    air.setConditions(input.weather, dt, motionPreference.matches)
     air.flow.condition = input.wind
+    air.cloudSpeed = input.cloudSpeed ?? 1
+    sky.setLighting(input.hour)
     course.update(s, time, dt, fx.release)
     if (playing) {
       accum += dt
@@ -313,9 +328,13 @@ export async function createWorld(canvas) {
     const motion = 1 - Math.exp(-runTime * 1.32)
     const pace = s.v / 32
     const human = !s.motor
-    drive(s, motion, input.brake)
+    drive(s, motion, s.brake)
     pose(s, time, motion, dt, car)
-    anchorX = approach(anchorX, s.x, 6, dt)
+    const reduced = motionPreference.matches
+    anchorX = approach(anchorX, s.x, reduced ? 12 : 8, dt)
+    // Look a little into the actual path, even when the board is sideways.
+    const anticipation = clamp(s.vx * 0.011, -0.085, 0.085) * motion
+    lead = approach(lead, reduced ? 0 : anticipation, 8, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
     anchorY = approach(anchorY, s.y + 0.054 * s.vy - 0.31 * rise - 0.18 * s.compression, 11, dt)
@@ -333,7 +352,7 @@ export async function createWorld(canvas) {
     const shoulder = s.board ? -0.84 * motion * input.zoom : 0
     const camX = mix(anchorX, s.x, 0.29) + shoulder
     const camY = Math.max(anchorY + up, height(camX, s.d - back) + 1.1)
-    shake *= Math.exp(-dt * 6)
+    shake = reduced ? 0 : shake * Math.exp(-dt * 6)
     camera.position.set(
       camX + shake * 0.1 * Math.sin(102 * time),
       camY + shake * 0.14 * Math.cos(133 * time),
@@ -342,27 +361,32 @@ export async function createWorld(canvas) {
     const ahead = height(s.x, s.d + 13)
     look = approach(
       look,
-      mix(0.339 - portrait * 0.035, 0.341 + (s.y - ahead - 4) * 0.026, motion),
+      mix(0.297 - portrait * 0.021, 0.312 + (s.y - ahead - 4) * 0.026, motion),
       4,
       dt,
     )
-    camRoll = approach(camRoll, -s.edge * 0.059, 5, dt)
+    camRoll = approach(camRoll, reduced ? 0 : -s.edge * 0.044, 6, dt)
     camera.rotation.set(
       -look,
-      -(s.x - camX + shoulder) * 0.1 + Math.atan2(shoulder, back) * 0.81,
+      -Math.atan2(s.x - camX + shoulder, back) - lead + Math.atan2(shoulder, back) * 0.81,
       camRoll,
       'YXZ',
     )
-    camera.fov = 51 + portrait * 11 + motion * (3 + pace * 6 + s.tuck * 2)
+    camera.fov = 56 + portrait * 10 + (reduced ? 0 : motion * (pace * 5 + s.tuck * 2))
     camera.updateProjectionMatrix()
     course.sightLine(s, camera)
     light.target.position.set(s.x, s.y - 4, -s.d - 13)
-    light.position.set(-23, 24, -53).add(light.target.position)
+    light.position.copy(sky.sun.value).multiplyScalar(66).add(light.target.position)
     air.update(time, s, car, camera, sky, dt)
+    const { x, y, z } = air.diffuse.value
+    fill.color.setRGB(x, y, z)
+    fill.color.multiplyScalar(1 - 0.41 * air.conditions.storm).addScalar(air.conditions.flash * 0.92)
+    fill.groundColor.copy(fill.color).multiplyScalar(0.46)
+    fill.intensity = 1.12 - 0.13 * air.warmth.value
     fx.update(s, dt, time, playing)
     if (pipeline) pipeline.render()
     else renderer.render(scene, camera)
     return s
   }
-  return { frame, reset }
+  return { frame, reset, conditions: air.conditions }
 }

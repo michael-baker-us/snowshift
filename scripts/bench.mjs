@@ -23,6 +23,9 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
+      if (process.argv.includes('--blizzard')) {
+        await page.addInitScript(() => localStorage.setItem('downhill.weather', 'blizzard'))
+      }
       await page.goto(url + path)
       await page.click('#start')
       const result = await page.evaluate(async (carve) => {

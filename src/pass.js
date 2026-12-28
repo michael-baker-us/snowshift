@@ -140,9 +140,9 @@ const rides = {
     width: 0.098,
     reach: 0.55,
     radius: 0.69,
-    response: 10,
+    response: 15,
     turn: 0.78,
-    grip: 5,
+    grip: 5.6,
     cap: 20,
     brake: 10.8,
   },
@@ -151,7 +151,7 @@ const rides = {
     width: 0.071,
     reach: 0.89,
     radius: 0.36,
-    response: 13,
+    response: 18,
     turn: 0.92,
     grip: 6.4,
     cap: 23,
@@ -162,9 +162,9 @@ const rides = {
     width: 0.155,
     reach: 0.79,
     radius: 0.32,
-    response: 6.8,
+    response: 11,
     turn: 1.04,
-    grip: 4.1,
+    grip: 4.6,
     cap: 18,
     brake: 13.4,
   },
@@ -196,6 +196,8 @@ export class Sled {
       contactYaw: 0,
       pitch: Math.atan(grade(0, 0)[1]),
       ground: true,
+      slope: null,
+      unload: 0,
       hit: 0,
       wind: 0,
       brush: 0,
@@ -234,38 +236,66 @@ export class Sled {
   step(input, props, impact) {
     const ride = this.ride
     const h = tick
-    const [gx, gd] = grade(this.x, this.d)
+    const slope = grade(this.x, this.d)
+    const [gx, gd] = slope
     const g = 9.81
-    this.steer = approach(this.steer, input.turn, ride.response, h)
+    // The knees or suspension follow small ripples. At a convex crest
+    // accumulate only the drop in terrain velocity that gravity can't follow.
+    if (this.ground && this.slope) {
+      const drop = (this.slope[0] - gx) * this.vx + (this.slope[1] - gd) * this.v
+      const previousUnload = this.unload
+      this.unload = Math.max(0, previousUnload + drop - g * h)
+      if (this.unload > 1.45) {
+        this.ground = false
+        this.vy = gx * this.vx + gd * this.v + this.unload
+        this.unload = 0
+      } else {
+        // Project the previous tangent onto the new surface. On the
+        // uphill side of a roller this trades forward speed for lift.
+        const change = (drop + previousUnload - this.unload) / (1 + gx * gx + gd * gd)
+        this.vx += gx * change
+        this.v = Math.max(0, this.v + gd * change)
+      }
+    }
+    this.slope = slope
+    const turn = clamp(input.turn ?? 0, -1, 1)
+    const changingEdge = this.steer * turn < 0 || Math.abs(turn) < Math.abs(this.steer)
+    const response = ride.response * (changingEdge ? 1.48 : 1)
+    this.steer = approach(this.steer, turn, response, h)
     this.brush *= Math.exp(-h * 6)
     this.hit = Math.max(0, this.hit - h)
     this.compression *= Math.exp(-h * 9)
     const speed = Math.hypot(this.v, this.vx)
     const engaged = clamp(speed / 3, 0, 1)
+    const highSpeedDrag = 0.017 * sq(Math.max(0, speed - 19))
     const retained = Math.exp(
       -h * (0.065 + speed * 0.026 + Math.abs(this.wind) * 0.04 + this.compression * 1.4),
     )
     this.coating[0] *= retained
     this.coating[1] *= retained
-    this.brake = approach(this.brake, input.brake ? 1 : 0, 18, h)
+    const pressure = clamp(Number(input.brake ?? 0), 0, 1)
+    this.brake = approach(this.brake, pressure, 18, h)
     // A tight carve opens the stance for balance. Drive both the pose and
     // the physics from the same smoothed amount, including partial thumb input.
-    const forward = input.brake || ride === rides.snowmobile ? 0 : clamp(input.tuck ?? 0, 0, 1)
+    const forward = pressure || ride === rides.snowmobile ? 0 : clamp(input.tuck ?? 0, 0, 1)
     const target = forward * (1 - 0.54 * Math.abs(this.steer))
-    this.tuck = approach(this.tuck, target, input.brake ? 18 : 7, h)
-    const gas = this.motor && !input.brake ? clamp(input.throttle ?? 0, 0, 1) : 0
+    this.tuck = approach(this.tuck, target, pressure ? 18 : 7, h)
+    const gas = this.motor && !pressure ? clamp(input.throttle ?? 0, 0, 1) : 0
     this.throttle = approach(this.throttle, gas, gas > this.throttle ? 6 : 13, h)
     const previousYaw = this.contactYaw
     // The runners point into the turn before the mass of the sled follows.
     // With no steering, let the tail settle back into line progressively.
     const bearing = Math.atan2(this.vx, Math.max(0.1, this.v))
-    const intoBank = clamp((Math.abs(this.x - center(this.d)) - 8.2) / 2.4, 0, 1)
-    const outward = this.steer * (this.x - center(this.d)) > 0
-    const desired = Math.atan(this.steer * ride.turn * (outward ? 1 - 0.68 * intoBank : 1))
+    const previousCenter = center(this.d)
+    const intoBank = clamp((Math.abs(this.x - previousCenter) - 8.2) / 2.4, 0, 1)
+    const outward = this.steer * (this.x - previousCenter) > 0
+    // Preserve full lock but make small corrections gentler at speed.
+    const precision = 1 - 0.3 * clamp((speed - 10) / 16, 0, 1) * (1 - Math.abs(this.steer))
+    const desired = Math.atan(this.steer * ride.turn * precision * (outward ? 1 - 0.68 * intoBank : 1))
     this.yaw = approach(
       this.yaw,
-      -mix(bearing, desired, 0.73) * engaged,
-      this.ground ? ride.response + 2 : 1.6,
+      -mix(bearing, desired, 0.82) * engaged,
+      this.ground ? response + 6 : 1.6,
       h,
     )
     // A heel stop swings the board across the direction of travel.
@@ -282,7 +312,8 @@ export class Sled {
     this.drag = 0
     if (this.ground) {
       const gravity = g / (1 + gx * gx + gd * gd)
-      const cap = (ride.cap - 6 * this.powder) * (1 - 0.26 * this.brake)
+      const load = 1 - 0.25 * this.unload + 0.12 * this.compression
+      const cap = (ride.cap - 6 * this.powder) * (1 - 0.26 * this.brake) * load
       const grip = clamp(-slip * ride.grip, -cap, cap)
       this.edge = approach(this.edge, grip / cap, 14, h)
       this.skid = approach(this.skid, clamp(Math.abs(sideSlip) / 5, 0, 1), 16, h)
@@ -290,9 +321,10 @@ export class Sled {
       // runner and pushing loose snow both dissipate energy.
       // Freshly displaced volume per metre from the preceding contact step.
       const plow = (this.runners[0].plow + this.runners[1].plow) * 0.5 + this.track.plow * 0.4
-      const tuck = input.brake ? 0 : this.tuck
+      const tuck = pressure ? 0 : this.tuck
       const drag =
         0.047 +
+        highSpeedDrag +
         0.00215 * speed * speed * (1 - 0.58 * tuck) +
         this.powder * (0.22 + 0.009 * speed * speed) +
         plow * (0.46 + 0.005 * speed * speed) +
@@ -308,20 +340,20 @@ export class Sled {
         (1 - 0.72 * this.powder)
       // The belt drives only in contact. Traction falls in powder, when
       // skidding sideways and near the top of the drive's speed range.
-      const drive = input.brake
+      const drive = pressure
         ? 0
         : this.throttle * 6.8 * clamp(1 - speed / 34, 0, 1) * (1 - 0.41 * this.powder - 0.25 * this.skid)
       const along = Math.max(0, speed + (push + drive - drag) * h)
       const heading = bearing + (grip * h) / Math.max(speed, 1)
       const glide = along * Math.cos(heading) - gd * gravity * h
-      this.v = Math.max(
-        0,
-        input.brake || this.v >= 2 ? glide : Math.max(glide, this.v + h * (2 - this.v)),
-      )
+      this.v = Math.max(0, pressure || this.v >= 2 ? glide : Math.max(glide, this.v + h * (2 - this.v)))
       this.vx = along * Math.sin(heading) - gx * gravity * h * engaged
-      if (input.brake && speed < 0.12) this.v = this.vx = 0
+      if (pressure > 0 && pressure * ride.brake > -gd * gravity && speed < 0.12) this.v = this.vx = 0
       this.vy = gx * this.vx + gd * this.v
     } else {
+      const coast = 1 - (highSpeedDrag * h) / Math.max(1, speed)
+      this.v *= coast
+      this.vx *= coast
       this.vy -= h * g
       this.edge = approach(this.edge, 0, 7, h)
       this.skid = 0
@@ -334,27 +366,43 @@ export class Sled {
     this.x += h * this.vx
     this.y += h * this.vy
     // Deep powder beyond the piste pushes the sled back down the bank.
-    const offset = this.x - center(this.d)
+    const trail = center(this.d)
+    const offset = this.x - trail
     if (Math.abs(offset) > 10) {
       const s = Math.sign(offset)
-      this.vx -= s * h * 30 * (Math.abs(offset) - 10)
+      const depth = Math.abs(offset) - 10
+      const bankSpeed = (trail - previousCenter) / h
+      const into = Math.max(0, s * (this.vx - bankSpeed))
+      if (this.ground) this.vx -= s * h * depth * (26 + 5 * into)
       if (Math.abs(offset) > 12.4) {
-        this.x = center(this.d) + s * 12.4
-        this.vx = -s * Math.abs(this.vx) * 0.4
+        this.x = trail + s * 12.4
+        this.vx = bankSpeed - s * into * 0.12
       }
     }
     const floor = height(this.x, this.d)
     let landed = false
-    const gap = this.y - floor
-    if (gap <= 0.00063) {
-      const landing = gx * this.vx + gd * this.v - this.vy
-      if (!this.ground && landing > 1.4) {
-        this.compression = Math.min(1, landing * 0.12)
-        landed = true
+    if (this.ground || this.y <= floor) {
+      if (!this.ground) {
+        // Lose the component into the snow, keeping momentum along the
+        // actual landing slope. The normal is (-gx, -gd, 1).
+        const contact = grade(this.x, this.d)
+        this.slope = contact
+        const [nx, nd] = contact
+        const normal2 = 1 + nx * nx + nd * nd
+        const closing = Math.max(0, nx * this.vx + nd * this.v - this.vy)
+        const impulse = closing / normal2
+        this.vx -= nx * impulse
+        this.v = Math.max(0, this.v - nd * impulse)
+        this.vy = nx * this.vx + nd * this.v
+        const landing = closing / Math.sqrt(normal2)
+        if (landing > 1.4) {
+          this.compression = Math.min(1, landing * 0.12)
+          landed = true
+        }
       }
       this.ground = true
       this.y = floor
-    } else this.ground = false
+    }
     this.travel += h * Math.hypot(this.v, this.vx, this.vy)
     if (this.motor)
       this.trackDistance +=
@@ -421,10 +469,17 @@ export class Sled {
       this.y = Math.max(this.y, height(this.x, this.d))
       if (dd < 0 || this.hit > 0 || p.struck) continue
       p.struck = true
-      this.v *= 0.57
-      this.vx = sign * Math.max(6, Math.abs(this.vx) * 0.7)
+      // A grazing contact redirects the rider. A direct hit absorbs more
+      // speed. Never give a slow rider a fixed sideways kick.
+      const incoming = Math.hypot(this.v, this.vx)
+      const closing = (dd * this.v - dx * this.vx) / Math.max(0.001, Math.sqrt(distance2))
+      const direct = clamp(closing / Math.max(0.01, incoming), 0, 1)
+      const remaining = incoming * (0.98 - 0.41 * direct)
+      this.vx =
+        sign * Math.min(remaining * 0.8, Math.abs(this.vx) * 0.75 + Math.min(6, incoming * direct * 0.3))
+      this.v = Math.sqrt(Math.max(0, remaining ** 2 - this.vx ** 2))
       this.hit = 0.48
-      impact(p, 0.97)
+      impact(p, clamp(closing / 14, 0.12, 0.97))
     }
     for (const blade of this.runners) {
       blade.x = this.x + blade.side * this.spacing * cosine
