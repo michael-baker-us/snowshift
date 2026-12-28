@@ -50,35 +50,57 @@ export async function maps(names: string[]) {
 
 // Road coordinates give a pair of worn lines and a loose shoulder, while
 // world coordinates break up repeating mineral colour and exposed rocks.
-export async function stageFloor() {
-  const [dirt, relief, verge, rock, clods, clodNormal, stones, stoneNormal, bank, bankN] = await maps([
-    gravel,
-    normal,
-    grass,
-    soil,
-    clay,
-    clayN,
-    gravelStones,
-    stoneN,
-    bankURL,
-    bankNormal,
-  ])
-  for (const t of [relief, clods, clodNormal, stoneNormal, bankN]) t.colorSpace = T.NoColorSpace
-  const mat = new T.MeshStandardNodeMaterial()
+async function roadFinish(mat: T.MeshStandardNodeMaterial, marks: ReturnType<typeof tracks>) {
   const road = uv()
-  const marks = tracks()
   const bed = attribute('bed', 'vec3')
   const world = positionWorld.xz
+  const slope = attribute('normal', 'vec3').y.abs().oneMinus()
+  const ao = attribute('cover', 'float')
+  const cut = marks.height.negate().mul(2).max(0)
+  const rim = marks.height.max(0)
+  if (style === 'gridlock') {
+    // Flat bands of grass meet a pale gravel shoulder and two swept lines.
+    const patch = world.x
+      .mul(0.23)
+      .sin()
+      .add(world.y.mul(0.34).cos())
+      .add(world.x.add(world.y).mul(0.56).sin())
+    const band = patch.mul(1.4).floor().mul(0.105).add(0.53).clamp()
+    const meadow = mix(vec3(0.057, 0.22, 0.147), vec3(0.41, 0.64, 0.21), band)
+    const bank = mix(meadow, vec3(0.16, 0.23, 0.32), smoothstep(0.31, 0.42, slope)).mul(ao)
+    const stripe = smoothstep(0.21, 0.3, road.x.abs().sub(track).abs())
+    const dirt = mix(vec3(0.39, 0.194, 0.085), vec3(0.59, 0.33, 0.145), stripe)
+    const trackColor = mix(dirt, vec3(0.79, 0.57, 0.32), smoothstep(-0.14, 0, bed.x))
+    const color = mix(trackColor, bank, smoothstep(0.42, 0.57, bed.x)).mul(
+      cut.mul(-0.86).add(1).add(rim.mul(0.52)),
+    )
+    mat.roughnessNode = float(0.96)
+    mat.positionNode = positionGeometry.add(vec3(0, marks.height.mul(0.104), 0))
+    return { color, surface: color, gleam: vec3(0) }
+  }
+
+  const [dirt, relief, verge, rock, clods, clodNormal, stones, stoneNormal, bank, bankN] =
+    await maps([
+      gravel,
+      normal,
+      grass,
+      soil,
+      clay,
+      clayN,
+      gravelStones,
+      stoneN,
+      bankURL,
+      bankNormal,
+    ])
+  for (const t of [relief, clods, clodNormal, stoneNormal, bankN]) t.colorSpace = T.NoColorSpace
   const broad = texture(rock, world.mul(0.041)).r.mul(0.81).add(0.041)
   const grain = texture(dirt, road.mul(0.36))
   // Project exposed bedrock vertically down the length of the cutting.
-  const slope = attribute('normal', 'vec3').y.abs().oneMinus()
   const facing = vec2(road.y, positionWorld.y.add(road.y.mul(0.077))).mul(0.173)
   const stone = texture(bank, facing)
   const exposure = smoothstep(0.14, 0.58, slope.add(broad.sub(0.19).mul(1.15))).mul(
     smoothstep(0.1, 2.3, bed.x),
   )
-  const ao = attribute('cover', 'float')
   const green = texture(verge, world.mul(0.23))
   const edge = bed.x.add(grain.r.sub(0.21).mul(1.9)).add(broad.sub(0.23).mul(3.5))
   const vergeMix = smoothstep(-0.38, 0.92, edge)
@@ -91,9 +113,13 @@ export async function stageFloor() {
   const clump = texture(clods, trail).r.sub(0.21)
   const gritUV = road.mul(0.286).add(broad.mul(0.036))
   const grit = texture(stones, gritUV)
-  const cut = marks.height.negate().mul(2).max(0)
-  const rim = marks.height.max(0)
-  const damp = road.y.mul(0.061).sin().mul(0.075).add(broad).add(hard.mul(0.117)).sub(clump.mul(0.27))
+  const damp = road.y
+    .mul(0.061)
+    .sin()
+    .mul(0.075)
+    .add(broad)
+    .add(hard.mul(0.117))
+    .sub(clump.mul(0.27))
   const wet = smoothstep(0.28, 0.49, damp).mul(vergeMix.oneMinus())
   // Damp compacted clay reflects the sky most strongly at grazing angles.
   const sheen = smoothstep(0.394, 0.55, damp).mul(hard).mul(vergeMix.oneMinus())
@@ -138,6 +164,21 @@ export async function stageFloor() {
     ),
     vec2(hard.mul(-0.38).add(1.17).sub(sheen.mul(0.58))),
   )
+  const color = mix(lane, shoulder, vergeMix).mul(cut.mul(-0.68).add(1).add(rim.mul(0.51)))
+  let surface = color
+  if (style !== 'original') {
+    const scratch = texture(clods, road.mul(vec2(1.09, 0.172))).r
+    const strokes = smoothstep(0.11, 0.32, scratch).mul(0.38).add(0.61)
+    surface = color.mul(mix(vec3(0.84, 0.72, 0.68).mul(strokes), vec3(1), vergeMix))
+  }
+  return { color, surface, gleam }
+}
+
+export async function stageFloor() {
+  const mat = new T.MeshStandardNodeMaterial()
+  const marks = tracks()
+  const { color, surface, gleam } = await roadFinish(mat, marks)
+  const world = positionWorld.xz
   const car = uniform(new T.Vector2()),
     axis = uniform(new T.Vector2())
   const rel = world.sub(car)
@@ -152,13 +193,7 @@ export async function stageFloor() {
   const tyre = vec2(along.abs().sub(axle).mul(1.64), across.sub(track).mul(2.65))
   const patch = smoothstep(0.045, 1, tyre.dot(tyre)).oneMinus().mul(grounded)
   const shade = chassis.mul(grounded.mul(0.37).add(0.49)).oneMinus().mul(patch.mul(0.81).oneMinus())
-  const color = mix(lane, shoulder, vergeMix).mul(cut.mul(-0.68).add(1).add(rim.mul(0.51)))
-  mat.colorNode = color.mul(shade)
-  if (style !== 'original') {
-    const scratch = texture(clods, road.mul(vec2(1.09, 0.172))).r
-    const strokes = smoothstep(0.11, 0.32, scratch).mul(0.38).add(0.61)
-    mat.colorNode = mat.colorNode.mul(mix(vec3(0.84, 0.72, 0.68).mul(strokes), vec3(1), vergeMix))
-  }
+  mat.colorNode = surface.mul(shade)
   // A pair of soft rear-facing lobes. Use the same light field for dust
   // suspended behind the car, without adding two scene-wide point lights.
   const lamp = vec2(along.add(2.21).mul(0.51), across.sub(0.72))

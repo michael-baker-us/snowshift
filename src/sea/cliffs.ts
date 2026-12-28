@@ -160,6 +160,16 @@ function geology(
     mat.normalNode = normalize(mix(normalViewGeometry, normalFlat, 0.68))
   }
   mat.roughnessNode = dry.mul(0.32).add(0.51).sub(air.storm.mul(0.063)).add(moss.mul(0.14))
+  if (style === 'gridlock') {
+    const terrace = dip.mul(0.19).floor().mod(3).mul(0.073).add(0.83)
+    const granite = vec3(0.17, 0.23, 0.34).mul(terrace)
+    const cap = smoothstep(0.58, 0.77, n.y).mul(smoothstep(2, 6, world.y))
+    const ridge = mix(granite, vec3(0.22, 0.49, 0.19), cap).mul(paint.r.mul(0.57).add(0.43))
+    mat.normalNode = normalFlat
+    mat.colorNode = ridge
+    mat.emissiveNode = ridge.mul(lights.rockLight.add(air.ambient.mul(0.46)).add(0.18))
+    mat.roughnessNode = dry.mul(0.2).add(0.7)
+  }
   mat.maskNode = lights.aboveWater
   return mat
 }

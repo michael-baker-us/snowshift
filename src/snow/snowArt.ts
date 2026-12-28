@@ -65,6 +65,14 @@ export function snowArt(style: Exclude<ArtStyle, 'original'>, air: Air, surface:
   const daylight = air.night.oneMinus().mul(air.cover.mul(-0.53).add(1))
   const { relative, footprint, gateShade } = bindingShadows(point, air, contact, equipment, style, gate)
   const influence = daylight.mul(ice.oneMinus()).mul(dye.oneMinus())
+  if (style === 'gridlock') {
+    // Banded ice, bright powder lips and blue grooves follow the live wake.
+    const stripe = point.x.add(point.y.mul(0.19)).mul(0.17).fract().step(0.51)
+    const shade = footprint.max(gateShade).max(compact.mul(0.76))
+    const iceBlue = mix(vec3(0.53, 0.8, 1.06), vec3(0.65, 0.87, 1.07), stripe)
+    const snow = output.rgb.mul(iceBlue).mul(mix(vec3(1), vec3(0.16, 0.44, 0.74), shade))
+    return vec4(mix(output.rgb, snow.add(bank.mul(0.26)), influence), output.a)
+  }
   if (style === 'miniature') {
     const shade = footprint.mul(1.312).clamp().max(gateShade)
     const powder = miniaturePowder(air, surface, relative, shade, close)

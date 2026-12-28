@@ -39,7 +39,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
   return {
     renderer,
     artQuality:
-      style === 'miniature' || style === 'painterly'
+      style !== 'original' && style !== 'pixel'
         ? artResolution(mobile && gpu && devicePixelRatio > 1.25 && !params.has('lite'))
         : undefined,
     gpu,

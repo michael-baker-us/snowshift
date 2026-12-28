@@ -281,18 +281,21 @@ export function snow(
     .mul(shoulder.mul(1.5).add(powder).add(1))
     .mul(pressed.mul(-0.68).add(1))
     .mul(style === 'miniature' ? 0.46 : 1)
-  material.normalNode = normalize(
-    normalView.add(
-      cameraViewMatrix.mul(
-        vec4(
-          bump
-            .mul(ice.mul(-0.8).add(1))
-            .add(relief.mul(style === 'original' ? 1 : style === 'miniature' ? 0.19 : 0.48)),
-          0,
-        ),
-      ).xyz,
-    ),
-  )
+  material.normalNode =
+    style === 'gridlock'
+      ? normalView
+      : normalize(
+          normalView.add(
+            cameraViewMatrix.mul(
+              vec4(
+                bump
+                  .mul(ice.mul(-0.8).add(1))
+                  .add(relief.mul(style === 'original' ? 1 : style === 'miniature' ? 0.19 : 0.48)),
+                0,
+              ),
+            ).xyz,
+          ),
+        )
   material.roughnessNode = mix(
     float(0.69)
       .add(powder.mul(0.19))

@@ -1,3 +1,4 @@
+import { style } from '../shared/renderer.ts'
 import { teamColor } from '../game/paint.ts'
 import * as T from 'three/webgpu'
 import {
@@ -106,18 +107,26 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
     .mul(smoothstep(1.45, 1.66, local.z))
   paint.roughnessNode = mix(0.43, 0.198, colored).sub(glass.mul(0.32)).add(film.mul(0.43))
   paint.metalnessNode = mix(0.19, 0.53, glass)
+  const lights = base.mul(
+    brake
+      .mul(smoothstep(1, 1.4, local.z))
+      .mul(6)
+      .add(1.57),
+  )
   paint.emissiveNode = mix(
     sky
       .mul(glaze.mul(film.oneMinus()).mul(seal.mul(0.63).oneMinus()).mul(heated.mul(0.22).oneMinus()))
       .mul(reflection.y.mul(0.81).add(0.42).clamp(0.12, 1)),
-    base.mul(
-      brake
-        .mul(smoothstep(1, 1.4, local.z))
-        .mul(6)
-        .add(1.57),
-    ),
+    lights,
     lamp,
   )
+  if (style === 'gridlock') {
+    const enamel = mix(worn, vec3(0.031, 0.415, 0.52), glass)
+    paint.colorNode = enamel
+    paint.roughnessNode = float(0.63)
+    paint.metalnessNode = float(0)
+    paint.emissiveNode = mix(enamel.mul(0.19), lights, lamp)
+  }
   shell.material = paint
   shell.castShadow = shell.receiveShadow = true
   root.add(shell)

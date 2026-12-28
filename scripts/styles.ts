@@ -16,10 +16,11 @@ const shots = [
 ] as const
 try {
   for (const style of Object.keys(artStyles)) {
+    if (process.argv[3] && process.argv[3] !== style) continue
     const folder = style === 'original' ? 'public/scenes' : 'public/scenes/' + style
     await mkdir(folder, { recursive: true })
     for (const [level, wide, tall, rider] of shots) {
-      if (process.argv[2] && process.argv[2] !== level) continue
+      if (process.argv[2] && process.argv[2] !== 'all' && process.argv[2] !== level) continue
       if (style === 'original' && level !== 'pass') continue
       const slalom = level === 'pass'
       const p = await browser.newPage({
@@ -38,7 +39,7 @@ try {
           if (portrait)
             await p.setViewportSize(slalom ? { width: 840, height: 1584 } : { width: 630, height: 1188 })
           if (slalom) {
-            // Freeze all four styles at the same point on the first approach.
+            // Freeze all styles at the same point on the first approach.
             await p.goto(base + '&event=slalom')
             await p.waitForSelector('#wl-go')
             await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now() + 250)))
@@ -54,7 +55,7 @@ try {
           } else {
             await p.evaluate(
               (angle) => postMessage({ type: 'wildline-orbit', angle }, location.origin),
-              portrait ? tall : wide,
+              style === 'gridlock' && level === 'glacier' ? -0.68 : portrait ? tall : wide,
             )
             await p.waitForTimeout(540)
           }

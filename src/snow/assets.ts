@@ -61,7 +61,9 @@ export async function loadAssets(includePark: boolean) {
     ),
     loader.loadAsync(grain),
     loader.loadAsync(
-      style === 'original' ? trees : illustrated(miniature ? 'miniature-village' : style + '-fir'),
+      style === 'original' || style === 'gridlock'
+        ? trees
+        : illustrated(miniature ? 'miniature-village' : style + '-fir'),
     ),
     loader.loadAsync(densityAtlas),
     glb.loadAsync(aggregate),

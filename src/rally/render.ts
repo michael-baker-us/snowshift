@@ -13,6 +13,7 @@ import {
   vec3,
   float,
 } from 'three/tsl'
+import { gridCamera } from '../shared/gridlock.ts'
 import { artPass } from '../shared/artPass.ts'
 import { createRenderer, pixelRatio, style } from '../shared/renderer.ts'
 import { optics, projectFlow } from '../shared/optics.ts'
@@ -44,13 +45,14 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
   // Capture the hemisphere seen in the hood or rear glass. Layers omit the
   // car, particles and fine gravel, so the probe cannot reflect itself.
   const size = mobile ? 192 : 352
-  const probe = lite
-    ? null
-    : new T.RenderTarget(size, size, {
-        type: gpu ? T.HalfFloatType : T.UnsignedByteType,
-        generateMipmaps: true,
-        minFilter: T.LinearMipmapLinearFilter,
-      })
+  const probe =
+    lite || style === 'gridlock'
+      ? null
+      : new T.RenderTarget(size, size, {
+          type: gpu ? T.HalfFloatType : T.UnsignedByteType,
+          generateMipmaps: true,
+          minFilter: T.LinearMipmapLinearFilter,
+        })
   const mirror = new T.PerspectiveCamera(120, 1, 0.14, 2280)
   mirror.layers.set(1)
   const slipstream = uniform(new T.Vector4())
@@ -124,7 +126,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
   const glow = view.dot(air.sun).max(0).pow(7)
   const haze = mix(vec3(0.274, 0.39, 0.51), vec3(0.96, 0.766, 0.575), glow)
   const density = float(0.00305).add(glow.mul(0.0017)).add(view.y.negate().max(0).mul(0.002))
-  scene.fogNode = fog(haze, densityFogFactor(density))
+  scene.fogNode = fog(haze, densityFogFactor(style === 'gridlock' ? density.mul(0.24) : density))
   const flow = new T.Vector3()
   const art = artPass(renderer, scene, camera)
   const post =
@@ -189,7 +191,19 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     const reach = 7.48 + portrait * 1.55 + b.speed * 0.019 - ease * 0.36 + portrait * ease * 1.67
     const shake = reduced ? 0 : b.impact ** 3 * 0.18 * Math.sin(age * 63)
     const pitch = (ground(b.s + 9, b.r) - ground(b.s - 3, b.r)) / 12
-    if (hood && !preview) {
+    const overhead = style === 'gridlock' && (!hood || preview)
+    if (overhead) {
+      gridCamera(camera, target, {
+        x: p.x,
+        y: base + 0.6,
+        z: p.z,
+        heading: p.a,
+        grade: pitch,
+        span: 31 + Math.min(23, Math.abs(b.speed) * 0.67),
+        orbit: preview ? (orbit ?? -0.73) : 0,
+        preview,
+      })
+    } else if (hood && !preview) {
       camera.position.set(
         p.x + Math.sin(b.heading) * 0.86,
         b.y + 1.44 + b.pitch,
@@ -216,14 +230,16 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
       )
       camera.fov = 51 + portrait * 16 + (reduced ? 0 : Math.min(16, b.speed * 0.42)) - ease * 6
     }
-    if (showcase) {
+    if (showcase && style !== 'gridlock') {
       const offset = Math.max(0, 1 - portrait)
       target.x -= Math.cos(a) * offset * 1.22
       target.z -= Math.sin(a) * offset * 1.22
       target.y -= portrait * (orbit === undefined ? 1.1 : 1.45) + 0.32
     }
-    camera.lookAt(target)
-    camera.updateProjectionMatrix()
+    if (!overhead) {
+      camera.lookAt(target)
+      camera.updateProjectionMatrix()
+    }
     air.mesh.position.copy(camera.position)
     hills.position.copy(camera.position)
     sun.target.position.set(p.x + Math.sin(p.a) * 14, b.y, p.z - Math.cos(p.a) * 14)

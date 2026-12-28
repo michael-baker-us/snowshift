@@ -43,7 +43,7 @@ try {
       assert.equal(await page.locator('footer, iframe').count(), 0)
       const selectedStyle = () =>
         page.getAttribute('#style-list [aria-pressed=true]', 'data-style')
-      assert.equal(await page.locator('#style-list button:visible').count(), 4)
+      assert.equal(await page.locator('#style-list button:visible').count(), 5)
       assert.equal(await selectedStyle(), 'original')
       if (!mobile) {
         await page.hover('[data-style=miniature]')
@@ -53,8 +53,10 @@ try {
         await page.waitForSelector('#scene img[src$="/scenes/rally.webp"]')
         await page.focus('[data-style=original]')
         await page.keyboard.press('ArrowLeft')
+        assert.equal(await selectedStyle(), 'gridlock')
+        await page.keyboard.press('ArrowLeft')
         assert.equal(await selectedStyle(), 'miniature')
-        await page.keyboard.press('ArrowRight')
+        await page.click('[data-style=original]')
         assert.equal(await selectedStyle(), 'original')
         assert.equal(await page.getAttribute('#hero', 'data-course'), 'rally')
       }
@@ -72,18 +74,20 @@ try {
       await page.mouse.up()
       assert.ok(Math.abs(Number(await page.inputValue('#split')) - 25) <= 1)
       await press('following-look')
-      assert.equal(await page.textContent('#next-look'), 'Painterly')
+      assert.equal(await page.textContent('#next-look'), 'Gridlock')
       await press('style-close')
       assert.equal(await selectedStyle(), 'original')
       await press('style-open')
       await press('style-apply')
-      assert.equal(await selectedStyle(), 'painterly')
-      await page.click('[data-style=original]')
+      assert.equal(await selectedStyle(), 'gridlock')
+      assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), 'gridlock')
       for (const id of ['pass', 'park', 'sea', 'wave', 'glacier', 'rally']) {
         await press('next-course')
         assert.equal(await page.getAttribute('#hero', 'data-course'), id)
-        assert.equal(await page.locator(`#style-list img[src$="/${id}-tile.webp"]`).count(), 4)
+        await page.waitForSelector(`#scene img[src*="/gridlock/${id}"]`)
+        assert.equal(await page.locator(`#style-list img[src$="/${id}-tile.webp"]`).count(), 5)
       }
+      await page.click('[data-style=original]')
       assert.equal(await page.textContent('#play strong'), 'Shakedown')
       await page.click('[data-page=Events]')
       await page.waitForFunction(() => {

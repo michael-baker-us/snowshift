@@ -7,6 +7,7 @@ import * as T from 'three/webgpu'
 import { densityFogFactor, fog, pass } from 'three/tsl'
 import { optics } from '../shared/optics.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { gridCamera } from '../shared/gridlock.ts'
 import { artPass } from '../shared/artPass.ts'
 import { createRenderer, pixelRatio, style } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
@@ -93,7 +94,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     riding ? null : scene,
     air,
     shelter ? shelter.sunlight.mul(air.column) : air.column,
-    style !== 'original',
+    style !== 'original' && style !== 'gridlock',
   )
   const oceanView = ocean(air, chop, mirror.texture, mobile || lite, wind, lights, field)
   if (coast) {
@@ -180,53 +181,73 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     const follow = riding && mode === 'Chase' ? b.heading * 0.36 : b.heading
     yaw = snap ? follow : approach(yaw, follow, bridge ? 10 : 4, dt)
     base = snap ? b.y : approach(base, b.y, reduced.matches ? 1.2 : 2.8, dt)
-    // Keep the beacon and its reflection in view on portrait approaches.
-    const beaconPan =
-      style !== 'original' && !preview && !riding && mode === 'Chase' && !reduced.matches
-        ? 0.31 * portrait * clamp(1 - b.time / 7, 0, 1) ** 2
-        : 0
-    const a = yaw + view.angle - beaconPan - (riding && mode === 'Chase' ? 0.32 - portrait * 0.13 : 0)
-    if (bridge) {
-      eye.set(0, 6.09, -4.96).applyQuaternion(port.ship.quaternion).add(port.ship.position)
-      target
-        .copy(eye)
-        .add(
-          new T.Vector3(
-            Math.sin(a),
-            b.pitch * (riding ? 1.08 : reduced.matches ? 0.08 : 0.5) + view.elevation - 0.17,
-            -Math.cos(a),
-          ),
-        )
+    if (style === 'gridlock' && (mode === 'Chase' || preview)) {
+      gridCamera(camera, target, {
+        x: b.x,
+        y: base + 1.5,
+        z: b.z,
+        heading: yaw,
+        grade: riding ? -slope : 0,
+        zoom: view.zoom,
+        span: preview ? (riding ? 134 : 155) : (riding ? 101 : 116) + Math.abs(b.speed) * 0.91,
+        orbit: view.angle,
+        preview,
+      })
+      eye.copy(camera.position)
+      air.fog.value *= 0.15
     } else {
-      const reach = (riding ? 24 + portrait * 4 : 31 + portrait * 9) * view.zoom
-      const clear = riding ? reach : boomLength(b.x, b.z, a, reach)
-      boom = snap ? clear : Math.min(clear, approach(boom, clear, 2.9, dt))
-      const rise = view.elevation * reach + 0.73 * (reach - boom)
-      const fwd = mode === 'Chase' ? 5 * (1 - Math.min(1, Math.abs(view.angle) * 1.9)) : 0
-      eye.set(b.x - Math.sin(a) * boom, base + rise + 2, b.z + Math.cos(a) * boom)
-      target.set(b.x + fwd * Math.sin(yaw), base + 5.6, b.z - fwd * Math.cos(yaw))
+      // Keep the beacon and its reflection in view on portrait approaches.
+      const beaconPan =
+        style !== 'original' && !preview && !riding && mode === 'Chase' && !reduced.matches
+          ? 0.31 * portrait * clamp(1 - b.time / 7, 0, 1) ** 2
+          : 0
+      const a =
+        yaw + view.angle - beaconPan - (riding && mode === 'Chase' ? 0.32 - portrait * 0.13 : 0)
+      if (bridge) {
+        eye.set(0, 6.09, -4.96).applyQuaternion(port.ship.quaternion).add(port.ship.position)
+        target
+          .copy(eye)
+          .add(
+            new T.Vector3(
+              Math.sin(a),
+              b.pitch * (riding ? 1.08 : reduced.matches ? 0.08 : 0.5) + view.elevation - 0.17,
+              -Math.cos(a),
+            ),
+          )
+      } else {
+        const reach = (riding ? 24 + portrait * 4 : 31 + portrait * 9) * view.zoom
+        const clear = riding ? reach : boomLength(b.x, b.z, a, reach)
+        boom = snap ? clear : Math.min(clear, approach(boom, clear, 2.9, dt))
+        const rise = view.elevation * reach + 0.73 * (reach - boom)
+        const fwd = mode === 'Chase' ? 5 * (1 - Math.min(1, Math.abs(view.angle) * 1.9)) : 0
+        eye.set(b.x - Math.sin(a) * boom, base + rise + 2, b.z + Math.cos(a) * boom)
+        target.set(b.x + fwd * Math.sin(yaw), base + 5.6, b.z - fwd * Math.cos(yaw))
+      }
+      if (riding && !bridge) {
+        if (mode === 'Chase') {
+          const plunge = clamp(-b.z / 77, 0, 1)
+          eye.x = b.x - Math.sin(a) * boom * (0.84 - 0.24 * plunge)
+          eye.z = b.z + Math.cos(a) * boom * (0.82 - 0.43 * plunge)
+          eye.y += boom * (0.84 + 0.52 * plunge)
+          target.y = base + 1.4
+        } else eye.y += boom * 0.5
+      }
+      const face = riding ? faceHeight(eye.x, eye.z, b) : 0
+      if (!bridge) eye.y += face
+      eye.y = Math.max(
+        eye.y,
+        face + waveHeight(eye.x, eye.z, b.time, b.swell) + (riding ? 3 : 0.81),
+      )
+      if (preview) target.y -= portrait * 6.8
+      camera.position.copy(eye)
+      camera.fov = bridge
+        ? 69
+        : riding
+          ? 52 + portrait * 10 + Math.abs(b.speed) * 0.13
+          : 44 + portrait * 14 + Math.abs(b.speed) * 0.21
+      camera.updateProjectionMatrix()
+      camera.lookAt(target)
     }
-    if (riding && !bridge) {
-      if (mode === 'Chase') {
-        const plunge = clamp(-b.z / 77, 0, 1)
-        eye.x = b.x - Math.sin(a) * boom * (0.84 - 0.24 * plunge)
-        eye.z = b.z + Math.cos(a) * boom * (0.82 - 0.43 * plunge)
-        eye.y += boom * (0.84 + 0.52 * plunge)
-        target.y = base + 1.4
-      } else eye.y += boom * 0.5
-    }
-    const face = riding ? faceHeight(eye.x, eye.z, b) : 0
-    if (!bridge) eye.y += face
-    eye.y = Math.max(eye.y, face + waveHeight(eye.x, eye.z, b.time, b.swell) + (riding ? 3 : 0.81))
-    if (preview) target.y -= portrait * 6.8
-    camera.position.copy(eye)
-    camera.fov = bridge
-      ? 69
-      : riding
-        ? 52 + portrait * 10 + Math.abs(b.speed) * 0.13
-        : 44 + portrait * 14 + Math.abs(b.speed) * 0.21
-    camera.updateProjectionMatrix()
-    camera.lookAt(target)
     air.mesh.position.copy(eye)
     shelter?.update(renderer, scene, air.sun.value)
     lights.update(b.time, day, port.ship, eye)

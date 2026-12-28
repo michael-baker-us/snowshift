@@ -9,6 +9,7 @@ const paths: Record<ArtStyle, string> = {
   original: 'M2 20 9 6l5 9 3-5 5 10H2ZM6 12l3 1 2-2M17 4a2 2 0 1 1 0 4 2 2 0 1 1 0-4',
   painterly: 'M8 13 18 3q3-2 3 1l-8 11M9 12c-6-1-4 6-7 7 7 3 11 0 10-4Z',
   pixel: 'M3 4h7v7H3zM14 2h4v4h-4zM17 9h4v4h-4zM3 15h7v6H3zM14 16h5v5h-5z',
+  gridlock: 'M2 12 12 5l10 7-10 7zM7 8.5l10 7m-10 0 10-7M2 16l10 7 10-7',
   miniature: 'm12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
 }
 const icon = (path: string) =>
@@ -16,7 +17,7 @@ const icon = (path: string) =>
 const check = icon('m4 12 5 5L20 6')
 const arrow = icon('m9 5 7 7-7 7')
 
-// Keep the four small course shots on Play. Only load a second full-size
+// Keep the small course shots on Play. Only load a second full-size
 // poster when the player previews a style or opens a comparison.
 export function stylePicker(root: HTMLElement, show: (course: Course, style: ArtStyle) => void) {
   root.innerHTML = `

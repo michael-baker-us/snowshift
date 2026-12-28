@@ -5,6 +5,7 @@ export const artStyles = {
   painterly: 'Painterly',
   pixel: 'Pixel art',
   miniature: 'Miniature',
+  gridlock: 'Gridlock',
 }
 export type ArtStyle = keyof typeof artStyles
 export const defaultStyle: ArtStyle = 'original'

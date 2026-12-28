@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { style } from '../shared/renderer.ts'
 import { illustrated } from '../shared/textures.ts'
+import { gridPine } from '../shared/gridlock.ts'
 import { artTree } from '../shared/artTrees.ts'
 import { modelMesh } from '../shared/models.ts'
 import { random } from '../shared/math.ts'
@@ -97,7 +98,58 @@ function tuft() {
   return geo
 }
 
+// Keep the roadside silhouettes on the same coordinates as the stage's
+// collision objects. A single batch of each shape covers a whole section.
+function gridForest(time: Atmosphere['time']) {
+  const crown = gridPine(false)
+  const rock = new T.DodecahedronGeometry(1)
+  const foliage = new T.MeshLambertNodeMaterial({ vertexColors: true })
+  const stone = new T.MeshLambertNodeMaterial({ color: 0x71829e })
+  const gust = positionLocal.x.mul(0.39).add(time.mul(2.5)).sin().mul(positionGeometry.y).mul(0.013)
+  foliage.positionNode = positionLocal.add(vec3(gust, 0, 0))
+  return terrain.map(({ objects }) => {
+    const root = new T.Group()
+    const trees = new T.InstancedMesh(crown, foliage, objects.length * 3)
+    const rocks = new T.InstancedMesh(rock, stone, objects.length)
+    for (const mesh of [trees, rocks]) {
+      mesh.count = 0
+      mesh.layers.enable(1)
+      mesh.castShadow = mesh.receiveShadow = true
+      root.add(mesh)
+    }
+    for (const { s, r, radius, kind, seed } of objects) {
+      const { x, z } = position(s, r)
+      const tree = kind === 'pine'
+      const mesh = tree ? trees : rocks
+      const size = tree ? 0.42 + 0.54 * seed : radius
+      dummy.position.set(x, ground(s, r) - (tree ? 0 : 0.08 * size), z)
+      dummy.scale.set(size, size * (0.78 + 0.55 * seed), size)
+      dummy.rotation.set(0, seed * 19, 0)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(mesh.count, dummy.matrix)
+      mesh.setColorAt(
+        mesh.count++,
+        new T.Color(seed < 0.36 ? 0xaad6ea : seed < 0.75 ? 0xe5ffce : 0xffffff),
+      )
+      // Small outlying saplings break up the rows outside the driving line.
+      if (Math.abs(r) < width(s) + 5 || seed < 0.32) continue
+      for (const side of [-1, 1]) {
+        const back = s + side * (1.3 + seed * 1.42)
+        const offset = r + Math.sign(r) * (1.18 + 1.2 * Math.sin(s + side))
+        const pt = position(back, offset)
+        dummy.position.set(pt.x, ground(back, offset), pt.z)
+        dummy.scale.setScalar(0.31 + 0.16 * Math.cos(s + side))
+        dummy.updateMatrix()
+        trees.setMatrixAt(trees.count, dummy.matrix)
+        trees.setColorAt(trees.count++, new T.Color(side > 0 ? 0xa7d9cc : 0xc1edab))
+      }
+    }
+    return root
+  })
+}
+
 export async function forest(mobile: boolean, time: Atmosphere['time'], car: T.Node<'vec4'>) {
+  if (style === 'gridlock') return gridForest(time)
   const rand = random(39242)
   const [
     [bark, needles, rock, field, tufts, barkNormal, moss, mossNormal, alpha, groveMap],

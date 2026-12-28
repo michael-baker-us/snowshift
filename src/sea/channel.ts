@@ -54,6 +54,16 @@ export function channel(
   const emission = tint.mul(lamp.mul(9).add(pane))
   paint.maskNode = lights.aboveWater
   paint.emissiveNode = emission.mul(lights.gain).add(windowSky)
+  if (style === 'gridlock') {
+    // Cream cabin, sea glass and a high visibility deck around the winch.
+    const deck = smoothstep(1.95, 2.38, local.y).mul(smoothstep(2.55, 2.79, local.y).oneMinus())
+    const rescue = mix(base, dye(vec3(1.0, 0.18, 0.018)), deck.mul(0.89))
+    const enamel = mix(rescue, vec3(0.038, 0.53, 0.64), glass)
+    paint.colorNode = enamel
+    paint.metalnessNode = lamp
+    paint.roughnessNode = glass.mul(-0.36).add(0.74)
+    paint.emissiveNode = emission.mul(lights.gain).add(enamel.mul(air.ambient.mul(0.38).add(0.43)))
+  }
   const ship = modelMesh(asset, 'Kestrel')
   ship.material = paint
   ship.castShadow = ship.receiveShadow = true

@@ -3,6 +3,8 @@ import * as T from 'three/webgpu'
 import {
   varying,
   cameraPosition,
+  cameraViewMatrix,
+  fwidth,
   float,
   mix,
   normalize,
@@ -261,11 +263,38 @@ export function ocean(
             .mul(facing.oneMinus().add(0.28)),
         )
     : water
-  const result = shaded.add(reflectedLights).add(air.flash.mul(vec3(0.22, 0.36, 0.5)).mul(fresnel))
+  let result = shaded.add(reflectedLights).add(air.flash.mul(vec3(0.22, 0.36, 0.5)).mul(fresnel))
+  if (style === 'gridlock') {
+    // Use the actual wave field for depth bands and short, drifting flecks.
+    const band = hill
+      .mul(0.48)
+      .add(slope.x.mul(0.46))
+      .add(broad.g.mul(0.32))
+      .mul(7)
+      .floor()
+      .div(7)
+      .clamp()
+    const blue = mix(vec3(0.038, 0.122, 0.228), vec3(0.059, 0.34, 0.427), band)
+    const bay = mix(blue, vec3(0.045, 0.72, 0.59), smoothstep(0.08, 0.69, coast))
+    // World-anchored sparkles rotate around their centres to face the lens.
+    const cell = p.mul(0.23)
+    const jitter = texture(chop, cell.floor().mul(0.137)).level(float(0)).rgb
+    const local = cell.fract().sub(0.5).sub(jitter.xy.sub(0.5).mul(0.56))
+    const mark = cameraViewMatrix.mul(vec4(local.x, 0, local.y, 0)).xy.abs()
+    const width = fwidth(cell.y).max(0.022)
+    const blink = smoothstep(0.78, 0.98, sin(jitter.b.mul(38).add(t.mul(2.4))))
+    const length = jitter.r.sub(0.5).mul(0.6).add(0.14).clamp(0.045, 0.245)
+    const dash = smoothstep(0, width, mark.x.sub(length).max(mark.y.sub(0.012)))
+      .oneMinus()
+      .mul(blink)
+    const white = smoothstep(0.28, 0.59, foam).max(dash)
+    const lit = mix(bay, vec3(1.38, 1.64, 1.74), white).mul(air.ambient.mul(0.61).add(0.46))
+    result = lit.mul(shadow.mul(0.76).add(0.24)).add(result.mul(0.14))
+  }
   mat.colorNode = mix(
     result,
     air.fogColor,
-    riding
+    riding && style !== 'gridlock'
       ? air.fog.max(0.00145).mul(d).pow(1.46).negate().exp().oneMinus()
       : air.fog.mul(d).negate().exp().oneMinus(),
   )

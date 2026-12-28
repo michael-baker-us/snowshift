@@ -23,6 +23,18 @@ type Scalar = T.Node<'float'>
 const displayColor = (color: RGB) =>
   renderOutput(vec4(color, 1), T.ACESFilmicToneMapping, T.SRGBColorSpace, false).rgb
 
+// Keep the silhouettes sharp. Cool indigo in the shadows separates the
+// little figures and buildings from the lighter ground planes.
+function gridlock(input: RGB) {
+  const rgb = displayColor(input)
+  const l = luminance(rgb)
+  const ink = vec3(0.055, 0.1, 0.19).mul(smoothstep(0.05, 0.65, l).oneMinus())
+  return rgb
+    .add(rgb.sub(l).mul(0.28))
+    .mul(vec3(1.01, 1.03, 1.04))
+    .add(ink)
+}
+
 // Work on the actual low-resolution pixel grid. Ordered dithering is stable
 // while the camera moves and leaves text and controls at native resolution.
 function pixel(input: RGB) {
@@ -164,7 +176,9 @@ export function artPass(
       ? pixel(image.rgb)
       : style === 'painterly'
         ? painterly(image)
-        : miniature(image, beauty.getViewZNode(), focus, snow)
+        : style === 'gridlock'
+          ? gridlock(image.rgb)
+          : miniature(image, beauty.getViewZNode(), focus, snow)
   const pipeline = new T.RenderPipeline(renderer, vec4(color.clamp(), 1))
   pipeline.outputColorTransform = false
   return {

@@ -1,3 +1,4 @@
+import { gridPine } from '../../shared/gridlock.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { villageMaterial } from './village.ts'
 import { artTree } from '../../shared/artTrees.ts'
@@ -68,6 +69,7 @@ const dummy = new T.Object3D()
 // Intersecting, curved foliage shells around the axis of each tree. All three
 // silhouettes share one atlas. Secondary shells taper to avoid a dense crown.
 function crown(column: number, near: boolean, style: ArtStyle) {
+  if (style === 'gridlock') return gridPine(true, column)
   if (style !== 'original') return artTree(column, true, style === 'miniature')
   const verts = [],
     tex = [],
@@ -236,7 +238,7 @@ export function forest(
       const mesh = yield* buildPiste(ground, i * length, (i + 1) * length, nearby, miniature)
       const crossing = !inGlacier && !inPark && i % 3 === 0 ? liftProfile(i, miniature) : null
       let rear: T.Mesh | undefined
-      if (!inPark) {
+      if (!inPark || style === 'gridlock') {
         const geo = new T.BufferGeometry()
         for (const [k, v] of Object.entries(mesh.geometry.attributes)) geo.setAttribute(k, v)
         geo.setIndex(mesh.geometry.index)
@@ -472,6 +474,16 @@ export function forest(
   // the detail switch. Only the extra needles depend on branch detail.
   const castWeight = smoothstep(shadowRange.casterFull, shadowRange.casterEnd, distance).oneMinus()
   const cast = reveal.mul(castWeight).greaterThan(noise)
+  const pine = style === 'gridlock' ? new T.MeshLambertNodeMaterial({ vertexColors: true }) : null
+  const granite =
+    style === 'gridlock'
+      ? new T.MeshLambertNodeMaterial({ color: 0x687d9b, flatShading: true })
+      : null
+  if (pine) {
+    pine.positionNode = positionLocal.add(
+      vec3(response.x.mul(level.pow(2.4)).add(flex), 0, flex.mul(0.38)),
+    )
+  }
   const village = miniature ? villageMaterial(atlas, peaks, detail, air) : null
   for (const mat of [
     wire,
@@ -483,12 +495,14 @@ export function forest(
     prop,
     coach,
     glazing,
+    ...(pine && granite ? [pine, granite] : []),
     ...(village ? [village] : []),
   ]) {
     mat.maskNode = show
     mat.maskShadowNode = cast
     mat.receivedShadowNode = air.shadowFade
   }
+  if (pine && granite) pine.maskNode = granite.maskNode = show.and(visible.greaterThan(0))
   if (village) village.maskNode = show.and(visible.greaterThan(0))
   if (miniature) {
     // Open the gaps between needle clusters for light coming through
@@ -542,7 +556,7 @@ export function forest(
             : name === 'Flag'
               ? cloth
               : tree
-                ? foliage
+                ? (pine ?? foliage)
                 : name === 'Cable'
                   ? wire
                   : name === 'Glazing'
@@ -550,7 +564,7 @@ export function forest(
                     : name === 'Lift' || name === 'Basket'
                       ? coach
                       : name.startsWith('Rock')
-                        ? stone
+                        ? (granite ?? stone)
                         : prop
     if (name === 'Cable')
       geo.setAttribute('cableGrade', new T.InstancedBufferAttribute(new Float32Array(960 * 3), 3))
@@ -615,6 +629,9 @@ export function forest(
       form.phase,
       form.frost,
     )
+    // Compress the height range from above so a mature spruce cannot
+    // hide the next turn. Leave the stems on their collision coordinates.
+    const size = pine ? 0.8 * Math.pow(scale, 0.69) : scale
     const growth = miniature ? 1.065 : 1
     put(
       name,
@@ -622,9 +639,9 @@ export function forest(
       y,
       d,
       form.yaw,
-      scale * form.width * (miniature ? 0.967 : 1),
-      scale * growth,
-      scale * form.width,
+      size * form.width * (miniature ? 0.967 : 1),
+      size * growth,
+      size * form.width,
       form.lean,
       0,
       weight,
@@ -637,11 +654,14 @@ export function forest(
     syncWake,
     // Start fading the fabric just before it crosses the rider. Keep
     // gates at the sides solid until the camera passes through them.
-    gateMask: smoothstep(-0.61, 0.39, behind)
-      .mul(smoothstep(1.05, 1.89, positionWorld.x.sub(rider.x).abs()).oneMinus())
-      .max(smoothstep(0.06, 1.23, behind))
-      .mul(smoothstep(0.08, 1.25, eye.z.sub(rider.z)))
-      .lessThanEqual(noise),
+    gateMask:
+      style === 'gridlock'
+        ? visible.greaterThan(0)
+        : smoothstep(-0.61, 0.39, behind)
+            .mul(smoothstep(1.05, 1.89, positionWorld.x.sub(rider.x).abs()).oneMinus())
+            .max(smoothstep(0.06, 1.23, behind))
+            .mul(smoothstep(0.08, 1.25, eye.z.sub(rider.z)))
+            .lessThanEqual(noise),
     sightLine(s: Sled, camera: T.PerspectiveCamera) {
       rider.value.set(s.x, s.y + 0.98, -s.d)
       eye.value.copy(camera.position)
@@ -815,7 +835,7 @@ export function forest(
             const near = detail > 0
             const shedNow = near && dist > 2 && dist < 30 && dx < 15 && time - lastShed > 0.36
             sway(p, air.flow, dt, shedNow ? shed : null)
-            if (near) {
+            if (near && !pine) {
               if (dist > 1 && dx < 16) smoke.tree(p, dist)
               heaps.Trunk.geometry.attributes.weatherMotion.setXYZW(
                 heaps.Trunk.count,
