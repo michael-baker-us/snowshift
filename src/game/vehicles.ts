@@ -97,9 +97,13 @@ export function saveVehicle(query: URLSearchParams, id: string) {
 }
 
 export function selected(kind: 'rider', query: URLSearchParams, park?: boolean): Rider
-export function selected(kind: 'boat', query: URLSearchParams): Boat
+export function selected(kind: 'boat', query: URLSearchParams, fallback?: Boat): Boat
 export function selected(kind: 'car', query: URLSearchParams): Car
-export function selected(kind: keyof typeof groups, query: URLSearchParams, park = false) {
+export function selected(
+  kind: keyof typeof groups,
+  query: URLSearchParams,
+  fallback: boolean | Boat = false,
+) {
   const catalog = groups[kind]
   const value = query.get(kind)
   if (value && Object.hasOwn(catalog, value)) return value
@@ -111,6 +115,6 @@ export function selected(kind: keyof typeof groups, query: URLSearchParams, park
       // A link can carry the choice even when storage is blocked.
     }
   }
-  if (kind === 'rider') return park ? 'snowboarder' : 'snowmobile'
-  return kind === 'boat' ? 'kestrel' : 'apex'
+  if (kind === 'rider') return fallback ? 'snowboarder' : 'snowmobile'
+  return kind === 'boat' ? (typeof fallback === 'string' ? fallback : 'kestrel') : 'apex'
 }

@@ -11,6 +11,7 @@ import {
   section,
   sectors,
   downhill,
+  racing,
   sectionAt,
   edgeDistance,
   track,
@@ -282,11 +283,11 @@ export class RallyCar {
     this.rearSpin += turn * (1 - this.handbrake)
     if (
       !downhill &&
-      Math.abs(this.r) > 4.05 &&
+      Math.abs(this.r) > (racing ? 4.28 : 4.05) &&
       (onBridge(this.s) || gates.some((s) => Math.abs(this.s - s) < 1.9))
     ) {
       const side = Math.sign(this.r)
-      this.r = side * 4.05
+      this.r = side * (racing ? 4.28 : 4.05)
       this.collision(side)
     }
     if (downhill || Math.abs(this.r) > 5) {

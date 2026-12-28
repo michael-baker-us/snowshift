@@ -1,3 +1,4 @@
+import { raceIslands, regatta } from './strait.ts'
 import { PhysicsClock } from '../shared/physicsClock.ts'
 import { soundPlot } from './gear.ts'
 import { Fishing } from './fishing.ts'
@@ -12,7 +13,7 @@ import './helm.css'
 import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
 import { preview, orbit, query } from '../game/links.ts'
-import { islands } from './chart.ts'
+import { islands, selectChart } from './chart.ts'
 import markup from './helm.html?raw'
 import { renderSea, type View } from './render.ts'
 import { DebrisField } from './hazards.ts'
@@ -21,12 +22,15 @@ import { clamp, approach } from '../shared/math.ts'
 import { seaAudio } from './audio.ts'
 
 const riding = query.get('level') === 'wave'
-const course = riding ? 'Tsunami' : 'North Sound'
+const racing = query.get('level') === 'strait'
+if (racing) selectChart(raceIslands())
+const course = racing ? 'Breaker Strait' : riding ? 'Tsunami' : 'North Sound'
 document.title = course + ' · WILDLINE'
 document.body.innerHTML = markup.replaceAll('{{course}}', course)
-const game = session(riding ? 'wave' : 'sea')
+const game = session(racing ? 'strait' : riding ? 'wave' : 'sea')
 const trip = game.event?.kind === 'haul' ? new Fishing() : undefined
-const model = trip ? 'kestrel' : selected('boat', query)
+const model = trip ? 'kestrel' : selected('boat', query, racing ? 'marlin' : 'kestrel')
+const fleet = racing && (game.event?.id === 'race' || preview) ? regatta(model) : undefined
 document.body.dataset.vehicle = model
 el('header small').textContent = boats[model].name
 const plot = trip && soundPlot(trip)
@@ -49,19 +53,20 @@ other.href = next.href
 other.textContent = riding ? 'North Sound' : 'Tsunami'
 for (const svg of document.querySelectorAll('button svg')) svg.setAttribute('viewBox', '0 0 24 24')
 const field = riding ? new DebrisField() : null
-const hud = createHud(field)
+const hud = createHud(field, racing)
 const canvas = el<HTMLCanvasElement>('#water')
 const dialog = el<HTMLDialogElement>('dialog')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const power = el<HTMLInputElement>('#power input')
 const storm = riding ? { ...weather.storm, swell: 1.42, hour: 14.8, rain: 0.64 } : weather.storm
+const conditions = racing ? { ...weather.clear, storm: 0.17, hour: 15.8, swell: 0.48 } : storm
 const cameras = bindCamera(['Deck', 'Orbit'] as const, camera)
 const view: View = {
   mode: cameras.current,
-  angle: riding || cameras.current === 'Isometric' ? 0 : -0.32,
+  angle: racing || riding || cameras.current === 'Isometric' ? 0 : -0.32,
   elevation: 0.19,
   zoom: 1,
-  ...storm,
+  ...conditions,
   rate: 0,
   flash: 0,
   strike: -0.53,
@@ -159,16 +164,18 @@ function reset() {
   resetBoat()
 }
 function resetBoat() {
-  if (game.event?.kind === 'survival') Object.assign(view, storm)
+  if (game.event?.kind === 'survival') Object.assign(view, conditions)
   trip?.reset()
+  fleet?.reset()
   if (trip) Object.assign(view, weather.haze, { fog: 0.12 })
   clears = 0
   grazed.clear()
   stop()
   cameras.reset()
-  view.angle = riding || view.mode === 'Isometric' ? 0 : -0.32
+  view.angle = racing || riding || view.mode === 'Isometric' ? 0 : -0.32
   view.elevation = 0.19
   b = new Cutter(riding, view.swell, model)
+  if (fleet) b.throttle = 1
   field?.reset()
   physics.reset()
   setPower(b.throttle)
@@ -183,7 +190,7 @@ el('#resume').onclick = el('#close').onclick = () => dialog.close()
 el('#reset').onclick = reset
 el('#strike').onclick = strike
 el('#sound').onclick = sound
-const advanceClock = bindSettings(view, storm)
+const advanceClock = bindSettings(view, storm, racing)
 setPower(b.throttle)
 canvas.onpointerdown = (e) => {
   if (!ready || dialog.open || pointer) return
@@ -286,7 +293,7 @@ rudder.onpointercancel =
     }
 let last = 0
 async function start() {
-  const draw = await renderSea(canvas, field, model, trip)
+  const draw = await renderSea(canvas, field, model, trip, racing, fleet)
   field?.update(b)
   draw(b, view, 0)
   hud(b, view.mode, touched)
@@ -320,6 +327,7 @@ async function start() {
         if (throttle) b.throttle = throttleStep(b.throttle, throttle)
         b.advance(helm.steer(steer, b.speed, riding), view.swell)
         trip?.advance(b)
+        if (!preview) fleet?.advance(b.x, -b.z, step)
         if (preview) {
           // Hold station while the hull continues responding to the water.
           b.x = b.z = b.vx = b.vz = b.speed = b.yawRate = b.heading = 0
@@ -331,8 +339,8 @@ async function start() {
         view.zoom = orbit === undefined ? 1 : innerWidth < innerHeight ? 1.12 : 0.83
       }
       if (game.run?.event.kind === 'survival') {
-        view.swell = Math.min(1.8, storm.swell + 0.09 * (game.run.checkpoint - 1))
-        view.rain = Math.min(1, storm.rain + 0.08 * (game.run.checkpoint - 1))
+        view.swell = Math.min(1.8, conditions.swell + 0.09 * (game.run.checkpoint - 1))
+        view.rain = Math.min(1, conditions.rain + 0.08 * (game.run.checkpoint - 1))
       }
       if (trip) {
         view.storm = 0.4 + 0.6 * trip.storm
@@ -372,6 +380,7 @@ async function start() {
             action,
             bonus: 115,
             ...trip?.sample(b),
+            ...fleet?.sample(b.x, -b.z, b.time),
           })
         ) {
           stop()

@@ -176,7 +176,7 @@ async function roadFinish(mat: T.MeshStandardNodeMaterial, marks: ReturnType<typ
   return { color, surface, gleam }
 }
 
-export async function stageFloor() {
+export async function stageFloor(opponents = 0) {
   const mat = new T.MeshStandardNodeMaterial()
   const marks = tracks()
   const { color, surface, gleam } = await roadFinish(mat, marks)
@@ -199,7 +199,18 @@ export async function stageFloor() {
     ? chassis.mul(grounded.mul(0.085).add(0.83)).mul(clearance.mul(-0.5).add(1))
     : chassis.mul(grounded.mul(0.37).add(0.49))
   const shade = cast.oneMinus().mul(patch.mul(0.81).oneMinus())
-  mat.colorNode = surface.mul(shade)
+  // Mobile renders without a directional shadow map. Project the field's
+  // contact patches in the same road pass so they follow every bank.
+  const shadows = Array.from({ length: opponents }, () => uniform(new T.Vector4()))
+  let contact = shade
+  for (const runner of shadows) {
+    const offset = world.sub(runner.xy)
+    const forward = offset.dot(runner.zw)
+    const side = offset.dot(vec2(runner.w, runner.z.negate()))
+    const edge = vec2(forward.abs().sub(1.55), side.abs().sub(0.62)).max(0)
+    contact = contact.mul(smoothstep(0.02, 0.74, edge.dot(edge)).mul(0.82).add(0.18))
+  }
+  mat.colorNode = surface.mul(contact)
   // A pair of soft rear-facing lobes. Use the same light field for dust
   // suspended behind the car, without adding two scene-wide point lights.
   const lamp = vec2(along.add(2.21).mul(0.51), across.sub(0.72))
@@ -215,7 +226,15 @@ export async function stageFloor() {
     road: roadSurface.root,
     mat,
     spill,
-    update(b: RallyCar) {
+    update(b: RallyCar, rivals?: RallyCar[]) {
+      for (const [i, shadow] of shadows.entries()) {
+        const runner = rivals?.[i]
+        if (!runner) shadow.value.set(1e4, 1e4, 0, -1)
+        else {
+          const p = position(runner.s, runner.r)
+          shadow.value.set(p.x, p.z, Math.sin(runner.heading), -Math.cos(runner.heading))
+        }
+      }
       roadSurface.update(b.s)
       grounded.value = 1 - b.air
       brake.value = Number(b.braking)

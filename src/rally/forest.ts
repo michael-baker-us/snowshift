@@ -14,6 +14,7 @@ import {
   onBridge,
   roadBed,
   downhill,
+  racing,
   type Obstacle,
 } from './stage.ts'
 import {
@@ -229,7 +230,7 @@ export async function forest(
     side: T.DoubleSide,
   })
   // An explicit opacity node replaces alphaMap in Three's node material.
-  boughMat.opacityNode = downhill && alpha ? visible.mul(texture(alpha).g) : visible
+  boughMat.opacityNode = (racing || downhill) && alpha ? visible.mul(texture(alpha).g) : visible
   const rockMat = new T.MeshStandardMaterial({ map: rock })
   const grassMat = new T.MeshLambertNodeMaterial({
     map: field,
@@ -301,7 +302,7 @@ export async function forest(
   const gravelMat = new T.MeshLambertMaterial()
   const boulder = modelMesh(stone.scene, 'SnowAggregate').geometry
   return (t: Tile) => {
-    const rand = downhill ? random(t.start + 43512) : copperRandom
+    const rand = racing || downhill ? random(t.start + 43512) : copperRandom
     const root = new T.Group()
     const batch = (geo: T.BufferGeometry, mat: T.Material, n: number, shadow = true) => {
       const mesh = new T.InstancedMesh(geo, mat, n)

@@ -13,6 +13,8 @@ const shots = [
   ['sea', -0.64, -0.36, ''],
   ['wave', 0.5, 0.4, ''],
   ['glacier', 0.06, 0.06, ''],
+  ['timber', -0.38, -0.2, ''],
+  ['strait', -0.4, -0.22, ''],
   ['plunge', -0.41, -0.18, ''],
 ] as const
 try {
@@ -26,7 +28,11 @@ try {
       await mkdir(folder, { recursive: true })
       for (const [level, wide, tall, rider] of shots) {
         if (course && course !== 'all' && course !== level) continue
-        if (camera === 'chase' && style === 'original' && level !== 'pass' && level !== 'plunge')
+        if (
+          camera === 'chase' &&
+          style === 'original' &&
+          !['pass', 'plunge', 'timber', 'strait'].includes(level)
+        )
           continue
         const slalom = level === 'pass'
         const p = await browser.newPage({

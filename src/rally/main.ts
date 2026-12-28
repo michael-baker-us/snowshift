@@ -1,3 +1,4 @@
+import { rallycross } from './timber.ts'
 import { PhysicsClock } from '../shared/physicsClock.ts'
 import './style.css'
 import { bindCamera } from '../game/camera.ts'
@@ -14,12 +15,13 @@ import { clamp } from '../shared/math.ts'
 import { rallyView } from './render.ts'
 import { RallyCar, clock, step } from './drive.ts'
 import { crest, dropSpacing } from './plunge.ts'
-import { nextNote, finish, selectStage, downhill, ground } from './stage.ts'
+import { nextNote, finish, selectStage, downhill, ground, center, racing } from './stage.ts'
 import { engine } from './audio.ts'
 
-const course = query.get('level') === 'plunge' ? 'plunge' : 'rally'
+const level = query.get('level')
+const course = level === 'plunge' || level === 'timber' ? level : 'rally'
 selectStage(course)
-const stage = downhill ? 'SS 02' : 'SS 01'
+const stage = racing ? 'GP 01' : downhill ? 'SS 02' : 'SS 01'
 document.title = courses[course].name + ' · WILDLINE'
 document.body.innerHTML = markup
   .replaceAll('{{course}}', courses[course].name)
@@ -35,13 +37,15 @@ document.body.innerHTML = markup
 if (downhill) el('#arrow svg path').setAttribute('d', 'M3 4l9 8 9-8M3 12l9 8 9-8')
 for (const svg of document.querySelectorAll('svg')) svg.setAttribute('viewBox', '0 0 24 24')
 const game = session(course)
+const pack =
+  racing && (game.event?.id === 'race' || preview) ? rallycross((s) => center(s).curve) : undefined
 const model = selected('car', query)
 document.body.dataset.vehicle = model
 setText(el('#intro .eyebrow'), stage + '　/　' + cars[model].name)
 let lapsTime = 0,
   drift = 0,
   laps = 0,
-  previousHits = 0
+  previousPenalty = 0
 const canvas = el<HTMLCanvasElement>('#race')
 const dialog = el<HTMLDialogElement>('dialog')
 const touch = matchMedia('(pointer:coarse)').matches
@@ -52,7 +56,7 @@ savedSlider('rally-sensitivity', (percent) => {
   setText(el('#response'), percent + '%')
 })
 let car = new RallyCar(model)
-const ghostKey = game.key && timed(game.event) ? game.key : undefined
+const ghostKey = !pack && game.key && timed(game.event) ? game.key : undefined
 let bestLine = ghostKey ? readGhost(ghostKey) : []
 const tape: Tape = []
 const rival = new RallyCar(model)
@@ -96,7 +100,11 @@ const physics = new PhysicsClock(step)
 let previous = 0,
   notice = '',
   until = 0
-const key = downhill ? 'downhill.granite-plunge.v1' : 'downhill.copper-ridge.v1'
+const key = racing
+  ? 'downhill.timberline.v1'
+  : downhill
+    ? 'downhill.granite-plunge.v1'
+    : 'downhill.copper-ridge.v1'
 let best = Infinity
 try {
   best = Number(localStorage.getItem(key)) || Infinity
@@ -130,8 +138,9 @@ function start() {
     car.vy = car.speed * Math.sin(car.pitch)
   }
   tape.length = 0
+  pack?.reset()
   if (game.event) capture(tape, car)
-  lapsTime = drift = laps = previousHits = 0
+  lapsTime = drift = laps = previousPenalty = 0
   physics.reset()
   until = 0
   change('running')
@@ -300,11 +309,11 @@ function hud() {
       note && car.s >= note.start ? 'Now' : Math.ceil(((note?.start ?? finish) - car.s) / 5) * 5 + ' m',
     )
   }
-  if (!hint && car.time < 3 && !touch) hint = 'W / ↑  Accelerate  ·  A / D  Steer'
+  if (!pack && !hint && car.time < 3 && !touch) hint = 'W / ↑  Accelerate  ·  A / D  Steer'
   setText(el('#message'), car.time < until ? notice : hint)
 }
 async function load() {
-  const draw = await rallyView(canvas, preview, model)
+  const draw = await rallyView(canvas, preview, model, pack)
   if (Number.isFinite(best)) setText(el('#record'), 'Best  ' + clock(best))
   draw(car, 0, cameras.current !== 'Hood', cameras.current)
   change('ready')
@@ -323,6 +332,7 @@ async function load() {
       physics.add(dt)
       while (!car.finished && physics.take()) {
         car.advance(controls.read(car.speed, car.yawRate, touch))
+        pack?.advance(car.r, car.s, step)
       }
       const landed = car.jumps > jumps
       if (landed) announce('Landed  ·  ' + car.lastJump.toFixed(1) + ' s', 1.2)
@@ -340,16 +350,21 @@ async function load() {
       draw(car, dt, false, cameras.current, show ? rival : undefined)
       hud()
       if (game.update) {
+        const race = pack?.sample(car.r, car.s, car.time)
+        const impact = car.penalty > previousPenalty
         capture(tape, car)
         const sliding = car.speed > 8 && car.air < 0.35 && !car.offroad && Math.abs(car.slide) > 1.35
         drift = sliding ? drift + dt : 0
-        const impact = car.hits > previousHits || car.penalty > game.run.penalty
-        previousHits = car.hits
+        previousPenalty = car.penalty
         const result = game.update(car.time + lapsTime - game.run.elapsed, {
+          detail: race?.detail,
+          split: race?.split,
           speed: car.speed,
           distance: laps * finish + car.s,
           impact,
-          penalty: car.penalty,
+          // A missed flag costs time without resetting the camera, suspension
+          // or dust trail as a roadside recovery would.
+          penalty: car.penalty + (pack?.gates.penalty ?? 0),
           action: landed ? 'Air time' : drift >= 0.38 ? 'Drift' : undefined,
           bonus: landed ? Math.round(190 * car.lastJump) : 120,
         })
@@ -360,7 +375,7 @@ async function load() {
           tape.length = 0
           laps++
           lapsTime += car.time
-          previousHits = 0
+          previousPenalty = 0
           car = new RallyCar(model)
         }
       } else if (car.finished) pause(true)

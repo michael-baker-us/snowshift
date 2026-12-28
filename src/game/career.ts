@@ -1,3 +1,4 @@
+import { strait, timber } from './grandPrix.ts'
 export const courses = {
   rally: {
     name: 'Copper Ridge',
@@ -46,6 +47,22 @@ export const courses = {
     ride: 'Snowmobile',
     speed: 25,
     sector: 330,
+  },
+  timber: {
+    name: 'Timberline',
+    sport: 'Rallycross',
+    detail: '4.4 km · Ridge climbs & forest bends',
+    ride: 'Apex 17',
+    speed: 26,
+    sector: 440,
+  },
+  strait: {
+    name: 'Breaker Strait',
+    sport: 'Powerboat racing',
+    detail: '3 km · Island turns & open water',
+    ride: 'Marlin 24',
+    speed: 16,
+    sector: 300,
   },
   plunge: {
     name: 'Granite Plunge',
@@ -138,6 +155,22 @@ export const calendar: Record<Course, EventSpec[]> = {
     5400,
     [450, 310, 235],
   ),
+  timber: series(
+    ['Forest sprint', 'Gravel slide', 'Ridge endurance'],
+    880,
+    [70, 45, 32],
+    [750, 1800, 3200],
+    timber.distance,
+    [330, 225, 175],
+  ),
+  strait: series(
+    ['Harbour sprint', 'Full throttle', 'Clean passage'],
+    600,
+    [65, 44, 31],
+    [700, 1600, 2700],
+    strait.distance,
+    [235, 178, 138],
+  ),
   plunge: series(
     ['Fall line', 'Air time', 'Rock garden'],
     880,
@@ -206,6 +239,28 @@ export const disciplines: Partial<Record<Course, EventSpec[]>> = {
         'Take Kestrel 07, haul eight crab pots and return to port before the storm closes in. Follow the bearing, slow to 7 knots and engage the winch.',
     },
   ],
+  timber: [
+    {
+      id: 'race',
+      name: 'Timberline Grand Prix',
+      kind: 'trial',
+      distance: timber.distance,
+      marks: [285, 195, 155],
+      brief:
+        'Race three cars over 4.4 km. Pass between the orange flags and brake before the bends. Miss +5 s · Impact +2 s.',
+    },
+  ],
+  strait: [
+    {
+      id: 'race',
+      name: 'Breaker Grand Prix',
+      kind: 'trial',
+      distance: strait.distance,
+      marks: [220, 172, 137],
+      brief:
+        'Race three boats through 25 buoy gates over 3 km. The yellow pair marks your next gate. Miss +5 s · Impact +2 s.',
+    },
+  ],
   glacier: [
     {
       id: 'race',
@@ -254,7 +309,11 @@ export const timed = (e: EventSpec) => e.kind === 'clean' || e.kind === 'trial' 
 export function objective(course: Course, e: EventSpec) {
   if (e.brief) return e.brief
   const route =
-    course === 'sea' ? ' north' : course === 'wave' || course === 'plunge' ? ' down the face' : ''
+    course === 'sea' || course === 'strait'
+      ? ' north'
+      : course === 'wave' || course === 'plunge'
+        ? ' down the face'
+        : ''
   if (e.kind === 'survival')
     return (
       'Reach each ' +

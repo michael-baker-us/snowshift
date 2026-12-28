@@ -1,10 +1,14 @@
+import { carCourse, boatCourse } from './shared/courseKinds.ts'
 import './game/loading.css'
 import { readCamera, readStyle, posterURL } from './shared/art.ts'
 import { launch } from './shared/launch.ts'
 const params = new URLSearchParams(location.search)
 const level = params.get('level')
 if (params.has('preview')) document.documentElement.dataset.preview = 'true'
-else if (level && ['pass', 'glacier', 'park', 'sea', 'wave', 'rally', 'plunge'].includes(level)) {
+else if (
+  level &&
+  (carCourse(level) || boatCourse(level) || ['pass', 'glacier', 'park'].includes(level))
+) {
   const html = document.documentElement
   html.dataset.trip = level
   const portrait = matchMedia('(orientation: portrait)').matches
@@ -16,9 +20,9 @@ else if (level && ['pass', 'glacier', 'park', 'sea', 'wave', 'rally', 'plunge'].
 }
 if (!level) {
   void import('./game/home.ts')
-} else if (level === 'rally' || level === 'plunge') {
+} else if (carCourse(level)) {
   void launch(() => import('./rally/main.ts'))
-} else if (level === 'sea' || level === 'wave') {
+} else if (boatCourse(level)) {
   void launch(() => import('./sea/main.ts'))
 } else {
   void launch(() => import('./snow/main.ts'))

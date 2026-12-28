@@ -1,3 +1,4 @@
+import type { GrandPrix } from '../game/grandPrix.ts'
 import * as T from 'three/webgpu'
 import { float, positionWorld, smoothstep, texture, uniform, vec2 } from 'three/tsl'
 import { clamp } from '../shared/math.ts'
@@ -52,7 +53,7 @@ export function wash(field: DebrisField | null) {
     }
   }
 
-  function paint(b: Cutter) {
+  function paint(b: Cutter, fleet?: GrandPrix) {
     if (b.time - last < 0.042 && b.time >= last) return
     if (b.time < last) trail.length = 0
     last = b.time
@@ -129,6 +130,26 @@ export function wash(field: DebrisField | null) {
         )
       }
     }
+    // Put rival prop wash and diverging bow waves in the same height
+    // and aeration texture as the player. No additional water passes.
+    if (fleet)
+      for (const r of fleet.rivals) {
+        if (Math.abs(r.d + b.z) > 125 || Math.abs(r.x - b.x) > 120) continue
+        const sin = Math.sin(r.yaw),
+          cos = Math.cos(r.yaw)
+        const force = clamp(r.speed / 17, 0.22, 1)
+        for (let k = 0; k < 36; k++) {
+          const behind = k * 1.43 - 3
+          const strength = force * (1 - k / 36) ** 1.6
+          const x = r.x - sin * behind,
+            z = -r.d + cos * behind
+          if (k >= 6) stamp(x, z, 2.2 + k * 0.11, 327 * strength, -62 * strength)
+          for (const side of [-1, 1]) {
+            const width = side * (2.1 + k * 0.38)
+            stamp(x + cos * width, z + sin * width, 1.76 + 0.043 * k, 294 * strength, 83 * strength)
+          }
+        }
+      }
     const power = b.contact * clamp(speed * 0.113 + b.slam * 0.55, 0, 1)
     for (let f = -10; f <= 10; f++) {
       const width = 3.05 - Math.max(0, f - 4) * 0.45

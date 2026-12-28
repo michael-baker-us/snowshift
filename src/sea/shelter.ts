@@ -28,8 +28,10 @@ export function coastalShadow(size: number) {
   const sunlight = mix(shade.oneMinus(), 1, fade)
   const last = new T.Vector3()
   const focus = new T.Vector3(0, 20, -85)
-  function update(renderer: T.WebGPURenderer, scene: T.Scene, sun: T.Vector3) {
-    if (last.distanceToSquared(sun) < 0.000001) return
+  function update(renderer: T.WebGPURenderer, scene: T.Scene, sun: T.Vector3, courseZ?: number) {
+    const z = courseZ === undefined ? -85 : Math.round(courseZ / 240) * 240 - 85
+    if (last.distanceToSquared(sun) < 0.000001 && z === focus.z) return
+    focus.z = z
     last.copy(sun)
     camera.position.copy(focus).addScaledVector(sun, 900)
     camera.lookAt(focus)

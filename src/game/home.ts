@@ -1,3 +1,4 @@
+import { carCourse, boatCourse } from '../shared/courseKinds.ts'
 import './home.css'
 import { readCamera, readStyle, posterURL } from '../shared/art.ts'
 import { stylePicker } from './stylePicker.ts'
@@ -148,7 +149,7 @@ function summary(event: EventSpec) {
     (event.ride === 'skier'
       ? 'Ski race'
       : event.id === 'race'
-        ? '4 riders'
+        ? '4 racers'
         : event.kind === 'clean'
           ? 'Clean run'
           : 'Time trial')
@@ -250,8 +251,8 @@ function configure() {
   stage.configure(model, swatch)
 }
 function garageVehicle(): Model {
-  if (course === 'rally' || course === 'plunge') return selected('car', query)
-  if (course === 'wave' || course === 'sea') return selected('boat', query)
+  if (carCourse(course)) return selected('car', query)
+  if (boatCourse(course)) return selected('boat', query, course === 'strait' ? 'marlin' : 'kestrel')
   return course === 'glacier' ? 'snowmobile' : selected('rider', query, course === 'park')
 }
 const courseOptions = order.map((id) => [id, courses[id].name])
@@ -297,8 +298,8 @@ function openPage(next: Page) {
     swatch = p.paint
     if (next === 'Home') {
       const type = category(picker.value)
-      if (type === 'boat' && course !== 'sea' && course !== 'wave') select('sea')
-      else if (type === 'car' && course !== 'rally' && course !== 'plunge') select('rally')
+      if (type === 'boat' && !boatCourse(course)) select('sea')
+      else if (type === 'car' && !carCourse(course)) select('rally')
       else if (type === 'rider' && course !== 'pass' && course !== 'park') {
         if (picker.value === 'snowboarder') select('park')
         else if (picker.value === 'skier') select('pass')

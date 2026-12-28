@@ -202,7 +202,7 @@ body[data-event] #trickHint {
   display: none !important;
 }
 @media (max-width: 740px) and (min-height: 521px) {
-  body[data-event='sea'] #course,
+  body:is([data-event='sea'], [data-event='strait']) #course,
   body[data-event='wave'] #course {
     left: auto;
     right: var(--right);
@@ -210,7 +210,7 @@ body[data-event] #trickHint {
     max-width: 39%;
     font-size: 12px;
   }
-  body[data-event='sea'] #scale {
+  body:is([data-event='sea'], [data-event='strait']) #scale {
     width: 135px;
   }
 }
@@ -234,7 +234,7 @@ body[data-event] #trickHint {
   }
 }
 @media (max-height: 520px) {
-  body[data-event='sea'] #wl-hud {
+  body:is([data-event='sea'], [data-event='strait']) #wl-hud {
     top: 78px;
   }
 }

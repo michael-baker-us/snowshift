@@ -1,3 +1,4 @@
+import { timber } from '../game/grandPrix.ts'
 import * as T from 'three/webgpu'
 import { mix, positionLocal, positionWorld, texture, uv, vec2, vec3 } from 'three/tsl'
 import type { Atmosphere } from '../sea/sky.ts'
@@ -12,6 +13,7 @@ import {
   gates,
   section,
   terrain,
+  racing,
   width,
 } from './stage.ts'
 
@@ -141,7 +143,7 @@ export async function signage(time: Atmosphere['time']) {
   tape.positionNode = positionLocal.add(
     vec3(wind.sin().mul(0.095), wind.cos().mul(0.028).sub(0.096), 0).mul(bow),
   )
-  const banners = [banner('COPPER RIDGE'), banner('SPLIT'), banner('FINISH')]
+  const banners = [banner(racing ? 'TIMBERLINE' : 'COPPER RIDGE'), banner('SPLIT'), banner('FINISH')]
   return terrain.map((t) => {
     const group = new T.Group(),
       dummy = new T.Object3D()
@@ -176,7 +178,7 @@ export async function signage(time: Atmosphere['time']) {
       }
       // A bolted through-truss crosses the cut just after the first split.
       // Sample both bearings of each beam to follow the grade on the span.
-      for (let j = 0; j <= bridge.bays; j++) {
+      for (let j = 0; !racing && j <= bridge.bays; j++) {
         const s = bridge.start + j * bridge.span
         if (!contains(s)) continue
         const r = 5.21 * side
@@ -254,6 +256,22 @@ export async function signage(time: Atmosphere['time']) {
           add(arrows[side < 0 ? 1 : 0], s - 0.064, r - side * 0.024, 1.33, 1.35, 1, 1, -side * 0.38)
         }
       }
+      // A flexible pair of timing flags marks every crossing between gantries.
+      if (racing && t.start > 0 && t.start < finish && !gates.includes(t.start)) {
+        const r = side * timber.width
+        add(steel, t.start, r, 1.92, 0.075, 4.36, 0.075)
+        const outer = r + side * 0.42
+        add(
+          flags[side === 1 ? 1 : 0],
+          t.start,
+          outer,
+          ground(t.start, r) + 2.31 - ground(t.start, outer),
+          0.84,
+          3.6,
+          1,
+          side === 1 ? -0.1 : Math.PI + 0.1,
+        )
+      }
       for (const point of gates) {
         if (contains(point)) {
           const top = 4.3 + ground(point, 0)
@@ -268,7 +286,7 @@ export async function signage(time: Atmosphere['time']) {
               for (const y of [3.87, 5.08]) add(bolt, point - 0.3, k, y, 0.056, 0.056, 0.046)
             add(black, point, 0, 4.5, 11.38, 1.44, 0.52)
             add(
-              banners[point === 13 ? 0 : point === finish ? 2 : 1],
+              banners[point === gates[0] ? 0 : point === finish ? 2 : 1],
               point - 0.28,
               0,
               4.48,

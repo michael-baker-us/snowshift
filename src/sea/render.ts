@@ -1,3 +1,5 @@
+import type { GrandPrix } from '../game/grandPrix.ts'
+import { regattaView } from './regatta.ts'
 import { boatKits } from '../game/vehicleAssets.ts'
 import { loadCloudDeck, textures as loader } from '../shared/textures.ts'
 import { fishingGear } from './gear.ts'
@@ -55,6 +57,8 @@ export async function renderSea(
   field: DebrisField | null,
   id: Boat,
   trip?: Fishing,
+  racing = false,
+  fleet?: GrandPrix,
 ) {
   const hull = boats[id]
   const loadWind = () => bytes(new URL('../assets/windsea.bin', import.meta.url))
@@ -72,6 +76,7 @@ export async function renderSea(
     debris,
     bakedWind,
     deck,
+    opponent,
   ] = await Promise.all([
     createRenderer(canvas, 1.1),
     new GLTFLoader().loadAsync(boatKits[id].file.href),
@@ -82,6 +87,7 @@ export async function renderSea(
     riding ? new GLTFLoader().loadAsync(debrisURL) : null,
     compact ? loadWind() : null,
     loadCloudDeck(style),
+    fleet && id !== 'marlin' ? new GLTFLoader().loadAsync(boatKits.marlin.file.href) : null,
   ])
   const lite = !gpu || requestedLite
   renderer.shadowMap.enabled = !lite
@@ -106,7 +112,7 @@ export async function renderSea(
     shelter ? shelter.sunlight.mul(air.column) : air.column,
     style !== 'original' && style !== 'poly',
   )
-  const oceanView = ocean(air, chop, mirror.texture, mobile || lite, wind, lights, field)
+  const oceanView = ocean(air, chop, mirror.texture, mobile || lite, wind, lights, field, racing, fleet)
   if (coast && towers) {
     const land = cliffs(coast, modelMesh(towers.scene, 'Talus').geometry, air, lights)
     land.traverse((object) => object.layers.enable(landLayer))
@@ -121,6 +127,13 @@ export async function renderSea(
     towers?.scene,
     id,
   )
+  const raceView = racing
+    ? regattaView(
+        scene,
+        fleet,
+        opponent ? modelMesh(opponent.scene, boatKits.marlin.mesh).geometry : port.ship.geometry,
+      )
+    : undefined
   const gear = trip && fishingGear(scene, port.ship, trip)
   const particles = spray(chop, air, mobile, riding)
   scene.add(particles.group)
@@ -188,6 +201,7 @@ export async function renderSea(
     }
     obstacles?.update(b)
     port.update(b)
+    raceView?.(b, dt)
     gear?.(b)
     fft?.update(b.time)
     oceanView.update(b, view.mode === 'Isometric')
@@ -232,7 +246,7 @@ export async function renderSea(
     } else {
       // Keep the beacon and its reflection in view on portrait approaches.
       const beaconPan =
-        style !== 'original' && !preview && !riding && mode === 'Chase' && !reduced.matches
+        style !== 'original' && !preview && !riding && !racing && mode === 'Chase' && !reduced.matches
           ? 0.31 * portrait * clamp(1 - b.time / 7, 0, 1) ** 2
           : 0
       const a = yaw + view.angle - beaconPan - (riding && mode === 'Chase' ? 0.14 - portrait * 0.09 : 0)
@@ -260,7 +274,10 @@ export async function renderSea(
           (0.28 + 0.72 * hull.length)
         const clear = riding ? reach : boomLength(b.x, b.z, a, reach)
         boom = snap ? clear : Math.min(clear, approach(boom, clear, 2.9, dt))
-        const rise = view.elevation * reach - (chase ? rush * 0.95 : 0) + 0.73 * (reach - boom)
+        const rise =
+          (view.elevation + (racing && chase ? 0.165 : 0)) * reach -
+          (chase ? rush * 0.95 : 0) +
+          0.73 * (reach - boom)
         eye.set(b.x - Math.sin(a) * boom, base + rise + 2, b.z + Math.cos(a) * boom)
         target.set(
           b.x + fwd * Math.sin(yaw),
@@ -284,12 +301,13 @@ export async function renderSea(
       camera.position.copy(eye)
       camera.fov = bridge
         ? 70 + 9 * rush
-        : (riding ? 54 + portrait * 10 : 46 + portrait * 14) + (chase ? 11 * rush : 0)
+        : (racing ? 56 + portrait * 14 : riding ? 54 + portrait * 10 : 46 + portrait * 14) +
+          (chase ? 11 * rush : 0)
       camera.updateProjectionMatrix()
       camera.lookAt(target)
     }
     air.mesh.position.copy(eye)
-    shelter?.update(renderer, scene, air.sun.value)
+    shelter?.update(renderer, scene, air.sun.value, racing ? b.z : undefined)
     lights.update(b.time, day, port.ship, eye, hull)
     // Render only above-water scenery into a smaller mirrored camera.
     if (!riding) {

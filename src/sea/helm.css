@@ -559,3 +559,10 @@ body:has(#wl-hud[hidden]) #sound-plot {
     width: min(22vh, 104px);
   }
 }
+#course[data-alert='gate'] {
+  border-radius: 9px;
+  background: #071522da;
+  color: #ffe568;
+  font: italic 800 20px/1 'Barlow Condensed';
+  letter-spacing: 0.035em;
+}

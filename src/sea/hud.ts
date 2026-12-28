@@ -1,3 +1,4 @@
+import { marks } from './strait.ts'
 import type { DebrisField } from './hazards.ts'
 import type { View } from './render.ts'
 import type { Cutter } from './navigation.ts'
@@ -13,7 +14,7 @@ function helmHint(b: Cutter, mode: View['mode'], touched: boolean, touch: boolea
   return touch ? 'Drag to steer' : 'WASD  /  Drag to steer'
 }
 
-export function createHud(field: DebrisField | null) {
+export function createHud(field: DebrisField | null, racing = false) {
   const touch = matchMedia('(pointer:coarse)').matches
   const heading = el('#heading')
   const speed = el('#speed strong')
@@ -22,7 +23,8 @@ export function createHud(field: DebrisField | null) {
   const hint = el('#hint')
   const record = el('header small')
   const course = el('#course')
-  if (field) el('#scale').hidden = true
+  if (field || racing) el('#scale').hidden = true
+  if (racing) course.dataset.alert = 'gate'
   const compass = el('#ticks')
   const ticks = Array.from({ length: 21 }, () => {
     const mark = document.createElement('span')
@@ -44,6 +46,19 @@ export function createHud(field: DebrisField | null) {
               ? field.streak + ' clean in a row'
               : 'Dodge wrecks & buoys',
       )
+    } else if (racing) {
+      const g = marks.find((g) => g.d > -b.z)
+      let cue = 'Finish'
+      if (g) {
+        const target = Math.atan2(g.x - b.x, g.d + b.z) - b.heading
+        const angle = Math.atan2(Math.sin(target), Math.cos(target))
+        cue =
+          (Math.abs(angle) < 0.13 ? '↑' : angle < 0 ? '←' : '→') +
+          ' ' +
+          Math.ceil(Math.hypot(g.x - b.x, g.d + b.z)) +
+          ' m'
+      }
+      setText(heading, cue)
     } else {
       const deg = ((((b.heading * 180) / Math.PI) % 360) + 360) % 360
       setText(heading, String(Math.round(deg) % 360).padStart(3, '0') + '°')

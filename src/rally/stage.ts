@@ -1,18 +1,29 @@
+import { timber } from '../game/grandPrix.ts'
+import { timberTurns, ridgeHeight } from './timber.ts'
 import { plungeHeight, plungeBed, plungeSection, trailEdge } from './plunge.ts'
 import { clamp, mix, random, smooth } from '../shared/math.ts'
 
 // Only one course is active per page. Rendering, tyre contacts, replays
 // and collision queries all use the same coordinate system.
 export let downhill = false
-export function selectStage(course: 'rally' | 'plunge') {
+export let racing = false
+export let finish = 2640
+export let sectors = [660, 1320, 1980, finish]
+export let gates = [13, ...sectors]
+export function selectStage(course: 'rally' | 'plunge' | 'timber') {
   downhill = course === 'plunge'
+  if (racing === (course === 'timber')) return
+  racing = course === 'timber'
+  finish = racing ? timber.distance : 2640
+  sectors = [1, 2, 3, 4].map((i) => (finish * i) / 4)
+  gates = [racing ? 29 : 13, ...sectors]
+  notes = turnNotes(racing ? timberTurns : turns)
+  route = sampleRoute()
+  terrain = buildTerrain()
 }
-export const finish = 2640
-export const sectors = [660, 1320, 1980, finish]
-export const gates = [13, ...sectors]
 export const bridge = { start: 701, bays: 8, span: 6 }
 export const onBridge = (s: number) =>
-  !downhill && s >= bridge.start && s <= bridge.start + bridge.bays * bridge.span
+  !downhill && !racing && s >= bridge.start && s <= bridge.start + bridge.bays * bridge.span
 export const axle = 1.305
 export const track = 0.879
 export const tyreRadius = 0.37
@@ -48,18 +59,20 @@ const turns = [
   [2370, 85, 58],
   [2509, 68, 12],
 ]
-export const notes = turns.map(([start, length, bearing], i) => {
-  const from = ((turns[i - 1]?.[2] ?? 0) * Math.PI) / 180
-  const delta = (bearing * Math.PI) / 180 - from
-  const radius = length / (Math.abs(delta) * 1.5)
-  return {
-    start,
-    length,
-    from,
-    delta,
-    grade: radius < 32 ? 2 : radius < 44 ? 3 : radius < 60 ? 4 : radius < 84 ? 5 : 6,
-  }
-})
+const turnNotes = (turns: number[][]) =>
+  turns.map(([start, length, bearing], i) => {
+    const from = ((turns[i - 1]?.[2] ?? 0) * Math.PI) / 180
+    const delta = (bearing * Math.PI) / 180 - from
+    const radius = length / (Math.abs(delta) * 1.5)
+    return {
+      start,
+      length,
+      from,
+      delta,
+      grade: radius < 32 ? 2 : radius < 44 ? 3 : radius < 60 ? 4 : radius < 84 ? 5 : 6,
+    }
+  })
+export let notes = turnNotes(turns)
 export function nextNote(s: number) {
   return notes.find((n) => s < n.start + n.length * 0.77)
 }
@@ -83,7 +96,7 @@ function sampleRoute() {
     return { x, z, a, curve: heading(s + 0.5) - heading(s - 0.5) }
   })
 }
-const route = sampleRoute()
+let route = sampleRoute()
 export function center(s: number) {
   if (downhill) return { x: 0, z: -s, a: 0, curve: 0 }
   const i = clamp(s + before, 0, route.length - 1.001)
@@ -106,16 +119,19 @@ export function position(s: number, r = 0) {
   const lateral = clamp(r, -11, 11)
   return { x: x + lateral * Math.cos(a) + r - lateral, z: z + lateral * Math.sin(a), a }
 }
-export const width = (s: number) => 4.52 + 0.26 * Math.sin(0.048 * s) + 0.16 * Math.sin(0.011 * s)
+export const width = (s: number) =>
+  (racing ? 5.8 : 4.52) + 0.26 * Math.sin(0.048 * s) + 0.16 * Math.sin(0.011 * s)
 export const edgeDistance = (s: number, r: number) =>
   downhill ? trailEdge(s, r) : Math.abs(r) - width(s)
 const sin = Math.sin
 export const elevation = (s: number) =>
-  -0.047 * s +
-  3.4 * sin(s * 0.021 + 1.8) +
-  1.35 * sin(s * 0.044 - 0.9) +
-  0.3 * sin(0.096 * s) +
-  0.093 * sin(0.185 * s)
+  racing
+    ? ridgeHeight(s)
+    : -0.047 * s +
+      3.4 * sin(s * 0.021 + 1.8) +
+      1.35 * sin(s * 0.044 - 0.9) +
+      0.3 * sin(0.096 * s) +
+      0.093 * sin(0.185 * s)
 // The same wheel paths drive the road cross-section, loose stone density,
 // contact forces and shader. The racing line cuts across the inside of bends.
 export function roadBed(s: number, r: number) {
@@ -171,7 +187,7 @@ export function ground(s: number, r: number) {
   const { x, z } = position(s, r)
   const far =
     elevation(s) * 0.24 +
-    -0.047 * s * 0.76 +
+    (racing ? 0 : -0.047 * s * 0.76) +
     bank * 22 +
     sin(x * 0.052 + z * 0.025) * 5 +
     sin(x * 0.023 - z * 0.029) * 7 +
@@ -201,24 +217,26 @@ export interface Obstacle {
   seed: number
 }
 export const section = 110
-export const terrain = Array.from({ length: finish / section + 2 }, (_, i) => {
-  const start = (i - 1) * section,
-    rand = random(71273 + i * 5731)
-  const objects: Obstacle[] = []
-  for (let j = 0; j < 96; j++) {
-    const s = start + rand() * section,
-      side = rand() > 0.5 ? 1 : -1
-    const edge = 2.1 + rand() ** 1.45 * 34
-    const kind = rand() > 0.74 ? 'rock' : 'pine'
-    if (kind === 'pine' && side * Math.cos(0.0045 * s + 0.62) < -0.15 && rand() < 0.77) continue
-    if (onBridge(s) && edge < 10) continue
-    if ((s < 30 && s > -14 && edge < 6) || (Math.abs(s - finish) < 12 && edge < 5)) continue
-    const radius = kind === 'pine' ? 0.3 : Math.min(edge - 1, 0.54 + rand() ** 2 * 3)
-    objects.push({ s, r: side * (width(s) + edge), radius, kind, seed: rand() })
-  }
-  return { start, objects }
-})
+const buildTerrain = () =>
+  Array.from({ length: finish / section + 2 }, (_, i) => {
+    const start = (i - 1) * section,
+      rand = random(71273 + i * 5731)
+    const objects: Obstacle[] = []
+    for (let j = 0; j < 96; j++) {
+      const s = start + rand() * section,
+        side = rand() > 0.5 ? 1 : -1
+      const edge = 2.1 + rand() ** 1.45 * 34
+      const kind = rand() > 0.74 ? 'rock' : 'pine'
+      if (kind === 'pine' && side * Math.cos(0.0045 * s + 0.62) < -0.15 && rand() < 0.77) continue
+      if (onBridge(s) && edge < 10) continue
+      if ((s < 30 && s > -14 && edge < 6) || (Math.abs(s - finish) < 12 && edge < 5)) continue
+      const radius = kind === 'pine' ? 0.3 : Math.min(edge - 1, 0.54 + rand() ** 2 * 3)
+      objects.push({ s, r: side * (width(s) + edge), radius, kind, seed: rand() })
+    }
+    return { start, objects }
+  })
 
+export let terrain = buildTerrain()
 // Keep obstacle data for the camera window and nearby contacts. A seek or
 // restart can reconstruct any discarded section from its start coordinate.
 const sections = new Map<number, (typeof terrain)[number]>()

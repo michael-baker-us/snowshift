@@ -1,3 +1,4 @@
+import { carCourse } from '../shared/courseKinds.ts'
 import './session.css'
 import { el, setText } from '../shared/dom.ts'
 import {
@@ -25,6 +26,12 @@ import { homeLink, link, playLink, preview, query } from './links.ts'
 
 const touch = matchMedia('(pointer:coarse)').matches
 const tips: Record<Course, string> = {
+  timber: touch
+    ? 'Auto throttle · Drag to steer · Pull down to brake'
+    : 'W power · A / D steer · S brake · Space drift',
+  strait: touch
+    ? 'Drag up for thrust · Steer through the buoys'
+    : 'W power · A / D steer · S reduce thrust',
   glacier: touch
     ? 'Drag up for power · Down to brake and reverse'
     : 'W power · A / D steer · Hold S to reverse',
@@ -44,6 +51,8 @@ const tips: Record<Course, string> = {
     : 'W for thrust · A / D dodge wrecks and buoys',
 }
 const skills: Record<Course, string> = {
+  timber: 'Drift through the forest bends',
+  strait: 'Skim the headlands',
   glacier: 'Carve through the bends',
   plunge: 'Land jumps and drift on gravel',
   rally: 'Drift through turns',
@@ -123,7 +132,7 @@ export function session(course: Course) {
     bar = el('#wl-hud i'),
     score = el('#wl-hud b'),
     chain = el('#wl-hud small')
-  const label = `<small>${courses[course].name}　/　${e.brief ? (e.ride ?? 'Fishing') : e.name}</small>`
+  const label = `<small>${courses[course].name}　/　${e.brief ? (e.ride ?? (e.kind === 'haul' ? 'Fishing' : courses[course].sport)) : e.name}</small>`
   const resultsLabel = `<small>${courses[course].name}　/　${e.name}</small>`
   const goHome = `<a href="${home}">Home</a>`
   const goals = e.marks.map((v, i) => `<span>${medals[i + 1]} <b>${metric(e, v)}</b></span>`).join('')
@@ -244,7 +253,7 @@ export function session(course: Course) {
    <div class="wl-goals">${goals}</div>
    ${e.kind === 'score' && !e.ride ? `<p>${skills[course]} and chain high speeds for up to 5×. Crash before banking and the chain is lost.</p>` : ''}
    <p>${instructions}</p>
-   ${best !== undefined && (course === 'rally' || course === 'plunge' || (course === 'pass' && e.ride)) && timed(e) ? '<p>Chase your best run’s blue ghost.</p>' : ''}
+   ${best !== undefined && ((carCourse(course) && e.id !== 'race') || (course === 'pass' && e.ride)) && timed(e) ? '<p>Chase your best run’s blue ghost.</p>' : ''}
    <button id="wl-go">Start run　›</button>
    <div class="wl-options">${goHome}${best !== undefined ? '<span>Best ' + metric(e, best) + '</span>' : ''}<a href="${hub}">${touring ? 'Cup' : 'Events'}</a></div>`
       el('#wl-go').onclick = start

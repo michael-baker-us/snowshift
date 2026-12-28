@@ -94,7 +94,7 @@ export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], s
     debris = [0, 0, 0, 0]
   return {
     mesh,
-    update(b: RallyCar, dt: number) {
+    update(b: RallyCar, dt: number, opponents?: RallyCar[]) {
       if (b.time < time || b.penalty !== penalty) {
         for (const v of cloud) v.t = -1
         for (const v of chips) v.t = -1
@@ -133,8 +133,8 @@ export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], s
           const kick = rand() * 5
           const trail = 0.21 + rand() * dt * b.speed
           v.x = pos.x - sin * trail + cos * side * 0.1
-          v.y = (downhill ? ground(-v.z, v.x) : tyre.y) + 0.12
           v.z = pos.z + cos * trail + sin * side * 0.1
+          v.y = (downhill ? ground(-v.z, v.x) : tyre.y) + 0.12
           v.dx = cos * force - sin * kick + 0.89
           v.dy = rand() * (1.54 + churn * 2.73) + 0.29
           v.dz = sin * force + cos * kick
@@ -160,6 +160,30 @@ export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], s
           v.bounced = false
         }
       }
+      // Rival plumes share the particle budget with the player.
+      if (opponents)
+        for (const driver of opponents) {
+          const rate = unit(driver.speed / 17) * dt * (mobile ? 10 : 19)
+          const puffs = Math.floor(rate + rand())
+          for (let j = 0; j < puffs; j++) {
+            const pos = position(
+              driver.s - 1.7 - rand() * driver.speed * dt,
+              driver.r + rand() * 1.8 - 0.9,
+            )
+            const v = cloud[next]
+            next = (next + 1) % n
+            v.x = pos.x
+            v.z = pos.z
+            v.y = driver.y + 0.25
+            v.dx = rand() * 2.8 - 1.4
+            v.dy = 0.74 + rand() * 1.5
+            v.dz = rand() * 3
+            v.t = 0
+            v.life = 0.58 + rand() * 0.48
+            v.r = 0.75 + rand() * 0.63
+            v.opacity = 0.14 + 0.08 * driver.brake
+          }
+        }
       for (let i = 0; i < n; i++) {
         const v = cloud[i]
         if (v.t < 0 || v.t > v.life) {

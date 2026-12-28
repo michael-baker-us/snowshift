@@ -1,3 +1,5 @@
+import { raceCars } from './pack.ts'
+import type { GrandPrix } from '../game/grandPrix.ts'
 import { type Car } from '../game/vehicles.ts'
 import { loadCloudDeck } from '../shared/textures.ts'
 import { orbit } from '../game/links.ts'
@@ -29,18 +31,23 @@ import { signage } from './signs.ts'
 import { chassis, poseCar, type Chassis } from './chassis.ts'
 import { vehicle } from './car.ts'
 import { dust } from './dust.ts'
-import { center, position, ground, downhill } from './stage.ts'
+import { center, position, ground, downhill, racing } from './stage.ts'
 import type { RallyCar } from './drive.ts'
 import chopURL from '../assets/chop.png'
 
-export async function rallyView(canvas: HTMLCanvasElement, showcase = false, model: Car = 'apex') {
+export async function rallyView(
+  canvas: HTMLCanvasElement,
+  showcase = false,
+  model: Car = 'apex',
+  pack?: GrandPrix,
+) {
   const seat = model === 'bison' ? 0.39 : model === 'strada' ? -0.05 : 0
   const [{ renderer, artQuality, mobile, lite, gpu, stats }, [cloud, thin], chop, land, deck] =
     await Promise.all([
       createRenderer(canvas, 1.06),
       loadClouds(),
       new T.TextureLoader().loadAsync(chopURL),
-      stageFloor(),
+      stageFloor(pack?.rivals.length),
       loadCloudDeck(style),
     ])
   chop.wrapS = chop.wrapT = T.RepeatWrapping
@@ -88,6 +95,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
   Object.assign(sun.shadow.camera, { left: -36, right: 36, bottom: -36, top: 36, near: 2, far: 182 })
   sun.shadow.camera.updateProjectionMatrix()
   scene.add(air.mesh, car.rig.root, hills, debris.mesh, sun, sun.target, ambient, land.road, props.root)
+  const rivals = pack && raceCars(scene, pack, car.rig, model)
   let ghost: Chassis | undefined
   function showGhost(b?: RallyCar) {
     if (!b) {
@@ -168,10 +176,11 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
       }
       frames = elapsed = 0
     }
-    air.update(age, 0, 0.24, 0, downhill ? 16.75 : 14.27, 0)
-    land.update(b)
+    air.update(age, 0, 0.24, 0, racing ? 9.4 : downhill ? 16.75 : 14.27, 0)
+    const nearby = rivals?.(b, replay)
+    land.update(b, nearby)
     car.update(b)
-    debris.update(b, dt)
+    debris.update(b, dt, nearby)
     const p = position(b.s, b.r)
     slipstream.value.set(p.x, p.z, b.heading, Math.min(1, Math.abs(b.speed) / 18) * (1 - b.air))
     const portrait = clamp(1.35 - camera.aspect, 0, 1)
@@ -236,7 +245,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
       camera.position.set(
         p.x - Math.sin(a) * reach,
         base +
-          (downhill ? 3.7 + flight * 0.58 : 2.87) +
+          (racing ? 3.52 : downhill ? 3.7 + flight * 0.58 : 2.87) +
           seat +
           portrait * 0.51 -
           pitch * reach -
@@ -262,7 +271,10 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
         p.z - Math.cos(aim) * look,
       )
       camera.fov =
-        (downhill ? 60 : 51) + portrait * 16 + (reduced ? 0 : Math.min(16, b.speed * 0.42)) - ease * 6
+        (racing ? 57 : downhill ? 60 : 51) +
+        portrait * 16 +
+        (reduced ? 0 : Math.min(16, b.speed * 0.42)) -
+        ease * 6
     }
     if (showcase && !overhead) {
       const offset = Math.max(0, 1 - portrait)

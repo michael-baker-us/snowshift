@@ -10,6 +10,7 @@ import {
   edgeDistance,
   sectionAt,
   downhill,
+  racing,
 } from './stage.ts'
 
 const offsets = [
@@ -80,7 +81,7 @@ function* surface(from: number) {
   const anchors = [-1, 0, 1]
     .flatMap((offset) => sectionAt(from / section + offset)?.objects ?? [])
     .filter((o) => o.s > from - 8 && o.s < from + section + 8 && Math.abs(o.r) < 38)
-  const streamStart = downhill ? Infinity : Math.max(from, bridge.start)
+  const streamStart = downhill || racing ? Infinity : Math.max(from, bridge.start)
   const streamEnd = Math.min(from + section, bridge.start + bridge.span * bridge.bays)
   const streamRows = Math.max(0, 1 + (streamEnd - streamStart) * 2)
   const rows = section * 2 + 1

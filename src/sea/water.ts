@@ -1,3 +1,4 @@
+import type { GrandPrix } from '../game/grandPrix.ts'
 import { style } from '../shared/renderer.ts'
 import * as T from 'three/webgpu'
 import {
@@ -27,24 +28,31 @@ import { wash } from './wake.ts'
 import type { Cutter } from './navigation.ts'
 import type { Atmosphere } from './sky.ts'
 
-function field(size: number) {
-  const data = new Uint8Array(size * size)
-  const map = new T.DataTexture(data, size, size, T.RedFormat)
+function field(width: number, height = width) {
+  const data = new Uint8Array(width * height)
+  const map = new T.DataTexture(data, width, height, T.RedFormat)
   map.minFilter = map.magFilter = T.LinearFilter
   map.needsUpdate = true
   return { map, data }
 }
-function surf() {
-  const n = 1024
-  const { map, data } = field(n)
+function surf(racing: boolean) {
+  // Trade resolution for coverage on the three-kilometre channel. Both
+  // charts use the same one-megabyte shore foam texture.
+  const width = racing ? 512 : 1024,
+    height = racing ? 2048 : 1024
+  const scale = racing ? 2 : 1,
+    offset = racing ? 1500 : 0
+  const { map, data } = field(width, height)
   for (const p of islands) {
-    const r = p.radius * 1.3 + 19
-    for (let i = Math.max(0, Math.floor(512 + p.z - r)); i < Math.min(n, 512 + p.z + r); i++) {
-      for (let j = Math.max(0, Math.floor(512 + p.x - r)); j < Math.min(n, 512 + p.x + r); j++) {
-        const dx = j - 512 - p.x,
-          dz = i - 512 - p.z
+    const r = (p.radius * 1.3 + 19) / scale
+    const cx = width / 2 + p.x / scale,
+      cz = height / 2 + (p.z + offset) / scale
+    for (let i = Math.max(0, Math.floor(cz - r)); i < Math.min(height, cz + r); i++) {
+      for (let j = Math.max(0, Math.floor(cx - r)); j < Math.min(width, cx + r); j++) {
+        const dx = (j - cx) * scale,
+          dz = (i - cz) * scale
         const d = Math.hypot(dx, dz) - shore(p, Math.atan2(dz, dx))
-        data[i * n + j] = Math.max(data[i * n + j], 255 * clamp(1 - d / 14, 0, 1))
+        data[i * width + j] = Math.max(data[i * width + j], 255 * clamp(1 - d / 14, 0, 1))
       }
     }
   }
@@ -88,6 +96,8 @@ export function ocean(
   wind: WindField,
   lights: Lights,
   field: DebrisField | null,
+  racing = false,
+  fleet?: GrandPrix,
 ) {
   const riding = !!field
   const grid = seaGrid(mobile, riding)
@@ -104,10 +114,10 @@ export function ocean(
   const eye = cameraPosition.sub(positionWorld)
   const v = normalize(eye)
   const d = eye.length()
-  const shoreUV = p.div(1024)
+  const shoreUV = racing ? p.add(vec2(0, 1500)).div(vec2(1024, 4096)) : p.div(1024)
   const coast = riding
     ? float(0)
-    : texture(surf(), shoreUV.add(0.5)).r.mul(
+    : texture(surf(racing), shoreUV.add(0.5)).r.mul(
         smoothstep(0.46, 0.5, shoreUV.abs().x.max(shoreUV.abs().y)).oneMinus(),
       )
   const t = air.time
@@ -309,7 +319,7 @@ export function ocean(
       origin.value.set(b.x, b.z)
       hull.value.set(b.x, b.z)
       axis.value.set(Math.sin(b.heading), -Math.cos(b.heading))
-      wake.paint(b)
+      wake.paint(b, fleet)
     },
   }
 }

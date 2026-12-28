@@ -1,8 +1,7 @@
 import { mix, random, smooth, unit } from '../shared/math.ts'
-import { coastSides, coastRotation, islands, shore, type Island } from './chart.ts'
+import { beacon, rangeLight, coastSides, coastRotation, islands, shore, type Island } from './chart.ts'
 
-export const beacon = islands[0]
-export const rangeLight = islands[6]
+export { beacon, rangeLight } from './chart.ts'
 const tau = 2 * Math.PI
 
 // A single scarp can split a headland in two. Its exposed shelf narrows

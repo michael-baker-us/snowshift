@@ -91,7 +91,17 @@ try {
       await press('style-open')
       assert.equal(await page.locator('.comparison img[src*="/isometric/"]').count(), 2)
       await press('style-close')
-      for (const id of ['pass', 'park', 'sea', 'wave', 'glacier', 'plunge', 'rally']) {
+      for (const id of [
+        'pass',
+        'park',
+        'sea',
+        'wave',
+        'glacier',
+        'timber',
+        'strait',
+        'plunge',
+        'rally',
+      ]) {
         await press('next-course')
         assert.equal(await page.getAttribute('#hero', 'data-course'), id)
         await page.waitForSelector(`#scene img[src*="/isometric/poly/${id}"]`)
@@ -107,9 +117,9 @@ try {
       await page.click('[data-page=Events]')
       await page.waitForFunction(() => {
         const photos = document.querySelectorAll<HTMLImageElement>('.schedule img')
-        return photos.length === 7 && Array.from(photos).every((img) => img.naturalWidth > 0)
+        return photos.length === 9 && Array.from(photos).every((img) => img.naturalWidth > 0)
       })
-      assert.equal(await page.locator('[data-event]').count(), 31)
+      assert.equal(await page.locator('[data-event]').count(), 39)
       await page.selectOption('#picker', 'plunge')
       assert.equal(await page.locator('[data-event][data-preview=plunge]').count(), 3)
       await press('next-option')
@@ -486,6 +496,35 @@ try {
       await page.waitForFunction(() => parseInt(document.querySelector('#pace b')!.textContent!) > 15)
       await page.keyboard.up('w')
       await press('pause')
+      for (const [course, vehicle, gates] of [
+        ['timber', car, 40],
+        ['strait', boat, 25],
+      ] as const) {
+        await page.goto(url + '?home=' + course)
+        await page.waitForSelector('#scene img[src*="/' + course + '."]')
+        assert.match(await page.innerText('#play strong'), /Grand Prix/i)
+        await press('machine')
+        assert.equal(await page.inputValue('#picker'), vehicle)
+        await press('close')
+        assert.equal(await page.getAttribute('#hero', 'data-course'), course)
+        await press('play')
+        await page.waitForURL('**/wildline/?level=' + course + '&event=race')
+        await press('wl-go')
+        assert.equal(await page.getAttribute('body', 'data-vehicle'), vehicle)
+        await page.keyboard.down('w')
+        await page.waitForFunction(
+          (n) => document.querySelector('#wl-hud b')?.textContent?.includes('1/' + n + ' gates'),
+          gates,
+        )
+        await page.keyboard.up('w')
+        assert.match(await page.innerText('#wl-hud b'), /P[1-4]\/4/)
+        await press('pause')
+        await press(course === 'timber' ? 'restart' : 'reset')
+        await page.waitForFunction(
+          (n) => document.querySelector('#wl-hud b')?.textContent?.includes('0/' + n + ' gates'),
+          gates,
+        )
+      }
       await page.goto(url)
       await page.click('[data-page=Cup]')
       assert.equal(await page.locator('[data-round]').count(), 6)
@@ -524,7 +563,7 @@ try {
       ]) {
         if (level === 'glacier') {
           await page.goto(url + '?home=rally&tab=events')
-          await page.click('[data-event=race]')
+          await page.click('[data-event=race][data-preview=glacier]')
           await page.waitForURL('**/wildline/?level=glacier&event=race')
         } else if (level === 'park') {
           await page.goto(url + '?home=park')

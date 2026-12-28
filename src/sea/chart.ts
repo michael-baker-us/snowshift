@@ -8,7 +8,7 @@ export interface Island {
   high: number
   seed: number
 }
-const islands: Island[] = []
+export let islands: Island[] = []
 function island(x: number, z: number, radius: number, high: number) {
   islands.push({ x, z, radius, high, seed: islands.length * 17.42 + 2 })
 }
@@ -53,7 +53,14 @@ for (let i = 0; i < 52; i++) {
   if (islands.every((p) => Math.hypot(x - p.x, z - p.z) > radius + p.radius + 16))
     island(x, z, radius, radius * (0.55 + random() * 1.5))
 }
-export { islands }
+const sound = islands
+export let beacon = islands[0],
+  rangeLight = islands[6]
+export function selectChart(coast: Island[] = sound) {
+  islands = coast
+  beacon = islands[0]
+  rangeLight = islands[6]
+}
 // Intersect a radial probe with the straight line between two promontories.
 // Each sector stays planar even when the render mesh gains more vertices.
 export const coastSides = 12
