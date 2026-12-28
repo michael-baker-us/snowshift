@@ -1,4 +1,4 @@
-import { textures } from '../shared/textures.ts'
+import { textures, illustrated } from '../shared/textures.ts'
 import * as T from 'three/webgpu'
 import {
   asin,
@@ -21,6 +21,7 @@ import {
 import { axle, track, position } from './stage.ts'
 import { roadWindow } from './road.ts'
 import { tracks } from './tracks.ts'
+import { style } from '../shared/renderer.ts'
 import { skyline } from '../shared/skyline.ts'
 import panorama from '../assets/sky.jpg'
 import type { RallyCar } from './drive.ts'
@@ -98,7 +99,7 @@ export async function stageFloor() {
   const sheen = smoothstep(0.394, 0.55, damp).mul(hard).mul(vergeMix.oneMinus())
   const view = normalize(cameraPosition.sub(positionWorld))
   const glancing = view.y.abs().oneMinus().pow(4)
-  mat.emissiveNode = vec3(0.157, 0.218, 0.292).mul(sheen).mul(glancing).mul(cut.oneMinus())
+  const gleam = vec3(0.157, 0.218, 0.292).mul(sheen).mul(glancing).mul(cut.oneMinus())
   const lane = mix(
     grain.rgb.mul(vec3(1.16, 1.08, 0.96)),
     grit.rgb.mul(vec3(0.88, 0.79, 0.76)),
@@ -153,6 +154,11 @@ export async function stageFloor() {
   const shade = chassis.mul(grounded.mul(0.37).add(0.49)).oneMinus().mul(patch.mul(0.81).oneMinus())
   const color = mix(lane, shoulder, vergeMix).mul(cut.mul(-0.68).add(1).add(rim.mul(0.51)))
   mat.colorNode = color.mul(shade)
+  if (style !== 'original') {
+    const scratch = texture(clods, road.mul(vec2(1.09, 0.172))).r
+    const strokes = smoothstep(0.11, 0.32, scratch).mul(0.38).add(0.61)
+    mat.colorNode = mat.colorNode.mul(mix(vec3(0.84, 0.72, 0.68).mul(strokes), vec3(1), vergeMix))
+  }
   // A pair of soft rear-facing lobes. Use the same light field for dust
   // suspended behind the car, without adding two scene-wide point lights.
   const lamp = vec2(along.add(2.21).mul(0.51), across.sub(0.72))
@@ -161,7 +167,8 @@ export async function stageFloor() {
     .mul(beam.mul(beam))
     .mul(smoothstep(1.7, 2.41, along.negate()))
     .mul(brake)
-  mat.emissiveNode = spill.mul(color).mul(0.42)
+  const taillights = spill.mul(color).mul(0.42)
+  mat.emissiveNode = style === 'original' ? taillights : gleam.add(taillights)
   const roadSurface = roadWindow(mat)
   return {
     road: roadSurface.root,
@@ -182,7 +189,8 @@ export async function stageFloor() {
 // Separate the mountain skyline from the sky to keep cloud motion and
 // forward scattering live behind the photographic ridges.
 export async function highlands() {
-  const image = await textures.loadAsync(panorama)
+  const painted = style === 'painterly' || style === 'pixel'
+  const image = await textures.loadAsync(painted ? illustrated('alpine') : panorama)
   image.colorSpace = T.SRGBColorSpace
   image.wrapS = T.MirroredRepeatWrapping
   const mat = new T.MeshBasicNodeMaterial({
@@ -192,13 +200,18 @@ export async function highlands() {
     fog: false,
   })
   const dir = normalize(positionGeometry)
-  const x = atan(dir.x, dir.z.negate()).mul(-0.398).add(0.73)
-  const y = asin(dir.y).mul(1.23).add(0.322)
+  const x = atan(dir.x, dir.z.negate())
+    .mul(painted ? -0.372 : -0.398)
+    .add(painted ? 0.714 : 0.73)
+  const y = asin(dir.y)
+    .mul(painted ? 1.29 : 1.23)
+    .add(painted ? 0.387 : 0.322)
   const ridge = texture(skyline(), vec2(x, 0.5)).r
-  const rock = texture(image, vec2(x, y)).rgb
+  const plate = texture(image, vec2(x, y))
+  const rock = plate.rgb
   const haze = smoothstep(0.02, 0.36, dir.y).oneMinus().mul(0.48).add(0.085)
   mat.colorNode = mix(rock.mul(0.79), vec3(0.33, 0.44, 0.57), haze)
-  mat.opacityNode = smoothstep(-0.013, 0.047, y.sub(ridge)).oneMinus()
+  mat.opacityNode = painted ? plate.a : smoothstep(-0.013, 0.047, y.sub(ridge)).oneMinus()
   const mesh = new T.Mesh(new T.SphereGeometry(1540, 58, 24), mat)
   mesh.renderOrder = -5
   return mesh

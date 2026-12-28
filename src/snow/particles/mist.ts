@@ -25,6 +25,7 @@ export function mist(
   air: Air,
   depth: T.Texture | undefined,
   mobile: boolean,
+  styled = false,
 ) {
   const capacity = mobile ? 320 : 480
   const cloud = powderCloud(capacity)
@@ -63,7 +64,7 @@ export function mist(
     .mul(core.b.mul(0.63).add(0.72))
   const edge = smoothstep(0.31, 0.485, local.length()).oneMinus()
   const extinction = density.mul(shape.w).mul(-1.48).exp().oneMinus()
-  let fade = smoothstep(1.3, 4.7, positionView.z.negate())
+  let fade = smoothstep(styled ? 0.85 : 1.3, styled ? 3.35 : 4.7, positionView.z.negate())
   if (depth) {
     const viewZ = perspectiveDepthToViewZ(texture(depth, screenUV).r, cameraNear, cameraFar)
     fade = fade.mul(smoothstep(0, shape.y.mul(0.31), positionView.z.sub(viewZ)))
@@ -93,7 +94,8 @@ export function mist(
         const p = live[i]
         const t = p.age / p.life
         const size = p.size * (p.low ? 0.67 + 1.37 * t : 0.63 + 2.48 * t)
-        const opacity = p.opacity * (1 - t) ** 1.65
+        const opacity =
+          p.opacity * (1 - t) ** 1.65 * (styled && !p.canopy ? 0.112 + p.opacity * 0.43 : 1)
         positions.setXYZ(i, p.x, p.y, -p.d)
         shapes.setXYZW(
           i,

@@ -1,3 +1,4 @@
+import { style as art } from '../shared/renderer.ts'
 import * as T from 'three/webgpu'
 import {
   instancedDynamicBufferAttribute as dynamic,
@@ -106,13 +107,20 @@ export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], s
         cos = Math.cos(b.heading)
       const power = unit(b.speed / 18 + b.driveSlip * 0.72) * (1 - b.air)
       const sweep = b.slide - b.yawRate * 1.3
+      const drifting = art !== 'original' ? Math.tanh(sweep * 0.32) : 0
       for (let j = 0; j < 4; j++) {
         const front = j < 2
         const tyre = b.contact(j)
         const side = Math.sign(tyre.side)
         const loose = roadBed(tyre.s, tyre.r).loose
         const churn = unit(0.18 + loose * 0.42 + b.slip * 0.66 + b.driveSlip * 0.81)
-        const throwRate = dt * power * (front ? 0.35 : 1) * (0.29 + churn * 1.33) * (mobile ? 0.57 : 1)
+        const throwRate =
+          (1 + side * drifting * 0.56) *
+          dt *
+          power *
+          (front ? 0.35 : 1) *
+          (0.29 + churn * 1.33) *
+          (mobile ? 0.57 : 1)
         haze[j] += throwRate * 69
         debris[j] += throwRate * 142
         const pos = position(tyre.s, tyre.r)
@@ -132,7 +140,7 @@ export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], s
           v.dz = sin * force + cos * kick
           v.t = 0
           v.life = 0.67 + rand() * 1.48
-          v.r = 0.63 + rand() * 0.98 + churn * 0.48
+          v.r = (0.63 + rand() * 0.98 + churn * 0.48) * (art === 'original' ? 1 : 0.75 + 0.38 * churn)
           v.opacity = (0.15 + churn * 0.346) * (front ? 0.65 : 1)
         }
         while (debris[j] >= 1) {
@@ -162,7 +170,14 @@ export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], s
         const age = v.t / v.life
         const t = (1 - Math.exp(-2.72 * v.t)) * 0.37
         const r = v.r * (0.51 + age * 3.35)
-        xyz.setXYZ(i, v.x + v.dx * t + v.t * 1.15, v.y + v.dy * t + v.t * 0.42, v.z + v.dz * t)
+        // Turbulence grows behind the tyres as the heavier clods settle.
+        const eddy = art === 'original' ? 0 : Math.sin(v.z * 0.56 + time * 4.1 + v.x * 0.16) * t
+        xyz.setXYZ(
+          i,
+          v.x + v.dx * t + v.t * 1.15 + eddy,
+          v.y + v.dy * t + v.t * 0.42 + eddy * 0.36,
+          v.z + v.dz * t,
+        )
         style.setXYZW(i, r * 1.36, r, v.opacity * (1 - age) ** 2, i + age * (i % 2 ? 1 : -1))
       }
       xyz.needsUpdate = style.needsUpdate = true

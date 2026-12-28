@@ -1,9 +1,12 @@
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { style } from '../shared/renderer.ts'
+import { illustrated } from '../shared/textures.ts'
+import { artTree } from '../shared/artTrees.ts'
 import { modelMesh } from '../shared/models.ts'
 import { random } from '../shared/math.ts'
 import { ground, position, terrain, section, width, onBridge, roadBed } from './stage.ts'
-import { positionGeometry, positionLocal, vec3 } from 'three/tsl'
+import { positionGeometry, positionLocal, vec3, vec2, smoothstep } from 'three/tsl'
 import type { Atmosphere } from '../sea/sky.ts'
 import barkN from '../assets/surfaces/bark-normal.jpg'
 import ridgeURL from '../assets/rally/conifers.webp'
@@ -94,18 +97,30 @@ function tuft() {
   return geo
 }
 
-export async function forest(mobile: boolean, time: Atmosphere['time']) {
+export async function forest(mobile: boolean, time: Atmosphere['time'], car: T.Node<'vec4'>) {
   const rand = random(39242)
   const [
-    [bark, needles, alpha, rock, field, tufts, barkNormal, groveMap, moss, mossNormal],
+    [bark, needles, rock, field, tufts, barkNormal, moss, mossNormal, alpha, groveMap],
     stone,
     talus,
   ] = await Promise.all([
-    maps([barkURL, needlesURL, alphaURL, rockURL, fieldURL, tuftsURL, barkN, ridgeURL, mossURL, mossN]),
+    maps([
+      barkURL,
+      style === 'original' ? needlesURL : illustrated(style + '-pine'),
+      rockURL,
+      fieldURL,
+      tuftsURL,
+      barkN,
+      mossURL,
+      mossN,
+      ...(style === 'original' ? [alphaURL, ridgeURL] : []),
+    ]),
     new GLTFLoader().loadAsync(rockGLB),
     new GLTFLoader().loadAsync(talusURL),
   ])
-  tufts.colorSpace = alpha.colorSpace = T.NoColorSpace
+  tufts.colorSpace = T.NoColorSpace
+  if (alpha) alpha.colorSpace = T.NoColorSpace
+  if (style === 'pixel') needles.magFilter = T.NearestFilter
   moss.flipY = mossNormal.flipY = rock.flipY = false
   barkNormal.colorSpace = mossNormal.colorSpace = T.NoColorSpace
   bark.repeat.set(1, 5)
@@ -115,9 +130,9 @@ export async function forest(mobile: boolean, time: Atmosphere['time']) {
   const barkMat = new T.MeshStandardMaterial({ map: bark, normalMap: barkNormal })
   const boughMat = new T.MeshLambertNodeMaterial({
     map: needles,
-    alphaMap: alpha,
+    alphaMap: alpha ?? null,
     alphaTest: 0.32,
-    vertexColors: true,
+    vertexColors: style === 'original',
     side: T.DoubleSide,
   })
   const rockMat = new T.MeshStandardMaterial({ map: rock })
@@ -132,9 +147,20 @@ export async function forest(mobile: boolean, time: Atmosphere['time']) {
   const gust = phase.sin().mul(0.68).add(phase.mul(2.4).sin().mul(0.32))
   const tips = positionGeometry.xz.length().mul(0.036)
   boughMat.positionNode = positionLocal.add(vec3(0.83, 0.23, 0.47).mul(gust).mul(tips))
-  grassMat.positionNode = positionLocal.add(
-    vec3(0.174, -0.023, 0.077).mul(gust).mul(positionGeometry.y.max(0)),
-  )
+  let breeze = vec3(0.174, -0.023, 0.077).mul(gust)
+  if (style !== 'original') {
+    // Air displaced by the car pushes the verge outwards and down.
+    const relative = positionLocal.xz.sub(car.xy)
+    const right = vec2(car.z.cos(), car.z.sin())
+    const side = relative.dot(right)
+    const aft = relative.dot(vec2(right.y.negate(), right.x))
+    const blast = smoothstep(-2, 1, aft)
+      .mul(smoothstep(1, 13, aft).oneMinus())
+      .mul(smoothstep(0.7, 4.8, side.abs()).oneMinus())
+      .mul(car.w)
+    breeze = breeze.add(vec3(right.x.mul(side.sign()), -0.56, right.y.mul(side.sign())).mul(blast))
+  }
+  grassMat.positionNode = positionLocal.add(breeze.mul(positionGeometry.y.max(0)))
   const trunk = new T.CylinderGeometry(0.035, 0.265, 13.86, 10, 12)
   trunk.translate(0, 6.095, 0)
   const barkPos = trunk.getAttribute('position')
@@ -146,7 +172,7 @@ export async function forest(mobile: boolean, time: Atmosphere['time']) {
     barkPos.setXYZ(i, x * root + 0.02 * Math.sin(y), y, z * root + 0.026 * Math.cos(y * 1.6))
   }
   trunk.computeVertexNormals()
-  const crown = fir(),
+  const crown = style === 'original' ? fir() : artTree(1, false),
     grass = tuft()
   // A crossed crown with individually branched silhouettes replaces the
   // heavy twig meshes in the valley. Both planes share a cutout texture.
@@ -160,13 +186,22 @@ export async function forest(mobile: boolean, time: Atmosphere['time']) {
   )
   silhouette.setAttribute(
     'uv',
-    new T.Float32BufferAttribute([0, 0, 0.5, 0, 0, 1, 0.5, 1, 0.5, 0, 1, 0, 0.5, 1, 1, 1], 2),
+    new T.Float32BufferAttribute(
+      style !== 'original'
+        ? [0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 1]
+        : [0, 0, 0.5, 0, 0, 1, 0.5, 1, 0.5, 0, 1, 0, 0.5, 1, 1, 1],
+      2,
+    ),
   )
   silhouette.setIndex([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7])
   silhouette.computeVertexNormals()
   // Two Cycles-baked crowns per crossed pair keep fine branches visible
   // beyond the full geometry range, including the patchy lower canopy.
-  const grove = new T.MeshBasicMaterial({ map: groveMap, alphaTest: 0.23, side: T.DoubleSide })
+  const grove = new T.MeshBasicMaterial({
+    map: groveMap ?? needles,
+    alphaTest: 0.23,
+    side: T.DoubleSide,
+  })
   const gravel = new T.IcosahedronGeometry(1)
   const gravelMat = new T.MeshLambertMaterial()
   const boulder = modelMesh(stone.scene, 'SnowAggregate').geometry

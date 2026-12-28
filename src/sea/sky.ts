@@ -27,7 +27,10 @@ export function atmosphere(
   bytes: Uint8Array<ArrayBuffer>,
   thin: Uint8Array<ArrayBuffer>,
   lite: boolean,
+  cloudDeck: T.Texture | null = null,
+  scene: 'sea' | 'wave' | 'rally' = 'sea',
 ) {
+  const riding = scene === 'wave'
   const { field, cirrus } = cloudTextures(bytes, thin)
   cirrus.generateMipmaps = true
   cirrus.minFilter = T.LinearMipmapLinearFilter
@@ -189,7 +192,41 @@ export function atmosphere(
       .mul(smoothstep(0.105, 0.44, radius).oneMinus())
       .mul(smoothstep(-0.16, 0.052, sun.y.sub(dir.y)))
       .mul(storm.mul(0.14).add(0.084))
-    const result = mix(horizonLight, mix(weather, ceiling, scud).add(solar.mul(rays)), fade)
+    let skyLight = mix(weather, ceiling, scud).add(solar.mul(rays))
+    if (cloudDeck) {
+      // Advect high brush marks independently of the lower storm bank.
+      // Grade the same deck toward slate at sea and blue over the forest.
+      const bearing = atan(dir.x, dir.z.negate())
+      const u = bearing.mul(0.49).add(0.48).sub(drift.mul(0.00036))
+      const v = dir.y.mul(1.65).add(0.062).add(wisps.mul(0.045))
+      const paint = texture(cloudDeck, vec2(u, v.clamp())).rgb
+      const l = paint.dot(vec3(0.23, 0.68, 0.09))
+      const tint = mix(vec3(0.17, 0.49, 0.82), vec3(0.27, 0.39, 0.53), storm)
+      const blueWash = mix(tint.mul(0.19), vec3(0.95, 0.92, 0.84), l).mul(ambient.rgb)
+      const clearBand = smoothstep(0.69, 1.04, v).oneMinus().mul(darkness.oneMinus())
+      const sunset = riding
+        ? paint.mul(vec3(0.86, 0.37, 0.245)).mul(smoothstep(-0.26, 0.42, dir.x))
+        : vec3(0)
+      const deck =
+        scene === 'rally'
+          ? mix(vec3(0.042, 0.19, 0.39), vec3(1, 0.84, 0.68), l.pow(1.72))
+          : blueWash.mul(storm.mul(-0.64).add(1)).add(sunset)
+      if (scene === 'sea') {
+        // A break in the cloud sheet projects a cool shaft down into the sound.
+        const slit = bearing.sub(dir.y.mul(0.74)).add(0.27).add(wisps.mul(0.05))
+        const shaft = slit
+          .mul(slit)
+          .mul(-123)
+          .exp()
+          .mul(smoothstep(0.22, 0.39, dir.y).oneMinus())
+        const light = shaft.mul(darkness.oneMinus()).mul(storm.oneMinus()).mul(l.mul(0.47).add(0.41))
+        skyLight = skyLight.add(vec3(0.65, 0.57, 0.44).mul(light))
+      }
+      skyLight = mix(skyLight, deck, clearBand.mul(scene === 'rally' ? 0.87 : 0.61)).add(
+        arc.mul(nearStrike).mul(0.74),
+      )
+    }
+    const result = mix(horizonLight, skyLight, fade)
     const boltUV = vec2(dir.x.mul(strike.z).sub(dir.z.mul(strike.x)), dir.y)
       .mul(2.56)
       .add(vec2(0.5, -0.005))

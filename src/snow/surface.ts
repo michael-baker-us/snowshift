@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import { length, pisteColumns } from './course.ts'
+import { center } from './terrain.ts'
+import { length, pisteColumns, pisteOffsets } from './course.ts'
 import { float, uniform, texture, vec2 } from 'three/tsl'
 
 // Refine only the stretch around the sled, using the same underlying slope,
@@ -15,7 +16,7 @@ const fields = { position: 3, normal: 3, powder: 1, ice: 1, ao: 1, lateral: 1 }
 const stride = 10,
   pitch = columns * stride
 
-export function surface(material?: T.Material) {
+export function surface(material?: T.Material, refine = false) {
   const geo = new T.BufferGeometry()
   const data = new Float32Array(rows * pitch)
   // DynamicDrawUsage forces a transfer every frame in the node renderer.
@@ -27,24 +28,45 @@ export function surface(material?: T.Material) {
     offset += size
   }
   const indices = new Uint32Array((columns - 1) * (rows - 1) * 6)
-  let n = 0
-  for (let j = 1; j < rows; j++) {
+  const split = new Uint16Array(coarse)
+  const join = new Uint16Array(columns)
+  const index = new T.BufferAttribute(indices, 1)
+  geo.setIndex(index)
+  function connect(j: number) {
+    let n = (j - 1) * (columns - 1) * 6
     for (let i = 1; i < columns; i++) {
-      const k = j * columns + i
-      // Collapse both edges to the exact vertices of the coarse grid.
-      const snap = j === rows - 1 ? i % across : 0
-      const prev = j === rows - 1 ? (i - 1) % across : 0
-      const backLeft = k - columns - 1 - (j === 1 ? (i - 1) % across : 0)
-      const backRight = k - columns - (j === 1 ? i % across : 0)
-      indices[n++] = backLeft
-      indices[n++] = backRight
-      indices[n++] = k - snap
-      indices[n++] = backLeft
-      indices[n++] = k - snap
-      indices[n++] = k - 1 - prev
+      const a = (j - 1) * columns,
+        b = j * columns
+      const left = a + (j === 1 ? join[i - 1] : i - 1)
+      const right = a + (j === 1 ? join[i] : i)
+      const front = b + (j === rows - 1 ? join[i] : i)
+      indices[n++] = left
+      indices[n++] = right
+      indices[n++] = front
+      indices[n++] = left
+      indices[n++] = front
+      indices[n++] = b + (j === rows - 1 ? join[i - 1] : i - 1)
     }
   }
-  geo.setIndex(new T.BufferAttribute(indices, 1))
+  // Keep the vertex count fixed. Reserve a vertex for every coarse column
+  // and spend the extra columns in three bands around the active tracks.
+  function layout(focus: number) {
+    const extra = columns - coarse
+    for (let i = 0; i < coarse; i++) {
+      const x = pisteOffsets[i] - focus
+      const band = (r: number) => T.MathUtils.clamp(0.5 + x / (2 * r), 0, 1)
+      split[i] = refine
+        ? i + Math.round(extra * (0.6 * band(4) + 0.25 * band(9) + 0.15 * band(24)))
+        : i * across
+    }
+    for (let i = 0; i < coarse - 1; i++) join.fill(split[i], split[i], split[i + 1])
+    join[columns - 1] = columns - 1
+    connect(1)
+    connect(rows - 1)
+  }
+  let focus = 0
+  layout(focus)
+  for (let j = 2; j < rows - 1; j++) connect(j)
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
   mesh.receiveShadow = true
@@ -58,7 +80,7 @@ export function surface(material?: T.Material) {
   bed.minFilter = bed.magFilter = T.LinearFilter
   const bounds = uniform(new T.Vector3())
   function updateBed(start: number) {
-    const mid = Math.floor(columns / 2) * stride
+    const mid = split[(coarse - 1) / 2] * stride
     const left = Math.floor(data[mid]) - halfSpan
     const base = data[mid + 1]
     bounds.value.set(left, start, base)
@@ -80,8 +102,25 @@ export function surface(material?: T.Material) {
     return texture(bed, coord).level(float(0)).r.add(bounds.z)
   }
   let origin = NaN
-  function follow(d: number, sections: ReadonlyMap<number, { mesh: T.Mesh; rear?: T.Mesh }>) {
+  function regrid(next: number) {
+    focus = next
+    layout(focus)
+    // Only the boundary triangles change. The middle is a regular grid.
+    const count = (columns - 1) * 6
+    index.clearUpdateRanges()
+    index.addUpdateRange(0, count)
+    index.addUpdateRange(indices.length - count, count)
+    index.needsUpdate = true
+    origin = NaN
+  }
+  function follow(d: number, sections: ReadonlyMap<number, { mesh: T.Mesh; rear?: T.Mesh }>, x = 0) {
     const start = Math.floor(d / advance) * advance - 12
+    if (refine) {
+      const lateral = T.MathUtils.clamp(x - center(d), -120, 120)
+      if (Math.abs(lateral - focus) > 2.6) {
+        regrid(Math.round(lateral / 2) * 2)
+      }
+    }
     if (origin === start) return
     const shift = (start - origin) * 2 * along
     let first = 0
@@ -112,13 +151,14 @@ export function surface(material?: T.Material) {
         const src = attrs[name].array,
           size = fields[name]
         for (let i = 0; i < coarse; i++) {
-          const k = dest + i * across * stride
+          const k = dest + split[i] * stride
           for (let f = 0; f < size; f++) {
             const a = src[(base + i) * size + f]
             data[k + f] = a
             if (i === coarse - 1) continue
-            const step = (src[(base + i + 1) * size + f] - a) / across
-            for (let u = 1; u < across; u++) data[k + f + u * stride] = a + step * u
+            const pieces = split[i + 1] - split[i]
+            const step = (src[(base + i + 1) * size + f] - a) / pieces
+            for (let u = 1; u < pieces; u++) data[k + f + u * stride] = a + step * u
           }
         }
         dest += size
@@ -138,6 +178,7 @@ export function surface(material?: T.Material) {
     follow,
     bedHeight,
     reset() {
+      if (focus) regrid(0)
       origin = NaN
     },
   }

@@ -1,10 +1,13 @@
-import { textures as loader } from '../shared/textures.ts'
+import { style } from '../shared/renderer.ts'
+import { loadCloudDeck, illustrated, textures as loader } from '../shared/textures.ts'
 import { compact } from '../shared/launch.ts'
 import reflection from '../assets/mobile/reflection.jpg'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import riderKit from '../assets/rider.glb?url'
+import figurine from '../assets/figurine.glb?url'
 import parkKit from '../assets/summit.glb?url'
+import diorama from '../assets/miniature.glb?url'
 import models from '../assets/alpine.glb?url'
 import vista from '../assets/sky.jpg'
 import grain from '../assets/powder.jpg'
@@ -33,18 +36,58 @@ async function loadSurfaces() {
 
 export async function loadAssets(includePark: boolean) {
   const glb = new GLTFLoader()
-  const [gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels, reflectionMap] =
-    await Promise.all([
-      glb.loadAsync(models),
-      loader.loadAsync(vista),
-      loader.loadAsync(grain),
-      loader.loadAsync(trees),
-      loader.loadAsync(densityAtlas),
-      glb.loadAsync(aggregate),
-      glb.loadAsync(riderKit),
-      loadSurfaces(),
-      includePark ? glb.loadAsync(parkKit) : null,
-      compact ? loader.loadAsync(reflection) : null,
-    ])
-  return { gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels, reflectionMap }
+  const miniature = style === 'miniature'
+  const [
+    gltf,
+    peaks,
+    powder,
+    atlas,
+    spindrift,
+    lump,
+    kit,
+    maps,
+    parkModels,
+    reflectionMap,
+    cloudDeck,
+    village,
+  ] = await Promise.all([
+    glb.loadAsync(models),
+    loader.loadAsync(
+      miniature
+        ? illustrated('miniature-summits')
+        : style === 'painterly' || style === 'pixel'
+          ? illustrated('alpine')
+          : vista,
+    ),
+    loader.loadAsync(grain),
+    loader.loadAsync(
+      style === 'original' ? trees : illustrated(miniature ? 'miniature-village' : style + '-fir'),
+    ),
+    loader.loadAsync(densityAtlas),
+    glb.loadAsync(aggregate),
+    glb.loadAsync(miniature ? figurine : riderKit),
+    loadSurfaces(),
+    includePark ? glb.loadAsync(parkKit) : null,
+    compact || miniature ? loader.loadAsync(reflection) : null,
+    loadCloudDeck(style),
+    miniature ? glb.loadAsync(diorama) : null,
+  ])
+  if (village) {
+    gltf.scene.add(village.scene)
+    // Only the first third of the sheet belongs in landscape reflections.
+    atlas.userData.treeSpan = 0.346
+  }
+  return {
+    gltf,
+    peaks,
+    powder,
+    atlas,
+    spindrift,
+    lump,
+    kit,
+    maps,
+    parkModels,
+    reflectionMap,
+    cloudDeck,
+  }
 }

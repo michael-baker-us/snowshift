@@ -1,4 +1,4 @@
-import { textures as loader } from '../shared/textures.ts'
+import { loadCloudDeck, textures as loader } from '../shared/textures.ts'
 import { fishingGear } from './gear.ts'
 import type { Fishing } from './fishing.ts'
 import { preview } from '../game/links.ts'
@@ -7,7 +7,8 @@ import * as T from 'three/webgpu'
 import { densityFogFactor, fog, pass } from 'three/tsl'
 import { optics } from '../shared/optics.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { createRenderer, pixelRatio } from '../shared/renderer.ts'
+import { artPass } from '../shared/artPass.ts'
+import { createRenderer, pixelRatio, style } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
 import { atmosphere } from './sky.ts'
 import { compact } from '../shared/launch.ts'
@@ -24,7 +25,7 @@ import type { Cutter } from './navigation.ts'
 import { flotsam } from './flotsam.ts'
 import type { DebrisField } from './hazards.ts'
 import debrisURL from '../assets/adrift.glb?url'
-import { faceHeight } from './ride.ts'
+import { faceHeight, slope } from './ride.ts'
 import { waveHeight } from './swell.ts'
 import model from '../assets/cutter.glb?url'
 import { cliffs, loadCoast } from './cliffs.ts'
@@ -53,13 +54,14 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
   const camera = new T.PerspectiveCamera(51, 1, 0.18, riding ? 15000 : 2800)
   const mirrorCam = camera.clone()
   const [
-    { renderer, gpu, mobile, lite: requestedLite, stats },
+    { renderer, artQuality, gpu, mobile, lite: requestedLite, stats },
     asset,
     chop,
     coast,
     [clouds, thin],
     debris,
     bakedWind,
+    deck,
   ] = await Promise.all([
     createRenderer(canvas, 1.1),
     new GLTFLoader().loadAsync(model),
@@ -68,12 +70,16 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     loadClouds(),
     riding ? new GLTFLoader().loadAsync(debrisURL) : null,
     compact ? loadWind() : null,
+    loadCloudDeck(style),
   ])
   const lite = !gpu || requestedLite
   renderer.shadowMap.enabled = !lite
   renderer.shadowMap.type = T.PCFShadowMap
   chop.wrapS = chop.wrapT = T.RepeatWrapping
-  const air = atmosphere(clouds, thin, mobile || lite)
+  const air = atmosphere(clouds, thin, mobile || lite, deck, riding ? 'wave' : 'sea')
+  const seaMist = riding ? new T.Color(0.46, 0.53, 0.52) : new T.Color(0.44, 0.67, 0.87)
+  // Project the storm onto the apparent horizon of the sloping wave.
+  if (riding && style !== 'original') air.mesh.rotation.x = -Math.atan(slope)
   const obstacles = debris && field ? flotsam(debris.scene, field, chop) : null
   if (obstacles) {
     air.mesh.scale.setScalar(6.5)
@@ -87,6 +93,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     riding ? null : scene,
     air,
     shelter ? shelter.sunlight.mul(air.column) : air.column,
+    style !== 'original',
   )
   const oceanView = ocean(air, chop, mirror.texture, mobile || lite, wind, lights, field)
   if (coast) {
@@ -110,7 +117,8 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
   const fill = new T.HemisphereLight(0xc1e0ff, 0x456377, 1.3)
   scene.add(oceanView.mesh, sun, sun.target, fill, air.mesh)
   scene.fogNode = fog(air.fogColor, densityFogFactor(air.fog))
-  const post = lite ? undefined : optics(renderer, camera, pass(scene, camera), 'ocean', mobile)
+  const art = artPass(renderer, scene, camera)
+  const post = lite || art ? undefined : optics(renderer, camera, pass(scene, camera), 'ocean', mobile)
   let quality = 1,
     elapsed = 0,
     frames = 0
@@ -118,7 +126,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     const w = innerWidth,
       h = innerHeight
     camera.aspect = w / h
-    renderer.setDrawingBufferSize(w, h, quality * pixelRatio(1.5, 2048000))
+    renderer.setDrawingBufferSize(w, h, pixelRatio(1.5, 2048000, quality))
     const scale = mobile ? Math.min(0.55, Math.sqrt(160000 / (w * h))) : 0.57
     mirror.setSize(Math.round(w * scale), Math.round(h * scale))
   }
@@ -137,8 +145,9 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
       frames++
       if (elapsed > 1.3) {
         const fps = frames / elapsed
-        const next = clamp(quality + (fps < 33 ? -0.09 : fps > 53 ? 0.035 : 0), 0.62, 1)
-        if (next !== quality) {
+        const next =
+          artQuality?.(fps) ?? clamp(quality + (fps < 33 ? -0.09 : fps > 53 ? 0.035 : 0), 0.62, 1)
+        if (next !== quality && style !== 'pixel') {
           quality = next
           resize()
         }
@@ -150,6 +159,10 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     air.strike.value.set(Math.sin(view.strike), 0.16, -Math.cos(view.strike)).normalize()
     air.offset.value.set(Math.floor(b.time * 0.1) % 2, Math.floor(b.time * 0.05) % 2)
     if (riding) air.fog.value *= 0.54
+    if (style !== 'original') {
+      air.fog.value *= riding ? 0.86 : 0.56
+      air.haze.value.multiply(seaMist)
+    }
     obstacles?.update(b)
     port.update(b)
     gear?.(b)
@@ -167,7 +180,12 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     const follow = riding && mode === 'Chase' ? b.heading * 0.36 : b.heading
     yaw = snap ? follow : approach(yaw, follow, bridge ? 10 : 4, dt)
     base = snap ? b.y : approach(base, b.y, reduced.matches ? 1.2 : 2.8, dt)
-    const a = yaw + view.angle - (riding && mode === 'Chase' ? 0.32 - portrait * 0.13 : 0)
+    // Keep the beacon and its reflection in view on portrait approaches.
+    const beaconPan =
+      style !== 'original' && !preview && !riding && mode === 'Chase' && !reduced.matches
+        ? 0.31 * portrait * clamp(1 - b.time / 7, 0, 1) ** 2
+        : 0
+    const a = yaw + view.angle - beaconPan - (riding && mode === 'Chase' ? 0.32 - portrait * 0.13 : 0)
     if (bridge) {
       eye.set(0, 6.09, -4.96).applyQuaternion(port.ship.quaternion).add(port.ship.position)
       target
@@ -233,7 +251,8 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     }
     particles.update(b, eye, view.rain, dt)
     sun.shadow.needsUpdate = !lite
-    if (post) post.render()
+    if (art) art.render(bridge ? 42 : eye.distanceTo(port.ship.position))
+    else if (post) post.render()
     else renderer.render(scene, camera)
   }
   return draw

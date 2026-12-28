@@ -29,12 +29,14 @@ const reach = 2.2
 const driftAllowance = 1.5
 const clearance = drop + driftAllowance + 2.2
 
-export function liftProfile(index: number) {
+export function liftProfile(index: number, miniature = false) {
   const d = index * length + liftOffset
   const a = center(d)
   const floor = height(a, d)
   function bank(side: number) {
     let anchor = floor + 11.9 + side * tower * 0.086
+    // Raise the far support for the single miniature line before surveying the bank.
+    if (miniature && side > 0) anchor += 3.04
     let grade = 0
     for (let r = 0; r <= end + reach; r++) {
       let peak = -Infinity
@@ -50,7 +52,7 @@ export function liftProfile(index: number) {
   const left = bank(-1)
   const right = bank(1)
   const grade = new T.Vector3(left.grade, (right.anchor - left.anchor) / (2 * tower), right.grade)
-  return { index, a, d, y: (left.anchor + right.anchor) / 2, grade }
+  return { index, miniature, a, d, y: (left.anchor + right.anchor) / 2, grade }
 }
 
 // The three spans meet at the sheaves. Bake their horizontal distances and
@@ -74,9 +76,9 @@ export function cableY(x: number, profile: ReturnType<typeof liftProfile>) {
   return runs(x, spanRun).dot(profile.grade) - dip(x)
 }
 
-export function cableGeometry() {
+export function cableGeometry(pixel = false, styled = false) {
   const line = new T.LineCurve3(new T.Vector3(-end, 0, 0), new T.Vector3(end, 0, 0))
-  const tube = new T.TubeGeometry(line, end * 2, 0.034, 6, false)
+  const tube = new T.TubeGeometry(line, end * 2, pixel ? 0.113 : styled ? 0.094 : 0.034, 6, false)
   const pos = tube.attributes.position
   const run = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
   for (let i = 0; i < pos.count; i++) {
@@ -94,11 +96,13 @@ export function lift(
   time: number,
   wind: number | WindField,
   weight = 1,
+  singleLine = false,
 ) {
   const { index, d, a, y } = profile
   for (const side of [-1, 1]) {
     const x = side * tower
     put('Tower', a + x, y + cableY(x, profile), d, 0, 1, 1, 1, 0, 0, weight)
+    if (singleLine && side > 0) continue
     put('Cable', a, y, d + side * 2, 0, 1, 1, 1, 0, 0, weight)
     const offset = (time * 3.22 + index * 4.1 + (side > 0 ? 8 : 19)) % 34
     for (let i = -2; i < 2; i++) {
@@ -113,16 +117,19 @@ export function lift(
           y + cableY(u, profile),
           d + side * 2,
           side < 0 ? Math.PI : 0,
-          1,
-          1,
+          profile.miniature ? 1.113 : 1,
+          profile.miniature ? 1.043 : 1,
           1,
           sway * side,
           angle * side,
           weight * fade(Math.abs(u), 54, 68),
         )
       cabin('Lift')
-      cabin('Glazing')
-      if (side > 0) cabin('Basket')
+      // The curved miniature hull already includes the glazing and trim.
+      if (!profile.miniature) {
+        cabin('Glazing')
+        if (side > 0) cabin('Basket')
+      }
     }
   }
 }

@@ -1,3 +1,4 @@
+import { style } from '../shared/renderer.ts'
 import * as T from 'three/webgpu'
 import {
   attribute,
@@ -129,13 +130,57 @@ function geology(
     .mul(paint.r)
     .mul(dry.mul(0.74).add(0.38))
   mat.colorNode = albedo.mul(0.83)
-  mat.roughnessNode = dry.mul(0.32).add(0.51).sub(air.storm.mul(0.063)).add(moss.mul(0.14))
   mat.emissiveNode = albedo.mul(lights.rockLight.add(air.ambient.rgb.mul(0.22)))
+  if (style === 'painterly' || style === 'pixel') {
+    // Large, inclined seams stay legible through the sea fog.
+    const strata = dip.add(world.x.mul(0.23)).add(world.z.mul(0.16))
+    const layer =
+      style === 'pixel'
+        ? strata.div(3).floor().mod(3).mul(0.5)
+        : strata.mul(0.54).sin().mul(0.5).add(0.5)
+    const faceColor = mix(vec3(0.037, 0.075, 0.103), vec3(0.225, 0.264, 0.292), layer)
+    // Project steep joints through the horizontal bedding, catching
+    // brighter streaks on the exposed facets just below the grassy lip.
+    const joint = world.x.add(world.z.mul(0.52)).sub(world.y.mul(0.48))
+    const cleft = texture(joints, vec2(joint.mul(0.048), dip.mul(0.008))).z
+    const fracture = texture(beds, vec2(joint.mul(0.023), dip.mul(0.003))).g
+    const edge = smoothstep(0.43, 0.61, cleft.mul(0.62).add(fracture.mul(0.85)).add(fleck.mul(0.2)))
+    const streak = edge.mul(smoothstep(3, 38, world.y)).mul(paint.r)
+    const turf = smoothstep(0.18, 0.65, moss)
+    const shelf = mix(faceColor, vec3(0.44, 0.425, 0.094), turf)
+    mat.colorNode = mix(albedo, shelf.mul(dry.mul(0.61).add(0.39)), 0.72).mul(paint.r)
+    mat.emissiveNode = albedo.mul(lights.rockLight).add(
+      air.ambient.rgb.mul(
+        vec3(0.19, 0.18, 0.14)
+          .mul(streak)
+          .add(vec3(0.165, 0.136, 0.027).mul(turf))
+          .mul(dry),
+      ),
+    )
+    mat.normalNode = normalize(mix(normalViewGeometry, normalFlat, 0.68))
+  }
+  mat.roughnessNode = dry.mul(0.32).add(0.51).sub(air.storm.mul(0.063)).add(moss.mul(0.14))
   mat.maskNode = lights.aboveWater
   return mat
 }
 
 function surface({ positions, indices, colors }: ReturnType<typeof headlands>) {
+  if (style === 'painterly' || style === 'pixel') {
+    // Erode only the high headlands. Keep the tidal zone, the beacon
+    // platforms and collision radii intact. Scans share these coordinates.
+    for (let i = 0; i < positions.length; i += 3) {
+      const relief = positions[i + 1] - 18
+      if (relief <= 0) continue
+      const x = positions[i],
+        z = positions[i + 2]
+      const crest =
+        0.13 * Math.sin(x * 0.067 + z * 0.043) +
+        0.062 * Math.cos(z * 0.135 - x * 0.12) +
+        0.026 * Math.cos(x * 0.29 + z * 0.31)
+      positions[i + 1] += relief * (crest - 0.12)
+      positions[i] += Math.tanh(x / 26) * relief * 0.31
+    }
+  }
   const geo = new T.BufferGeometry()
   geo.setIndex(new T.BufferAttribute(indices, 1))
   geo.setAttribute('position', new T.BufferAttribute(positions, 3))

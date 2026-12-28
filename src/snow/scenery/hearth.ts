@@ -121,7 +121,7 @@ export function hearth(scene: T.Object3D, atlas: T.Texture, air: Air) {
         true,
       )
     },
-    emit(p: Prop, y: number, time: number, dist: number) {
+    emit(p: Prop, y: number, time: number, dist: number, verticalScale = 1) {
       const c = Math.cos(p.yaw),
         s = Math.sin(p.yaw)
       const x = p.x + (1.98 * c - 0.87 * s) * p.scale
@@ -129,10 +129,18 @@ export function hearth(scene: T.Object3D, atlas: T.Texture, air: Air) {
       const v = air.flow.at(x, d, 8)
       const power = clamp((Math.abs(v) - 2.7) * 0.19, 0, 1)
       if (Math.floor(time * 8) !== Math.floor((time - dt) * 8))
-        release(x, y + 7.74 * p.scale, d, 8, v, 1 - dist / 110, false)
+        release(x, y + 7.74 * p.scale * verticalScale, d, 8, v, 1 - dist / 110, false)
       if (power > 0 && rand() < power * dt * 9) {
         const z = (rand() - 0.5) * 7.2 * p.scale
-        release(p.x - z * s, y + 6.5 * p.scale, p.d + z * c, 7, v, power * (1 - dist / 110), true)
+        release(
+          p.x - z * s,
+          y + 6.5 * p.scale * verticalScale,
+          p.d + z * c,
+          7,
+          v,
+          power * (1 - dist / 110),
+          true,
+        )
       }
     },
     sync() {

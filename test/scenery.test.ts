@@ -60,6 +60,30 @@ test('the Blender export carries the surface tags and baked colours used by the 
   }
 })
 
+test('the miniature chalet and gondola fit the shared atlas and surveyed clearance', async () => {
+  const data = await readFile(new URL('../src/assets/miniature.glb', import.meta.url))
+  const { scene } = await new GLTFLoader().parseAsync(
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
+    '',
+  )
+  for (const name of ['DioramaLift', 'DioramaLodge']) {
+    const geo = modelMesh(scene, name).geometry
+    geo.computeBoundingBox()
+    const { uv, position } = geo.attributes
+    const lift = name === 'DioramaLift'
+    assert.equal(uv.count, position.count)
+    for (let i = 0; i < position.count; i++) {
+      assert.ok(uv.getX(i) > 0.62 && uv.getX(i) < 1)
+      assert.ok(lift ? uv.getY(i) < 0.48 : uv.getY(i) > 0.48)
+    }
+    const bounds = geo.boundingBox!
+    if (lift) {
+      assert.ok(bounds.min.y >= -4.4 && bounds.min.y <= -3.95)
+      assert.ok(bounds.max.y < 0.16 && bounds.max.y > 0)
+    } else assert.ok(bounds.max.y > 7.7)
+  }
+})
+
 test('each moving gondola hangs on the correct cable through the sag and over the towers', () => {
   const profile = liftProfile(3)
   const mid = (cableY(-19, profile) + cableY(19, profile)) / 2
@@ -100,21 +124,23 @@ test('the rendered cable follows the hanger curve on both rising banks', () => {
 
 test('swaying cabins clear the snow mesh on both lanes and tower bases stay buried', () => {
   for (let index = 0; index < 300; index += 3) {
-    const profile = liftProfile(index)
-    const { a, d, y } = profile
+    const d = index * length + liftOffset
     const snow = piste(undefined, d - 4, d + 4, section(index))
     const pos = snow.geometry.attributes.position
-    for (let i = 0; i < pos.count; i++) {
-      // An uphill corner can be higher above the valley than the grip.
-      const u = pos.getX(i) - a
-      for (const offset of [-2.2, 0, 2.2]) {
-        if (Math.abs(u + offset) > cableEnd) continue
-        const floor = y + cableY(u + offset, profile) - 4.4
-        assert.ok(floor - pos.getY(i) > 2, 'low gondola in section ' + index)
+    for (const profile of [liftProfile(index), liftProfile(index, true)]) {
+      const { a, y } = profile
+      for (let i = 0; i < pos.count; i++) {
+        // An uphill corner can be higher above the valley than the grip.
+        const u = pos.getX(i) - a
+        for (const offset of [-2.2, 0, 2.2]) {
+          if (Math.abs(u + offset) > cableEnd) continue
+          const floor = y + cableY(u + offset, profile) - 4.4
+          assert.ok(floor - pos.getY(i) > 2, 'low gondola in section ' + index)
+        }
       }
-    }
-    for (const x of [-19, 19]) {
-      assert.ok(y + cableY(x, profile) - 18 < height(a + x, d))
+      for (const x of [-19, 19]) {
+        assert.ok(y + cableY(x, profile) - 18 < height(a + x, d))
+      }
     }
     snow.geometry.dispose()
   }

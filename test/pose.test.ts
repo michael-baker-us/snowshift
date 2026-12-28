@@ -7,68 +7,79 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Sled } from '../src/snow/physics.ts'
 import { createRider } from '../src/snow/rider.ts'
 
-test('rider rig keeps ankles in the boots and wrists at the gloves through turns and landings', async () => {
-  const file = await readFile(new URL('../src/assets/rider.glb', import.meta.url))
-  const kit = await new GLTFLoader().parseAsync(
-    file.buffer.slice(file.byteOffset, file.byteOffset + file.length),
-    '',
-  )
-  const scene = new T.Scene()
-  const pose = createRider(scene, kit.scene, new T.Texture(), new T.Texture())
-  const root = scene.children[0]
-  const pair = (name: string) => root.children.filter((m) => m.visible && m.name === name)
-  const s = new Sled()
-  for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
-    s.setRider(rider)
-    const type = s.board ? 'Board' : 'Ski'
-    pose(s, 0, 0, 0)
-    const legs = pair(type + 'Leg')
-    const arms = pair(type + 'Arm')
-    const boots = pair(s.board ? 'BoardBoot' : 'Boot')
-    const gloves = pair('Glove')
-    for (const parts of [legs, arms, boots, gloves]) assert.equal(parts.length, 2)
-    for (let frame = 0; frame < 300; frame++) {
-      const turn = Math.sin(frame * 0.048)
-      const t = frame / 60
-      Object.assign(s, {
-        v: 16,
-        throttle: s.motor ? 1 : 0,
-        tuck: s.motor ? 0 : frame < 105 ? 1 : frame < 180 ? 0.5 : 0,
-        travel: 16 * t,
-        steer: turn,
-        edge: turn,
-        brake: frame >= 210 ? 1 : 0,
-        ground: frame < 120 || frame >= 162,
-        compression: frame === 162 ? 1 : 0,
-      })
-      pose(s, t, 1, 1 / 60)
-      for (let i = 0; i < 2; i++) {
-        const ankle = new T.Vector3(0, 0.148, 0.018)
-          .applyQuaternion(boots[i].quaternion)
-          .add(boots[i].position)
-        for (const [limb, target, length] of [
-          [legs[i], ankle, 0.43],
-          [arms[i], gloves[i].position, 0.27],
-        ] as const) {
-          assert.ok(limb instanceof T.SkinnedMesh)
-          const bone = limb.skeleton.bones[2]
-          const end = new T.Vector3(0, -length, 0).applyQuaternion(bone.quaternion).add(bone.position)
-          assert.ok(
-            end.distanceTo(target) < 0.001,
-            limb.name + ' frame ' + frame + ' gap ' + end.distanceTo(target),
-          )
+async function loadModel(name: 'figurine' | 'rider' | 'alpine') {
+  const data = await readFile(new URL('../src/assets/' + name + '.glb', import.meta.url))
+  return (await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')).scene
+}
+
+for (const style of ['original', 'miniature'] as const)
+  test(
+    style + ' rider rig keeps ankles in the boots and wrists at the gloves through turns and landings',
+    async () => {
+      const kit = await loadModel(style === 'miniature' ? 'figurine' : 'rider')
+      const scene = new T.Scene()
+      const pose = createRider(
+        scene,
+        kit,
+        new T.Texture(),
+        new T.Texture(),
+        undefined,
+        undefined,
+        style,
+      )
+      const root = scene.children[0]
+      const pair = (name: string) => root.children.filter((m) => m.visible && m.name === name)
+      const s = new Sled()
+      for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
+        s.setRider(rider)
+        const type = s.board ? 'Board' : 'Ski'
+        pose(s, 0, 0, 0)
+        const legs = pair(type + 'Leg')
+        const arms = pair(type + 'Arm')
+        const boots = pair(s.board ? 'BoardBoot' : 'Boot')
+        const gloves = pair('Glove')
+        for (const parts of [legs, arms, boots, gloves]) assert.equal(parts.length, 2)
+        for (let frame = 0; frame < 300; frame++) {
+          const turn = Math.sin(frame * 0.048)
+          const t = frame / 60
+          Object.assign(s, {
+            v: 16,
+            throttle: s.motor ? 1 : 0,
+            tuck: s.motor ? 0 : frame < 105 ? 1 : frame < 180 ? 0.5 : 0,
+            travel: 16 * t,
+            steer: turn,
+            edge: turn,
+            brake: frame >= 210 ? 1 : 0,
+            ground: frame < 120 || frame >= 162,
+            compression: frame === 162 ? 1 : 0,
+          })
+          pose(s, t, 1, 1 / 60)
+          for (let i = 0; i < 2; i++) {
+            const ankle = new T.Vector3(0, 0.148, 0.018)
+              .applyQuaternion(boots[i].quaternion)
+              .add(boots[i].position)
+            for (const [limb, target, length] of [
+              [legs[i], ankle, 0.43],
+              [arms[i], gloves[i].position, 0.27],
+            ] as const) {
+              assert.ok(limb instanceof T.SkinnedMesh)
+              const bone = limb.skeleton.bones[2]
+              const end = new T.Vector3(0, -length, 0)
+                .applyQuaternion(bone.quaternion)
+                .add(bone.position)
+              assert.ok(
+                end.distanceTo(target) < 0.001,
+                limb.name + ' frame ' + frame + ' gap ' + end.distanceTo(target),
+              )
+            }
+          }
         }
       }
-    }
-  }
-})
+    },
+  )
 
 test('the exported snowmobile steers both skis and advances the tread while keeping the driver on the grips', async () => {
-  const load = async (name: string) => {
-    const data = await readFile(new URL('../src/assets/' + name + '.glb', import.meta.url))
-    return (await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')).scene
-  }
-  const [assets, kit] = await Promise.all([load('alpine'), load('rider')])
+  const [assets, kit] = await Promise.all([loadModel('alpine'), loadModel('rider')])
   const scene = new T.Scene(),
     map = new T.Texture()
   const { body, update } = snowmobile(assets, map, map, map, map, map)
@@ -109,4 +120,58 @@ test('the exported snowmobile steers both skis and advances the tread while keep
   s.setRider('skier')
   update(s, 1, 0)
   assert.equal(body.visible, false)
+})
+
+test('miniature fleece follows the garment without changing the source model', async () => {
+  const kit = await loadModel('figurine')
+  const jacket = kit.getObjectByName('Jacket')
+  assert.ok(jacket instanceof T.Mesh)
+  const original = jacket.geometry.attributes.position.count
+  const scene = new T.Scene()
+  createRider(scene, kit, new T.Texture(), new T.Texture(), undefined, undefined, 'miniature')
+  const coat = scene.getObjectByName('Jacket')
+  assert.ok(coat instanceof T.SkinnedMesh)
+  assert.equal(jacket.geometry.attributes.position.count, original)
+  const { position, normal, color, skinWeight } = coat.geometry.attributes
+  assert.ok(position.count > original)
+  for (const attr of [normal, color, skinWeight]) {
+    assert.equal(attr.count, position.count)
+    assert.ok(attr.array.every(Number.isFinite))
+  }
+  for (let i = original; i < position.count; i++) {
+    assert.ok(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) - 1) < 1e-6)
+  }
+})
+
+test('miniature tuck keeps the grips in the mittens and the pole shafts clear of the elbows', async () => {
+  const scene = new T.Scene()
+  const map = new T.Texture()
+  const pose = createRider(scene, await loadModel('figurine'), map, map, map, undefined, 'miniature')
+  const s = new Sled()
+  s.setRider('skier')
+  Object.assign(s, { v: 12, tuck: 1 })
+  pose(s, 2, 1, 1 / 60)
+  const parts = (name: string) => scene.children[0].children.filter((m) => m.name === name)
+  const hands = parts('Glove')
+  assert.ok(hands[1].position.x - hands[0].position.x > 0.125)
+  for (const edge of [0, -0.5, -1, 0.5, 1]) {
+    Object.assign(s, { edge, steer: edge })
+    for (let frame = 0; frame < 90; frame++) pose(s, 2 + frame / 60, 1, 1 / 60)
+    for (const i of [0, 1]) {
+      const arm = parts('SkiArm')[i]
+      const pole = parts('Pole')[i]
+      assert.ok(arm instanceof T.SkinnedMesh)
+      const elbow = arm.skeleton.bones[0].position
+      if (!edge) assert.ok(elbow.x * (2 * i - 1) > 0.18)
+      const tip = new T.Vector3(0, -1.12, 0).applyQuaternion(pole.quaternion).add(pole.position)
+      const nearest = new T.Line3(pole.position, tip).closestPointToPoint(elbow, true, new T.Vector3())
+      // The elbow radius is 93 mm and the pole radius is 12 mm.
+      assert.ok(nearest.distanceTo(elbow) > 0.105, `pole ${i}, edge ${edge}`)
+      const grip = pole.position
+        .clone()
+        .sub(hands[i].position)
+        .applyQuaternion(hands[i].quaternion.clone().invert())
+      assert.ok(Math.abs(grip.x) < 0.03 && Math.abs(grip.z) < 0.04 && grip.y < -0.03 && grip.y > -0.1)
+    }
+  }
 })

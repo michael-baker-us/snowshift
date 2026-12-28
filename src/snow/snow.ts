@@ -1,12 +1,20 @@
+import { batting, pileScale, pileBase, pileMip } from './batting.ts'
+import { bladeMargin } from './miniatureSnow.ts'
+import { flock } from './flock.ts'
+import type { SnowHeight } from './renderTypes.ts'
+import { snowArt } from './snowArt.ts'
+import type { ArtStyle } from '../shared/art.ts'
+import { sleeveInset } from './scenery/felt.ts'
+import { gates } from './race.ts'
 import { lake } from './glacier.ts'
-import { pisteColumns } from './course.ts'
+import { pisteOffsets } from './course.ts'
 import type { Sled } from './physics.ts'
 import type { SnowWake } from './wake.ts'
 import type { Air } from './atmosphere/weather.ts'
 import type { Prop } from './types.ts'
 import { floodLight } from './scenery/stands.ts'
 import { inGlacier, lines, parkLength } from './park.ts'
-import { density, width, rows, cutScale, bankScale } from './wake.ts'
+import { cutScale, bankScale } from './wake.ts'
 import { blanket, center, height, powderDepth } from './terrain.ts'
 import * as T from 'three/webgpu'
 import {
@@ -30,7 +38,13 @@ import {
   fwidth,
 } from 'three/tsl'
 
-export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture) {
+export function snow(
+  map: T.Texture,
+  wake: SnowWake,
+  air: Air,
+  detail: T.Texture,
+  style: ArtStyle = 'original',
+) {
   map.wrapS = map.wrapT = T.MirroredRepeatWrapping
   map.anisotropy = 4
   const material = new T.MeshStandardNodeMaterial({ roughness: 0.74 })
@@ -46,12 +60,42 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
   )
   const grain = texture(detail, point.mul(0.86))
   const lateral = attribute('lateral', 'float').add(crust.mul(0.11))
+  const { density, width, rows } = wake
+  const wadding = style === 'miniature' ? batting() : detail
   const field = new T.DataTexture(wake.data, width, rows, T.RGFormat)
   field.minFilter = field.magFilter = T.LinearFilter
   const origin = uniform(new T.Vector2())
   const contact = uniform(new T.Vector4())
   const equipment = uniform(new T.Vector4())
-  const syncWake = (sled: Sled) => {
+  const motion = uniform(0)
+  const shear = uniform(0)
+  const wedge = uniform(0)
+  const focus = uniform(5)
+  const cover = uniform(new T.Vector2(1, 1))
+  const gate = uniform(new T.Vector4())
+  const syncWake = (sled: Sled, distance = 5) => {
+    focus.value = distance
+    if (style === 'miniature') {
+      if (inGlacier) cover.value.set(1 - lake(sled.d - 6), 1 - lake(sled.d + 5))
+      wedge.value = Math.tan(sled.wedge)
+      shear.value = Math.min(1, Math.abs(sled.edge) + sled.skid + sled.brake)
+      const pushed = (sled.runners[0].plow + sled.runners[1].plow) * 5.5
+      motion.value =
+        sled.ground && !sled.grind
+          ? Math.min(1, Math.hypot(sled.v, sled.vx) / 7) * Math.min(1, pushed)
+          : 0
+      // A very narrow post can disappear from the sun map close to the
+      // ground. Track just the closest pair and taper the contact shadow.
+      const pair = gates.find((g) => g.d >= sled.d - 7)
+      if (pair)
+        gate.value.set(
+          pair.x,
+          -pair.d,
+          pair.width - sleeveInset,
+          Math.max(0, Math.min(1, (12 - Math.abs(pair.d - sled.d)) / 6)),
+        )
+      else gate.value.w = 0
+    }
     contact.value.set(
       sled.x,
       sled.d,
@@ -74,9 +118,15 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
   const mark = texture(field, wakeUV)
   const depth = mark.r
   const lip = mark.g
+  // Round off the highest piles after a skid. Use the same bank
+  // profile for the rendered mesh, normals and particle collisions.
+  const bankHeight = (amount: T.Node<'float'>) =>
+    wake.bankCompression
+      ? amount.mul(bankScale).div(amount.mul(wake.bankCompression).add(1))
+      : amount.mul(bankScale)
   const elevation = (uv: T.Node<'vec2'>) => {
     const f = texture(field, uv).level(float(0))
-    return f.g.mul(bankScale).sub(f.r.mul(cutScale))
+    return bankHeight(f.g).sub(f.r.mul(cutScale))
   }
   const displacement = (x: T.Node<'float'>, d: T.Node<'float'>) =>
     elevation(vec2(x, d).sub(origin).mul(texel).mul(density))
@@ -101,12 +151,31 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
     .level(float(1))
     .r.sub(0.5)
   const bed = ripple
+    .mul(style === 'miniature' ? 0.21 : 1)
     .mul(powder.mul(0.23).add(0.11))
     .mul(close)
     .add(dunes.mul(powder.mul(0.079).add(0.014)))
     .mul(local.r.mul(5).oneMinus().max(0))
-  const roughBank = local.g.mul(bankScale).mul(ripple.mul(2.15).add(1))
-  material.positionNode = positionLocal.add(vec3(0, bed.add(roughBank).sub(local.r.mul(cutScale)), 0))
+  const roughBank = bankHeight(local.g).mul(ripple.mul(2.15).add(1))
+  let lifted = bed.add(roughBank).sub(local.r.mul(cutScale))
+  if (style === 'miniature') {
+    // Snow piled against the gate sleeve is cut away when a ski clips it.
+    const delta = positionLocal.xz.sub(gate.xy)
+    const range = vec2(delta.x.abs().sub(gate.z), delta.y).length()
+    const ring = smoothstep(0.068, 0.246, range).oneMinus().mul(gate.w)
+    // Short wind rolls break the silhouette at the edge of the run.
+    // A cut exposes the packed base beneath them. Match the fragment field.
+    const ridges = texture(wadding, positionLocal.xz.mul(pileScale)).level(float(pileMip))
+    const softCrust = ridges.r.sub(pileBase).mul(powder.mul(0.021).add(0.056))
+    lifted = lifted.add(
+      ring
+        .mul(dunes.mul(0.055).add(0.013))
+        .add(softCrust)
+        .mul(local.r.mul(5).oneMinus().clamp())
+        .mul(ice.oneMinus()),
+    )
+  }
+  material.positionNode = positionLocal.add(vec3(0, lifted, 0))
   const packed = powder.oneMinus()
   const guided = point.x.add(sin(point.y.mul(0.29)).mul(0.023))
   const groom = guided
@@ -121,13 +190,13 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
     .mul(smoothstep(0.015, 0.061, fwidth(lateral)).oneMinus())
   // The floor of a rut is still snow. Change grain, tint and gloss rather
   // than subtracting compaction directly from the albedo.
-  const pressed = smoothstep(0.01, 0.41, depth)
+  const pressed = smoothstep(style === 'miniature' ? 0.11 : 0.01, 0.41, depth)
   const shoulder = smoothstep(0.005, 0.22, lip)
   const value = fine
-    .mul(0.55)
-    .add(scoured.r.sub(0.5).mul(powder.mul(0.2).add(0.106)))
+    .mul(style === 'miniature' ? 0.27 : 0.55)
+    .add((style === 'miniature' ? grain : scoured).r.sub(0.5).mul(powder.mul(0.2).add(0.106)))
     .add(grain.r.sub(0.5).mul(0.096))
-    .add(crust.mul(0.76))
+    .add(crust.mul(style === 'miniature' ? 0.37 : 0.76))
     .add(drift.mul(0.76))
     .add(rowsOfSnow.mul(air.park.mul(0.041).add(0.048)))
     .sub(seam.mul(0.106))
@@ -136,7 +205,11 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
     .add(powder.mul(0.071))
     .add(shoulder.mul(0.18))
     .clamp(0.72, 1.27)
-  const tint = mix(vec3(0.81, 0.89, 0.98), vec3(0.62, 0.78, 0.94), pressed)
+  const tint = mix(
+    vec3(0.81, 0.89, 0.98),
+    vec3(0.62, 0.78, 0.94),
+    style === 'miniature' ? pressed.mul(0.14) : pressed,
+  )
   // A depression collects less skylight near the foot of the raised rim.
   const cavity = smoothstep(0.04, 0.23, depth).mul(shoulder.oneMinus()).mul(0.14)
   // Follow the actual ski stance and turn with the board. This is transient
@@ -144,7 +217,11 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
   const relative = point.mul(vec2(1, -1)).sub(contact.xy)
   const lateralGap = relative.dot(equipment.xy)
   const forwardGap = relative.dot(vec2(equipment.y.negate(), equipment.x))
-  const runner = vec2(lateralGap.abs().sub(equipment.z).mul(4.8), forwardGap.sub(equipment.w).mul(1.14))
+  const margin =
+    style === 'miniature'
+      ? bladeMargin(lateralGap, forwardGap.negate(), equipment.z, wedge)
+      : lateralGap.abs().sub(equipment.z)
+  const runner = vec2(margin.mul(4.8), forwardGap.sub(equipment.w).mul(1.14))
   const underSki = smoothstep(0.025, 1, runner.dot(runner)).oneMinus().mul(contact.z.pow(3))
   const offset = vec2(lateralGap.mul(0.63), forwardGap.mul(0.41)).mul(contact.w)
   const occlusion = smoothstep(0.02, 1, offset.dot(offset)).oneMinus().mul(contact.z)
@@ -181,9 +258,12 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
     0,
     h.sub(texture(map, driftUV.add(vec2(0, 0.012))).level(float(4)).g).mul(1.7),
   )
-  const facets = scoured.gb.sub(0.5).mul(powder.mul(0.16).add(0.051)).add(grain.gb.sub(0.5).mul(0.079))
+  const facets = (style === 'miniature' ? grain : scoured).gb
+    .sub(0.5)
+    .mul(powder.mul(0.16).add(0.051))
+    .add(grain.gb.sub(0.5).mul(0.079))
   const bump = rippleNormal
-    .mul(powder.mul(0.94).add(0.79))
+    .mul(style === 'miniature' ? 0.24 : powder.mul(0.94).add(0.79))
     .mul(smoothstep(0.014, 0.074, fwidth(point).length()).oneMinus())
     .add(vec3(facets.x, 0, facets.y))
     .add(
@@ -200,8 +280,18 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
     )
     .mul(shoulder.mul(1.5).add(powder).add(1))
     .mul(pressed.mul(-0.68).add(1))
+    .mul(style === 'miniature' ? 0.46 : 1)
   material.normalNode = normalize(
-    normalView.add(cameraViewMatrix.mul(vec4(bump.mul(ice.mul(-0.8).add(1)).add(relief), 0)).xyz),
+    normalView.add(
+      cameraViewMatrix.mul(
+        vec4(
+          bump
+            .mul(ice.mul(-0.8).add(1))
+            .add(relief.mul(style === 'original' ? 1 : style === 'miniature' ? 0.19 : 0.48)),
+          0,
+        ),
+      ).xyz,
+    ),
   )
   material.roughnessNode = mix(
     float(0.69)
@@ -225,7 +315,7 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
     .mul(pressed.mul(-0.71).add(1))
   const clear = positionWorld.sub(air.porch.xyz)
   const amber = vec3(0.42, 0.164, 0.033).mul(smoothstep(0.42, 13.1, clear.dot(clear)).oneMinus().pow(2))
-  material.emissiveNode = vec3(0.58, 0.73, 0.91)
+  const frost = vec3(0.58, 0.73, 0.91)
     .mul(
       smoothstep(0.114, 0.172, fine)
         .mul(smoothstep(0.04, 0.14, crust))
@@ -238,7 +328,44 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))
     .add(floodLight(air).mul(material.colorNode as T.Node<'vec3'>))
-  return { material, syncWake, displacement }
+  material.emissiveNode = frost
+  const pile = { contact, gate, equipment, wadding, motion, shear, wedge }
+  if (style !== 'original') {
+    material.outputNode = snowArt(style, air, {
+      depth,
+      lip,
+      ice,
+      dye: ink.max(old),
+      ...pile,
+      slope: relief,
+      lateralGap,
+      focus,
+    })
+  }
+  const flockLayer = (ground: SnowHeight, phone: boolean) => {
+    return flock(
+      air,
+      phone,
+      ground,
+      pile,
+      (p) => {
+        const f = texture(field, p.sub(origin).mul(texel).mul(density)).level(float(0))
+        return vec3(f.r, f.g, bankHeight(f.g).sub(f.r.mul(cutScale)))
+      },
+      (p) => {
+        // The lake mask changes gradually along the course. Interpolate it
+        // across the patch so the transition stays fixed as we cross it.
+        const snowCover = mix(cover.x, cover.y, p.y.sub(contact.y).add(6).div(11).clamp())
+        if (!air.dye) return snowCover
+        const mark = texture(
+          air.dye,
+          vec2(p.x.div(24).add(0.5), p.y.div(parkLength * lines.length)),
+        ).level(float(0))
+        return snowCover.mul(mark.r.max(mark.g).max(mark.b).mul(air.park).oneMinus())
+      },
+    )
+  }
+  return { material, syncWake, displacement, flockLayer }
 }
 // Build a full-resolution tile incrementally while it is outside the view.
 export function* buildPiste(
@@ -246,6 +373,7 @@ export function* buildPiste(
   start: number,
   end: number,
   items: Prop[],
+  miniature = false,
 ) {
   const points = [],
     indices = [],
@@ -253,13 +381,7 @@ export function* buildPiste(
     ice = [],
     loose = [],
     occlusion = []
-  const cols = []
-  const half = (pisteColumns - 1) / 2
-  for (let i = -half; i <= half; i++) {
-    const a = Math.abs(i)
-    cols.push(Math.sign(i) * (0.4 * a + Math.max(0, a - 28) * 1.45 + Math.max(0, a - 90) * 2))
-  }
-  const w = cols.length
+  const w = pisteOffsets.length
   const shaded = items.filter((p) => ['Lodge', 'Rock', 'Spruce', 'Snag', 'Birch'].includes(p.type))
   for (let j = 0; j <= (end - start) * 2; j++) {
     if (j && j % 10 === 0) yield
@@ -267,7 +389,7 @@ export function* buildPiste(
     const frozen = inGlacier ? lake(d) : 0
     const row = shaded.filter((p) => Math.abs(p.d - d) < 7)
     for (let i = 0; i < w; i++) {
-      const u = cols[i],
+      const u = pisteOffsets[i],
         x = u + center(d)
       let pillow = 0
       let contact = 0,
@@ -279,6 +401,20 @@ export function* buildPiste(
         if (t < 3.6) {
           contact = Math.max(contact, Math.exp(-t * 1.39))
           drifts = Math.max(drifts, 0.26 * p.scale * Math.exp(-t * 0.68))
+          if (miniature && p.type === 'Lodge') {
+            // Measure distance from the walls in chalet space. Keep the
+            // apron inside the same margin used to stream adjacent sections.
+            const dx = x - p.x,
+              dz = p.d - d
+            const c = Math.cos(p.yaw),
+              s = Math.sin(p.yaw)
+            const skirt = Math.max(Math.abs(c * dx - s * dz), Math.abs(s * dx + c * dz)) / p.scale
+            if (skirt > 1.5 && skirt < 6) {
+              const roll = 0.139 * Math.sin(9 * x + 7 * d) + 0.098 * Math.cos(5 * d - 3 * x)
+              const bank = Math.max(0, 1 - ((skirt - 3.68) / 2.18) ** 2)
+              pillow = Math.max(pillow, (0.536 + roll) * p.scale * bank ** 3)
+            }
+          }
           if (p.type !== 'Lodge') {
             const lee = 0.5 + 0.5 * Math.cos(2.2 * (x - p.x) + 0.73 * (d - p.d))
             const depth = p.type === 'Rock' ? 0.27 : 0.15

@@ -1,10 +1,14 @@
-// Check the built site under a project subdirectory, just like GitHub Pages.
+// Run the same checks against the local build or the published Pages site.
 import { preview } from 'vite'
 import { webkit, chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
-const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4388 } })
-const url = server.resolvedUrls!.local[0]
+const published = process.argv.includes('--pages')
+const server = published
+  ? null
+  : await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4388 } })
+const url = server ? server.resolvedUrls!.local[0] : 'https://michael-baker-us.github.io/wildline/'
+console.log('Checking', url)
 try {
   for (const mobile of [true, false]) {
     const browser = mobile
@@ -18,7 +22,7 @@ try {
         isMobile: mobile,
         hasTouch: mobile,
       })
-      page.setDefaultTimeout(15000)
+      page.setDefaultTimeout(published ? 45000 : 15000)
       page.on('pageerror', (e) => errors.push(e.message))
       page.on('console', (m) => {
         if (m.type() === 'error') errors.push(m.text())
@@ -419,6 +423,8 @@ try {
         await page.waitForFunction(() => !sessionStorage.getItem('wildline.loading'))
         const canvas = page.locator('canvas[data-renderer]')
         assert.ok(await canvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth * 1.25))
+        await page.setViewportSize({ width: 402, height: 780 })
+        await page.evaluate(() => localStorage.setItem('wildline.artStyle', 'painterly'))
         await mark(false)
         await page.goto(url + '?level=pass&event=slalom')
         await page.waitForSelector('#wl-go')
@@ -432,6 +438,27 @@ try {
         await page.getByRole('link', { name: 'Retry' }).tap()
         await page.waitForSelector('#wl-go')
         assert.equal(await canvas.getAttribute('data-renderer'), 'WebGL2')
+        assert.equal(await canvas.getAttribute('data-style'), 'original')
+        await page.goto(url + '?home=pass')
+        await page.waitForSelector('#scene img[src$="/painterly/pass-tall.webp"]')
+        await press('style-open')
+        assert.equal(await page.locator('#style-list button').count(), 4)
+        await page.tap('#style-list [data-style=pixel]')
+        await page.waitForSelector('#scene img[src$="/pixel/pass-tall.webp"]')
+        await page.reload()
+        await page.waitForSelector('#style-name')
+        assert.equal(await page.textContent('#style-name'), 'Pixel art')
+        await press('play')
+        await page.waitForSelector('#wl-go')
+        assert.equal(await canvas.getAttribute('data-style'), 'pixel')
+        await page.goto(url + '?home=pass&style=miniature')
+        await page.waitForSelector('#scene img[src$="/miniature/pass-tall.webp"]')
+        await press('play')
+        await page.waitForSelector('#wl-go')
+        assert.equal(await canvas.getAttribute('data-style'), 'miniature')
+        assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), 'pixel')
+        await press('wl-go')
+        await page.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 5)
       }
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')
@@ -440,5 +467,5 @@ try {
     }
   }
 } finally {
-  await server.close()
+  await server?.close()
 }

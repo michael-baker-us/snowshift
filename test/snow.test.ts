@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Sled, tick } from '../src/snow/physics.ts'
 import { height } from '../src/snow/terrain.ts'
-import { SnowWake, width, density } from '../src/snow/wake.ts'
+import { SnowWake, width, density, cutScale, bankScale } from '../src/snow/wake.ts'
 
 function sample(turn = 0, brake = false, x = 0, frames = 36) {
   const sled = new Sled()
@@ -127,4 +127,14 @@ test('side slip transfers more volume to the leading side of the blade', () => {
     }
     assert.ok(mass[0] > 2 * mass[1])
   }
+})
+
+test('compressing raised banks keeps the cut depth and the deposited mass intact', () => {
+  const wake = new SnowWake(1.34)
+  const { x, d } = wake
+  wake.data[0] = 255
+  assert.equal(wake.offset(x, d), -cutScale)
+  wake.data[1] = 255
+  assert.equal(wake.offset(x, d), bankScale / (1 + wake.bankCompression) - cutScale)
+  assert.equal(wake.data[1], 255)
 })

@@ -1,13 +1,14 @@
 import './game/loading.css'
+import { readStyle, posterURL } from './shared/art.ts'
 import { launch } from './shared/launch.ts'
-const level = new URLSearchParams(location.search).get('level')
-if (new URLSearchParams(location.search).has('preview'))
-  document.documentElement.dataset.preview = 'true'
+const params = new URLSearchParams(location.search)
+const level = params.get('level')
+if (params.has('preview')) document.documentElement.dataset.preview = 'true'
 else if (level && ['pass', 'glacier', 'park', 'sea', 'wave', 'rally'].includes(level)) {
   const html = document.documentElement
   html.dataset.trip = level
-  const suffix = matchMedia('(orientation: portrait)').matches ? '-tall' : ''
-  const poster = new URL('./scenes/' + level + suffix + '.webp', document.baseURI)
+  const portrait = matchMedia('(orientation: portrait)').matches
+  const poster = new URL(posterURL(level, portrait, readStyle(params)), document.baseURI)
   html.style.setProperty('--poster', 'url("' + poster.href + '")')
 }
 if (!level) {

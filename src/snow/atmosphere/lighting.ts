@@ -15,6 +15,7 @@ import {
   smoothstep,
   mix as blend,
 } from 'three/tsl'
+import { style } from '../../shared/renderer.ts'
 import type { Display } from '../../shared/renderer.ts'
 import type { Air } from './weather.ts'
 import type { Sky } from '../renderTypes.ts'
@@ -26,7 +27,14 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
   const manualDepth = phone && !gpu
   const facing = normalize(positionWorld.sub(cameraPosition)).dot(sky.sun)
   const haze = smoothstep(0.81, 1, facing).pow(3)
-  scene.fogNode = fog(blend(air.fog, air.haze, haze.mul(air.warmth)), densityFogFactor(air.fogDensity))
+  const styled = style !== 'original'
+  const key = new T.Vector3()
+  const fogTint = styled
+    ? blend(air.fog, air.haze, haze.mul(air.warmth).mul(0.18))
+    : blend(air.fog, air.haze, haze.mul(air.warmth))
+  const depth = densityFogFactor(air.fogDensity)
+  // Keep the gold edge of the nearest trees visible through valley mist.
+  scene.fogNode = fog(fogTint, style === 'miniature' ? depth.mul(depth.mul(0.53).add(0.47)) : depth)
   const light = new T.DirectionalLight(0xffd096, 3.35)
   Object.assign(light, { colorNode: air.light })
   light.castShadow = true
@@ -34,7 +42,7 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
   const aimShadow = shadowRig(light, size)
   light.shadow.normalBias = 0.038
   light.shadow.bias = -0.00014
-  light.shadow.radius = 2.1
+  light.shadow.radius = style === 'miniature' ? 2.55 : 2.1
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = manualDepth ? T.BasicShadowMap : T.PCFShadowMap
   if (manualDepth) {
@@ -75,19 +83,40 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
   }
   // Sample the existing sun shadow when the spray first enters the scene.
   // The fallback on mobile uses manual comparison, like the opaque pass.
-  air.direct = Fn(() => {
-    const map = light.shadow.map?.depthTexture
-    if (!map) return air.sun
-    const coord = lightShadowMatrix(light).mul(vec4(positionWorld, 1))
-    const uv = vec2(coord.x, coord.y.oneMinus())
-    const z = coord.z.sub(0.00048)
-    const shadow = texture(map, uv)
-    // A depth comparison produces one visibility value, even though
-    // the generic texture declaration preserves the input channel count.
-    const comparison: T.Node = manualDepth ? step(z, shadow.r) : shadow.compare(z)
-    const visible = comparison as T.Node<'float'>
-    return air.sun.mul(shadowFade(visible, coord).mul(0.79).add(0.21))
-  })()
+  const sunVisibility = (radius: number) =>
+    Fn(() => {
+      const map = light.shadow.map?.depthTexture
+      if (!map) return air.sun
+      const coord = lightShadowMatrix(light).mul(vec4(positionWorld, 1))
+      const uv = vec2(coord.x, coord.y.oneMinus())
+      const z = coord.z.sub(0.00048)
+      const read = (offset: T.Node<'vec2'>) => {
+        const shadow = texture(map, uv.add(offset))
+        // Depth comparison returns a scalar for either sampler.
+        const comparison: T.Node = manualDepth ? step(z, shadow.r) : shadow.compare(z)
+        return comparison as T.Node<'float'>
+      }
+      let visible = read(vec2(0))
+      if (radius) {
+        // Sample a wider footprint on the snow. Translucent flock scatters
+        // light beneath the silhouette of the branches and small tufts.
+        const taps = phone ? 4 : 8
+        for (let i = 0; i < taps; i++) {
+          const t = i * 2.4
+          const r = (Math.sqrt((i + 0.5) / taps) * radius) / 64
+          visible = visible.add(read(vec2(Math.cos(t) * r, Math.sin(t) * r * 0.68)))
+        }
+        visible = visible.div(taps + 1)
+      }
+      const bounce = radius ? 0.114 : 0.21
+      return air.sun.mul(
+        shadowFade(visible, coord)
+          .mul(1 - bounce)
+          .add(bounce),
+      )
+    })()
+  air.direct = sunVisibility(0)
+  air.powderLight = style === 'miniature' ? sunVisibility(0.405) : air.direct
   const fill = new T.HemisphereLight()
   scene.add(light, light.target, fill)
 
@@ -98,7 +127,14 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
     camera: T.PerspectiveCamera,
     dt: number,
   ) {
-    aimShadow(s, sky.sun.value)
+    key.copy(sky.sun.value)
+    // Open up the angle of the key on the portrait slope so cast
+    // shadows separate from ski tracks, following the sun across noon.
+    if (styled) {
+      key.x *= 1 + (style === 'miniature' ? 3.94 : 0.26) * Math.min(1, camera.aspect ** -2 * 0.42)
+      key.normalize()
+    }
+    aimShadow(s, key)
     air.update(time, s, car, camera, sky, dt)
     const { x, y, z } = air.diffuse.value
     fill.color.setRGB(x, y, z)

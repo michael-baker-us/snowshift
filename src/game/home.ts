@@ -1,4 +1,5 @@
 import './home.css'
+import { artStyles, isStyle, readStyle, saveStyle, posterURL } from '../shared/art.ts'
 import { ambience } from './ambience.ts'
 import type { Rider } from '../snow/types.ts'
 import { showroom, type Model } from './showroom.ts'
@@ -26,6 +27,7 @@ import {
 import { playLink, query } from './links.ts'
 
 const paths = {
+  landscape: 'M2 4h20v16H2zM2 17l6-7 5 6 3-3 6 6M18 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
   arrow: 'M3 12h17m-7-7 7 7-7 7',
   next: 'm9 5 7 7-7 7',
   close: 'm5 5 14 14M19 5 5 19',
@@ -80,6 +82,7 @@ document.body.innerHTML = `
  </div>
  <div id="hero">
   <button id="daily"></button>
+  <button id="style-open" aria-haspopup="dialog">${icon('landscape')}<span><small>Art style</small><b id="style-name"></b></span></button>
   <section id="selection">
     <div id="browse" role="group" aria-label="Choose course">
      <div class="course-switch">
@@ -116,12 +119,41 @@ document.body.innerHTML = `
    <button id="equip" class="launch"></button>
   </div>
  </section>
-</main>`
+</main>
+<dialog id="styles" aria-labelledby="styles-title">
+  <div class="panel-head"><h2 id="styles-title">Art style</h2><button id="style-close" aria-label="Close art styles">${icon('close')}</button></div>
+  <div id="style-list"></div>
+</dialog>`
 const panel = el('#panel'),
   content = el('#content'),
   picker = el<HTMLSelectElement>('#picker'),
   hero = el('#hero')
 const stage = showroom(el('#scene'), panel)
+const styles = el<HTMLDialogElement>('#styles')
+function refreshStyle() {
+  el('#style-name').textContent = artStyles[readStyle(query)]
+  stage.refresh()
+}
+refreshStyle()
+el('#style-open').onclick = () => {
+  const active = readStyle(query)
+  el('#style-list').innerHTML = Object.entries(artStyles)
+    .map(([id, label]) => {
+      if (!isStyle(id)) return ''
+      return `<button data-style="${id}" aria-pressed="${id === active}"><img src="${posterURL(course, true, id)}" alt=""><span>${label}${icon('check')}</span></button>`
+    })
+    .join('')
+  styles.showModal()
+  el('#style-list [aria-pressed=true]').focus()
+}
+el('#style-close').onclick = () => styles.close()
+el('#style-list').onclick = (event) => {
+  const id = (event.target as Element).closest('button')?.dataset.style
+  if (!id || !isStyle(id)) return
+  saveStyle(id, query)
+  styles.close()
+  refreshStyle()
+}
 let sound: ReturnType<typeof ambience> | undefined
 const wind = el('#wind')
 wind.onclick = () => {
@@ -189,7 +221,7 @@ function events(id: Course) {
     })
     .join('')
   return `<section class="schedule" aria-label="${courses[id].name}">
-   <h3 data-preview="${id}"><img src="./scenes/${id}-tile.webp" alt="" decoding="async">
+   <h3 data-preview="${id}"><img src="${posterURL(id, 'tile', readStyle(query))}" alt="" decoding="async">
    <span>${courses[id].name}<small>${courses[id].sport}</small></span></h3>${rows}</section>`
 }
 function championship() {
@@ -444,7 +476,7 @@ hero.onpointerup = (e) => {
   start = undefined
 }
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.altKey || e.ctrlKey) return
+  if (styles.open || e.metaKey || e.altKey || e.ctrlKey) return
   if (e.code === 'Escape') {
     openPage('Home')
     el('#play').focus()
@@ -474,6 +506,7 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('pageshow', (e) => {
   if (!e.persisted) return
+  refreshStyle()
   p = loadProfile()
   swatch = p.paint
   rider = readRider()

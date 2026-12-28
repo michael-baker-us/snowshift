@@ -1,3 +1,5 @@
+import { miniatureKit } from './miniatureKit.ts'
+import type { ArtStyle } from '../shared/art.ts'
 import { dye } from '../game/paint.ts'
 import { modelMesh } from '../shared/models.ts'
 import type { Air } from './atmosphere/weather.ts'
@@ -38,7 +40,7 @@ function garment(
   pivot: number,
   span: number,
   side = 1,
-  leg = false,
+  seatBlend?: readonly [number, number],
 ) {
   if (side < 0) {
     geometry = geometry.clone().scale(-1, 1, 1)
@@ -59,8 +61,8 @@ function garment(
     indices[i * 4 + 1] = 1
     weights[i * 4] = blend
     weights[i * 4 + 1] = 1 - blend
-    if (leg) {
-      const seat = T.MathUtils.smoothstep(pos.getY(i), -0.23, -0.038)
+    if (seatBlend) {
+      const seat = T.MathUtils.smoothstep(pos.getY(i), seatBlend[0], seatBlend[1])
       weights[i * 4] -= seat
       indices[i * 4 + 2] = 3
       weights[i * 4 + 2] = seat
@@ -70,7 +72,7 @@ function garment(
   geometry.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
   const mesh = new T.SkinnedMesh(geometry, material)
   const bones = [new T.Bone(), new T.Bone(), new T.Bone()]
-  if (leg) bones.push(new T.Bone())
+  if (seatBlend) bones.push(new T.Bone())
   for (const bone of bones) {
     bone.position.y = bone === bones[3] ? 0 : pivot
     mesh.add(bone)
@@ -104,11 +106,12 @@ function limb(
   x: number,
   z: number,
   yaw: number,
+  vertical = 0,
 ) {
   axis.subVectors(b, a)
   const d = Math.max(axis.length(), 0.001)
   axis.divideScalar(d)
-  bend.set(x, 0, z)
+  bend.set(x, vertical, z)
   bend.addScaledVector(axis, -bend.dot(axis)).normalize()
   const projection = (d * d + l1 * l1 - l2 * l2) / (2 * d)
   const radius = Math.sqrt(Math.max(0, l1 * l1 - projection * projection))
@@ -126,10 +129,13 @@ export function createRider(
   environment: T.Texture,
   detail = powder,
   air?: Air,
+  style: ArtStyle = 'original',
+  role: 'player' | 'rival' = 'player',
 ) {
   const root = new T.Group()
   scene.add(root)
   const dust = uniform(0)
+  const miniature = style === 'miniature'
   const p = positionGeometry
   const flecks = texture(powder, p.xy.add(p.z.mul(0.68)).mul(2.8)).g
   const weave = texture(detail, p.xy.add(p.z.mul(0.57)).mul(2.55))
@@ -149,6 +155,46 @@ export function createRider(
   // Grazing skylight on nylon helps read the far arm against a dark jacket.
   const rim = normalize(cameraPosition.sub(positionWorld)).dot(normalWorld).clamp().oneMinus().pow(3)
   fabric.emissiveNode = rim.mul(vec3(0.037, 0.057, 0.081)).add(base.mul(0.042))
+  // Anchor the reflective stripe to the unskinned jacket. Its folds follow
+  // the waist bones and it stays clear of the pack and sleeve materials.
+  if (style !== 'original') {
+    const edge = rim.mul(vec3(0.35, 0.16, 0.069)).mul(air?.sun ?? 1)
+    fabric.emissiveNode = edge.add(base.mul(0.123))
+    if (miniature) {
+      const nap = texture(detail, p.xy.add(p.z.mul(0.58)).mul(0.683))
+      const plush = nap.a.mul(0.649).add(nap.g.mul(0.492)).add(0.473)
+      const sun = air?.sun ?? 1
+      const side = air ? air.direction.x.mul(10).clamp(-1, 1) : -1
+      const warm = normalWorld.x.mul(side).mul(0.5).add(0.5)
+      const grazing = warm
+        .pow(10)
+        .mul(0.299)
+        .add(rim.mul(warm.pow(3.9)).mul(0.982))
+        .mul(sun)
+        .mul(smoothstep(-0.925, -0.277, normalWorld.y))
+      fabric.colorNode = fabric.colorNode.mul(plush).mul(vec3(1.026, 0.829, 0.707))
+      fabric.emissiveNode = base
+        .mul(0.084)
+        .mul(plush)
+        .add(vec3(0.007, 0.006, 0.009).mul(sun))
+        .add(
+          grazing
+            .mul(vec3(1, 0.53, 0.318))
+            .mul(smoothstep(0.019, 0.35, base.r).mul(0.33).add(0.67))
+            .mul(plush),
+        )
+    }
+  }
+  const raceStripe = style === 'painterly'
+  const jacket = raceStripe ? fabric.clone() : fabric
+  if (raceStripe) {
+    const band = smoothstep(0.016, 0.023, p.y.abs())
+    jacket.colorNode = mix(vec3(0.96, 0.88, 0.7), fabric.colorNode, band)
+    jacket.emissiveNode = rim
+      .mul(vec3(0.39, 0.16, 0.055))
+      .add(base.mul(0.13))
+      .add(band.oneMinus().mul(0.22))
+  }
   const hard = new T.MeshStandardNodeMaterial({
     roughness: 0.36,
     metalness: 0.12,
@@ -159,23 +205,78 @@ export function createRider(
     .mul(smoothstep(0.28, 0.88, normalWorld.y))
     .mul(dust.mul(0.89).add(0.12))
     .clamp()
-  hard.colorNode = mix(base, vec3(0.71, 0.83, 0.97), crust)
+  hard.colorNode = mix(base, vec3(0.71, 0.83, 0.97), miniature ? crust.mul(0.56) : crust)
+  if (miniature) {
+    const edge = rim.mul(air?.sun ?? 1).mul(vec3(0.172, 0.094, 0.044))
+    hard.colorNode = hard.colorNode.mul(weave.a.mul(0.55).add(0.42))
+    hard.emissiveNode = edge
+  }
   hard.roughnessNode = weave.r.mul(0.186).add(0.254).add(crust.mul(0.46))
+  const shovel = uniform(0)
   const equipment = hard.clone()
+  if (miniature) {
+    // A loaded ski flexes upwards in front of the toe piece as the
+    // blade pushes a bow of loose powder ahead of the binding.
+    const flex = smoothstep(0.164, 0.786, p.z.negate())
+    equipment.positionNode = p.add(vec3(0, flex.mul(shovel), 0))
+  }
   const packed = smoothstep(0.73, 0.94, flecks)
     .mul(smoothstep(0.12, 0.78, normalWorld.y))
     .mul(dust.add(0.17))
     .clamp()
   equipment.colorNode = mix(base, vec3(0.81, 0.9, 0.99), packed)
   equipment.roughnessNode = weave.r.mul(0.13).add(0.172).add(packed.mul(0.63))
+  if (style !== 'original') {
+    const tip = smoothstep(0.21, 0.26, p.z).mul(smoothstep(0.632, 0.679, p.z).oneMinus())
+    equipment.colorNode = mix(equipment.colorNode, vec3(0.98, 0.91, 0.86), tip)
+    const skiLight = mix(
+      base.mul(miniature ? 0.047 : 0.21),
+      miniature ? vec3(0.164, 0.093, 0.067) : vec3(0.38, 0.33, 0.32),
+      smoothstep(0.29, 0.67, base.b).max(tip),
+    )
+    equipment.emissiveNode = skiLight
+    if (miniature) {
+      const grit = texture(detail, p.xz.mul(0.62))
+      const drift = smoothstep(0.31, 0.79, texture(powder, p.xz.mul(1.64)).r)
+      const wood = smoothstep(0.75, 0.768, p.z)
+      const cap = smoothstep(0.04, 0.68, p.z).mul(smoothstep(0.83, 0.963, p.z).oneMinus())
+      equipment.colorNode = mix(equipment.colorNode, vec3(1, 0.819, 0.65), cap.mul(0.94))
+      const width = smoothstep(0.041, 0.067, p.x.abs())
+      const heel = smoothstep(0.15, 0.54, p.z)
+      equipment.colorNode = equipment.colorNode
+        .mul(vec3(0.92, 0.721, 0.63))
+        .mul(grit.a.mul(1.24).add(0.432))
+        .mul(width.mul(-0.721).add(1))
+        .mul(heel.mul(0.67).add(0.33))
+      equipment.colorNode = mix(equipment.colorNode, vec3(0.236, 0.071, 0.027), wood)
+      const crystals = smoothstep(0.719, 0.899, grit.g.mul(0.57).add(drift.mul(0.43)))
+        .mul(normalWorld.y.clamp())
+        .mul(wood.oneMinus())
+        .mul(dust.add(0.34).clamp())
+        .mul(air?.sun ?? 1)
+      equipment.emissiveNode = mix(
+        skiLight
+          .mul(grit.r.mul(0.81).add(0.55))
+          .mul(heel.mul(0.86).add(0.14))
+          .mul(drift.mul(0.87).add(0.53)),
+        vec3(0.1, 0.031, 0.012),
+        wood,
+      ).add(crystals.mul(vec3(0.845, 0.91, 1.05)))
+    }
+  }
   const mirror = new T.MeshStandardNodeMaterial({
     roughness: 0.115,
     metalness: 0.86,
     envMap: environment,
-    envMapIntensity: 2.2,
+    envMapIntensity: miniature ? 0.92 : 2.2,
   })
-  mirror.colorNode = mix(vec3(1, 0.23, 0.038), vec3(0.13, 0.57, 0.94), rim)
-  const geometry = (name: string) => modelMesh(kit, name).geometry
+  mirror.colorNode = miniature
+    ? mix(vec3(0.39, 0.074, 0.018), vec3(0.057, 0.17, 0.36), rim)
+    : mix(vec3(1, 0.23, 0.038), vec3(0.13, 0.57, 0.94), rim)
+  const geometry = (name: string) => {
+    const source = modelMesh(kit, name).geometry
+    return miniature && role === 'player' ? miniatureKit(name, source) : source
+  }
   function part(name: string, material = hard) {
     const mesh = new T.Mesh(geometry(name), material)
     mesh.name = name
@@ -184,7 +285,10 @@ export function createRider(
     return mesh
   }
   const pack = part('Pack', fabric)
+  if (miniature) pack.scale.set(0.942, 1.015, 0.922)
+  else if (style !== 'original') pack.scale.set(0.96, 0.79, 0.85)
   const helmet = part('Helmet')
+  if (style !== 'original' && !miniature) helmet.scale.setScalar(1.08)
   const helmetTint = uniform(0)
   const enamel = hard.clone()
   enamel.colorNode = mix(
@@ -192,6 +296,13 @@ export function createRider(
     base.mul(vec3(0.065, 0.095, 0.13)),
     helmetTint.mul(smoothstep(0.3, 0.52, base.b)),
   )
+  if (miniature) {
+    enamel.emissiveNode = rim
+      .mul(vec3(0.329, 0.224, 0.118))
+      .mul(air?.sun ?? 1)
+      .mul(weave.r.mul(0.76).add(0.69))
+    enamel.roughness = 0.23
+  }
   const spill = floodLight(air)
   for (const m of [fabric, hard, equipment, enamel]) {
     m.emissiveNode = (m.colorNode as T.Node<'vec3'>)
@@ -202,11 +313,23 @@ export function createRider(
   const lens = part('Lens', mirror)
   const deck = part('Board', equipment)
   const outfits = ['Ski', 'Board'].map((type, i) => {
-    const torso = garment(geometry(i ? 'Anorak' : 'Jacket'), fabric, 0.035, 0.126)
+    // A higher waist blend lets the coat drape over the seat. Each
+    // trouser half follows the pelvis above its last independent fold.
+    const fitted = miniature && type === 'Ski'
+    const seatBlend: [number, number] = fitted ? [-0.289, -0.18] : [-0.23, -0.038]
+    const torso = garment(
+      geometry(i ? 'Anorak' : 'Jacket'),
+      i ? fabric : jacket,
+      0.035,
+      fitted ? 0.192 : 0.126,
+    )
+    torso.name = i ? 'Anorak' : 'Jacket'
     root.add(torso)
+    const pants = geometry(type + 'Leg')
+    const sleeve = geometry(type + 'Arm')
     const sides = [-1, 1].map((side) => {
-      const leg = garment(geometry(type + 'Leg'), fabric, -0.45, 0.154, side, true)
-      const arm = garment(geometry(type + 'Arm'), fabric, -0.3, 0.126, side)
+      const leg = garment(pants, fabric, -0.45, 0.154, side, seatBlend)
+      const arm = garment(sleeve, fabric, -0.3, 0.126, side)
       leg.name = type + 'Leg'
       arm.name = type + 'Arm'
       root.add(leg, arm)
@@ -220,8 +343,12 @@ export function createRider(
     boardBoot: part('BoardBoot'),
     glove: part('Glove', fabric),
     ski: part('Ski', equipment),
-    pole: part('Pole'),
+    pole: part('Pole', miniature ? enamel : hard),
   }))
+  for (const { skiBoot, ski } of sides) {
+    if (miniature) skiBoot.scale.set(0.793, 0.921, 0.889)
+    if (style !== 'original') ski.scale.set(miniature ? 0.97 : 1.05, 1, miniature ? 1 : 1.035)
+  }
   const hip = new T.Vector3(),
     ankle = new T.Vector3(),
     shoulder = new T.Vector3()
@@ -229,41 +356,53 @@ export function createRider(
     chest = new T.Quaternion()
   const pelvis = new T.Quaternion(),
     angles = new T.Euler()
+  let previous: Sled | undefined
   let airborne = 0,
     load = 0,
     follow = 0,
+    extension = 0,
     landing = 0
   return function pose(s: Sled, time: number, motion: number, dt: number, vehicle?: T.Object3D) {
     const motor = s.motor
     const board = s.board
+    const miniatureSkier = miniature && s.skiing
     const pace = clamp(s.v / 17, 0, 1)
     const air = s.air
-    const edge = (s.edge * 0.58 + s.steer * 0.42) * (1 - 0.78 * airborne)
+    // Legs tip the skis first. The pelvis rolls through the turn and
+    // the pole hands trail behind it as the new outside foot loads.
+    const edge = (s.edge * 0.48 + s.steer * 0.52) * (1 - 0.78 * airborne)
     const coil = s.coil ?? 0
     const counter = air.windup * 0.35 + air.lead * 0.28 - air.shift * 0.85
-    const spread = air.extension + air.recovery + 0.55 * s.fall
+
     // Different response times for the feet, hips and shoulders. Let the
     // poles and trailing arm finish a swing after an edge change.
-    if (!motion) airborne = load = follow = landing = 0
-    load = approach(load, edge, 10, dt)
-    follow = approach(follow, load, 5, dt)
+    if (previous !== s || !motion) airborne = load = follow = landing = extension = 0
+    previous = s
+    extension = approach(extension, air.extension, air.extension > extension ? 24 : 10, dt)
+    const spread = extension + air.recovery + 0.55 * s.fall
+    load = approach(load, edge, board ? 12 : 15, dt)
+    follow = approach(follow, load, 6.5, dt)
     landing = approach(landing, s.compression, s.compression > landing ? 28 : 6, dt)
-    airborne = approach(airborne, s.ground ? 0 : 1, 8, dt)
+    airborne = approach(airborne, s.ground ? 0 : air.jumping ? 1 : 0.21, 8, dt)
     // Separate leg compression from the aerodynamic tuck. A rider
     // held forward still extends at release and reaches for the landing.
     const tuck = s.tuck * (1 - airborne) * (1 - 0.73 * landing) + air.tuck * 0.83
     const swing = load - follow
-    const stance = 0.32 * pace + 0.39 * Math.abs(load) + 0.37 * s.brake + 0.48 * s.tuck
+    const stance =
+      0.32 * pace +
+      0.35 * Math.abs(load) +
+      0.37 * s.brake +
+      (style === 'original' || board ? 0.48 : 0.58) * s.tuck
     const flex = clamp(
       stance * (1 - airborne) +
-        airborne * (0.23 + 0.78 * air.tuck - 0.13 * air.extension) +
+        airborne * (0.23 + 0.78 * air.tuck - 0.13 * extension) +
         0.78 * landing +
         0.56 * coil +
         0.85 * s.fall,
       0,
       1,
     )
-    const breathe = 0.006 * Math.sin(time * 2.3) + pace * 0.007 * Math.sin(s.travel * 1.6)
+    const breathe = 0.006 * Math.sin(time * 2.3) + pace * 0.004 * Math.sin(s.travel * 0.71)
     const yaw = s.contactYaw + (1 - motion) * (board ? 0.74 : -0.61)
     const [gx, gd] = grade(s.x, s.d)
     const pitch = s.ground ? Math.atan(gd * Math.cos(yaw) - gx * Math.sin(yaw)) : s.pitch
@@ -275,6 +414,8 @@ export function createRider(
       1 + s.compression * 0.69,
       Math.max(s.runners[0].churn, s.runners[1].churn),
     )
+    shovel.value =
+      s.skiing && s.ground ? 0.012 + s.brake * 0.047 + Math.abs(s.edge) * 0.019 + s.powder * 0.035 : 0
     const bed = s.ground ? blanket(powderDepth(s.x, s.d)) - Math.min(pressed * 0.74, s.travel) : 0.062
     root.position.set(s.x, s.y + bed + 0.005, -s.d)
     root.rotation.set(
@@ -296,22 +437,26 @@ export function createRider(
     }
     const outfit = outfits[Number(board)]
     pack.visible = !board
-    helmetTint.value = board || motor ? 1 : 0
+    helmetTint.value = board || motor || style !== 'original' ? 1 : 0
     deck.visible = board
     deck.rotation.z = -0.51 * edge * (1 - s.brake) + s.brake * 0.46
     deck.position.y = 0.128 * Math.abs(Math.sin(deck.rotation.z))
 
     const twist = motor
       ? -0.1 * load + counter * 0.24
-      : (board ? -0.71 - 0.15 * follow - 0.22 * s.brake : 0.27 * load) + counter
+      : (board ? -0.71 - 0.15 * follow - 0.22 * s.brake : 0.18 * load + 0.13 * follow) + counter
     const lean = motor
       ? 0.36 + 0.13 * pace + 0.13 * s.throttle + 0.085 * landing + 0.115 * coil - 0.11 * air.look
       : board
         ? 0.36 + 0.18 * flex + 0.34 * tuck - 0.17 * air.look
-        : 0.33 + 0.51 * flex + 0.27 * tuck - 0.18 * air.look
-    const incline = motor ? -0.24 * load : board ? -0.44 * load + 0.12 * s.brake : -0.245 * load
+        : 0.33 + 0.51 * flex + (miniature ? 0.311 : 0.27) * tuck - 0.18 * air.look
+    const incline = motor
+      ? -0.24 * load
+      : board
+        ? -0.44 * load + 0.12 * s.brake
+        : -0.19 * load + 0.055 * swing
     hips.set(
-      (board ? -0.087 - 0.114 * s.brake : 0) + load * (board ? 0.385 : 0.415) - 0.024 * s.brush,
+      (board ? -0.087 - 0.114 * s.brake : 0) + load * (board ? 0.351 : 0.366) - 0.024 * s.brush,
       (board ? 0.912 : 0.935) - flex * 0.285 + breathe,
       board ? -0.02 + 0.091 * s.brake : 0.124 + 0.12 * flex,
     )
@@ -335,17 +480,29 @@ export function createRider(
       )
     // Lean along the chest's local forward axis, then bank across the piste.
     chest.setFromEuler(angles.set(-lean, twist, incline, 'ZYX'))
+    if (miniatureSkier) {
+      hips.y -= 0.032 * tuck
+      hips.z -= 0.082 * tuck
+    }
     pack.position.copy(hips)
+    if (style !== 'original')
+      pack.position.add(
+        axis.set(0, miniature ? -0.099 : 0.021, miniature ? -0.015 : 0.022).applyQuaternion(chest),
+      )
     pack.quaternion.copy(chest)
     pelvis.setFromEuler(
       angles.set(-0.035 - 0.12 * tuck, board ? -1.43 : 0.06 * load, -0.09 * load, 'ZYX'),
     )
     axis.set(0, 0.035, 0).applyQuaternion(chest).add(hips)
     align(outfit.torso, axis, chest, pelvis)
-    helmet.position.set(0, 0.535, -0.067).applyQuaternion(chest).add(hips)
+    helmet.position
+      .set(0, style === 'original' || board || motor ? 0.535 : miniature ? 0.527 : 0.567, -0.067)
+      .applyQuaternion(chest)
+      .add(hips)
     helmet.rotation.set(
-      0.036 - 0.1 * flex + 0.14 * tuck + 0.37 * air.look,
-      -0.32 * s.steer -
+      0.036 - 0.1 * flex + (miniature ? -0.024 : 0.14) * tuck + 0.37 * air.look,
+      -0.16 * s.steer -
+        0.085 * load -
         (board ? 0.19 + 0.76 * s.brake : 0) +
         counter +
         air.lead * 0.38 +
@@ -380,7 +537,7 @@ export function createRider(
         boot.rotation.copy(ski.rotation)
       }
       hip
-        .set(side * 0.097, 0, 0)
+        .set(side * (miniatureSkier ? 0.089 : 0.097), 0, 0)
         .applyQuaternion(pelvis)
         .add(hips)
       ankle.set(0, 0.148, 0.018).applyQuaternion(boot.quaternion).add(boot.position)
@@ -390,7 +547,11 @@ export function createRider(
         ankle,
         0.45,
         0.43,
-        motor ? side * 0.35 : board ? 1 : side * 0.035 + edge * 0.51,
+        motor
+          ? side * 0.35
+          : board
+            ? 1
+            : side * (miniature ? -0.024 : 0.035) + edge * 0.41 + load * 0.1,
         board ? side * 0.56 : -1,
         board ? -1.45 - side * 0.16 : 0.08 * load,
       )
@@ -398,7 +559,7 @@ export function createRider(
       seat.position.copy(hip)
       seat.quaternion.copy(pelvis)
       shoulder
-        .set(side * 0.204, 0.413, 0)
+        .set(side * (miniatureSkier ? 0.153 : 0.204), miniatureSkier ? 0.448 : 0.413, 0)
         .applyQuaternion(chest)
         .add(hips)
       if (motor) {
@@ -428,6 +589,8 @@ export function createRider(
       if (board) {
         axis.set(0.13, -0.36, -0.17)
         if (side > 0) axis.set(0.03, -0.405, 0.225)
+      } else if (miniature) {
+        axis.set(-side * 0.077, -0.096, -0.504)
       } else {
         axis.set(-side * 0.087, -0.108, -0.34)
       }
@@ -440,6 +603,11 @@ export function createRider(
         glove.position.x += side * 0.21 * spread
         glove.position.z += side * 0.17 * counter
       }
+      if (!board) {
+        const polePlant = side * swing * (1 - airborne)
+        glove.position.y -= 0.057 * polePlant
+        glove.position.z -= 0.105 * polePlant
+      }
       if (side > 0 && s.grab > 0) glove.position.lerp(axis.set(0.12, -0.55, 0.12), s.grab)
       // Keep the target within reach even during a hard reversal.
       glove.position.clampLength(0, 0.562).add(shoulder)
@@ -449,9 +617,10 @@ export function createRider(
         glove.position,
         0.3,
         0.27,
-        board ? -0.8 : side * (0.32 - 0.28 * tuck),
+        board ? -0.8 : side * (0.32 + (miniature ? 0.201 : -0.28) * tuck),
         board ? side * 0.62 : 1,
         twist,
+        miniature && !board ? 0.041 * tuck : 0,
       )
       glove.scale.x = -side
       glove.rotation.set(-0.38, twist, side * 0.29)
@@ -460,11 +629,17 @@ export function createRider(
         glove.quaternion.slerp(arm.skeleton.bones[2].quaternion, 0.78)
       } else {
         pole.position.copy(glove.position)
+        if (miniature) {
+          // Anchor the grip at the curled fingers, below the wrist pivot.
+          glove.quaternion.slerp(arm.skeleton.bones[2].quaternion, 0.65 * tuck)
+          pole.position.add(axis.set(0, -0.077, -0.006).applyQuaternion(glove.quaternion))
+        }
         const trail = Math.acos(clamp(pole.position.y / (1.15 * Math.cos(0.12)), 0.22, 0.996))
         const angle = trail + 0.121 * pace + 0.05 * inside + 0.09 * side * swing
         pole.rotation.set(
-          -angle - tuck * (1.43 - angle),
-          side * (0.15 + 0.052 * tuck) - 0.23 * follow,
+          -angle - tuck * ((style === 'original' ? 1.43 : miniature ? 1.373 : 1.36) - angle),
+          side * (0.15 + (style === 'original' ? 0.052 : miniature ? 0.162 : 0.121) * tuck) -
+            0.23 * follow,
           side * 0.12,
           'YXZ',
         )

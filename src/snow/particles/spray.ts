@@ -185,3 +185,29 @@ export function powderCloud(capacity: number) {
     },
   }
 }
+
+// A tuck leaves a shallow stream of crystals behind each tail. Braking
+// shears a wider sheet, and a carve loads the downhill edge. Work on
+// the emission record so the physical snow and contact impulses are shared.
+export function powderFan(
+  e: Emission,
+  s: Pick<Sled, 'edge' | 'brake' | 'skid' | 'motor' | 'board'>,
+  impact: number,
+) {
+  const moving = clamp(e.speed / 9, 0, 1)
+  const outside = clamp((s.board ? 1 : -1) * s.edge * e.side, 0, 1)
+  const cut = clamp(s.skid * 0.7 + s.brake * 0.58 + outside * 0.85, 0, 1)
+  const loose = 0.48 + 0.52 * e.depth
+  const force = moving * loose * (0.189 + 0.645 * cut) + impact * 0.42
+  e.flux = clamp(e.flux + force, 0, 1)
+  e.rise += force * 1.74
+  e.jet = e.jet * (0.69 + 0.31 * cut) + force * (s.motor ? 1.32 : 2.1)
+  e.power = clamp(e.power + force * 0.5, 0, 1.22)
+  if (!s.motor) {
+    const tail = e.reach * 0.65 * (1 - cut * 0.5)
+    e.x += e.t * tail
+    e.d -= e.c * tail
+    e.y += tail * (e.gx * e.t - e.gd * e.c)
+    e.reach -= tail
+  }
+}

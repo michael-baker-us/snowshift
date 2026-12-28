@@ -1,3 +1,4 @@
+import { style as art } from '../shared/renderer.ts'
 import { breakers } from './breakers.ts'
 import { faceHeight, grade } from './ride.ts'
 import { waveHeight } from './swell.ts'
@@ -22,7 +23,8 @@ export function spray(chop: T.Texture, air: Atmosphere, phone: boolean, riding =
   mat.rotationNode = style.w
   const edge = uv().sub(0.5).length()
   const mist = texture(chop, uv().mul(0.57)).b
-  mat.opacityNode = smoothstep(0.06, 0.5, edge)
+  const graphic = art === 'painterly' || art === 'pixel'
+  mat.opacityNode = smoothstep(graphic ? 0.24 : 0.06, 0.5, edge)
     .oneMinus()
     .mul(style.z)
     .mul(smoothstep(0.18, 0.83, mist))
@@ -70,6 +72,7 @@ export function spray(chop: T.Texture, air: Atmosphere, phone: boolean, riding =
       c = Math.cos(b.heading),
       speed = Math.abs(b.speed)
     const gradient = riding ? grade(b) : 0
+    const turn = art === 'original' ? 0 : Math.tanh(b.yawRate * speed * 0.44)
     const power = clamp(speed / 14 + 0.72 * b.slam + 0.46 * b.hit, 0, 1)
     for (let i = 0; i < count; i++) {
       const p = drops[i]
@@ -92,15 +95,23 @@ export function spray(chop: T.Texture, air: Atmosphere, phone: boolean, riding =
           0.26
         const wet = clamp((water - hull + 0.5) * 1.55, 0, 1)
         p.y = water - 0.065
-        const push = p.side * (1.7 + rand() * 4.3) * (0.47 + power)
+        const pressure = 1 - p.side * turn * 0.43
+        const push = p.side * (1.7 + rand() * 4.3) * (0.47 + power) * pressure
         p.vx = b.vx * 0.49 + push * c + air.storm.value * 1.36
         p.vz = b.vz * 0.49 + push * s + air.storm.value * 1.75
         p.vy = (2.2 + rand() * 5.6) * (0.33 + power * 0.72) * (bow ? 1 + b.slam * 0.54 : 0.63)
         // Spray falls back relative to the moving wall of water.
-        p.vy += gradient * (p.vz - b.vz)
+        p.vy = p.vy * pressure + gradient * (p.vz - b.vz)
         p.size = (fine ? 0.05 + rand() * 0.18 : 0.63 + rand() * 0.92) * (riding ? 1.75 : 1)
-        p.alpha = (fine ? 1 : riding ? 0.71 : 0.45) * power * wet
+        p.alpha = (fine ? 1 : riding ? 0.71 : 0.45) * power * wet * pressure
         p.t = p.life = 0.34 + rand() * 0.72
+      }
+      if (art !== 'original') {
+        const drag = 1 - Math.exp(-dt * (p.size < 0.35 ? 1.62 : 0.53))
+        const crosswind = air.storm.value * (4.8 + Math.sin(b.time * 1.7 + p.x * 0.052) * 2.9)
+        p.vx += (crosswind - p.vx) * drag
+        p.vy -= gradient * p.vz * drag
+        p.vz *= 1 - drag
       }
       p.vy -= dt * 10.6
       p.x += p.vx * dt

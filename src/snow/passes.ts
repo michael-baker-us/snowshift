@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import { pass } from 'three/tsl'
+import { style } from '../shared/renderer.ts'
 import { optics } from '../shared/optics.ts'
 import type { Display } from '../shared/renderer.ts'
 import type { Air } from './atmosphere/weather.ts'
@@ -14,7 +15,8 @@ export function createPasses(
   flowVector: T.Vector3,
 ) {
   const { renderer, mobile: phone, gpu, lite } = display
-  if (!gpu || lite) return { mistScene: scene, depth: undefined, pipeline: undefined }
+  if (!gpu || lite || style !== 'original')
+    return { mistScene: scene, depth: undefined, pipeline: undefined }
   const beauty = pass(scene, camera)
   const mistScene = new T.Scene()
   renderer.setClearColor(0, 0)

@@ -1,6 +1,6 @@
 import { random, sq } from '../shared/math.ts'
 import type { Prop, PropKind } from './types.ts'
-import { gates } from './race.ts'
+import { gates, slalom } from './race.ts'
 import { lake } from './glacier.ts'
 import { inGlacier, galleries, inPark, parkLength, towers } from './park.ts'
 import { center, height, trailDistance } from './terrain.ts'
@@ -24,6 +24,11 @@ export function solidRadius(p: Prop) {
 
 export const length = parkLength
 export const pisteColumns = 201
+export const pisteOffsets = Array.from({ length: pisteColumns }, (_, i) => {
+  const signed = i - (pisteColumns - 1) / 2
+  const a = Math.abs(signed)
+  return Math.sign(signed) * (0.4 * a + Math.max(0, a - 28) * 1.45 + Math.max(0, a - 90) * 2)
+})
 export const liftOffset = 49
 export function section(index: number) {
   const rand = random(92573 + index * 829)
@@ -79,7 +84,15 @@ export function section(index: number) {
     add('Spruce', -8.8, 21, 0.85)
     // Two low crowns within steering reach on the opening traverse.
     add('Spruce', 3.95, 27, 0.86)
-    add('Spruce', -7.45, 34, 0.94)
+    if (slalom) {
+      // Put the start marshal's chalet outside the first slalom traverse.
+      // Insert before forest growth so the course clears its full footprint.
+      add('Lodge', -9.53, 43, 0.604, -0.088)
+      add('Spruce', -13.53, 57, 1.95)
+      add('Spruce', -5.36 - center(35), 35, 0.297)
+      add('Spruce', -6.93 - center(30.8), 30.8, 0.85)
+      add('Spruce', -5.46 - center(60), 60, 1.143)
+    } else add('Spruce', -7.45, 34, 0.94)
     add('Rock', -6.8, 18, 1.53)
     add('Rock', -5.4, 19, 0.69)
     add('Rock', 8.4, 12, 1.19)

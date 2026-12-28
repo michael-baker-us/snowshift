@@ -212,3 +212,53 @@ test('a square tree hit drops the rider, a glance stays upright and recovery con
     assert.ok(s.d > tree.d + 2)
   }
 })
+
+test('rapid edge changes stay responsive without a sudden pivot or a full skid', () => {
+  for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
+    const s = new Sled()
+    s.setRider(rider)
+    s.v = 16
+    let peak = 0
+    for (let i = 0; i < 90; i++) {
+      const before = s.contactYaw
+      s.step({ turn: i < 42 ? 1 : -1, tuck: 1 }, [], () => {})
+      const rate = (s.contactYaw - before) / tick
+      peak = Math.max(peak, Math.abs(rate))
+      assert.ok(Math.abs(rate - s.turnRate) < 1e-8)
+      assert.ok(s.skid < 0.98)
+      if (i === 41) assert.ok(s.vx > 4)
+    }
+    assert.ok(peak < 4.5 && s.vx < 0, rider)
+    run(s, 0.5)
+    assert.ok(Math.abs(s.edge) < 0.08 && Math.abs(s.turnRate) < 0.3)
+  }
+})
+
+test('a brief gate correction scales gently with downhill speed and a long hold still carves', () => {
+  function reach(v: number, turnTicks: number) {
+    const s = new Sled()
+    s.setRider('skier')
+    s.v = v
+    for (let i = 0; i < 130; i++) s.step({ turn: i < turnTicks ? 1 : 0, tuck: 1 }, [], () => {})
+    return s.x
+  }
+  const cruise = reach(16, 10)
+  assert.ok(cruise > 0.6 && cruise < 1.2)
+  assert.ok(Math.abs(cruise - reach(24, 10)) < 0.25)
+  assert.ok(reach(16, 42) > cruise * 3)
+})
+
+test('short terrain unloads leave steering alone while a deliberate pop enables directional tricks', () => {
+  const ripple = new Sled()
+  ripple.setRider('skier')
+  ripple.ground = false
+  ripple.y += 0.06
+  ripple.v = 9
+  run(ripple, tick)
+  assert.ok(ripple.air.airtime > 0 && !ripple.air.jumping)
+  const jump = new Sled()
+  jump.setRider('skier')
+  jump.v = 9
+  run(jump, tick, { jump: true })
+  assert.ok(jump.air.airtime > 0 && jump.air.jumping)
+})

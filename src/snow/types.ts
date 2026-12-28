@@ -10,6 +10,7 @@ export type Level = 'park' | 'pass' | 'glacier'
 export type WindMode = 'variable' | 'calm' | 'left' | 'right' | 'breeze' | 'gusty'
 export interface Drive {
   turn: number
+  turnResponse?: number
   tuck: number
   throttle: number
   brake: number

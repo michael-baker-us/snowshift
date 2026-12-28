@@ -1,4 +1,4 @@
-import {skyline} from '../../shared/skyline.ts'
+import { skyline } from '../../shared/skyline.ts'
 import { cloudTextures, cloudSize as size, cirrusSize as highSize } from '../../shared/clouds.ts'
 import type { Sky } from '../renderTypes.ts'
 import type { Air } from './weather.ts'
@@ -226,8 +226,21 @@ export function atmosphere(
   bytes: Uint8Array<ArrayBuffer>,
   highBytes: Uint8Array<ArrayBuffer>,
   detail: T.Texture,
-  { gpu, mobile }: { gpu: boolean; mobile: boolean },
+  {
+    gpu,
+    mobile,
+    painted,
+    miniature,
+    cloudDeck,
+  }: {
+    gpu: boolean
+    mobile: boolean
+    painted?: boolean
+    miniature?: boolean
+    cloudDeck?: T.Texture | null
+  },
 ) {
+  const stylized = !!cloudDeck
   const ridge = skyline()
   const lightning = lightningAtlas()
   const starMap = starField()
@@ -317,7 +330,13 @@ export function atmosphere(
     const clouds = colors.shadow.mul(1.75).add(solar.mul(sun.y.max(0).add(0.15)))
     const glare = ray.dot(sun).max(0).pow(96).mul(air.warmth).mul(2.9)
     const sky = mix(clear, clouds, layer).add(solar.mul(glare)).add(arcLight)
-    return mix(peaks.mul(colors.ridge), sky, smoothstep(-0.09, 0.07, ray.y))
+    return mix(
+      peaks
+        .mul(colors.ridge)
+        .mul(painted ? vec3(0.43, 0.58, 0.78) : stylized ? vec3(0.36, 0.49, 0.94) : vec3(1)),
+      sky,
+      smoothstep(-0.09, 0.07, ray.y),
+    )
   }
   air.lampStrength = smoothstep(0.015, 0.095, sun.y).mul(-0.84).add(1).max(darkness).max(air.cover)
   const steps = gpu ? (mobile ? 9 : 15) : 5
@@ -331,27 +350,49 @@ export function atmosphere(
       .add(cameraPosition.x.mul(0.00024))
     const radius = dir.sub(sun).length().toVar()
     const halo = smoothstep(0.01, 0.26, radius).oneMinus()
-    const disk = smoothstep(0.008, 0.0105, radius).oneMinus()
+    const disk = (
+      stylized
+        ? smoothstep(painted ? 0.018 : 0.015, painted ? 0.021 : 0.016, radius)
+        : smoothstep(0.008, 0.0105, radius)
+    ).oneMinus()
     const deck = altitude(dir).max(0.14)
     const height = altitude(cameraPosition).div(lowScale)
     const origin = cameraPosition.xz.div(lowScale).sub(lowTravel)
     const edge = y.sub(texture(ridge, vec2(x, 0.5)).r)
-    const above = smoothstep(0.002, 0.081, edge)
+    // The inset range is nearer than the photographic horizon. Make
+    // the main crest visible above the crossing and soften it in haze.
+    const plate = texture(
+      map,
+      miniature
+        ? vec2(x.sub(0.321).mul(1.498).add(0.482), y.mul(1.906).sub(0.279))
+        : vec2(x.add(0.08), y.mul(1.06).add(0.036)),
+    )
+    const above = painted || miniature ? plate.a.oneMinus() : smoothstep(0.002, 0.081, edge)
     const cover = smoothstep(-0.074, 0.07, edge).mul(air.clear.oneMinus())
-    const rock = texture(map, vec2(x, y)).rgb
+    const rock = painted || miniature ? plate.rgb : texture(map, vec2(x, y)).rgb
     // Preserve the photographic fine relief while tinting sunlit summits
     // separately from the shaded valley and the distant haze.
     const highlights = smoothstep(0.18, 0.7, rock.r).mul(smoothstep(0.18, 0.46, y))
-    const mountains = rock
-      .mul(colors.ridge)
-      .mul(air.warmth.mul(0.41).add(0.65))
-      .add(solar.mul(highlights).mul(0.25).mul(air.warmth))
+    const mountains = miniature
+      ? rock
+          .mul(colors.ridge)
+          .mul(vec3(0.374, 0.627, 0.768))
+          .mul(air.warmth.mul(0.29).add(0.61))
+          .add(colors.fog.mul(smoothstep(0.156, 0.392, y).oneMinus().mul(0.133).add(0.019)))
+      : rock
+          .mul(colors.ridge)
+          .mul(painted ? vec3(0.43, 0.58, 0.78) : stylized ? vec3(0.36, 0.49, 0.94) : vec3(1))
+          .mul(air.warmth.mul(0.41).add(0.65))
+          .add(solar.mul(highlights).mul(0.25).mul(air.warmth))
 
     // Cirrus has a finer, sheared edge and a lit and shaded side.
     const highUV = highPoint(cameraPosition, dir)
     const coarseSheet = texture(high, highUV).r
     const wisps = texture(high, highUV.mul(4.8).add(vec2(air.wind.mul(0.00049), 0))).r.sub(0.5)
-    const cloud = coarseSheet.add(wisps.mul(0.24))
+    const strokes = painted
+      ? texture(high, vec2(highUV.x.mul(2.3), highUV.y.mul(7).add(highUV.x.mul(3)))).r.sub(0.5)
+      : float(0)
+    const cloud = coarseSheet.add(wisps.mul(0.24)).add(strokes.mul(0.38))
     const opacity = mix(upperCover(cloud), 1, air.cover).mul(air.clear.oneMinus())
     const silver = smoothstep(0.32, 0.51, cloud.sub(bias)).mul(
       smoothstep(0.51, 0.72, cloud.sub(bias)).oneMinus(),
@@ -459,7 +500,68 @@ export function atmosphere(
       .mul(smoothstep(0.02, 0.27, y))
       .mul(smoothstep(0.29, 0.59, y).oneMinus())
     const mist = mix(colors.fog.mul(1.83), horizon, halo)
-    const view = mix(sky.mul(through).add(scatter), mist, fog.mul(0.42).mul(air.clear.oneMinus()))
+    // The illustrated peaks are near enough to pierce the low cloud bank.
+    const clearPeak = stylized ? above.oneMinus().mul(air.cover.oneMinus()).mul(0.92) : float(0)
+    const daylight = stylized
+      ? disk
+          .mul(miniature ? 9.6 : 4.3)
+          .add(radius.mul(-21).exp().mul(0.96))
+          .mul(vec3(1, 0.54, 0.21))
+          .mul(above)
+          .mul(air.cover.oneMinus())
+          .mul(darkness.oneMinus())
+          .mul(diskVisibility)
+      : vec3(0)
+    let layers = mix(sky.mul(through).add(scatter), sky, clearPeak)
+    if (cloudDeck) {
+      // Angular rather than screen coordinates. The high painted deck
+      // drifts with the wind, slower than the low 3D clouds in front of it.
+      const azimuth = atan(dir.x, dir.z.negate())
+      const elevation = asin(dir.y)
+      const drift = air.wind.mul(0.00043)
+      const u = azimuth
+        .mul(miniature ? 1.146 : 0.54)
+        .add(miniature ? 0.319 : 0.461)
+        .sub(drift)
+        .sub(narrow.mul(0.094))
+      const v = elevation
+        .mul(miniature ? 2.788 : 2.29)
+        .add(miniature ? 0.137 : 0.32)
+        .add(wisps.mul(0.036))
+      const color = texture(cloudDeck, vec2(u, v.clamp())).rgb
+      const sunrise = smoothstep(-0.07, 0.017, sun.y)
+        .mul(smoothstep(0.062, 0.169, sun.y).oneMinus())
+        .mul(darkness.oneMinus())
+      const paintedClouds = mix(
+        vec3(color.dot(vec3(0.22, 0.7, 0.08))).mul(vec3(0.52, 0.77, 1.18)),
+        color,
+        sunrise.mul(miniature ? 0.959 : 0.79),
+      )
+      const mask = above
+        .mul(air.clear.oneMinus())
+        .mul(air.cover.oneMinus())
+        .mul(darkness.oneMinus())
+        .mul(smoothstep(0.84, 1.16, v).oneMinus())
+        .mul(smoothstep(-0.115, 0.02, sun.y))
+      const scattering = paintedClouds
+        .mul(through.mul(0.26).add(0.51))
+        .add(scatter.mul(0.062))
+        .add(vec3(0.016, 0.021, 0.025))
+      if (miniature) {
+        const lit = mix(scattering, vec3(scattering.dot(vec3(0.24, 0.64, 0.12))), 0.32).add(
+          vec3(0.011, 0.017, 0.019).mul(sunrise),
+        )
+        layers = mix(
+          layers,
+          lit
+            .mul(mix(vec3(1), vec3(0.559, 0.769, 1.029), smoothstep(0.113, 0.26, elevation)))
+            .add(vec3(0.819, 0.319, 0.084).mul(radius.mul(-14).exp()).mul(sunrise)),
+          mask.mul(0.989),
+        )
+      } else layers = mix(layers, scattering, mask.mul(0.968))
+    }
+    const skyView = layers.add(daylight)
+    const view = mix(skyView, mist, fog.mul(0.42).mul(air.clear.oneMinus()))
     // Wind-sheared scud below the high cloud layer. Valley fog softens
     // the skyline progressively before it reaches the overhead deck.
     const cloudBase = colors.diffuse.mul(vec3(0.27, 0.255, 0.238))
@@ -489,13 +591,18 @@ export function atmosphere(
     if (lastHour === hour && aspect === narrow.value) return
     lastHour = hour
     aspect = narrow.value
-    sunDirection(aspect, hour, sun.value)
+    const arc = stylized ? aspect * 1.23 : aspect
+    sunDirection(arc, hour, sun.value)
+    if (miniature) {
+      sun.value.y += 0.033 * aspect * smooth(-0.02, 0.03, sun.value.y)
+      sun.value.normalize()
+    }
     lightAt(hour, colors)
     darkness.value = smooth(6.95, 9.3, Math.abs(hour - 12))
     diskVisibility.value = smooth(-0.118, -0.066, sun.value.y)
     starShift.value = (hour < 12 ? hour : hour - 24) * 0.024
     bias.value = clearing(sun.value)
-    const maps = lookup(hour, aspect)
+    const maps = lookup(hour, arc)
     weight.value = maps.mix
     if (maps.a === tile) return
     tile = maps.a

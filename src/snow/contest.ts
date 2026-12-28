@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { createRider } from './rider.ts'
+import type { createRider } from './rider.ts'
 import { Sled } from './physics.ts'
 import { Replay } from './race.ts'
 import { road } from './glacier.ts'
@@ -9,9 +9,7 @@ import { approach } from '../shared/math.ts'
 export function contest(
   scene: T.Scene,
   car: T.Object3D,
-  kit: T.Object3D,
-  powder: T.Texture,
-  environment: T.Texture,
+  createRival: (group: T.Group) => ReturnType<typeof createRider>,
   key?: string,
 ) {
   const racing = key === 'glacier.race'
@@ -22,7 +20,7 @@ export function contest(
     scene.add(group)
     const body = racing ? car.clone() : undefined
     if (body) group.add(body)
-    const pose = createRider(group, kit, powder, environment)
+    const pose = createRival(group)
     const material = ghost
       ? new T.MeshBasicMaterial({
           color: 0x4bc4ff,

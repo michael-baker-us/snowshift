@@ -84,6 +84,14 @@ export class Aerial {
   heldJump = false
   consumed = false
   duration = 0
+  private popped = false
+
+  // A small terrain ripple can briefly unload both skis. Keep steering
+  // through it unless the rider deliberately jumped or asked for a trick.
+  get jumping() {
+    return this.popped || this.duration >= 0.68 || !!this.tweak || this.moves.length > 0
+  }
+
   tweak: Move | null = null
   tweakTime = 0
   windup = 0
@@ -96,6 +104,7 @@ export class Aerial {
   look = 0
 
   cancel() {
+    this.popped = false
     this.moves.length = 0
     this.tweak = null
     this.queueTime = this.preload = this.pop = this.airtime = this.remaining = 0
@@ -150,6 +159,7 @@ export class Aerial {
   // Push against the snow, along the local normal. A loaded suspension
   // releases much less energy per kilogram than a skier's legs.
   push(s: Sled, gx: number, gd: number, lip: boolean) {
+    this.popped = true
     const power = s.motor ? 1.42 + 0.51 * this.preload : 2.23 + 1.04 * this.preload
     const force =
       (power * (1 - 0.38 * s.brake) * (1 - 0.26 * s.powder) * (lip ? 0.34 : 1)) / Math.hypot(1, gx, gd)
@@ -225,10 +235,10 @@ export class Aerial {
     // increases inertia, so the rider can actually come up short.
     const shape = smooth((t - 0.05) / 0.26) * smooth((0.91 - t) / 0.28)
     const rotating = this.moves.length > 0
-    this.tuck = shape * (rotating ? 1 : 0.49) * (1 - 0.28 * s.brake)
+    this.tuck = this.jumping ? shape * (rotating ? 1 : 0.49) * (1 - 0.28 * s.brake) : 0
     this.lead = 0
     this.look = 0
-    this.extension = smooth((t - 0.67) / 0.28)
+    this.extension = this.jumping ? smooth((t - 0.67) / 0.28) : 0
     this.windup *= Math.exp(-13 * h)
     for (const move of this.moves) {
       const rate = move.momentum * (1 + move.compact * this.tuck)
@@ -247,6 +257,7 @@ export class Aerial {
   }
 
   land(s: Sled, impact: number) {
+    this.popped = false
     const spin = this.moves.find((move) => move.axis === 'spin')
     const yaw = wrap(this.spin + this.shift)
     // Skis and boards can run backwards. Carry the stance through the

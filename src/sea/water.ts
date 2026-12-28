@@ -1,3 +1,4 @@
+import { style } from '../shared/renderer.ts'
 import * as T from 'three/webgpu'
 import {
   varying,
@@ -92,7 +93,7 @@ export function ocean(
   const mesh = new T.Mesh(grid, mat)
   mesh.frustumCulled = false
   const origin = uniform(new T.Vector2())
-  const wake = wash(field)
+  const wake = wash(field, style !== 'original')
   const seaSurface = surface(air, origin, wind)
   const { p: world, height, slope, compression, wind: windWave } = seaSurface
   const face = riding ? tsunami(world, origin, air.time) : null
@@ -227,15 +228,26 @@ export function ocean(
     .mul(0.61)
     .mul(smoothstep(0.12, 1.24, swell).mul(0.69).oneMinus())
   const foamBand = face ? tsunamiFoam(face.slope.y, p, t, chop, breakup) : float(0)
-  const churn = foamBand.add(wake.value.mul(0.87).add(runup).add(fringe).add(whitecap))
-  const foam = smoothstep(0.42, 1.1, churn.add(frothNoise)).mul(churn.mul(3.2).clamp(0, 1))
+  const churn = foamBand.add(
+    wake.value
+      .mul(style === 'original' ? 0.87 : 1.18)
+      .add(runup)
+      .add(fringe)
+      .add(whitecap),
+  )
+  const crest = style === 'pixel' ? 0.92 : style === 'painterly' ? 1 : 1.1
+  const foam = smoothstep(0.42, crest, churn.add(frothNoise)).mul(churn.mul(3.2).clamp(0, 1))
   const froth = mix(vec3(0.79, 0.93, 1), vec3(1.14, 1.13, 1.1), churn.clamp(0, 1))
     .mul(air.ambient)
     .mul(lights.sunlight.mul(0.22).add(0.78))
     .mul(nDotL.mul(0.42).add(0.79))
     .mul(bubbles.mul(0.96).add(0.52))
     .mul(breakup.mul(1.48).add(0.26))
-  const water = mix(sea.add(vec3(0.047, 0.182, 0.177).mul(churn).mul(air.ambient)), froth, foam)
+  const seaTone =
+    style === 'painterly' && riding
+      ? sea.mul(vec3(0.89, 0.74, 0.58)).add(vec3(0.014, 0.014, 0.016))
+      : sea
+  const water = mix(seaTone.add(vec3(0.047, 0.182, 0.177).mul(churn).mul(air.ambient)), froth, foam)
   const reflectedLights = riding
     ? vec3(0)
     : lights.reflections(v, normal, facets).mul(foam.mul(0.83).oneMinus())

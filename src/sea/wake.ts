@@ -16,11 +16,12 @@ interface Segment {
   time: number
   speed: number
   rpm: number
+  turn: number
 }
 
 // The red channel holds aeration. Green stores signed displacement relative
 // to still water. Segments keep their original heading as the ship turns.
-export function wash(field: DebrisField | null) {
+export function wash(field: DebrisField | null, styled = false) {
   // On the tsunami, store contact shading and buoy light in the extra channels.
   const channels = field ? 4 : 2
   const data = new Uint8Array(size * size * channels)
@@ -61,20 +62,34 @@ export function wash(field: DebrisField | null) {
     const s = Math.sin(b.heading),
       c = Math.cos(b.heading)
     const speed = Math.abs(b.speed)
-    trail.push({ x: b.x, z: b.z, s, c, time: b.time, speed: b.speed, rpm: b.rpm })
+    trail.push({
+      x: b.x,
+      z: b.z,
+      s,
+      c,
+      time: b.time,
+      speed: b.speed,
+      rpm: b.rpm,
+      turn: styled ? Math.tanh(b.yawRate * speed * 0.44) : 0,
+    })
     while (b.time - trail[0].time > duration) trail.shift()
     for (const p of trail) {
       const age = b.time - p.time
       const decay = (1 - age / duration) ** 1.45
       const velocity = Math.abs(p.speed)
-      const energy = Math.min(1, velocity * 0.116) * decay
+      const momentum = Math.min(1, velocity * 0.116) * decay
       // Distinct screw wash and displacement waves. The leading ridge
       // travels out along the old beam, followed by a trough and a smaller crest.
-      const beam = 3.22 + age * velocity * 0.34
+      const spread = age * velocity * 0.34
       const origin = p.speed < 0 ? -7.6 : 4.8
       const width = 1.32 + 0.105 * age
       const aft = 10 + age * p.rpm * 2.7
       for (const side of [-1, 1]) {
+        // Each crest retains the helm load it had at launch. The outside
+        // shoulder spreads faster and the screw wash trails the old arc.
+        const outward = 1 - side * p.turn * 0.38
+        const energy = momentum * outward
+        const beam = 3.22 + spread * outward
         const x = p.x + p.s * origin + side * beam * p.c
         const z = p.z - p.c * origin + side * beam * p.s
         stamp(x, z, width, 246 * energy, 87 * energy)
@@ -87,7 +102,10 @@ export function wash(field: DebrisField | null) {
             114 * energy,
             34 * energy,
           )
-        const off = side * (1.24 + age * 0.32) + 0.58 * Math.sin(3.8 * p.time + side)
+        const off =
+          side * (1.24 + age * 0.32) -
+          p.turn * Math.min(3.7, age * 1.54) +
+          0.58 * Math.sin(3.8 * p.time + side)
         stamp(
           p.x - aft * p.s + off * p.c,
           p.z + aft * p.c + off * p.s,

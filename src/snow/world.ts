@@ -2,9 +2,10 @@ import { fixtures } from './scenery/competition.ts'
 import { contest } from './contest.ts'
 import { preview, orbit } from '../game/links.ts'
 import { loadAssets } from './assets.ts'
-import { createRenderer, pixelRatio } from '../shared/renderer.ts'
+import { artPass } from '../shared/artPass.ts'
+import { createRenderer, pixelRatio, style } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
-import { chaseCamera } from './chase.ts'
+import { chaseCamera, rideView } from './chase.ts'
 import { modelMesh } from '../shared/models.ts'
 import type { Prop, GameInput, Level } from './types.ts'
 import { venue, courseDye } from './scenery/venue.ts'
@@ -47,6 +48,9 @@ export async function createWorld(
   const sky = atmosphere(peaks, air, cloudData, highData, detail, {
     gpu,
     mobile: phone || lite,
+    cloudDeck: assets.cloudDeck,
+    miniature: style === 'miniature',
+    painted: style === 'painterly' || style === 'pixel',
   })
   scene.add(sky)
   const updateLighting = createLighting(scene, display, sky, air)
@@ -64,18 +68,38 @@ export async function createWorld(
     air,
   )
   scene.add(car)
-  const competition = contest(scene, car, kit.scene, powder, environment, key)
-  const arrangeCourse = fixtures(scene)
-  const pose = createRider(scene, kit.scene, powder, environment, detail, air)
-  const wake = new SnowWake()
-  const chase = chaseCamera(camera)
+  // Ghosts and opponents use the same joint layout as the player.
+  // Only the foreground rider needs individually modelled coat fibres.
+  const createRival = (group: T.Group) =>
+    style === 'miniature'
+      ? createRider(group, kit.scene, powder, environment, detail, air, style, 'rival')
+      : createRider(group, kit.scene, powder, environment)
+  const competition = contest(scene, car, createRival, key)
+  const pose = createRider(scene, kit.scene, powder, environment, detail, air, style)
+  const wake = style === 'miniature' ? new SnowWake(1.34, 28) : new SnowWake()
+  const chase = chaseCamera(camera, style !== 'original')
   const { lens } = chase
+  const art = artPass(renderer, scene, camera, true)
   const { mistScene, depth, pipeline } = createPasses(scene, camera, display, air, lens.flow)
   if (includePark && !inPipe) air.dye = courseDye()
   const stadium = new T.Group()
   scene.add(stadium)
   let arrange: ReturnType<typeof venue> | undefined
-  const course = forest(scene, gltf.scene, powder, atlas, wake, air, detail, peaks, spindrift, maps)
+  const course = forest(
+    scene,
+    gltf.scene,
+    powder,
+    atlas,
+    wake,
+    air,
+    detail,
+    peaks,
+    spindrift,
+    maps,
+    style,
+    phone,
+  )
+  const arrangeCourse = fixtures(scene, air, style, detail, course.gateMask)
   const fx = effects(scene, powder, air, wake, {
     snowHeight: course.snowHeight,
     renderer,
@@ -86,6 +110,7 @@ export async function createWorld(
     ice: modelMesh(lump.scene, 'SnowAggregate').geometry,
   })
   let player: Sled,
+    view: ReturnType<typeof rideView>,
     time = 0,
     accum = 0,
     runTime = 0,
@@ -99,6 +124,7 @@ export async function createWorld(
     if (inPark && parkModels && !arrange)
       arrange = venue(stadium, air, parkModels.scene, environment, detail)
     player = new Sled()
+    view = rideView(player)
     competition.reset()
     chase.reset(player)
     air.conditions.reset()
@@ -119,7 +145,7 @@ export async function createWorld(
     portrait = clamp((1.2 - camera.aspect) * 1.33, 0, 1)
     sky.resize(portrait)
     camera.updateProjectionMatrix()
-    renderer.setDrawingBufferSize(w, h, density * pixelRatio(2, 2800000))
+    renderer.setDrawingBufferSize(w, h, pixelRatio(2, 2800000, density))
   }
   resize()
   window.addEventListener('resize', resize)
@@ -143,7 +169,7 @@ export async function createWorld(
       }
     }
     // Reduce fill rate on slower phones. Keep touch coordinates in CSS pixels.
-    if (playing && dt > 0) {
+    if (playing && dt > 0 && style !== 'pixel') {
       // Use wall time so a struggling phone needn't wait 90 slow frames.
       // Allow a longer stable interval before spending the savings again.
       sampleTimeSec += dt
@@ -151,7 +177,9 @@ export async function createWorld(
       if (sampleTimeSec >= 1.2) {
         const average = sampleTimeSec / sampleCount
         headroom = average < 0.018 ? headroom + 1 : 0
-        const next = clamp(density + (average > 0.024 ? -0.1 : headroom >= 3 ? 0.05 : 0), 0.62, 1)
+        const next =
+          display.artQuality?.(1 / average) ??
+          clamp(density + (average > 0.024 ? -0.1 : headroom >= 3 ? 0.05 : 0), 0.62, 1)
         if (next !== density) {
           density = next
           resize()
@@ -162,35 +190,38 @@ export async function createWorld(
     }
   }
 
+  let focusDistance = 5
   function update(dt: number, playing: boolean, input: GameInput) {
     updateResolution(dt, playing)
     time += dt
-    const s = player
-    s.setRider(input.rider)
+    player.setRider(input.rider)
     air.setConditions(input.weather, dt, motionPreference.matches)
     air.flow.condition = input.wind
     air.cloudSpeed = input.cloudSpeed ?? 1
     sky.setLighting(input.hour)
-    course.update(s, time, dt, fx.release)
+    course.update(player, time, dt, fx.release)
     if (playing) {
       accum += dt
       while (accum >= tick) {
-        s.step(input, course.props, hit)
+        player.step(input, course.props, hit)
         input.jump = false
         input.trick = null
-        if (!s.grind) {
-          wake.stamp(s)
-          fx.contact(s, tick)
+        if (!player.grind) {
+          wake.stamp(player)
+          fx.contact(player, tick)
         }
         accum -= tick
       }
       runTime += dt
     }
     wake.drift(air.flow, dt)
-    course.syncWake(s)
     const motion = 1 - Math.exp(-runTime * 1.32)
-    drive(s, motion, s.brake)
-    pose(s, time, motion, dt, car)
+    const s = view(accum)
+    // The angled presentation pose belongs to the menu. At the start
+    // gate the feet and steering skis should already point down the line.
+    const facing = preview ? 0 : 1
+    drive(s, facing, s.brake)
+    pose(s, time, facing, dt, car)
     chase.follow(s, motion, input.zoom, portrait, motionPreference.matches, time, dt)
     if (preview) {
       const a = orbit ?? 0.32 + 0.14 * Math.sin(time * 0.32)
@@ -198,9 +229,19 @@ export async function createWorld(
       camera.position.set(s.x + Math.sin(a) * radius, s.y + 2.05, -s.d + Math.cos(a) * radius)
       camera.lookAt(s.x, s.y + 0.93 - portrait * (orbit === undefined ? 0.65 : 1.25), -s.d)
     }
+    if (style !== 'original' && !preview && (inPark || s.motor)) camera.rotation.x -= portrait * 0.082
+    if (style === 'miniature' && !preview && !inPark && s.skiing)
+      camera.rotation.x += portrait * 0.014 * (1 - lens.lift)
+    if (art)
+      focusDistance = Math.hypot(
+        camera.position.x - s.x,
+        camera.position.z + s.d,
+        camera.position.y - s.y,
+      )
+    course.syncWake(s, focusDistance)
     course.sightLine(s, camera)
-    arrangeCourse(s.d)
-    competition.update(s, runTime, playing ? dt : 0)
+    arrangeCourse(s, dt)
+    competition.update(player, runTime, playing ? dt : 0)
     if (inPark) arrange!(s)
     updateLighting(time, s, car, camera, dt)
     if (pipeline) lens.project(camera, s)
@@ -217,14 +258,18 @@ export async function createWorld(
     },
     frame(dt: number, playing: boolean, input: GameInput) {
       update(dt, playing, input)
-      if (pipeline) pipeline.render()
+      if (art) art.render(focusDistance)
+      else if (pipeline) pipeline.render()
       else renderer.render(scene, camera)
       return player
     },
     reset,
     conditions: air.conditions,
+    get timeToStep() {
+      return tick - accum
+    },
     get airtime() {
-      return player.air.airtime
+      return player.air.jumping ? player.air.airtime : 0
     },
   }
 }

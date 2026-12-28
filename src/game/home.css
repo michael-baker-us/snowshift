@@ -1121,3 +1121,129 @@ body[data-page='Garage'] #panel {
     padding-bottom: 4px;
   }
 }
+
+#style-open {
+  position: absolute;
+  top: clamp(12px, 2.8vh, 44px);
+  left: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  background: #09131feb;
+  text-align: left;
+  min-height: 44px;
+  font-size: clamp(14px, 1.1vw, 19px);
+}
+#style-open small {
+  display: block;
+  font-size: 0.73em;
+  color: #c7d0de;
+  line-height: 1.4;
+  margin-bottom: 2px;
+}
+#styles {
+  width: min(900px, 94vw);
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid var(--fine);
+  background: #0a131e;
+  color: inherit;
+}
+#styles::backdrop {
+  background: #04090fcc;
+}
+#style-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+#style-list {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 10px;
+}
+#style-list button {
+  border: 2px solid transparent;
+  background: #1b2a3a;
+  text-align: left;
+}
+#style-list img {
+  width: 100%;
+  display: block;
+  height: min(31vw, 326px, 48dvh);
+  object-fit: cover;
+}
+#style-list span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  font-weight: 700;
+}
+#style-list [aria-pressed=false] svg {
+  visibility: hidden;
+}
+#style-list [aria-pressed=true] {
+  border-color: var(--hot);
+  background: var(--hot);
+  color: #070d14;
+}
+@media (hover: hover) {
+  #style-list button:hover, #style-open:hover {
+    box-shadow: 0 0 0 2px white;
+  }
+}
+@media (orientation: portrait) {
+  #style-open {
+    left: auto;
+    right: 0;
+    top: 1.6vh;
+    font-size: 13px;
+    gap: 7px;
+    padding: 9px;
+  }
+  #daily {
+    max-width: calc(100% - 120px);
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  #daily svg:last-child {
+    display: none;
+  }
+  #style-list {
+    grid-template-columns: 1fr 1fr;
+  }
+  #style-list img {
+    height: min(53vw, 28dvh);
+  }
+}
+@media (orientation: portrait) and (max-width: 400px) {
+  #daily svg:first-child, #style-open svg {
+    display: none;
+  }
+  #daily {
+    max-width: calc(100% - 90px);
+    font-size: 12px;
+    min-height: 44px;
+  }
+}
+@media (max-height: 720px) {
+  #style-open {
+    top: 8px;
+    padding-block: 5px;
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  #style-open {
+    left: auto;
+    right: 0;
+    top: 64px;
+  }
+  #style-list span {
+    font-size: 13px;
+    padding: 6px;
+  }
+}

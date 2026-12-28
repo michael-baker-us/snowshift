@@ -43,9 +43,9 @@ export class ChaseLens {
   }
 }
 
-export function chaseCamera(camera: PerspectiveCamera) {
+export function chaseCamera(camera: PerspectiveCamera, styled = false) {
   const lens = new ChaseLens()
-  let anchorX = 0,
+  let lag = 0,
     anchorY = 0,
     lead = 0,
     orbit = 0,
@@ -54,7 +54,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
     shake = 0
   function reset(s: Sled) {
     lens.reset()
-    shake = anchorX = lead = orbit = camRoll = 0
+    shake = lag = lead = orbit = camRoll = 0
     anchorY = s.y
     look = 0.297
   }
@@ -74,13 +74,16 @@ export function chaseCamera(camera: PerspectiveCamera) {
     dt: number,
   ) {
     const human = !s.motor
-    anchorX = approach(anchorX, s.x, reduced ? 12 : 8, dt)
-    // Look a little into the actual path, even when the board is sideways.
-    const anticipation = clamp(s.vx * 0.011, -0.085, 0.085) * motion
-    lead = approach(lead, reduced ? 0 : anticipation, 8, dt)
+    // Follow the path of the mass. A small look into the next turn
+    // starts before the traverse ends, without chasing the tips or tricks.
+    const balance = clamp(s.vx * 0.031, -0.42, 0.42)
+    lag = approach(lag, reduced || inGlacier ? 0 : balance, 9, dt)
+    const intent = s.ground && !s.grind && !inGlacier ? s.steer * clamp(s.v / 12, 0, 1) : 0
+    const anticipation = clamp(s.vx * 0.006 + intent * 0.036, -0.087, 0.087) * motion
+    lead = approach(lead, reduced ? 0 : anticipation, 9, dt)
     // Swing behind a traverse, independent of any spin or switch stance.
     const bearing = Math.atan2(s.vx, Math.max(4, s.v))
-    orbit = approach(orbit, inGlacier ? -s.yaw : bearing * motion * (reduced ? 0.32 : 0.64), 5, dt)
+    orbit = approach(orbit, inGlacier ? -s.yaw : bearing * motion * (reduced ? 0.3 : 0.57), 6.2, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
     const flight = clamp(rise * 0.78, 0, 1)
@@ -91,13 +94,16 @@ export function chaseCamera(camera: PerspectiveCamera) {
       dt,
     )
     lens.update(s, portrait, flight, reduced, dt)
-    const framing = (inPark ? 1.14 : 1) * zoom
+    // Keep the skier and the converging tracks in the bottom half of a
+    // portrait frame. Pull back for landings and aerial rotation.
+    const close = styled && human && !inPark ? portrait * (1 - lens.lift) : 0
+    const framing = (inPark ? 1.14 : 1) * zoom * (1 - close * 0.036)
     const reach = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
     const back = reach * Math.cos(orbit)
     const up = framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion)
     // A small over-the-shoulder offset keeps both bindings visible on a glide.
     const shoulder = s.board ? -0.84 * motion * zoom : 0
-    const camX = mix(anchorX, s.x, 0.57) + shoulder - reach * Math.sin(orbit)
+    const camX = s.x - lag + shoulder - reach * Math.sin(orbit)
     const camY = Math.max(anchorY + up, height(camX, s.d - back) + 1.1 - 0.35 * lens.rush)
     shake = reduced ? 0 : shake * Math.exp(-dt * 6)
     camera.position.set(
@@ -117,15 +123,31 @@ export function chaseCamera(camera: PerspectiveCamera) {
       4,
       dt,
     )
-    camRoll = approach(camRoll, reduced ? 0 : -s.edge * (0.044 + lens.rush * 0.027), 6, dt)
+    camRoll = approach(camRoll, reduced ? 0 : -s.edge * (0.032 + lens.rush * 0.021), 5, dt)
     camera.rotation.set(
-      -look,
+      -look + close * 0.017,
       -Math.atan2(s.x - camX + shoulder, back) - lead + Math.atan2(shoulder, back) * 0.81,
       camRoll,
       'YXZ',
     )
-    camera.fov = lens.fov
+    camera.fov = lens.fov - close * (3.4 + lens.rush * 11.5)
     camera.updateProjectionMatrix()
   }
   return { lens, reset, impact, follow }
+}
+
+// Draw between 120 Hz physics ticks. Project only continuous motion over
+// the unconsumed fraction of a tick. Hits, scoring and trails stay on the
+// simulation clock. The view inherits the live state without per-frame copies.
+export function rideView(player: Sled) {
+  const view: Sled = Object.create(player)
+  return (remainder: number) => {
+    view.x = player.x + player.vx * remainder
+    view.d = player.d + player.v * remainder
+    view.y = player.y + player.vy * remainder
+    const rotation = player.turnRate * remainder
+    view.contactYaw = player.contactYaw + rotation
+    view.yaw = player.board ? player.yaw : player.yaw + rotation
+    return view
+  }
 }

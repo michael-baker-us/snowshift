@@ -1,3 +1,5 @@
+import { posterURL, readStyle } from '../shared/art.ts'
+import { query } from './links.ts'
 import { el } from '../shared/dom.ts'
 import type { Course } from './career.ts'
 import type { decode, turntable } from './turntable.ts'
@@ -42,7 +44,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   function poster() {
     const id = ++generation
     if (!artwork) return
-    const src = './scenes/' + artwork + (tall.matches ? '-tall' : '') + '.webp'
+    const src = posterURL(artwork, tall.matches, readStyle(query))
     // Cancel a pending preview even when the desired image is already on screen.
     if (stage.querySelector('img')?.getAttribute('src') === src) return
     const photo = new Image()
@@ -57,7 +59,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
     photo.decode().then(reveal, () => {
       if (id !== generation) return
       photo.onload = reveal
-      photo.src = './scenes/' + artwork + '-tile.webp'
+      photo.src = posterURL(artwork, 'tile', readStyle(query))
     })
   }
   tall.onchange = poster
@@ -197,6 +199,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   addEventListener('pagehide', stop)
   return {
     stop,
+    refresh: poster,
     showPoster(next: Course) {
       if (next === artwork) return
       artwork = next

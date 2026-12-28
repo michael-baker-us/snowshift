@@ -1,6 +1,30 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mobileDisplay, renderRatio } from '../src/shared/quality.ts'
+import { artResolution, mobileDisplay, renderRatio } from '../src/shared/quality.ts'
+
+test('a steady 30 fps holds the starting resolution and recovers after a slowdown', () => {
+  const scale = artResolution(true)
+  for (let i = 0; i < 10; i++) assert.equal(scale(30), 1)
+  for (let i = 0; i < 5; i++) scale(25)
+  assert.equal(scale(25), 0.86)
+  for (let i = 0; i < 5; i++) scale(18)
+  assert.equal(scale(24), 0.64)
+  assert.equal(scale(30), 0.64)
+  for (let i = 0; i < 9; i++) scale(30)
+  assert.equal(scale(30), 1)
+})
+
+test('extra resolution requires sustained headroom and an eligible device', () => {
+  const scale = artResolution(true)
+  assert.equal(scale(60), 1)
+  assert.equal(scale(48), 1)
+  assert.equal(scale(60), 1)
+  assert.equal(scale(60), 1.2)
+  for (let i = 0; i < 8; i++) scale(60)
+  assert.equal(scale(30), 1.4)
+  const limited = artResolution(false)
+  for (let i = 0; i < 8; i++) assert.equal(limited(60), 1)
+})
 
 test('mobile budgets apply to iOS even with a trackpad and desktop user agent', () => {
   assert.ok(mobileDisplay(false, 'Mozilla/5.0 (iPhone; CPU iPhone OS)', 5))

@@ -22,6 +22,7 @@ interface Lighting {
   night: T.Node<'float'>
   lampStrength: T.Node<'float'>
   direct: T.Node<'float'>
+  powderLight: T.Node<'float'>
   powderTint: T.Node<'vec3'>
   light: T.Node<'vec3'>
   solar: T.Node<'vec3'>
@@ -66,6 +67,7 @@ export function weather() {
     night: float(0),
     lampStrength: float(0),
     direct: float(1),
+    powderLight: float(1),
     powderTint: white,
     light: white,
     solar: white,

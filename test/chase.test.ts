@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Plane, Ray, Vector3 } from 'three/webgpu'
-import { Sled } from '../src/snow/physics.ts'
-import { ChaseLens } from '../src/snow/chase.ts'
+import { Sled, tick } from '../src/snow/physics.ts'
+import { ChaseLens, rideView } from '../src/snow/chase.ts'
 
 // Track one snow patch from the same point near the bottom of the screen
 // over 1/60 second of downhill travel, in portrait screen pixels.
@@ -86,4 +86,30 @@ test('flow follows camera direction and resets for a restart, a vertical hop or 
   lens.update(s, 1, 1, false, 1 / 60)
   assert.equal(lens.rush, 0)
   assert.equal(lens.fov, 66)
+})
+
+test('the visual rider follows uneven frame times without moving contacts or the race clock', () => {
+  const s = new Sled()
+  s.setRider('skier')
+  const view = rideView(s)
+  Object.assign(s, { v: 18, vx: 4, vy: -6, turnRate: 2 })
+  let time = 0,
+    accum = 0
+  for (const ms of [16, 17, 17, 8, 9, 8, 8, 14, 23, 9, 1]) {
+    time += ms / 1000
+    accum += ms / 1000
+    while (accum >= tick) {
+      s.x += s.vx * tick
+      s.d += s.v * tick
+      s.y += s.vy * tick
+      s.contactYaw += s.turnRate * tick
+      accum -= tick
+    }
+    const before = [s.x, s.y, s.d, s.contactYaw, s.travel]
+    const visible = view(accum)
+    assert.ok(Math.abs(visible.d - 18 * time) < 1e-9 && Math.abs(visible.x - 4 * time) < 1e-9)
+    assert.ok(Math.abs(visible.contactYaw - 2 * time) < 1e-9)
+    assert.deepEqual([s.x, s.y, s.d, s.contactYaw, s.travel], before)
+    assert.ok(visible.skiing && visible.air === s.air)
+  }
 })

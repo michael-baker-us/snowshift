@@ -1,3 +1,4 @@
+import { style } from '../../shared/renderer.ts'
 import type { SnowHeight } from '../renderTypes.ts'
 import type { SnowWake } from '../wake.ts'
 import type { Air } from '../atmosphere/weather.ts'
@@ -9,7 +10,7 @@ import { random } from '../../shared/math.ts'
 import { height, blanket, powderDepth } from '../terrain.ts'
 import { crystals } from './crystals.ts'
 import { mist } from './mist.ts'
-import { launch, trackSpray } from './spray.ts'
+import { launch, trackSpray, powderFan } from './spray.ts'
 import { clumps } from './clumps.ts'
 
 interface EffectOptions {
@@ -63,8 +64,8 @@ export function effects(
   options: EffectOptions,
 ) {
   const { renderer, phone, mistScene, ice, spindrift, depth } = options
-  const fragments = clumps(scene, wake, ice)
-  const dust = mist(mistScene, spindrift, weather, depth, phone)
+  const fragments = clumps(scene, wake, ice, style !== 'original')
+  const dust = mist(mistScene, spindrift, weather, depth, phone, style !== 'original')
   const grains = crystals(scene, renderer, weather, phone, options.snowHeight)
   let impact = 0
   let trackSide = 0
@@ -82,7 +83,7 @@ export function effects(
   c.fillStyle = fade
   c.fillRect(0, 0, 128, 128)
   const texture = new T.CanvasTexture(stamp)
-  const snow = flurries(scene, weather, wake, powder, texture, phone)
+  const snow = flurries(scene, weather, wake, powder, texture, phone, style === 'miniature')
   let rand = random(28937)
   const debris = new T.InstancedMesh(
     splinter(),
@@ -123,6 +124,7 @@ export function effects(
             s.motor && i === trackSide
               ? trackSpray(s, s.runners[i].side, impact)
               : launch(s, s.runners[i], impact)
+          if (style !== 'original') powderFan(event, s, impact)
           fragments.emit(event, i, h, impact)
           dust.emit(event, i, h, impact)
           grains.emit(event)

@@ -20,6 +20,12 @@ export function runner(side: number) {
 }
 
 export const tick = 1 / 120
+// Implicit critically damped spring. The current rate carries through
+// a reversal so neither a tap nor a sudden release snaps the joint.
+function springRate(value: number, target: number, rate: number, response: number) {
+  return (rate + tick * response * response * (target - value)) / sq(1 + tick * response)
+}
+
 function airCoast(speed: number, h: number) {
   return inPark
     ? Math.exp(-0.0021 * speed * h)
@@ -33,9 +39,8 @@ const rides = {
     width: 0.098,
     reach: 0.55,
     radius: 0.69,
-    response: 15,
-    turn: 0.78,
-    grip: 5.6,
+    response: 36,
+    slip: 0.23,
     cap: 20,
     brake: 10.8,
   },
@@ -45,9 +50,8 @@ const rides = {
     width: 0.071,
     reach: 0.89,
     radius: 0.36,
-    response: 18,
-    turn: 0.92,
-    grip: 6.4,
+    response: 39,
+    slip: 0.21,
     cap: 23,
     brake: 11.6,
   },
@@ -57,9 +61,8 @@ const rides = {
     width: 0.155,
     reach: 0.79,
     radius: 0.32,
-    response: 12,
-    turn: 1.04,
-    grip: 4.6,
+    response: 34,
+    slip: 0.29,
     cap: 18,
     brake: 13.4,
   },
@@ -74,7 +77,6 @@ interface Contact {
   engaged: number
   bearing: number
   highSpeedDrag: number
-  yawRate: number
   cosine: number
   sine: number
   sideSlip: number
@@ -98,6 +100,12 @@ export class Sled {
   grab = 0
   grabTime = 0
   steer = 0
+  private steerRate = 0
+  private pivotRate = 0
+  turnRate = 0
+  private brakeRate = 0
+  private tuckRate = 0
+  private heel = 0
   tuck = 0
   throttle = 0
   trackDistance = 0
@@ -150,7 +158,8 @@ export class Sled {
     if (ride === this.ride) return
     this.ride = ride
     if (this.motor) this.air.switchStance = false
-    this.throttle = this.tuck = 0
+    this.throttle = this.tuck = this.tuckRate = 0
+    this.turnRate = this.heel = this.pivotRate = 0
     this.contactYaw = this.yaw
     this.track.plow = 0
     for (const blade of this.runners) blade.plow = 0
@@ -248,7 +257,7 @@ export class Sled {
     this.ground = true
     this.unload = this.vx = 0
     this.vy = -0.315 * this.v
-    this.yaw = this.contactYaw = 0
+    this.turnRate = this.heel = this.pivotRate = this.yaw = this.contactYaw = 0
     this.pitch = -0.305
     this.roll = this.balance * 0.25
     this.travel += this.v * tick
@@ -307,9 +316,12 @@ export class Sled {
       ? (0.16 - 0.044 * this.tuck - 0.021 * this.throttle) * sq(Math.max(0, speed - 11.8))
       : 0.017 * sq(Math.max(0, speed - 19))
     const turn = clamp(input.turn ?? 0, -1, 1)
-    const changingEdge = this.steer * turn < 0 || Math.abs(turn) < Math.abs(this.steer)
-    const response = ride.response * (changingEdge ? 2 : 1)
-    this.steer = approach(this.steer, turn, response, tick)
+    // Roll onto an edge progressively. Unweighting is quicker than
+    // loading the new outside ski. Integrate the spring at the physics rate.
+    const unloading = this.steer * (turn - this.steer) < 0
+    const response = (unloading ? 46 : ride.response) * clamp(input.turnResponse ?? 1, 1, 1.6)
+    this.steerRate = springRate(this.steer, turn, this.steerRate, response)
+    this.steer = clamp(this.steer + tick * this.steerRate, -1, 1)
     this.brush *= Math.exp(-tick * 6)
     this.hit = Math.max(0, this.hit - tick)
     this.compression *= Math.exp(-tick * 9)
@@ -318,29 +330,18 @@ export class Sled {
     )
     this.coating[0] *= retained
     this.coating[1] *= retained
-    this.brake = approach(this.brake, pressure, 18, tick)
+    this.brakeRate = springRate(this.brake, pressure, this.brakeRate, 27)
+    this.brake = clamp(this.brake + tick * this.brakeRate, 0, 1)
     // A tight carve opens the stance for balance. Drive both the pose and
     // the physics from the same smoothed amount, including partial thumb input.
     const forward = pressure || ride === rides.snowmobile ? 0 : clamp(input.tuck ?? 0, 0, 1)
     const target = forward * (1 - 0.54 * Math.abs(this.steer))
-    this.tuck = approach(this.tuck, target, pressure ? 18 : 7, tick)
+    this.tuckRate = springRate(this.tuck, target, this.tuckRate, pressure ? 23 : 15)
+    this.tuck = clamp(this.tuck + tick * this.tuckRate, 0, 1)
     const gas = this.motor && !pressure ? clamp(input.throttle ?? 0, 0, 1) : 0
     this.throttle = approach(this.throttle, gas, gas > this.throttle ? 6 : 13, tick)
     const previousYaw = this.contactYaw
-    // The runners point into the turn before the mass of the sled follows.
-    // With no steering, let the tail settle back into line progressively.
     const bearing = Math.atan2(this.vx, inPark ? Math.max(0.1, this.v) : this.v)
-    // Carve relative to the current line. Flat runners carry their heading
-    // across the hill, while a deliberate edge change cuts back through it.
-    const precision = 1 - (0.31 + 0.15 * clamp((speed - 9) / 14, 0, 1)) * (1 - Math.abs(this.steer))
-    const reversing = this.steer * bearing < 0
-    const cut = Math.atan(this.steer * ride.turn * (reversing ? 0.94 : precision * 0.68))
-    const desired = clamp(
-      bearing * (0.78 + 0.13 * Math.abs(this.steer) - 0.26 * this.brake) + cut,
-      inPark ? -1.34 : -1.93,
-      inPark ? 1.34 : 1.93,
-    )
-    const facing = this.ground ? desired : bearing + this.steer * 0.46
     if (inGlacier) {
       const forward = this.v * Math.cos(this.yaw) - this.vx * Math.sin(this.yaw)
       this.reverseTime = pressure > 0.5 && forward < 0.35 ? this.reverseTime + tick : 0
@@ -348,11 +349,21 @@ export class Sled {
         this.yaw -=
           (tick * this.steer * (forward < -0.1 ? -1 : 1) * (0.55 + engaged * 0.99)) /
           (1 + 0.031 * speed)
-    } else this.yaw = approach(this.yaw, -facing * engaged, this.ground ? response + 6 : 2.1, tick)
-    // A heel stop swings the board across the direction of travel.
-    // The brake force scrubs speed along the path while steering controls the arc.
-    this.contactYaw = this.board && this.ground ? mix(this.yaw, 1.1 - bearing, this.brake) : this.yaw
-    const yawRate = (this.contactYaw - previousYaw) / tick
+      this.contactYaw = this.yaw
+    } else {
+      // The sidecut bends the path. The tips lead it slightly, with the
+      // tails washing further out on hard cuts and in loose snow.
+      const slipAngle = this.steer * (ride.slip * (0.62 + 0.38 * sq(this.steer)) + 0.1 * this.powder)
+      const angle = this.ground ? bearing + slipAngle : bearing + this.steer * 0.22
+      const limit = inPark ? 1.35 : 1.89
+      const desired = -clamp(angle, -limit, limit) * engaged
+      const rate = clamp((desired - this.yaw) * (this.ground ? 26 : 6), -4.3, 4.3)
+      this.pivotRate = approach(this.pivotRate, rate, 45, tick)
+      this.yaw += tick * this.pivotRate
+      this.heel = approach(this.heel, this.board && this.ground ? this.brake : 0, 18, tick)
+      this.contactYaw = this.board ? mix(this.yaw, 1.1 - bearing * engaged, this.heel) : this.yaw
+    }
+    this.turnRate = (this.contactYaw - previousYaw) / tick
     const cosine = Math.cos(this.contactYaw),
       sine = Math.sin(this.contactYaw)
     const sideSlip = this.vx * cosine + this.v * sine
@@ -365,7 +376,6 @@ export class Sled {
       engaged,
       bearing,
       highSpeedDrag,
-      yawRate,
       cosine,
       sine,
       sideSlip,
@@ -408,10 +418,27 @@ export class Sled {
       const load = 1 - 0.25 * Math.min(1.45, this.unload) + 0.12 * this.compression
       // Loose snow on a steep cross-slope cannot hold a full edge.
       const support = inPark ? 1 : 1 - 0.91 * clamp((Math.abs(this.x - center(this.d)) - 98) / 10, 0, 1)
-      const cap = (ride.cap - 6 * this.powder) * (1 - 0.26 * this.brake) * load * support
-      const grip = this.fallen ? 0 : clamp(-slip * ride.grip, -cap, cap)
-      this.edge = approach(this.edge, grip / cap, 14, tick)
-      this.skid = approach(this.skid, this.fallen ? 1 : clamp(Math.abs(sideSlip) / 5, 0, 1), 16, tick)
+      const traction = (1 - 0.26 * this.brake) * load * support
+      const cap = (ride.cap - 6 * this.powder) * traction
+      // Pressure steers the actual travel direction, even while the upper
+      // body is catching up. Ease off as the skis turn up the mountain.
+      const weight = Math.abs(this.steer)
+      const sideAngle = Math.sign(this.steer) * bearing
+      const across = smooth((sideAngle - (inPark ? 0.76 : 1.12)) / 0.63)
+      const bite = this.steer * (0.85 + 0.15 * weight) * (1 - across)
+      const scrub = this.vx * 1.32 * (1 - weight + this.brake)
+      // Setting the opposite edge builds a bank of loose snow to push
+      // against. Keep the same load and slope limits on the extra support.
+      const bankForce = 5 * this.powder * traction
+      const force = (cap + bankForce) * bite * clamp(speed / (11 - 2 * weight), 0, 1) - scrub
+      const counter = smooth(-bearing * this.steer * 1.6)
+      const available = cap + counter * bankForce
+      const grip = this.fallen ? 0 : clamp(force, -available, available)
+      // Sideways drag straightens a glide without rolling the rider
+      // onto the opposite edge just because the thumb came off.
+      const bank = (grip / available) * (0.21 + 0.79 * smooth(weight * 3))
+      this.edge = approach(this.edge, bank, 20, tick)
+      this.skid = approach(this.skid, this.fallen ? 1 : clamp(Math.abs(sideSlip) / 4, 0, 1), 16, tick)
       // Rotate momentum with a bounded edge force. Scrubbing across the
       // runner and pushing loose snow both dissipate energy.
       // Freshly displaced volume per metre from the preceding contact step.
@@ -423,7 +450,8 @@ export class Sled {
         0.00215 * speed * speed * (1 - 0.58 * tuck) +
         this.powder * (0.22 + 0.009 * speed * speed) +
         plow * (0.46 + 0.005 * speed * speed) +
-        (Math.abs(grip * slip) * 0.43) / Math.max(3, speed) +
+        (inPipe ? 0.035 : 0.09) * Math.abs(grip) * sq(this.steer) +
+        (Math.abs(grip * slip) * 0.51) / Math.max(3, speed) +
         this.brake * ride.brake
       this.drag = drag
       // Model a rider pushing into the descent at low speed. This fades
@@ -666,7 +694,7 @@ export class Sled {
     }
   }
 
-  private updateRunners({ cosine, sine, left, right, sideSlip, yawRate, engaged }: Contact) {
+  private updateRunners({ cosine, sine, left, right, sideSlip, engaged }: Contact) {
     const ride = this.ride
     for (const blade of this.runners) {
       blade.x = this.x + blade.side * this.spacing * cosine
@@ -678,7 +706,7 @@ export class Sled {
       blade.depth = this.motor ? powderDepth(blade.x, blade.d) : blade.side < 0 ? left : right
       // Tail slip includes the sideways sweep behind the centre of mass.
       blade.yaw = this.contactYaw + blade.side * this.wedge + this.steering
-      blade.slip = sideSlip + yawRate * ride.reach * 0.615 + blade.side * this.v * this.wedge
+      blade.slip = sideSlip + this.turnRate * ride.reach * 0.615 + blade.side * this.v * this.wedge
       blade.load = this.ground
         ? 1 + (this.board ? 1 : -1) * blade.side * this.edge * 0.53 + this.compression * 0.69
         : 0
@@ -693,7 +721,7 @@ export class Sled {
       track.yaw = this.yaw
       track.depth = powderDepth(track.x, track.d)
       track.load = this.ground ? 1.29 + this.compression * 0.6 : 0
-      track.slip = sideSlip + 0.575 * yawRate
+      track.slip = sideSlip + 0.575 * this.turnRate
       track.churn = clamp(
         (0.12 +
           0.36 * this.skid +

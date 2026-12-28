@@ -23,9 +23,13 @@ interface Fragment {
 
 // Dense fragments separate from the spray. They move with the blade briefly,
 // tumble under gravity and settle back into the changing surface.
-export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry) {
+export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry, styled = false) {
   const capacity = 512
-  const material = new T.MeshStandardMaterial({ color: 0xeef6ff, roughness: 0.94, emissive: 0x3d5269 })
+  const material = new T.MeshStandardMaterial({
+    color: 0xeef6ff,
+    roughness: 0.94,
+    emissive: styled ? 0x82747a : 0x3d5269,
+  })
   const mesh = new T.InstancedMesh(ice, material, capacity)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.receiveShadow = true
@@ -50,7 +54,14 @@ export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry)
         const front = (1 - rand() * 2) * e.reach
         const x = e.x - front * e.t + side * e.offset * e.c
         const d = e.d + front * e.c + side * e.offset * e.t
-        const radius = (0.013 + rand() ** 2 * (0.033 + 0.048 * e.power)) * (0.86 + e.depth * 0.44)
+        const radius =
+          (0.013 + rand() ** 2 * (0.033 + 0.048 * e.power)) *
+          (0.86 + e.depth * 0.44) *
+          (wake.bankCompression
+            ? 0.095 + Math.min(1, e.power) * 0.15
+            : styled
+              ? 0.195 + Math.min(e.power, 1) * 0.34
+              : 1)
         const lateral = side * (0.19 + e.jet * (0.08 + rand() * 0.39))
         const forward = (0.1 + rand() * 0.34) * e.speed
         const kick = e.rise * (0.14 + 0.49 * rand())
@@ -115,7 +126,10 @@ export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry)
             p.v *= 0.45
             p.vx *= 0.56
           } else {
-            if (p.canopy && !p.landed) wake.settle(p.x, p.d, p.radius)
+            if (!p.landed) {
+              if (p.canopy) wake.settle(p.x, p.d, p.radius)
+              else if (wake.bankCompression && p.radius > 0.009) wake.settle(p.x, p.d, p.radius * 0.68)
+            }
             p.landed = true
           }
         }

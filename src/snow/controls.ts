@@ -1,12 +1,12 @@
 import type { Drive, GameInput } from './types.ts'
 import { comboWindow } from './aerial.ts'
-import { clamp } from '../shared/math.ts'
+import { clamp, smooth } from '../shared/math.ts'
 
 // Distances are CSS pixels. Keep the centre quiet even with a gloved
 // thumb, then ease into the turn without sacrificing full lock.
 function axis(distance: number, range: number, dead: number) {
   const amount = clamp((Math.abs(distance) - dead) / (range - dead), 0, 1)
-  return Math.sign(distance) * amount * (0.66 + 0.34 * amount) || 0
+  return Math.sign(distance) * amount * (0.81 + 0.19 * amount) || 0
 }
 
 const push = 0.32
@@ -19,6 +19,8 @@ export interface Stick {
   x: number
   y: number
   fingerY: number
+  width: number
+  height: number
   turn: number
   drive: number
   rangeX: number
@@ -30,6 +32,9 @@ export interface Stick {
 const bufferTime = 0.24
 
 export class RideControls {
+  private tap = 0
+  private heldDirection = 0
+  private heldTime = 0
   private spin: 'left' | 'right' | null = null
   private flip: 'front' | 'back' | null = null
   private spinTime = 0
@@ -43,13 +48,17 @@ export class RideControls {
   speed: Stick | null = null
   reset() {
     this.stick = this.speed = null
+    this.tap = this.heldDirection = this.heldTime = 0
     this.spin = this.flip = null
     this.flying = this.spinning = this.backHeld = this.backflip = false
   }
 
   keyDown(code: string) {
-    if (code === 'ArrowLeft' || code === 'KeyA') this.queueSpin(-1)
-    if (code === 'ArrowRight' || code === 'KeyD') this.queueSpin(1)
+    const left = code === 'ArrowLeft' || code === 'KeyA'
+    if (left || code === 'ArrowRight' || code === 'KeyD') {
+      this.tap = left ? -1 : 1
+      this.queueSpin(this.tap)
+    }
     if (code === 'ArrowUp' || code === 'KeyW') this.queueFlip(1)
     if (code === 'ArrowDown' || code === 'KeyS') this.queueFlip(-1)
   }
@@ -72,12 +81,18 @@ export class RideControls {
       x,
       y,
       fingerY: y,
+      width,
+      height,
       turn: 0,
       drive: 0,
       rangeX: Math.max(24, Math.min(86, width * 0.19) / sensitivity),
       rangeY: Math.max(32, Math.min(65, height * 0.12)),
     }
-    if (this.speed && this.stick) {
+    if (slot === 'speed' && this.speed && this.stick) {
+      // Carry the existing pressure across the handoff. The first thumb
+      // can now move vertically without changing the second thumb's speed.
+      this.speed.drive = this.stick.drive
+      this.speed.y += this.stick.y - this.stick.fingerY
       this.stick.y = this.stick.fingerY
       this.stick.drive = 0
     }
@@ -94,10 +109,20 @@ export class RideControls {
     p.y = y - dy
     const previousTurn = p.turn
     const previousDrive = p.drive
-    if (p === this.stick) p.turn = axis(dx, p.rangeX, 4)
-    else p.x = x
-    if (this.speed && p === this.stick) p.y = y
-    else p.drive = axis(-dy, p.rangeY, 8)
+    // Let a thumb near the bezel reach full travel. Widen the quiet
+    // zone on the other axis so a long traverse doesn't drag the brake.
+    const split = this.speed && p === this.stick
+    if (p === this.stick) {
+      const reach = clamp((dx > 0 ? p.width - p.x : p.x) - 5, 24, p.rangeX)
+      const dead = 4 + (split ? 0 : 4 * smooth(Math.abs(dy) / p.rangeY))
+      p.turn = axis(dx, reach, dead)
+      this.tap = p.turn
+    } else p.x = x
+    if (split) p.y = y
+    else {
+      const reach = clamp((dy > 0 ? p.height - p.y : p.y) - 5, 26, p.rangeY)
+      p.drive = axis(-dy, reach, 8 + 9 * smooth(Math.abs(p.turn)))
+    }
     if (crossed(previousTurn, p.turn)) this.queueSpin(p.turn)
     if (crossed(previousDrive, p.drive)) this.queueFlip(p.drive)
     return p
@@ -150,13 +175,24 @@ export class RideControls {
   }
 
   read(
-    input: Pick<GameInput, 'turn' | 'tuck' | 'brake' | 'throttle' | 'rider'>,
+    input: Pick<GameInput, 'turn' | 'turnResponse' | 'tuck' | 'brake' | 'throttle' | 'rider'>,
     keys: ReadonlySet<string>,
     sensitivity: number,
+    dt = 0,
   ) {
     const right = keys.has('ArrowRight') || keys.has('KeyD')
     const left = keys.has('ArrowLeft') || keys.has('KeyA')
-    input.turn = this.stick?.turn ?? clamp((Number(right) - Number(left)) * sensitivity, -1, 1)
+    const direction = Number(right) - Number(left)
+    // A lower sensitivity gives keyboard taps a finer first cut. Holding
+    // the key still reaches full edge pressure. Touch already has a range.
+    if (direction !== this.heldDirection) this.heldTime = 0
+    this.heldDirection = direction
+    this.heldTime += dt
+    const scale = 1 - Math.max(0, 1 - sensitivity) * (1 - smooth(this.heldTime / 0.38))
+    input.turnResponse = !this.stick && direction ? Math.max(1, sensitivity) : 1
+    // Keep a brief nudge that started and ended between two frames.
+    input.turn = this.stick?.turn ?? (right || left ? direction * scale : this.tap)
+    this.tap = 0
     const drive = (this.speed ?? this.stick)?.drive ?? 0
     const stop = keys.has('Space') || keys.has('ArrowDown') || keys.has('KeyS')
     input.brake = stop ? 1 : Math.max(0, -drive)

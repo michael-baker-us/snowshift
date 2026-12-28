@@ -11,9 +11,11 @@ const courses: Record<string, number[]> = {
   race: [90, 0, 7.5],
 }
 export type Gate = { x: number; d: number; width: number }
+export let slalom = false
 export let gates: Gate[] = []
 export function setGates(e?: EventSpec) {
   gates = []
+  slalom = e?.id === 'slalom'
   if (!e || !courses[e.id]) return
   const [step, offset, width] = courses[e.id]
   for (let d = step, i = 0; d <= e.distance - step * 0.5; d += step, i++) {

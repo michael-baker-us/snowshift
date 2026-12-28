@@ -1,3 +1,6 @@
+import type { ArtStyle } from '../../shared/art.ts'
+import { villageMaterial } from './village.ts'
+import { artTree } from '../../shared/artTrees.ts'
 import { modelMesh } from '../../shared/models.ts'
 import type { Maps } from '../renderTypes.ts'
 import type { SnowWake } from '../wake.ts'
@@ -20,6 +23,7 @@ import {
   smoothstep,
   mix,
   positionGeometry,
+  normalGeometry,
   positionLocal,
   sin,
   interleavedGradientNoise,
@@ -63,7 +67,8 @@ const dummy = new T.Object3D()
 
 // Intersecting, curved foliage shells around the axis of each tree. All three
 // silhouettes share one atlas. Secondary shells taper to avoid a dense crown.
-function crown(column: number, near: boolean) {
+function crown(column: number, near: boolean, style: ArtStyle) {
+  if (style !== 'original') return artTree(column, true, style === 'miniature')
   const verts = [],
     tex = [],
     coverage = [],
@@ -212,14 +217,24 @@ export function forest(
   peaks: T.Texture,
   spindrift: T.Texture,
   maps: Maps,
+  style: ArtStyle = 'original',
+  phone = false,
 ) {
+  const miniature = style === 'miniature'
+  const lodgeHeight = miniature ? 0.807 : 1
   const smoke = hearth(scene, spindrift, air)
   const heaps: Record<string, T.InstancedMesh> = {}
-  const { material: ground, syncWake, displacement } = snow(powder, wake, air, detail)
+  const {
+    material: ground,
+    syncWake,
+    displacement,
+    flockLayer,
+  } = snow(powder, wake, air, detail, style)
+  const winterForms = new WeakMap<Prop, Canopy>()
   const stream = streamCourse(
     function* (i, items, nearby) {
-      const mesh = yield* buildPiste(ground, i * length, (i + 1) * length, nearby)
-      const crossing = !inGlacier && !inPark && i % 3 === 0 ? liftProfile(i) : null
+      const mesh = yield* buildPiste(ground, i * length, (i + 1) * length, nearby, miniature)
+      const crossing = !inGlacier && !inPark && i % 3 === 0 ? liftProfile(i, miniature) : null
       let rear: T.Mesh | undefined
       if (!inPark) {
         const geo = new T.BufferGeometry()
@@ -228,6 +243,15 @@ export function forest(
         rear = new T.Mesh(geo, ground)
         rear.visible = false
         rear.receiveShadow = true
+      }
+      if (style !== 'original') {
+        const forms = random(i * 169 + 719)
+        for (const p of items)
+          if (p.type === 'Snag' || p.type === 'Birch') {
+            const form = treeForm(p.x, p.d, forms)
+            form.width *= 0.97
+            winterForms.set(p, { x: p.x, y: p.y, d: p.d, scale: p.scale * 0.92, form })
+          }
       }
       return { mesh, rear, items, margins: forestMargins(i, items), crossing }
     },
@@ -245,8 +269,9 @@ export function forest(
     },
   )
   const lists = stream.live
-  const layer = surface(ground)
+  const layer = surface(ground, miniature)
   scene.add(layer.mesh)
+  if (miniature) scene.add(flockLayer(layer.bedHeight, phone))
   const {
     prop,
     coach,
@@ -254,7 +279,7 @@ export function forest(
     stone,
     bark: trunk,
     winterWood,
-  } = surfaces(detail, peaks, atlas, air, maps)
+  } = surfaces(detail, peaks, atlas, air, maps, style !== 'original')
   const response = attribute('weatherMotion', 'vec4')
   const cloth = gateFabric(air, detail, response)
   const foliage = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, alphaTest: 0.4 })
@@ -262,11 +287,27 @@ export function forest(
   const form = attribute('crownForm', 'vec4')
   // Mirror within each atlas cell. The uppermost branch of the windswept
   // spruce otherwise always points to the right, even in a mixed stand.
-  const cell = uv().x.mul(3)
+  if (style === 'pixel') {
+    atlas.magFilter = T.NearestFilter
+    atlas.minFilter = T.NearestMipmapNearestFilter
+  }
+  const columns = style === 'original' ? 3 : 1
+  const cell = uv().x.mul(columns)
   const mirror = form.z.greaterThan(Math.PI)
-  const flipped = cell.floor().add(cell.fract().oneMinus()).div(3)
-  const needles = texture(atlas, varying(vec2(mirror.select(flipped, uv().x), uv().y)))
+  const flipped =
+    columns === 1 ? uv().x.oneMinus() : cell.floor().add(cell.fract().oneMinus()).div(columns)
+  const u = mirror.select(flipped, uv().x)
+  // The crowns have independent silhouettes. Mirror inside each cell.
   const branch = attribute('branch', 'vec2')
+  const foliageUV = miniature
+    ? vec2(
+        branch.x
+          .greaterThan(0.5)
+          .select(u.mul(403 / 1536).add(542 / 1536), u.mul(523 / 1536).add(6 / 1536)),
+        uv().y,
+      )
+    : vec2(u, uv().y)
+  const needles = texture(atlas, varying(foliageUV))
   const level = positionGeometry.y.div(11).clamp()
   const shade = mix(vec3(0.29, 0.39, 0.51), vec3(0.83, 0.91, 1.02), smoothstep(0.054, 0.77, level))
   const rim = smoothstep(-1.75, 0.54, positionGeometry.x).oneMinus().mul(level.mul(0.52).add(0.42))
@@ -289,11 +330,14 @@ export function forest(
   // Both detail levels use the same profile, including the lee-side gaps.
   const liftBase = smoothstep(0, 0.12, level).mul(level.oneMinus()).mul(form.x)
   const tier = sin(positionGeometry.y.mul(3.17).add(form.z).add(positionGeometry.x.mul(0.72)))
-  const spread = level
-    .sub(0.36)
-    .mul(form.y)
-    .add(tier.mul(0.106))
-    .sub(response.w.mul(branch.y.oneMinus()).mul(0.137))
+  const spread =
+    style !== 'original'
+      ? tier.mul(0.018)
+      : level
+          .sub(0.36)
+          .mul(form.y)
+          .add(tier.mul(0.106))
+          .sub(response.w.mul(branch.y.oneMinus()).mul(0.137))
   const hook = smoothstep(0.86, 1, level).mul(cell.floor().equal(2).select(1, 0))
   const leader = hook.mul(sin(form.z)).mul(-0.69)
   const lean = response.x.mul(level.pow(2.4)).add(leader)
@@ -375,11 +419,52 @@ export function forest(
       .mul(snowLoss.oneMinus()),
     needles.a.mul(matte).mul(mix(1, smoothstep(0.072, 0.135, level), response.w)),
   )
+  if (style !== 'original') {
+    const source = style === 'pixel' ? needles.rgb.mul(12).add(0.44).floor().div(12) : needles.rgb
+    const snowCover = source
+      .mul(snowLoss.oneMinus())
+      .mul(variation)
+      .mul(mix(vec3(0.47, 0.62, 0.72), vec3(0.97, 1, 1), coverage))
+    const light = air.diffuse
+      .mul(vec3(0.73, 0.8, 0.79))
+      .add(air.solar.mul(air.sun).mul(rim.mul(0.68).add(0.06)))
+    let pine = snowCover.mul(light).mul(level.mul(0.42).add(0.83))
+    if (miniature) {
+      const floor = air.diffuse.mul(vec3(0.476, 0.509, 0.509))
+      const lit = air.solar.mul(air.sun).mul(rim.oneMinus().mul(0.294).add(0.036))
+      const crystals = fleck.r.mul(0.973).add(0.536)
+      // Soft snow catches light at the edges of the outer boughs.
+      const frost = smoothstep(0.132, 0.579, needles.g)
+      const fringe = smoothstep(0.47, 0.988, needles.a).oneMinus().mul(fleck.r)
+      const tips = fleck.a
+        .pow(3)
+        .mul(coverage)
+        .mul(rim.mul(0.653).add(0.139))
+        .add(fringe.mul(0.581))
+        .mul(air.sun)
+      pine = needles.rgb
+        .mul(snowLoss.oneMinus())
+        .mul(crystals)
+        .mul(floor.add(lit))
+        .mul(form.w.mul(0.31).add(0.69))
+        .mul(frost.mul(0.201).add(0.916))
+        .add(vec3(0.027, 0.027, 0.019).mul(air.sun).mul(rim))
+        .add(air.solar.mul(tips))
+    }
+    foliage.colorNode = vec4(pine, needles.a)
+  }
   // Three reuses colorNode.a in the depth pass. Keep camera cutaways in
   // opacityNode so walking past a trunk never erases its cast shadow.
   foliage.opacityNode = visible
   const wire = new T.MeshStandardNodeMaterial({ color: 0x182638 })
   const climb = attribute('cableRun', 'vec3').dot(attribute('cableGrade', 'vec3'))
+  if (miniature) {
+    const cable = texture(detail, positionGeometry.xy.mul(0.12)).a
+    wire.emissiveNode = vec3(2.68, 1.72, 1.23)
+      .mul(air.sun)
+      .mul(cable)
+      .mul(smoothstep(0.092, 0.81, normalGeometry.y))
+  }
   wire.positionNode = positionLocal.add(vec3(0, climb, 0))
   const reveal = attribute('rangeWeight', 'float')
   const show = reveal.greaterThan(noise)
@@ -387,10 +472,32 @@ export function forest(
   // the detail switch. Only the extra needles depend on branch detail.
   const castWeight = smoothstep(shadowRange.casterFull, shadowRange.casterEnd, distance).oneMinus()
   const cast = reveal.mul(castWeight).greaterThan(noise)
-  for (const mat of [wire, stone, winterWood, trunk, cloth, foliage, prop, coach, glazing]) {
+  const village = miniature ? villageMaterial(atlas, peaks, detail, air) : null
+  for (const mat of [
+    wire,
+    stone,
+    winterWood,
+    trunk,
+    cloth,
+    foliage,
+    prop,
+    coach,
+    glazing,
+    ...(village ? [village] : []),
+  ]) {
     mat.maskNode = show
     mat.maskShadowNode = cast
     mat.receivedShadowNode = air.shadowFade
+  }
+  if (village) village.maskNode = show.and(visible.greaterThan(0))
+  if (miniature) {
+    // Open the gaps between needle clusters for light coming through
+    // the crown. Keep the mask anchored in the moving branches.
+    const crown = sin(
+      positionGeometry.y.mul(5.2).add(fleck.r.mul(1.75)).add(positionGeometry.x.mul(0.7)),
+    )
+    const transmission = crown.mul(0.409).add(0.631).add(fleck.r.sub(0.5).mul(0.95))
+    foliage.maskShadowNode = cast.and(needles.a.greaterThan(transmission))
   }
   // A gate just passed can sweep across the whole portrait view.
   // Clear the camera sight line without removing shadows on the snow.
@@ -412,36 +519,39 @@ export function forest(
     'Flag',
     'Lodge',
     'Lift',
-    'Glazing',
-    'Basket',
+    ...(miniature ? [] : ['Glazing', 'Basket']),
     'Fence',
     'Cable',
     'Tower',
   ]) {
     const tree = name.startsWith('Pine') || name.startsWith('Far')
     const bare = name === 'Birch' || name === 'Snag'
+    const model = miniature && (name === 'Lift' || name === 'Lodge')
     const geo = tree
-      ? crown(Number(name.at(-1)), name.startsWith('Pine'))
+      ? crown(Number(name.at(-1)), name.startsWith('Pine'), style)
       : name === 'Cable'
-        ? cableGeometry()
-        : modelMesh(assets, name).geometry
-    const mat = bare
-      ? winterWood
-      : name === 'Trunk' || name === 'Scrub'
-        ? trunk
-        : name === 'Flag'
-          ? cloth
-          : tree
-            ? foliage
-            : name === 'Cable'
-              ? wire
-              : name === 'Glazing'
-                ? glazing
-                : name === 'Lift' || name === 'Basket'
-                  ? coach
-                  : name.startsWith('Rock')
-                    ? stone
-                    : prop
+        ? cableGeometry(style === 'pixel', style !== 'original')
+        : modelMesh(assets, model ? 'Diorama' + name : name).geometry
+    const mat =
+      model && village
+        ? village
+        : bare
+          ? winterWood
+          : name === 'Trunk' || name === 'Scrub'
+            ? trunk
+            : name === 'Flag'
+              ? cloth
+              : tree
+                ? foliage
+                : name === 'Cable'
+                  ? wire
+                  : name === 'Glazing'
+                    ? glazing
+                    : name === 'Lift' || name === 'Basket'
+                      ? coach
+                      : name.startsWith('Rock')
+                        ? stone
+                        : prop
     if (name === 'Cable')
       geo.setAttribute('cableGrade', new T.InstancedBufferAttribute(new Float32Array(960 * 3), 3))
     if (name === 'Flag')
@@ -505,13 +615,33 @@ export function forest(
       form.phase,
       form.frost,
     )
-    put(name, x, y, d, form.yaw, scale * form.width, scale, scale * form.width, form.lean, 0, weight)
+    const growth = miniature ? 1.065 : 1
+    put(
+      name,
+      x,
+      y,
+      d,
+      form.yaw,
+      scale * form.width * (miniature ? 0.967 : 1),
+      scale * growth,
+      scale * form.width,
+      form.lean,
+      0,
+      weight,
+    )
   }
   const active: Prop[] = []
   let lastShed = -1
   const trees: Prop[] = []
   return {
     syncWake,
+    // Start fading the fabric just before it crosses the rider. Keep
+    // gates at the sides solid until the camera passes through them.
+    gateMask: smoothstep(-0.61, 0.39, behind)
+      .mul(smoothstep(1.05, 1.89, positionWorld.x.sub(rider.x).abs()).oneMinus())
+      .max(smoothstep(0.06, 1.23, behind))
+      .mul(smoothstep(0.08, 1.25, eye.z.sub(rider.z)))
+      .lessThanEqual(noise),
     sightLine(s: Sled, camera: T.PerspectiveCamera) {
       rider.value.set(s.x, s.y + 0.98, -s.d)
       eye.value.copy(camera.position)
@@ -538,7 +668,7 @@ export function forest(
     },
     update(sled: Sled, time: number, dt: number, release: Release) {
       stream.follow(sled.d)
-      layer.follow(sled.d, lists)
+      layer.follow(sled.d, lists, sled.x)
       trees.length = 0
       for (const l of lists.values())
         for (const p of l.items) {
@@ -590,9 +720,10 @@ export function forest(
             lift(
               put,
               l.crossing,
-              time,
+              style === 'original' ? time : time + 0.24,
               air.flow,
               visibility('Lift', dist, 1) * fade(dist, fogEnd - 16, fogEnd),
+              style !== 'original',
             )
             for (let j = first; j < batch.count; j++) {
               l.crossing.grade.toArray(batch.geometry.attributes.cableGrade.array, j * 3)
@@ -638,6 +769,11 @@ export function forest(
             const gust = air.flow.at(p.x, p.d, 6 * p.scale)
             const bend =
               type === 'Birch' ? gust * p.scale * (0.047 + 0.011 * Math.sin(p.x + time * 2.8)) : 0
+            const pine = winterForms.get(p)
+            if (pine) {
+              canopy(pine, false, gust * p.scale * 0.04, 0, 1, 0, weight)
+              continue
+            }
             const batch = heaps[type]
             batch.geometry.attributes.weatherMotion.setXYZW(batch.count, bend, 0, 0, 0)
             put(
@@ -711,8 +847,8 @@ export function forest(
             continue
           }
           if (type === 'Lodge') {
-            const sill = p.y + 1.05 * p.scale
-            put(type, p.x, sill, p.d, p.yaw, p.scale, p.scale, p.scale, 0, 0, weight)
+            const sill = p.y + (miniature ? 1.545 : 1.05) * p.scale
+            put(type, p.x, sill, p.d, p.yaw, p.scale, p.scale * lodgeHeight, p.scale, 0, 0, weight)
             // Only one porch spill is needed. The handoff fits between
             // consecutive lodges, even on the shortest 72 m spacing.
             if (dist > -14 && dist < 56)
@@ -722,7 +858,7 @@ export function forest(
                 -p.d + Math.cos(p.yaw) * 4.25 * p.scale,
                 fade(dist, 31, 56) * fade(-dist, 8, 14),
               )
-            if (dist < 100) smoke.emit(p, sill, time, dist)
+            if (dist < 100) smoke.emit(p, sill, time, dist, lodgeHeight)
             continue
           }
           if (type === 'Flag') {

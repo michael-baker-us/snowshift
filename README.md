@@ -2,9 +2,17 @@
 
 *Find your line. Push your limits.*
 
+[Play Wildline](https://michael-baker-us.github.io/wildline/) · [Start Miniature Slalom](https://michael-baker-us.github.io/wildline/?level=pass&event=slalom&style=miniature)
+
 ![WILDLINE home screen with Copper Ridge selected](docs/wildline.jpg)
 
 On **Play**, swipe or use the arrows to change course. **Quick start** opens the featured event for that course. Start with **Copper Ridge → Shakedown** for a short rally sprint. **Free ride** and **Survival** are one tap away on the same screen. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
+
+Choose **Play → Art style** to preview **Original**, **Painterly**, **Pixel art** and **Miniature** on the selected course. Your selection applies to all six courses on the next launch and is saved on this device. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+
+For the reference view, start Slalom on Frostline Pass in portrait and hold forward through the first red gate. Pixel art clusters the crust into blocks, Painterly follows the slope with brush marks, and Miniature builds a layer of soft, fibrous snow. Watch the tufts around the gate and behind the bindings. The skis flatten the pile in two grooves and lift it along the edges. Loose snow rolls back into steep cuts, and a second pass meets less resistance. Carving, braking and landing change the powder fan. Nearby gate cloth ripples in the slipstream and struck poles spring back.
+
+Use `?level=pass&event=slalom&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel` and `miniature`. Change `defaultStyle` in [src/shared/art.ts](src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](art/style-prompts.md) for the texture sources and menu capture workflow.
 
 | Mode | Goal |
 | --- | --- |
@@ -134,7 +142,7 @@ On a short hop, a sideways swipe turns your feet across the slope and back for a
 
 Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To switch during a run, pause and change **Ride**. You keep your momentum and distance. The browser remembers your choice when local storage is available.
 
-Hold a turn to traverse the slope. Release to glide, then steer the other way to cut back. On Frostline Pass you can go past the gates and weave through the trees. On Summit Park the safety nets mark the boundary.
+Tap to adjust your line or hold a turn to traverse the slope. Release to glide, then steer the other way to load the new edge. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can go past the gates and weave through the trees. On Summit Park the safety nets mark the boundary.
 
 Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. Tap **Get up** to recover early or wait for the rider to stand up. You resume where you fell.
 
@@ -142,9 +150,9 @@ The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, a
 
 **One thumb** — Drag anywhere on the slope. Steer sideways, slide up to apply throttle or tuck, and pull down to brake. A short pull feathers the brake. A longer pull brings you to a stop. Drag diagonally to combine steering and speed. The control follows long swipes so you can reverse direction without going back across the screen.
 
-**Two thumbs** — Touch down first with your steering thumb, then slide the other thumb up or down for speed. Lift either thumb to release its control. [Watch a two-thumb run](docs/handling.mp4).
+**Two thumbs** — Touch down first with your steering thumb. Put the other thumb down to carry over your current tuck or throttle. The control splits into horizontal steering and vertical speed. Slide the speed thumb down to brake. Lift either thumb to release its control. [Watch a two-thumb run](docs/handling.mp4).
 
-Pause to adjust steering sensitivity, camera distance, wind, and units. The browser remembers steering sensitivity. Sound starts off.
+Pause to adjust steering sensitivity, camera distance, wind, and units. Lower sensitivity gives keyboard taps a gentler response while held keys still reach a full turn. Higher sensitivity brings the edges in sooner. On touch, sensitivity changes the drag distance. The browser remembers the setting. Sound starts off.
 
 [Compare the chase cameras](docs/speed-comparison.mp4) on the same run. The camera moves closer to the snow as you accelerate and eases back for jumps. Enable Reduce Motion on your device to keep the field of view steady.
 
@@ -183,7 +191,7 @@ npm run dev -- --host 0.0.0.0
 
 Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Open `?level=pass&stats` to display the backend and frame rate. Try `?level=pass&webgl&stats` to force fallback or `?level=pass&lite&stats` to test the reduced graphics settings on desktop.
 
-Phones start with smaller baked textures, a 680,000-pixel ceiling and no multisampling or post-processing. WebGPU stays enabled where available. The ocean uses the baked wind field, rally skips its reflection camera and snow uses a smaller shadow map. After a mobile tab reopens an interrupted level load within two minutes, the game tries WebGL 2 at up to 400,000 pixels if the browser retained tab storage. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` to request this recovery profile directly.
+Phones start with smaller baked textures and no multisampling. Original has a 680,000-pixel ceiling and skips post-processing. Painterly and Miniature start at up to 520,000 pixels and hold that resolution at a steady 30 fps. High-density WebGPU phones can rise to 1.02 million pixels after sustained performance at 51 fps or higher. Lite and WebGL 2 launches stay within the startup budget. Pixel art uses a lower resolution with a 380-pixel cap on the long edge. WebGPU stays enabled where available. The ocean uses the baked wind field, rally skips its reflection camera and snow uses a smaller shadow map. After a mobile tab reopens an interrupted level load within two minutes, the game tries WebGL 2 at up to 400,000 pixels if the browser retained tab storage. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` to request this recovery profile directly.
 
 Run `python3 art/mobile.py` with Pillow installed after changing source textures. The smaller copies in `src/assets/mobile/` ship with the site so phones can request them directly without decoding the originals.
 
@@ -203,7 +211,9 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 
 ## Publish on GitHub Pages
 
-The [workflow](.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/downhill/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+The [workflow](.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, garage, all six courses and a Miniature slalom start.
 
 ## Verify
 
@@ -232,7 +242,9 @@ Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwri
 
 ## Rebuild the models
 
-After changing the Blender vehicle or rider exports, run `npm run bake:garage` to regenerate the five checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files.
+After changing the Blender vehicle exports or the base rider in `art/rider.py`, run `npm run bake:garage` to regenerate the five checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files.
+
+The [Miniature rider](art/figurine.py) uses the shared rider script to build `src/assets/figurine.glb`. Run it again after changes to the shared shapes. The [Miniature clothing and rig](art/style-prompts.md#miniature-rider) are specific to snow events in this style. Changes confined to the figurine do not require a Garage bake.
 
 The browser loads the checked-in `src/assets/alpine.glb`. The editable Blender scene is [art/Alpine.blend](art/Alpine.blend). To regenerate both files from the procedural model definitions, run `blender -b -P art/model.py` from the repository root using Blender 4.3, or use Blender's Python package.
 
@@ -241,6 +253,7 @@ python3.11 -m venv .venv
 .venv/bin/pip install bpy==4.3.0 'numpy<2'
 .venv/bin/python art/model.py
 .venv/bin/python art/rider.py
+.venv/bin/python art/figurine.py
 .venv/bin/python art/park.py
 .venv/bin/python art/spindrift.py
 .venv/bin/python art/clouds.py

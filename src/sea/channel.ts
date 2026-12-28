@@ -1,4 +1,5 @@
 import { dye } from '../game/paint.ts'
+import { style } from '../shared/renderer.ts'
 import * as T from 'three/webgpu'
 import {
   attribute,
@@ -38,7 +39,11 @@ export function channel(
   const streaks = texture(chop, local.xz.mul(0.26).add(local.y.mul(0.02))).b
   const tint = vec3(base).mul(salt.mul(0.27).add(0.82)).mul(streaks.mul(0.35).add(0.75))
   paint.colorNode = tint
-  paint.roughnessNode = mix(salt.mul(0.31).add(0.29), 0.12, glass)
+  paint.roughnessNode = mix(
+    style === 'miniature' ? salt.mul(0.08).add(0.16) : salt.mul(0.31).add(0.29),
+    0.12,
+    glass,
+  )
   paint.metalnessNode = glass.mul(0.38).add(0.18)
   const eye = normalize(cameraPosition.sub(positionWorld))
   const reflected = normalWorld.dot(eye).abs().oneMinus().pow(2)

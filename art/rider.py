@@ -364,6 +364,12 @@ for y in (-.146,.205):
 part('Ski')
 deck(True)
 part('Board')
-bpy.ops.export_scene.gltf(filepath=str(Path(__file__).resolve().parents[1]/'src/assets/rider.glb'),
-    export_format='GLB',export_animations=False,export_materials='NONE',export_vertex_color='ACTIVE',
-    export_yup=True,export_texcoords=False)
+
+def export(filename):
+    bpy.ops.export_scene.gltf(filepath=str(Path(__file__).resolve().parents[1]/'src/assets'/filename),
+        export_format='GLB',export_animations=False,export_materials='NONE',export_vertex_color='ACTIVE',
+        export_yup=True,export_texcoords=False)
+
+
+if __name__ == '__main__':
+    export('rider.glb')

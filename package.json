@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "smoke": "node --experimental-strip-types scripts/smoke.ts",
     "bake:garage": "node --experimental-strip-types scripts/garage.ts",
+    "bake:styles": "node --experimental-strip-types scripts/styles.ts",
     "bench": "node --experimental-strip-types scripts/bench.ts",
     "typecheck": "tsc --noEmit"
   },

@@ -26,6 +26,7 @@ export function flurries(
   powder: T.Texture,
   stamp: T.Texture,
   phone: boolean,
+  miniature = false,
 ) {
   const flow = weather.flow
   const baseCount = phone ? 1330 : 2040
@@ -36,11 +37,12 @@ export function flurries(
   const flakes = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false })
   const shape = dynamic<'vec4'>(style)
   flakes.positionNode = dynamic<'vec3'>(pos)
-  flakes.scaleNode = shape.xz
+  flakes.scaleNode = miniature ? shape.xz.mul(weather.cover.mul(0.44).add(0.56)) : shape.xz
   flakes.rotationNode = shape.w
   const light = mix(vec3(0.47, 0.68, 1), vec3(1.64, 1.49, 1.28), weather.direct)
   flakes.opacityNode = texture(stamp)
     .a.mul(shape.y)
+    .mul(miniature ? weather.cover.mul(0.68).add(0.32) : 1)
     .mul(smoothstep(0.49, 2, positionView.z.negate()))
   flakes.colorNode = light.mul(1.18).mul(weather.powderTint).add(weather.spill)
   const fall = new T.Sprite(flakes)

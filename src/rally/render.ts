@@ -1,7 +1,9 @@
+import { loadCloudDeck } from '../shared/textures.ts'
 import { orbit } from '../game/links.ts'
 import * as T from 'three/webgpu'
 import {
   pass,
+  uniform,
   cameraPosition,
   positionWorld,
   densityFogFactor,
@@ -11,7 +13,8 @@ import {
   vec3,
   float,
 } from 'three/tsl'
-import { createRenderer, pixelRatio } from '../shared/renderer.ts'
+import { artPass } from '../shared/artPass.ts'
+import { createRenderer, pixelRatio, style } from '../shared/renderer.ts'
 import { optics, projectFlow } from '../shared/optics.ts'
 import { loadClouds } from '../shared/clouds.ts'
 import { atmosphere } from '../sea/sky.ts'
@@ -26,16 +29,18 @@ import type { RallyCar } from './drive.ts'
 import chopURL from '../assets/chop.png'
 
 export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
-  const [{ renderer, mobile, lite, gpu, stats }, [cloud, thin], chop, land] = await Promise.all([
-    createRenderer(canvas, 1.06),
-    loadClouds(),
-    new T.TextureLoader().loadAsync(chopURL),
-    stageFloor(),
-  ])
+  const [{ renderer, artQuality, mobile, lite, gpu, stats }, [cloud, thin], chop, land, deck] =
+    await Promise.all([
+      createRenderer(canvas, 1.06),
+      loadClouds(),
+      new T.TextureLoader().loadAsync(chopURL),
+      stageFloor(),
+      loadCloudDeck(style),
+    ])
   chop.wrapS = chop.wrapT = T.RepeatWrapping
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(58, 1, 0.085, 2360)
-  const air = atmosphere(cloud, thin, mobile || lite)
+  const air = atmosphere(cloud, thin, mobile || lite, deck, 'rally')
   // Capture the hemisphere seen in the hood or rear glass. Layers omit the
   // car, particles and fine gravel, so the probe cannot reflect itself.
   const size = mobile ? 192 : 352
@@ -48,9 +53,10 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
       })
   const mirror = new T.PerspectiveCamera(120, 1, 0.14, 2280)
   mirror.layers.set(1)
+  const slipstream = uniform(new T.Vector4())
   const [car, trees, hills, signs] = await Promise.all([
     vehicle(air, chop, probe?.texture),
-    forest(mobile || lite, air.time),
+    forest(mobile || lite, air.time, slipstream),
     highlands(),
     signage(air.time),
   ])
@@ -120,13 +126,16 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
   const density = float(0.00305).add(glow.mul(0.0017)).add(view.y.negate().max(0).mul(0.002))
   scene.fogNode = fog(haze, densityFogFactor(density))
   const flow = new T.Vector3()
+  const art = artPass(renderer, scene, camera)
   const post =
-    gpu && !lite ? optics(renderer, camera, pass(scene, camera), 'gravel', mobile, { flow }) : undefined
+    !art && gpu && !lite
+      ? optics(renderer, camera, pass(scene, camera), 'gravel', mobile, { flow })
+      : undefined
   let quality = 1,
     frames = 0,
     elapsed = 0
   function resize() {
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, quality * pixelRatio(1.5, 1800000))
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, pixelRatio(1.5, 1800000, quality))
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
@@ -155,8 +164,8 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     if (elapsed > 1.24) {
       const fps = frames / elapsed
       if (stats) document.title = Math.round(fps) + ' FPS · ' + canvas.dataset.renderer
-      const q = clamp(quality + (fps < 35 ? -0.1 : fps > 54 ? 0.045 : 0), 0.63, 1)
-      if (q !== quality) {
+      const q = artQuality?.(fps) ?? clamp(quality + (fps < 35 ? -0.1 : fps > 54 ? 0.045 : 0), 0.63, 1)
+      if (q !== quality && style !== 'pixel') {
         quality = q
         resize()
       }
@@ -167,6 +176,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     car.update(b)
     debris.update(b, dt)
     const p = position(b.s, b.r)
+    slipstream.value.set(p.x, p.z, b.heading, Math.min(1, Math.abs(b.speed) / 18) * (1 - b.air))
     const portrait = clamp(1.35 - camera.aspect, 0, 1)
     const desired = p.a + b.yaw * 0.73 + Math.atan2(b.slide, Math.max(5, b.speed)) * 0.39
     yaw = b.time === 0 ? desired : approach(yaw, desired, 6.1, dt)
@@ -247,7 +257,8 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
       trees[i].visible = gap >= -143 && gap < 410
     }
     sun.shadow.needsUpdate = !lite
-    if (post) {
+    if (art) art.render(hood && !preview ? 16 : reach)
+    else if (post) {
       const rush = reduced || preview || replay ? 0 : clamp((b.speed - 10) / 21, 0, 1)
       const sin = Math.sin(b.heading),
         cos = Math.cos(b.heading)

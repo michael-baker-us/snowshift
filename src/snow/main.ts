@@ -250,10 +250,22 @@ jumpButton.onclick = (e) => {
 function drawStick(el: HTMLElement, point: Stick | null) {
   el.style.display = point ? 'block' : 'none'
   if (!point) return
+  const steeringOnly = point === controls.stick && !!controls.speed
+  const verticalOnly = point === controls.speed
+  const rx = verticalOnly ? 0 : Math.min(64, point.rangeX)
+  const ry = steeringOnly ? 0 : Math.min(56, point.rangeY)
   el.style.transform = `translate3d(${point.x}px, ${point.y}px, 0) translate(-50%, -50%)`
-  const radius = 32 / Math.max(1, Math.hypot(point.turn, point.drive))
+  el.classList.toggle('split', steeringOnly || verticalOnly)
+  el.style.width = 2 * rx + 38 + 'px'
+  el.style.height = 2 * ry + 38 + 'px'
+  const radius = Math.max(1, Math.hypot(point.turn, point.drive))
+  const x = (point.turn * rx) / radius
+  const y = (-point.drive * ry) / radius
+  el.style.setProperty('--length', Math.hypot(x, y) + 'px')
+  el.style.setProperty('--angle', Math.atan2(y, x) + 'rad')
+  el.style.setProperty('--pressure', point.drive < 0 ? '#ff622c' : '#fff')
   const thumb = el.firstElementChild as HTMLElement
-  thumb.style.transform = `translate(${point.turn * radius}px, ${-point.drive * radius}px)`
+  thumb.style.transform = `translate3d(${x}px, ${y}px, 0)`
 }
 canvas.onpointerdown = (e) => {
   if (state !== 'running' || (controls.stick && controls.speed) || e.button !== 0) return
@@ -288,9 +300,12 @@ function animate(t: number) {
     requestAnimationFrame(animate)
     return
   }
-  controls.read(input, keys, preferences.sensitivity)
-  if (state === 'running' && level !== 'glacier')
-    controls.applyTricks(input, world.airtime, dt, keys.has('Space'))
+  // A high refresh display may draw twice between physics steps.
+  // Don't consume a quick tap or swipe until a tick can act on it.
+  if (state === 'running' && dt >= world.timeToStep) {
+    controls.read(input, keys, preferences.sensitivity, dt)
+    if (level !== 'glacier') controls.applyTricks(input, world.airtime, dt, keys.has('Space'))
+  }
   if (!dialog.open && !document.hidden) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
   if (game.run?.event.kind === 'survival' && game.run.checkpoint >= 3) input.weather = 'blizzard'
   const s = world.frame(dt, state === 'running', input)

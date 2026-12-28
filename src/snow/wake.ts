@@ -6,12 +6,15 @@ import { tick } from './physics.ts'
 
 // A moving window in world metres. The two byte channels store compaction
 // and snow banked up by the blades. No history is drawn through a jump.
+const span = 24,
+  length = 20
 export const density = 18,
-  width = 432,
-  rows = 360
+  width = density * span,
+  rows = density * length
+const windStep = 0.024 / density
 export const cutScale = 0.2,
   bankScale = 0.21
-const stride = 2 * width
+
 export class SnowWake {
   data: Uint8Array<ArrayBuffer>
   shift: Int16Array
@@ -19,9 +22,19 @@ export class SnowWake {
   x!: number
   d!: number
   changed!: boolean
-  constructor() {
-    this.data = new Uint8Array(stride * rows)
-    this.shift = new Int16Array(width)
+  readonly bankCompression: number
+  readonly density: number
+  readonly width: number
+  readonly rows: number
+  readonly stride: number
+  constructor(bankCompression = 0, samples = density) {
+    this.density = samples
+    this.width = samples * span
+    this.rows = samples * length
+    this.stride = 2 * this.width
+    this.bankCompression = bankCompression
+    this.data = new Uint8Array(this.stride * this.rows)
+    this.shift = new Int16Array(this.width)
     this.clear()
   }
   clear() {
@@ -32,9 +45,17 @@ export class SnowWake {
     this.changed = true
   }
   follow(x: number, d: number) {
+    const { density, rows, stride } = this
     // Shift only when needed, in whole texels. Avoid resampling the snow.
     const dx = Math.abs(x - this.x - 12) > 6 ? Math.round(x - this.x - 12) * density : 0
-    const dd = d - this.d > 16 ? 4 * density : 0
+    const dd = Math.max(0, Math.ceil((d - this.d - 16) / 4)) * 4 * density
+    if (Math.abs(dx) >= this.width || dd >= rows) {
+      this.data.fill(0)
+      this.d += dd / density
+      this.x += dx / density
+      this.changed = true
+      return
+    }
     if (!dx && !dd) return
     const a = this.data
     if (dd) {
@@ -66,15 +87,36 @@ export class SnowWake {
     this.changed = true
   }
   offset(x: number, d: number) {
-    const i = Math.floor((x - this.x) * density),
-      j = Math.floor((d - this.d) * density)
-    if (i < 0 || i >= width || j < 0 || j >= rows) return 0
+    const { density, width, rows, stride } = this
+    const u = (x - this.x) * density,
+      v = (d - this.d) * density
+    if (u < 0 || v < 0 || u >= width || v >= rows) return 0
+    const data = this.data
+    if (!this.bankCompression) {
+      const k = Math.floor(v) * stride + Math.floor(u) * 2
+      return (data[k + 1] * bankScale - data[k] * cutScale) / 255
+    }
+    // Match the linear sampler of the two-channel displacement map.
+    // Interpolate before rounding off the banks, as in the vertex shader.
+    const a = clamp(u - 0.5, 0, width - 1),
+      b = clamp(v - 0.5, 0, rows - 1)
+    const i = Math.min(width - 2, Math.floor(a)),
+      j = Math.min(rows - 2, Math.floor(b))
+    const t = a - i,
+      f = b - j
+    function sample(k: number) {
+      const north = data[k] * (1 - t) + data[k + 2] * t
+      const south = data[k + stride] * (1 - t) + data[k + stride + 2] * t
+      return (north * (1 - f) + south * f) / 255
+    }
     const k = j * stride + i * 2
-    return (this.data[k + 1] * bankScale - this.data[k] * cutScale) / 255
+    const loose = sample(k + 1)
+    return (loose * bankScale) / (1 + this.bankCompression * loose) - sample(k) * cutScale
   }
   // Scatter the displaced volume across a soft shoulder. Existing banks
   // can subsequently be picked up and pushed farther out by either ski.
   deposit(x: number, y: number, amount: number) {
+    const { width, rows, stride } = this
     const i = Math.floor(x),
       j = Math.floor(y)
     if (i < 1 || i >= width - 2 || j < 1 || j >= rows - 2) return
@@ -90,10 +132,12 @@ export class SnowWake {
   // At 12 Hz transport only loose snow. Use a second row so a packet
   // cannot move twice in the same gust, and leave compressed tracks alone.
   drift(field: Pick<WindField, 'at'>, dt: number) {
+    const { density, width, rows, stride } = this
     this.elapsed += dt
     if (this.elapsed < 1 / 12) return
     this.elapsed -= 1 / 12
     const a = this.data
+    const repose = (255 * 0.66) / (density * bankScale)
     for (let j = 1; j < rows - 1; j++) {
       const row = j * stride + 1
       this.shift.fill(0)
@@ -101,8 +145,29 @@ export class SnowWake {
       for (let i = 1; i < width - 1; i++) {
         const mass = a[row + i * 2]
         if (mass < 5) continue
+        // Newly deposited powder rolls off steep banks and partially
+        // fills the hollow. Compacted snow stays in the ground.
+        if (this.bankCompression) {
+          const k = row + i * 2
+          for (let side = -1; side <= 1; side += 2) {
+            const to = k + side * 2
+            if (i + side < 1 || i + side >= width - 1) continue
+            const slope = mass - a[to] + ((a[to - 1] - a[k - 1]) * cutScale) / bankScale
+            const excess = slope - repose
+            if (excess < 4) continue
+            const flow = Math.min(
+              Math.floor(Math.min(mass * 0.225, excess * 0.24)),
+              255 - a[to] - this.shift[i + side],
+            )
+            this.shift[i] -= flow
+            this.shift[i + side] += flow
+            touched = true
+          }
+        }
         const v = field.at(this.x + (i + 0.5) / density, this.d + (j + 0.5) / density)
-        const amount = Math.floor(mass * clamp((Math.abs(v) - 4.1) * 0.024, 0, 0.19))
+        const amount = Math.floor(
+          mass * clamp((Math.abs(v) - 4.1) * windStep * density, 0, this.bankCompression ? 0.27 : 0.19),
+        )
         if (!amount) continue
         const to = i + Math.sign(v) * (Math.abs(v) > 7 ? 2 : 1)
         if (to < 1 || to >= width - 1) continue
@@ -119,6 +184,7 @@ export class SnowWake {
   // Snow shaken off a bough is loose material. Let the next ski sweep
   // it up, even when it has fallen into an already pressed track.
   settle(x: number, d: number, radius: number) {
+    const { density, width, rows, stride } = this
     const cx = (x - this.x) * density - 0.5,
       cy = (d - this.d) * density - 0.5
     const spread = Math.max(1.6, radius * density * 2.1)
@@ -134,6 +200,7 @@ export class SnowWake {
     this.changed = true
   }
   stamp(s: Sled) {
+    const { density, width, rows, stride } = this
     this.follow(s.x, s.d)
     const speed = Math.hypot(s.v, s.vx)
     if (!s.ground || speed < 0.12) {
@@ -151,7 +218,9 @@ export class SnowWake {
       const { depth } = runner
       const load = s.board ? 1 + 0.69 * s.compression : runner.load
       const churn = s.board ? Math.max(runner.churn, s.runners[1].churn) : runner.churn
-      const halfWidth = (track ? 0.203 : s.ride.width) * (1 + 0.428 * churn + 0.263 * depth)
+      const narrow = this.bankCompression > 0 && s.skiing
+      const halfWidth =
+        (track ? 0.203 : narrow ? 0.059 : s.ride.width) * (1 + 0.428 * churn + 0.263 * depth)
       const dig = (255 * penetration(depth, load, churn)) / cutScale
       const cx = ((s.board ? s.x : runner.x) - this.x) * density - 0.5
       const cy = ((s.board ? s.d : runner.d) - this.d) * density - 0.5
@@ -170,14 +239,22 @@ export class SnowWake {
           if (Math.abs(across) > halfWidth * 1.16) continue
           const along = ((j - cy) * c - (i - cx) * t) / density
           if (along < -tail || along > reach) continue
-          const grit = Math.sin((i + this.x * density) * 16.21 + (j + this.d * density) * 1.37)
+          const grainX = i + this.x * density,
+            grainD = j + this.d * density
+          const grit = Math.sin(grainX * 16.21 + grainD * 1.37)
+          const ripple = narrow ? Math.sin((grainD * 22.1 + grainX * 12.4) / density) : 0
           const tread = track
             ? 0.79 + 0.21 * Math.cos((phase + along + Math.abs(across) * 0.36) * 29.75)
             : 1
           const pressure =
             tread *
-            clamp((1.1 - Math.abs(across) / halfWidth + grit * 0.062) * 3.2, 0, 1) *
-            clamp((reach - along) * (s.motor ? 4.5 : 2.3), 0, 1) *
+            clamp(
+              (1.1 - Math.abs(across) / halfWidth + grit * 0.062 + ripple * 0.04) *
+                (narrow ? 2.42 : 3.2),
+              0,
+              1,
+            ) *
+            clamp((reach - along) * (s.motor ? 4.5 : narrow ? 7.6 : 2.3), 0, 1) *
             clamp((tail + along) * 5, 0, 1)
           const k = j * stride + i * 2
           const cut = Math.max(
@@ -194,11 +271,14 @@ export class SnowWake {
           // out to either side, favouring the direction of lateral slip.
           const mass = ((cut * cutScale) / bankScale) * (0.67 + 0.22 * depth) + pickup * 0.87
           const right = clamp(0.5 + (0.41 * across) / halfWidth + 0.46 * bias, 0, 1)
-          const edge = halfWidth * 1.38 + 0.052 * grit
+          const edge = narrow
+            ? halfWidth * 1.37 + 0.019 * grit + 0.019 * ripple
+            : halfWidth * 1.38 + 0.052 * grit
           for (let side = -1; side <= 1; side += 2) {
             const share = mass * (side > 0 ? right : 1 - right)
             for (let n = 0; n < 3; n++) {
-              const shift = (side * (edge + n * 0.068) - across) * density
+              const shift =
+                (side * (edge + n * (narrow ? 0.042 + 0.042 * churn : 0.068)) - across) * density
               this.deposit(
                 i + c * shift,
                 j + t * shift,

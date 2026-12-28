@@ -70,6 +70,7 @@ function shaft(
   axis: T.Node<'vec3'>,
   intensity: T.Node<'vec3'>,
   length: T.Node<'float'>,
+  styled: boolean,
 ) {
   const shape = new T.CylinderGeometry(0.92, 24, 315, 36, 1, false)
   shape.translate(0, -157.5, 0)
@@ -99,14 +100,19 @@ function shaft(
   mat.opacityNode = core
     .mul(falloff)
     .mul(smoothstep(0, 3, t))
-    .mul(float(0.14).add(alignment.abs().pow(6).mul(0.19)))
+    .mul(float(styled ? 0.35 : 0.14).add(alignment.abs().pow(6).mul(0.19)))
   const mesh = new T.Mesh(shape, mat)
   mesh.renderOrder = 4
   scene.add(mesh)
   return mesh
 }
 
-export function coastalLights(scene: T.Scene | null, air: Atmosphere, sunlight: T.Node<'float'>) {
+export function coastalLights(
+  scene: T.Scene | null,
+  air: Atmosphere,
+  sunlight: T.Node<'float'>,
+  styled = false,
+) {
   const main = source(beacon.x, beacon.high + 23.32, beacon.z)
   const range = source(rangeLight.x, rangeLight.high + 12.97, rangeLight.z)
   const deck = source(0, 0, 0)
@@ -116,13 +122,13 @@ export function coastalLights(scene: T.Scene | null, air: Atmosphere, sunlight: 
   const flash = uniform(0)
   const visible = uniform(1)
   const rangeVisible = uniform(1)
-  const warm = vec3(1, 0.73, 0.39)
+  const warm = styled ? vec3(1.32, 0.72, 0.26) : vec3(1, 0.73, 0.39)
   const red = vec3(1, 0.065, 0.018)
   const toward = normalize(cameraPosition.sub(main))
   const direct = smoothstep(0.978, 0.9998, toward.xz.normalize().dot(axis.xz.normalize()))
   const strength = gain.mul(direct.mul(3.7).add(0.83))
   const beam =
-    scene && shaft(scene, main, axis, warm.mul(gain).mul(air.storm.mul(0.52).add(0.8)), reach)
+    scene && shaft(scene, main, axis, warm.mul(gain).mul(air.storm.mul(0.52).add(0.8)), reach, styled)
   beam?.position.copy(main.value)
   const glare = scene && halo(scene, main.value, warm.mul(strength), 25)
   const marker = scene && halo(scene, range.value, red.mul(flash), 15)
@@ -171,7 +177,7 @@ export function coastalLights(scene: T.Scene | null, air: Atmosphere, sunlight: 
   function update(time: number, day: number, ship: T.Object3D, eye: T.Vector3) {
     gain.value = 0.45 + (1 - day) * 1.55 + air.storm.value * 0.32
     if (!beam || !glare || !marker) return
-    const angle = time * 0.53 + 1.05
+    const angle = time * 0.53 + (styled ? 0.68 : 1.05)
     axis.value.set(Math.sin(angle), -0.048, Math.cos(angle)).normalize()
     reach.value = beamReach(main.value, axis.value)
     beam.scale.set(1, 1, Math.min(1, (reach.value + 1) / 315))

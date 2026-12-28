@@ -1,4 +1,4 @@
-import { usesWebGPU } from '../../shared/renderer.ts'
+import { usesWebGPU, style as art } from '../../shared/renderer.ts'
 import type { SnowHeight } from '../renderTypes.ts'
 import type { Emission } from './spray.ts'
 import type { Air } from '../atmosphere/weather.ts'
@@ -36,6 +36,8 @@ export function crystals(
   snowHeight: SnowHeight,
 ) {
   const gpu = usesWebGPU(renderer)
+  const miniature = art === 'miniature'
+  const illustrated = art !== 'original'
   const batch = gpu ? (mobile ? 48 : 80) : 24
   const count = slots * batch
   const launches = new T.DataTexture(new Float32Array(slots * 16), 4, slots, T.RGBAFormat, T.FloatType)
@@ -62,23 +64,46 @@ export function crystals(
       ground = read(3)
     const seed = id.add(ground.w.toUint().mul(count))
     const sample = (i: number) => hash(seed.mul(11).add(i))
+    // A tuft torn off the same edge shares a launch velocity. Individual
+    // grains diverge under drag, then bounce at the local bed height.
+    const cluster = seed.div(4).toUint()
+    const groupSample = (i: number) => hash(cluster.mul(17).add(i))
+    const clump = (i: number) => (miniature ? mix(groupSample(i), sample(i), 0.225) : sample(i))
     const size = sample(0)
     const age = clock.sub(source.w).max(0)
     const strength = energy.z
-    const kick = strength.mul(sample(1).pow(1.7).mul(0.95).add(0.16))
+    const kick = strength.mul(clump(1).pow(1.7).mul(0.95).add(0.16))
     const drag = size.mul(-2.9).add(3.9)
     const distance = float(1).sub(age.mul(drag).negate().exp()).div(drag)
-    const side = sample(2).lessThan(0.93).select(axis.z, axis.z.negate())
-    const jet = energy.y.mul(sample(3).mul(0.99).add(0.21)).mul(side)
-    const forward = energy.x.mul(sample(4).mul(0.52).add(0.14))
-    const along = sample(5).mul(2).sub(1).mul(axis.w).add(forward.mul(distance))
-    const across = jet.mul(distance).add(side.mul(ground.z))
+    const side = (miniature ? groupSample(2) : sample(2))
+      .lessThan(miniature ? 0.982 : 0.93)
+      .select(axis.z, axis.z.negate())
+    const jet = energy.y
+      .mul(
+        clump(3)
+          .mul(miniature ? 1.819 : 0.99)
+          .add(miniature ? 0.035 : 0.21),
+      )
+      .mul(side)
+    const forward = energy.x.mul(clump(4).mul(0.52).add(0.14))
+    const along = (miniature ? clump(5).pow(1.881) : sample(5))
+      .mul(2)
+      .sub(1)
+      .mul(axis.w)
+      .add(forward.mul(distance))
+    // A sheared edge releases a ribbon of unequal grains. The smallest
+    // follow the air and the heavier crystals cross the ribbon ballistically.
+    const spread = miniature ? clump(8).mul(0.075).sub(0.028) : 0
+    const across = jet.mul(distance).add(side.mul(ground.z.add(spread)))
     const x = across
       .mul(axis.x)
       .sub(along.mul(axis.y))
       .add(wind.mul(age.sub(distance)))
     const d = along.mul(axis.x).add(across.mul(axis.y))
-    const plane = ground.x.mul(x).add(ground.y.mul(d)).add(0.047)
+    const plane = ground.x
+      .mul(x)
+      .add(ground.y.mul(d))
+      .add(miniature ? clump(9).mul(0.058).add(0.012) : 0.047)
     const floor = snowHeight(source.x.add(x), d.sub(source.z)).sub(source.y)
     const height = plane.sub(floor)
     const entry = kick.mul(kick).add(height.mul(19.62)).max(0).sqrt()
@@ -89,16 +114,19 @@ export function crystals(
     const y = floor.add(lift).add(bounce)
     const location = source.xyz.add(vec3(x, y, d.negate()))
     const far = sledDistance.add(location.z)
-    const active = sample(6).lessThan(energy.w).select(1, 0)
+    const active = sample(6)
+      .lessThan(miniature ? energy.w.pow(0.471) : energy.w)
+      .select(1, 0)
     const lifetime = flight.add(entry.mul(0.0469)).add(0.02).min(0.95)
     const alpha = smoothstep(0.0, 0.078, lifetime.sub(age))
       .mul(active)
       .mul(smoothstep(5.3, 8.8, far).oneMinus())
     const diameter = size
-      .pow(3)
-      .mul(0.017)
+      .pow(miniature ? 5 : 3)
+      .mul(miniature ? 0.029 : 0.017)
       .add(0.008)
       .mul(gpu ? 1 : 1.33)
+      .mul(illustrated ? (art === 'pixel' ? 1.28 : art === 'miniature' ? 0.576 : 1.03) : 1)
     const glint = sin(sample(7).mul(34).add(age.mul(48)))
       .max(0)
       .pow(12)
@@ -107,8 +135,16 @@ export function crystals(
       .greaterThan(0)
       .select(entry.mul(0.23).sub(after.mul(9.81)), kick.sub(age.mul(9.81)))
     const angle = atan(trail.negate(), upward.add(0.0001))
-    const stretch = vec2(trail, upward).length().mul(0.0023).min(0.032)
-    return [vec4(location, alpha), vec4(diameter, stretch, angle, glint)]
+    const stretch = vec2(trail, upward)
+      .length()
+      .mul(art === 'painterly' ? 0.0058 : miniature ? 0.00064 : 0.0023)
+      .min(0.032)
+    const sideLight = axis.x.mul(air.direction.x).sub(axis.y.mul(air.direction.z)).mul(side)
+    const scattering = sideLight.mul(2.65).add(0.691).clamp(0.321, 1)
+    const energyFade = miniature
+      ? smoothstep(0.12, 1.12, energy.w).mul(-0.463).add(0.794).mul(scattering)
+      : 1
+    return [vec4(location, alpha.mul(energyFade)), vec4(diameter, stretch, angle, glint)]
   }
   let position, style, step: T.ComputeNode | undefined
   if (gpu) {
@@ -127,18 +163,36 @@ export function crystals(
     style = computed[1]
   }
   material.positionNode = position.xyz
-  material.scaleNode = vec2(style.x, style.x.add(style.y)).mul(position.w.min(1).sqrt())
-  material.rotationNode = style.z
+  const diameter = vec2(style.x, style.x.add(style.y)).mul(position.w.min(1).sqrt())
+  material.rotationNode = art === 'pixel' ? float(0) : style.z
   const radial = uv().sub(0.5).mul(vec2(1, 0.93)).length()
-  material.opacityNode = smoothstep(0.12, 0.49, radial)
+  const coverage = smoothstep(illustrated ? 0.18 : 0.12, 0.49, art === 'pixel' ? float(0) : radial)
     .oneMinus()
     .mul(varying(position.w))
-    .mul(smoothstep(0.55, 1.55, positionView.z.negate()))
+    .mul(smoothstep(illustrated ? 1.66 : 0.55, illustrated ? 3.17 : 1.55, positionView.z.negate()))
+  if (art === 'painterly' || art === 'miniature') {
+    // A scattering skirt around airborne grains breaks into sparkling
+    // tips as the powder disperses, leaving a thin lit fan on each side.
+    const scatter = art === 'painterly' ? 1.49 : 2.22
+    material.scaleNode = diameter.mul(scatter)
+    material.opacityNode = coverage.mul(smoothstep(0.04, 0.35, radial).mul(-0.79).add(0.97))
+  } else {
+    material.scaleNode = diameter
+    material.opacityNode = coverage
+  }
   const bright = mix(vec3(0.42, 0.63, 0.96), vec3(1.32, 1.23, 1.11), air.direct)
   material.colorNode = bright
     .mul(air.powderTint)
-    .mul(varying(style.w).mul(2.15).add(0.91))
+    .mul(
+      varying(style.w)
+        .mul(illustrated ? 4.6 : 2.15)
+        .add(illustrated ? 1.18 : 0.91),
+    )
     .add(air.spill)
+  if (illustrated) material.colorNode = material.colorNode.add(air.solar.mul(air.sun).mul(0.65))
+  if (miniature) {
+    material.colorNode = material.colorNode.mul(vec3(1.13, 0.904, 0.787))
+  }
   let cursor = 0,
     last = -2
   return {

@@ -87,7 +87,17 @@ export function reflection(peaks: T.Texture, atlas: T.Texture, shift: T.Node<'fl
     vec2(azimuth.mul(0.36).add(0.41), ray.y.mul(0.78).add(0.56).clamp(0.02, 0.97)),
   ).rgb
   const h = ray.y.mul(1.67).add(0.4)
-  const pine = texture(atlas, vec2(azimuth.mul(0.72).add(shift).fract(), h.clamp(0.01, 0.99)))
+  const pine = texture(
+    atlas,
+    vec2(
+      azimuth
+        .mul(0.72)
+        .add(shift)
+        .fract()
+        .mul(Number(atlas.userData.treeSpan ?? 1)),
+      h.clamp(0.01, 0.99),
+    ),
+  )
   const edge = smoothstep(0, 0.14, h)
     .mul(smoothstep(0.86, 1, h).oneMinus())
     .mul(pine.a)
@@ -98,7 +108,14 @@ export function reflection(peaks: T.Texture, atlas: T.Texture, shift: T.Node<'fl
 
 // IDs are baked per part by art/scenery.py. Keeping them on the same mesh
 // means a cabin with metal, paint, glass and snow is still a single draw.
-export function surfaces(detail: T.Texture, peaks: T.Texture, atlas: T.Texture, air: Air, maps: Maps) {
+export function surfaces(
+  detail: T.Texture,
+  peaks: T.Texture,
+  atlas: T.Texture,
+  air: Air,
+  maps: Maps,
+  styled = false,
+) {
   const p = positionGeometry,
     c = attribute('color', 'vec3')
   const is = (id: number) => float(uv().x.sub(id).abs().lessThan(0.25))
@@ -153,13 +170,14 @@ export function surfaces(detail: T.Texture, peaks: T.Texture, atlas: T.Texture, 
     .add(0.83)
   prop.emissiveNode = c
     .mul(warmth)
-    .mul(vec3(1.67, 1.12, 0.54))
+    .mul(styled ? vec3(2.31, 0.84, 0.14) : vec3(1.67, 1.12, 0.54))
     .mul(curtain)
     .mul(dusk)
     .mul(air.lampStrength)
-    .add(windows.mul(0.19))
+    .add(windows.mul(styled ? 0.085 : 0.19))
     .mul(lamp)
     .add(brass.mul(air.lampStrength).mul(0.32))
+    .add(c.mul(wood).mul(styled ? 0.36 : 0))
 
   const coach = new T.MeshStandardNodeMaterial()
   const glazing = new T.MeshStandardNodeMaterial({
@@ -183,7 +201,8 @@ export function surfaces(detail: T.Texture, peaks: T.Texture, atlas: T.Texture, 
   coach.colorNode = c.mul(fleck.mul(0.15).add(1)).mul(paint.mul(0.72).add(1))
   coach.metalnessNode = metal.mul(0.49).add(paint.mul(0.23))
   coach.roughnessNode = float(0.41).sub(paint.mul(0.14)).add(snow.mul(0.39)).add(fleck.mul(0.05))
-  coach.emissiveNode = reflected.mul(metal.mul(0.21).add(paint.mul(0.11))).mul(air.warmth)
+  const glow = reflected.mul(metal.mul(0.21).add(paint.mul(0.11))).mul(air.warmth)
+  coach.emissiveNode = styled ? glow.add(c.mul(paint).mul(air.warmth).mul(0.39)) : glow
 
   const stone = new T.MeshStandardNodeMaterial({ alphaTest: 0.4 })
   const granite = texture(maps.rock, uv())
