@@ -44,14 +44,14 @@ export function seaAudio() {
       const t = ctx.currentTime
       for (const { tone, h } of engines)
         tone.frequency.setTargetAtTime(
-          (20 + Math.abs(b.rpm) * 25 + Math.sin(b.time * 16) * 0.52) * h,
+          (20 + Math.abs(b.rpm) * 25 * b.hull.thrust + Math.sin(b.time * 16) * 0.52) * h,
           t,
           0.06,
         )
       wind.level.setTargetAtTime(0.2 + rain * 0.38 + b.swell * 0.3, t, 0.19)
       wind.cut.setTargetAtTime(280 + rain * 260 + Math.abs(b.speed) * 25, t, 0.18)
       surf.level.setTargetAtTime(
-        0.03 + Math.abs(b.speed) * 0.011 + b.slam * 0.22 + rain * 0.12,
+        0.03 + Math.min(0.46, Math.abs(b.speed) * 0.013) + b.slam * 0.22 + rain * 0.12,
         t,
         0.092,
       )

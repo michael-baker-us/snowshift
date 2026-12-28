@@ -1,7 +1,8 @@
 import './style.css'
 import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
-import { preview } from '../game/links.ts'
+import { cars, selected } from '../game/vehicles.ts'
+import { preview, query } from '../game/links.ts'
 import { capture, playback, saveGhost, readGhost, type Tape } from './recording.ts'
 import { timed } from '../game/career.ts'
 import markup from './cockpit.html?raw'
@@ -18,6 +19,9 @@ document.title = 'Copper Ridge · WILDLINE'
 document.body.innerHTML = markup
 for (const svg of document.querySelectorAll('svg')) svg.setAttribute('viewBox', '0 0 24 24')
 const game = session('rally')
+const model = selected('car', query)
+document.body.dataset.vehicle = model
+setText(el('#intro .eyebrow'), 'SS 01　/　' + cars[model].name)
 let lapsTime = 0,
   drift = 0,
   laps = 0,
@@ -31,12 +35,12 @@ savedSlider('rally-sensitivity', (percent) => {
   controls.sensitivity = percent / 100
   setText(el('#response'), percent + '%')
 })
-let car = new RallyCar()
+let car = new RallyCar(model)
 const ghostKey = game.key && timed(game.event) ? game.key : undefined
 let bestLine = ghostKey ? readGhost(ghostKey) : []
 const tape: Tape = []
-const rival = new RallyCar()
-const replayCar = new RallyCar()
+const rival = new RallyCar(model)
+const replayCar = new RallyCar(model)
 let replayAt = -1
 function showReplay() {
   const overlay = el('#wl-overlay')
@@ -104,7 +108,7 @@ function start() {
   if (state === 'loading') return
   dialog.close()
   clear()
-  car = new RallyCar()
+  car = new RallyCar(model)
   tape.length = 0
   if (game.event) capture(tape, car)
   lapsTime = drift = laps = previousHits = 0
@@ -276,7 +280,7 @@ function hud() {
   )
 }
 async function load() {
-  const draw = await rallyView(canvas, preview)
+  const draw = await rallyView(canvas, preview, model)
   if (Number.isFinite(best)) setText(el('#record'), 'Best  ' + clock(best))
   draw(car, 0, cameras.current !== 'Hood', cameras.current)
   change('ready')
@@ -331,7 +335,7 @@ async function load() {
           laps++
           lapsTime += car.time
           previousHits = 0
-          car = new RallyCar()
+          car = new RallyCar(model)
         }
       } else if (car.finished) pause(true)
     } else if (state === 'ready') draw(car, dt, cameras.current !== 'Hood', cameras.current)

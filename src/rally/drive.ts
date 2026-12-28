@@ -1,3 +1,4 @@
+import { cars, type Car } from '../game/vehicles.ts'
 import { approach, clamp, mix, smooth, unit } from '../shared/math.ts'
 import {
   axle,
@@ -34,6 +35,10 @@ export function clock(seconds: number) {
   )
 }
 export class RallyCar {
+  readonly setup: (typeof cars)[Car]
+  constructor(model: Car = 'apex') {
+    this.setup = cars[model]
+  }
   s = 0
   r = 0
   speed = 0
@@ -135,28 +140,34 @@ export class RallyCar {
     const h = (front + rear) * 0.5
     const grade = (front - rear) / (2 * axle * Math.cos(this.pitch))
     const bank = (right - left) / (2 * track * Math.cos(this.roll))
-    const load = 1 - this.air
+    const compliance = Math.sqrt(this.setup.travel)
+    const load = (1 - this.air) * compliance
     const pitch = Math.atan(grade) + clamp(accel * 0.0036, -0.054, 0.036) * load
     const roll = Math.atan(bank * Math.cos(this.pitch)) + lateral * 0.0062 * load
     this.pitch = approach(this.pitch, clamp(pitch, -0.83, 0.83), 7 + 7 * load, step)
     this.roll = approach(this.roll, clamp(roll, -1.18, 1.18), 6 + 8 * load, step)
     const travel = h - this.y
     const roadRate = clamp(this.speed * grade + this.slide * bank, -14, 14)
-    const force = clamp(560 * travel + 31 * (roadRate - this.vy), -12, 64)
+    const force = clamp(
+      (560 * travel) / this.setup.travel + (31 * (roadRate - this.vy)) / compliance,
+      -12,
+      64,
+    )
     this.vy += step * force
     this.y += step * this.vy
-    if (this.y < h - 0.093) {
-      this.y = h - 0.093
+    const bumpStop = h - 0.093 * this.setup.travel
+    if (this.y < bumpStop) {
+      this.y = bumpStop
       this.vy = Math.max(roadRate, this.vy)
     }
-    this.air = unit((this.y - h - 0.11) * 5)
+    this.air = unit((this.y - h - 0.11 * this.setup.travel) * 5)
   }
   private steer(demand: number, grip: number) {
     const v = this.speed
     const hand = this.handbrake
     // A short rack at walking speed and finer lock at speed. Unwind the
     // wheel faster than turn-in, especially when catching a slide.
-    const limit = 0.54 / (1 + 0.074 * v + 0.0012 * v * v)
+    const limit = (this.setup.lock * 0.54) / (1 + 0.074 * v + 0.0012 * v * v)
     const target = clamp(demand, -1, 1) * limit
     const unwind = target * this.wheel <= 0 || Math.abs(target) < Math.abs(this.wheel)
     this.wheel = approach(this.wheel, target, unwind ? 26 : 15, step)
@@ -206,7 +217,8 @@ export class RallyCar {
     this.throttle = approach(this.throttle, gas, gas > this.throttle ? 16 : 32, step)
     this.braking = this.brake > 0.045 || input.hand
     const contact = 1 - this.air
-    const grip = (1.065 - 0.14 * loose - 0.54 * shoulder) * contact
+    const grip =
+      (1.065 - 0.14 * loose - 0.54 * shoulder * this.setup.shoulder) * contact * this.setup.grip
     this.driveSlip = this.throttle * unit(1 - v / 21) * (0.46 + loose * 0.54) * contact
     const lateral = this.steer(input.steer, grip)
     const slope = (ground(this.s + 1, this.r) - ground(this.s - 1, this.r)) * 0.5
@@ -225,13 +237,14 @@ export class RallyCar {
       15,
       step,
     )
-    const power = this.throttle * (this.shift > 0 ? 1 : Math.min(9.15, 188 / Math.max(v, 1)))
+    const power =
+      this.setup.power * this.throttle * (this.shift > 0 ? 1 : Math.min(9.15, 188 / Math.max(v, 1)))
     const resistance =
       0.62 +
       0.00134 * v * v +
       0.18 * Math.abs(this.slide) +
       (1 - this.throttle) * Math.min(1.1, 0.12 * v) +
-      shoulder * (1.5 + 0.16 * v)
+      shoulder * this.setup.shoulder * (1.5 + 0.16 * v)
     const drive = power * (1 - 0.67 * this.handbrake) - this.brake * 12.6 - this.handbrake * 5.1
     const accel = drive * grip - (resistance + slope * 9.81) * contact
     this.speed = clamp(v + step * accel, 0, 54)
@@ -240,7 +253,7 @@ export class RallyCar {
     this.s = clamp(this.s + ds, 0, finish)
     this.r += step * (this.speed * Math.sin(this.yaw) + this.slide * Math.cos(this.yaw))
     this.yaw += this.yawRate * step - bank * ds
-    const turn = (step * this.speed * (1 + 0.24 * this.driveSlip)) / tyreRadius
+    const turn = (step * this.speed * (1 + 0.24 * this.driveSlip)) / (tyreRadius * this.setup.tyre)
     this.spin += turn
     this.rearSpin += turn * (1 - this.handbrake)
     if (

@@ -45,9 +45,9 @@ export function overlap(b: Cutter, h: Hazard) {
   const sx = Math.sin(h.heading),
     sz = -Math.cos(h.heading)
   const half = h.wreck ? (13.5 * h.scale) / Math.hypot(1, sz * Math.tan(b.pitch)) : 0
-  const radius = h.wreck ? 2.7 + 5 * h.scale : 5.15
+  const radius = 2.7 * b.hull.beam + (h.wreck ? 5 * h.scale : 2.45)
   for (let i = -2; i <= 2; i++) {
-    const f = i * 3.8 * Math.cos(b.pitch)
+    const f = i * 3.8 * b.hull.length * Math.cos(b.pitch)
     const dx = b.x + f * s - h.x,
       dz = b.z - f * c - h.z
     const nearest = clamp(dx * sx + dz * sz, -half, half)
@@ -124,7 +124,8 @@ export class DebrisField {
     let nearest: Hazard | undefined
     for (const h of this.hazards) {
       const d = b.z - h.z
-      if (h.struck >= 0 || d < 0 || d > 110 || (nearest && h.z < nearest.z)) continue
+      if (h.struck >= 0 || d < 0 || d > Math.max(110, -b.vz * 3.1) || (nearest && h.z < nearest.z))
+        continue
       const x = b.x + (b.vx * d) / Math.max(6, -b.vz)
       if (Math.abs(h.x - x) < (h.wreck ? 22 : 8)) nearest = h
     }

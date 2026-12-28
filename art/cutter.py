@@ -302,4 +302,7 @@ bpy.ops.object.modifier_apply(modifier=mod.name)
 stone.location=(0,18,0)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(Path('art/Kestrel.blend').resolve()),compress=True)
-bpy.ops.export_scene.gltf(filepath=str(Path('src/assets/cutter.glb').resolve()),export_format='GLB',export_all_vertex_colors=True,export_yup=True)
+for filename, names in [('cutter', ['Kestrel']), ('beacons', ['Beacon','RangeLight','Talus'])]:
+    for obj in bpy.context.scene.objects:
+        obj.select_set(obj.name in names)
+    bpy.ops.export_scene.gltf(filepath=str(Path(f'src/assets/{filename}.glb').resolve()),use_selection=True,export_format='GLB',export_all_vertex_colors=True,export_yup=True)

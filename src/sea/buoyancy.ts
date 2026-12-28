@@ -21,7 +21,8 @@ export function support(b: Cutter) {
   // Resolve both angles against a horizontal reference for the probes.
   const trim = b.riding ? Math.tan(b.pitch) : b.pitch
   const heel = b.riding ? Math.tan(b.roll) / Math.cos(b.pitch) : b.roll
-  let heave = 0,
+  let surface = 0,
+    heave = 0,
     pitch = 0,
     roll = 0,
     weight = 0,
@@ -34,7 +35,9 @@ export function support(b: Cutter) {
     entry = 0
   const dt = 0.01
   const nextFrame = { x: b.x + b.vx * dt, z: b.z + b.vz * dt, time: b.time + dt }
-  for (const [f, beam] of sections) {
+  for (const [station, half] of sections) {
+    const f = station * b.hull.length
+    const beam = half * b.hull.beam
     for (const side of [-1, 1]) {
       const r = side * beam * 0.71
       const x = b.x + r * cos + f * sin,
@@ -52,6 +55,7 @@ export function support(b: Cutter) {
       // Partially exposed sections lose buoyancy. Once submerged, a
       // section can't displace more water than the volume up to its deck.
       const h = plane + clamp(water.filtered - plane, -1.95, 1.84)
+      surface += beam * water.filtered
       heave += beam * h
       pitch += beam * h * f
       // On the steep face, recover the free-surface cross slope even when
@@ -64,7 +68,7 @@ export function support(b: Cutter) {
       vx += beam * water.vx
       vy += beam * water.vy
       vz += beam * water.vz
-      if (f > 7) {
+      if (station > 7) {
         const wet = unit((water.y - plane + 0.55) / 0.88)
         const closing = water.vy - b.vy - f * b.pitchRate - r * b.rollRate
         entry += wet * unit((closing - 0.45) / 2.65) * 0.5
@@ -74,6 +78,10 @@ export function support(b: Cutter) {
   // Remove the offset of the centre of flotation before taking moments.
   const slope = (pitch - (centre * heave) / weight) / (longitudinal - (centre * centre) / weight)
   return {
+    surface: Math.max(
+      (surface - centre * slope) / weight,
+      waterAt(b.x, b.z, b.time, b.swell).filtered - 0.45,
+    ),
     heave: (heave - centre * slope) / weight,
     pitch: Math.atan(slope),
     roll: Math.atan((roll / transverse) * (b.riding ? Math.cos(b.pitch) : 1)),

@@ -111,42 +111,49 @@ test('steering at rest cannot creep sideways and the handbrake only locks the re
   assert.equal(car.spin + car.rearSpin + car.throttle + car.handbrake, 0)
 })
 
-test('wheel centres stay inside the four arches on steep banks, in flight and during replay', () => {
-  const rig = new Group()
-  for (let i = 0; i < 5; i++) rig.add(new Object3D())
-  const car = new RallyCar()
-  const tape: Tape = []
-  for (const sign of [-1, 1]) {
-    Object.assign(car, {
-      time: car.time + 1,
-      s: 120,
-      r: sign * 7,
-      yaw: -0.2,
-      y: ground(120, sign * 7) + 1,
-      roll: sign * 1.13,
-      pitch: -0.42,
-      wheel: 0.31,
-      spin: 92,
-      rearSpin: 81,
-    })
-    capture(tape, car)
-    const replay = new RallyCar()
-    assert.ok(playback(tape, car.time, replay))
-    assert.equal(replay.rearSpin, 81)
-    poseCar(rig, replay)
-    rig.updateMatrixWorld()
-    const shell = rig.children[0]
-    for (let i = 0; i < 4; i++) {
-      const wheel = rig.children[i + 1]
-      const hub = shell.worldToLocal(wheel.getWorldPosition(new Vector3()))
-      assert.ok(Math.abs(hub.x - (i % 2 ? track : -track)) < 1e-6)
-      assert.ok(Math.abs(hub.z - (i < 2 ? -axle : axle)) < 1e-6)
-      assert.ok(Math.abs(hub.y - tyreRadius) < 0.11)
-      const axis = new Vector3(1, 0, 0).transformDirection(wheel.matrixWorld)
-      assert.ok(Math.abs(axis.dot(new Vector3(0, 1, 0).transformDirection(shell.matrixWorld))) < 1e-6)
-    }
-  }
-  const old = tape.map((row) => row.slice(0, -1))
-  assert.ok(playback(old, car.time, car))
-  assert.equal(car.rearSpin, car.spin)
-})
+for (const model of ['apex', 'strada', 'bison'] as const)
+  test(
+    model + ' wheel centres stay inside the four arches on steep banks, in flight and during replay',
+    () => {
+      const rig = new Group()
+      for (let i = 0; i < 5; i++) rig.add(new Object3D())
+      const car = new RallyCar(model)
+      const tape: Tape = []
+      for (const sign of [-1, 1]) {
+        Object.assign(car, {
+          time: car.time + 1,
+          s: 120,
+          r: sign * 7,
+          yaw: -0.2,
+          y: ground(120, sign * 7) + 1,
+          roll: sign * 1.13,
+          pitch: -0.42,
+          wheel: 0.31,
+          spin: 92,
+          rearSpin: 81,
+        })
+        capture(tape, car)
+        const replay = new RallyCar(model)
+        assert.ok(playback(tape, car.time, replay))
+        assert.equal(replay.rearSpin, 81)
+        poseCar(rig, replay)
+        rig.updateMatrixWorld()
+        const shell = rig.children[0]
+        for (let i = 0; i < 4; i++) {
+          const wheel = rig.children[i + 1]
+          const hub = shell.worldToLocal(wheel.getWorldPosition(new Vector3()))
+          assert.ok(Math.abs(hub.x - (i % 2 ? track : -track)) < 1e-6)
+          assert.ok(Math.abs(hub.z - (i < 2 ? -axle : axle)) < 1e-6)
+          assert.equal(wheel.scale.x, car.setup.tyre)
+          assert.ok(Math.abs(hub.y - tyreRadius * car.setup.tyre) < 0.11 * car.setup.travel)
+          const axis = new Vector3(1, 0, 0).transformDirection(wheel.matrixWorld)
+          assert.ok(
+            Math.abs(axis.dot(new Vector3(0, 1, 0).transformDirection(shell.matrixWorld))) < 1e-6,
+          )
+        }
+      }
+      const old = tape.map((row) => row.slice(0, -1))
+      assert.ok(playback(old, car.time, car))
+      assert.equal(car.rearSpin, car.spin)
+    },
+  )

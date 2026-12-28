@@ -72,7 +72,8 @@ export function spray(chop: T.Texture, air: Atmosphere, phone: boolean, riding =
       c = Math.cos(b.heading),
       speed = Math.abs(b.speed)
     const gradient = riding ? grade(b) : 0
-    const turn = art === 'original' ? 0 : Math.tanh(b.yawRate * speed * 0.44)
+    const turn = Math.tanh(b.yawRate * speed * 0.33)
+    const jet = Math.abs(b.rpm) * clamp(speed / 20, 0, 1)
     const power = clamp(speed / 14 + 0.72 * b.slam + 0.46 * b.hit, 0, 1)
     for (let i = 0; i < count; i++) {
       const p = drops[i]
@@ -80,8 +81,13 @@ export function spray(chop: T.Texture, air: Atmosphere, phone: boolean, riding =
       if (p.t <= 0 || p.t > p.life || reset) {
         const bow = i % 7 > 1 === b.speed >= 0,
           fine = i % 4 > 0
-        const f = bow ? 4.6 + rand() * 5.3 : -8.6 - rand() * 2.1
-        const x = p.side * (bow ? 3.2 - 0.47 * (f - 5.4) : 2.3) * (0.93 + rand() * 0.28)
+        const station = bow ? 4.6 + rand() * 5.3 : -8.6 - rand() * 2.1
+        const f = station * b.hull.length
+        const x =
+          p.side *
+          b.hull.beam *
+          (bow ? 3.2 - 0.47 * (station - 5.4) : b.model === 'orca' ? 2.34 : 1.66) *
+          (0.93 + rand() * 0.28)
         const along = riding ? Math.cos(b.pitch) * f - Math.sin(b.pitch) * Math.sin(b.roll) * x : f
         const across = riding ? Math.cos(b.roll) * x : x
         p.x = b.x + along * s + across * c
@@ -92,27 +98,28 @@ export function spray(chop: T.Texture, air: Atmosphere, phone: boolean, riding =
           (riding
             ? Math.sin(b.pitch) * f + Math.cos(b.pitch) * Math.sin(b.roll) * x
             : b.pitch * f + b.roll * x) -
-          0.26
+          0.26 * b.hull.length
         const wet = clamp((water - hull + 0.5) * 1.55, 0, 1)
         p.y = water - 0.065
         const pressure = 1 - p.side * turn * 0.43
         const push = p.side * (1.7 + rand() * 4.3) * (0.47 + power) * pressure
-        p.vx = b.vx * 0.49 + push * c + air.storm.value * 1.36
-        p.vz = b.vz * 0.49 + push * s + air.storm.value * 1.75
-        p.vy = (2.2 + rand() * 5.6) * (0.33 + power * 0.72) * (bow ? 1 + b.slam * 0.54 : 0.63)
+        const carry = bow ? 0.57 : 0.52 - 0.29 * jet
+        p.vx = b.vx * carry + push * c + air.storm.value * 1.36
+        p.vz = b.vz * carry + push * s + air.storm.value * 1.75
+        p.vy =
+          (2.2 + rand() * 5.6) * (0.33 + power * 0.72) * (bow ? 1 + b.slam * 0.54 : 0.56 + jet * 0.68)
         // Spray falls back relative to the moving wall of water.
         p.vy = p.vy * pressure + gradient * (p.vz - b.vz)
         p.size = (fine ? 0.05 + rand() * 0.18 : 0.63 + rand() * 0.92) * (riding ? 1.75 : 1)
         p.alpha = (fine ? 1 : riding ? 0.71 : 0.45) * power * wet * pressure
         p.t = p.life = 0.34 + rand() * 0.72
       }
-      if (art !== 'original') {
-        const drag = 1 - Math.exp(-dt * (p.size < 0.35 ? 1.62 : 0.53))
-        const crosswind = air.storm.value * (4.8 + Math.sin(b.time * 1.7 + p.x * 0.052) * 2.9)
-        p.vx += (crosswind - p.vx) * drag
-        p.vy -= gradient * p.vz * drag
-        p.vz *= 1 - drag
-      }
+
+      const drag = 1 - Math.exp(-dt * (p.size < 0.35 ? 1.62 : 0.53))
+      const crosswind = air.storm.value * (4.8 + Math.sin(b.time * 1.7 + p.x * 0.052) * 2.9)
+      p.vx += (crosswind - p.vx) * drag
+      p.vy -= gradient * p.vz * drag
+      p.vz *= 1 - drag
       p.vy -= dt * 10.6
       p.x += p.vx * dt
       p.z += p.vz * dt

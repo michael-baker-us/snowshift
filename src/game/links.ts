@@ -1,10 +1,15 @@
 import { parseStyle, parseCamera } from '../shared/art.ts'
+import { category } from './vehicles.ts'
 import type { Course } from './career.ts'
 export const query = new URLSearchParams(location.search)
 export const preview = query.has('preview')
 export function link(params: Record<string, string>) {
   const q = new URLSearchParams(params)
   for (const flag of ['webgl', 'lite']) if (query.has(flag)) q.set(flag, '')
+  for (const key of ['boat', 'car'] as const) {
+    const id = query.get(key)
+    if (id && category(id) === key) q.set(key, id)
+  }
   const style = parseStyle(query.get('style'))
   if (style) q.set('style', style)
   const camera = parseCamera(query.get('camera'))

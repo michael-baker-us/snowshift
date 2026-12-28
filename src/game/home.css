@@ -1096,3 +1096,23 @@ body[data-page='Garage'] #panel {
     padding-bottom: 4px;
   }
 }
+
+#machine:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 42px;
+  background: #071222a8;
+  border: 1px solid var(--fine);
+  font-size: clamp(11px, 1vw, 15px);
+  letter-spacing: 0.055em;
+  white-space: nowrap;
+}
+#machine svg {
+  color: var(--hot);
+  width: 15px;
+}
+#machine:hover {
+  border-color: var(--hot);
+}

@@ -1,3 +1,4 @@
+import { type Car } from '../game/vehicles.ts'
 import { loadCloudDeck } from '../shared/textures.ts'
 import { orbit } from '../game/links.ts'
 import * as T from 'three/webgpu'
@@ -30,7 +31,8 @@ import { center, position, ground, terrain, section } from './stage.ts'
 import type { RallyCar } from './drive.ts'
 import chopURL from '../assets/chop.png'
 
-export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
+export async function rallyView(canvas: HTMLCanvasElement, showcase = false, model: Car = 'apex') {
+  const seat = model === 'bison' ? 0.39 : model === 'strada' ? -0.05 : 0
   const [{ renderer, artQuality, mobile, lite, gpu, stats }, [cloud, thin], chop, land, deck] =
     await Promise.all([
       createRenderer(canvas, 1.06),
@@ -59,7 +61,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
   const slipstream = uniform(new T.Vector4())
   const overheadCar = uniform(new T.Vector4())
   const [car, trees, hills, signs] = await Promise.all([
-    vehicle(air, chop, probe?.texture),
+    vehicle(air, chop, model, probe?.texture),
     forest(mobile || lite, air.time, slipstream, overheadCar),
     highlands(),
     signage(air.time),
@@ -218,19 +220,19 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     } else if (hood && !preview) {
       camera.position.set(
         p.x + Math.sin(b.heading) * 0.86,
-        b.y + 1.44 + b.pitch,
+        b.y + 1.44 + seat + b.pitch,
         p.z - Math.cos(b.heading) * 0.86,
       )
       target.set(
         p.x + Math.sin(b.heading) * 24,
-        b.y + 1.26 + pitch * 24 + b.pitch * 2,
+        b.y + 1.26 + seat + pitch * 24 + b.pitch * 2,
         p.z - Math.cos(b.heading) * 24,
       )
       camera.fov = 74 + b.speed * 0.19
     } else {
       camera.position.set(
         p.x - Math.sin(a) * reach,
-        base + 2.87 + portrait * 0.51 - pitch * reach - ease * 1.13 + shake,
+        base + 2.87 + seat + portrait * 0.51 - pitch * reach - ease * 1.13 + shake,
         p.z + Math.cos(a) * reach,
       )
       // Once sideways, the ground below the camera can be several metres
@@ -243,7 +245,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
         orbit !== undefined ? 0 : ((1 - ease) * (4.5 + b.speed * 0.091) + ease * 0.65) / (1 + lift)
       target.set(
         p.x + Math.sin(aim) * look,
-        base + 0.48 + look * (0.08 + pitch) + ease * (0.67 - 0.52 * portrait),
+        base + 0.48 + seat * 0.54 + look * (0.08 + pitch) + ease * (0.67 - 0.52 * portrait),
         p.z - Math.cos(aim) * look,
       )
       camera.fov = 51 + portrait * 16 + (reduced ? 0 : Math.min(16, b.speed * 0.42)) - ease * 6

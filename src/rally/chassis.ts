@@ -18,8 +18,9 @@ export function poseCar(root: Group, car: RallyCar) {
     const hub = root.children[i + 1]
     const { f, side, y } = car.contact(i)
     const plane = car.y + f * rise + side * bank
-    const travel = clamp((y - plane) / up, -0.108, 0.085)
-    hub.position.set(side, tyreRadius + travel, -f)
+    const travel = clamp((y - plane) / up, -0.108 * car.setup.travel, 0.085 * car.setup.travel)
+    hub.scale.setScalar(car.setup.tyre)
+    hub.position.set(side, tyreRadius * car.setup.tyre + travel, -f)
     // The inside wheel traces a smaller circle at full lock (Ackermann).
     const lock = i < 2 ? Math.atan2(steer, 1 - (side * steer) / (2 * axle)) : 0
     const spin = i < 2 ? car.spin : car.rearSpin

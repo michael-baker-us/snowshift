@@ -1,8 +1,9 @@
 import './home.css'
-import { readCamera, readStyle, posterURL } from '../shared/art.ts'
+import { readCamera, readStyle, posterURL, saveChoice } from '../shared/art.ts'
 import { stylePicker } from './stylePicker.ts'
 import { ambience } from './ambience.ts'
 import type { Rider } from '../snow/types.ts'
+import { boats, cars, machines, category, selected, type Machine } from './vehicles.ts'
 import { showroom, type Model } from './showroom.ts'
 import { el, setText } from '../shared/dom.ts'
 import {
@@ -49,11 +50,15 @@ const pages = ['Home', 'Events', 'Cup', 'Garage', 'Profile'] as const
 type Page = (typeof pages)[number]
 const rides: Rider[] = ['snowmobile', 'skier', 'snowboarder']
 const vehicles: Record<Model, string> = {
-  apex: courses.rally.ride,
+  apex: cars.apex.name,
+  strada: cars.strada.name,
+  bison: cars.bison.name,
   snowmobile: 'Snowmobile',
   skier: 'Skier',
   snowboarder: 'Snowboarder',
-  kestrel: courses.sea.ride,
+  kestrel: boats.kestrel.name,
+  marlin: boats.marlin.name,
+  orca: boats.orca.name,
 }
 let p = loadProfile()
 let course = order.find((id) => id === query.get('home')) ?? 'rally'
@@ -91,6 +96,7 @@ document.body.innerHTML = `
         <button id="next-course" aria-label="Next course">${icon('next')}</button>
        </div>
        <div id="sport" class="kicker"></div>
+       <button id="machine" hidden><span></span>${icon('next')}</button>
       </div>
       <h1 aria-live="polite"></h1><div id="spec"></div>
     </div>
@@ -155,7 +161,7 @@ function balance() {
   setText(el('#balance'), p.credits.toLocaleString('en-US') + ' CR')
 }
 function summary(event: EventSpec) {
-  if (event.kind === 'haul') return '8 pots · 5 min'
+  if (event.kind === 'haul') return 'Kestrel 07 · 8 pots · 5 min'
   if (event.kind === 'score') return '45 s · ' + (event.ride ?? 'Score attack')
   return (
     (event.distance >= 1000 ? event.distance / 1000 + ' km' : event.distance + ' m') +
@@ -260,11 +266,14 @@ function configure() {
           ? 'Need ' + need + ' more CR'
           : 'Buy & equip · ' + paint.cost + ' CR',
   )
-  stage.configure(picker.value as Model, swatch)
+  const model = picker.value as Model
+  const machine = category(model) && machines[model as Machine]
+  setText(el('#context'), machine ? machine.role : 'Ride setup')
+  stage.configure(model, swatch)
 }
 function garageVehicle(): Model {
-  if (course === 'rally') return 'apex'
-  if (course === 'wave' || course === 'sea') return 'kestrel'
+  if (course === 'rally') return selected('car', query)
+  if (course === 'wave' || course === 'sea') return selected('boat', query)
   return course === 'glacier' ? 'snowmobile' : rider
 }
 const courseOptions = order.map((id) => [id, courses[id].name])
@@ -289,6 +298,10 @@ function updatePanel() {
   content.scrollTop = 0
 }
 function applyFilter() {
+  const type = category(picker.value)
+  if (page === 'Garage' && type) {
+    saveChoice(query, type, 'wildline.' + type, picker.value)
+  }
   const ride = rides.find((r) => r === picker.value)
   if (page === 'Garage' && ride) {
     rider = ride
@@ -314,6 +327,12 @@ function openPage(next: Page) {
   if (page === 'Garage' && next !== 'Garage') {
     stage.stop()
     swatch = p.paint
+    if (next === 'Home') {
+      const type = category(picker.value)
+      if (type === 'boat' && course !== 'sea' && course !== 'wave') select('sea')
+      else if (type === 'car' && course !== 'rally') select('rally')
+    }
+    showVehicle()
   }
   page = next
   stage.showPoster(course)
@@ -353,6 +372,18 @@ function openPage(next: Page) {
   updatePanel()
   panel.scrollTop = 0
 }
+function showVehicle() {
+  const model = garageVehicle()
+  setText(el('#play strong'), featuredEvent().name)
+  const enabled = !!category(model)
+  el('#machine').hidden = !enabled
+  el('#sport').hidden = enabled
+  if (enabled) {
+    setText(el('#machine span'), vehicles[model])
+    el('#machine').setAttribute('aria-label', vehicles[model] + ' · Change vehicle in Garage')
+  }
+}
+el('#machine').onclick = () => openPage('Garage')
 function select(id: Course) {
   course = id
   sound?.tune(course)
@@ -361,15 +392,16 @@ function select(id: Course) {
   const data = courses[course]
   setText(el('#position'), two(order.indexOf(course) + 1) + ' / ' + two(order.length))
   setText(el('#sport'), data.sport)
+  showVehicle()
   setText(el('h1'), data.name)
   el('#spec').innerHTML = data.detail
     .split(' · ')
     .map((t) => `<span>${t}</span>`)
     .join('')
-  setText(el('#play strong'), featuredEvent().name)
 }
-// The lead event on each course is available without a medal.
+// The winch event needs the rescue cutter. Start racers on the open time trial.
 function featuredEvent() {
+  if (course === 'sea' && selected('boat', query) !== 'kestrel') return calendar.sea[0]
   return eventsFor(course)[0]
 }
 function play() {
@@ -486,6 +518,7 @@ addEventListener('pageshow', (e) => {
   p = loadProfile()
   swatch = p.paint
   rider = readRider()
+  showVehicle()
   balance()
   setDaily()
   openPage(page)

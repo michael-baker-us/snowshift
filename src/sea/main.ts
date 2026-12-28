@@ -1,12 +1,15 @@
 import { soundPlot } from './gear.ts'
 import { Fishing } from './fishing.ts'
+import { boats, selected } from '../game/vehicles.ts'
+import { savedSlider } from '../shared/preferences.ts'
+import { Helm } from './helm.ts'
 import { el } from '../shared/dom.ts'
 import { bindSettings, weather } from './settings.ts'
 import { createHud } from './hud.ts'
 import './helm.css'
 import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
-import { preview, orbit } from '../game/links.ts'
+import { preview, orbit, query } from '../game/links.ts'
 import { islands } from './chart.ts'
 import markup from './helm.html?raw'
 import { renderSea, type View } from './render.ts'
@@ -15,12 +18,15 @@ import { Cutter, step } from './navigation.ts'
 import { clamp, approach } from '../shared/math.ts'
 import { seaAudio } from './audio.ts'
 
-const riding = new URLSearchParams(location.search).get('level') === 'wave'
+const riding = query.get('level') === 'wave'
 const course = riding ? 'Tsunami' : 'North Sound'
 document.title = course + ' · WILDLINE'
 document.body.innerHTML = markup.replaceAll('{{course}}', course)
 const game = session(riding ? 'wave' : 'sea')
 const trip = game.event?.kind === 'haul' ? new Fishing() : undefined
+const model = trip ? 'kestrel' : selected('boat', query)
+document.body.dataset.vehicle = model
+el('header small').textContent = boats[model].name
 const plot = trip && soundPlot(trip)
 const winch = document.createElement('button')
 winch.id = 'winch'
@@ -58,10 +64,15 @@ const view: View = {
   flash: 0,
   strike: -0.53,
 }
-let b = new Cutter(riding, view.swell)
+const helm = new Helm()
+savedSlider('helm-sensitivity', (pct) => {
+  helm.sensitivity = pct / 100
+  el('#helm-rate').textContent = pct + '%'
+})
+let b = new Cutter(riding, view.swell, model)
 let paused = false,
   ready = false,
-  steering = 0,
+  helmTouch: number | undefined,
   touched = false
 let nextFlash = 6.5,
   flashStart = -5,
@@ -74,9 +85,9 @@ let pointer:
       x: number
       y: number
       orbit: boolean
+      steerOnly: boolean
       angle: number
       elevation: number
-      power: number
     }
   | undefined
 function setPower(n: number, snap = true) {
@@ -90,13 +101,15 @@ function setPower(n: number, snap = true) {
   el('#track i').style.height = Math.abs(pct) / 1.5 + '%'
 }
 power.oninput = () => {
+  if (pointer) pointer.steerOnly = true
   setPower(power.valueAsNumber / 100)
   touched = true
 }
 power.onchange = () => power.blur()
 function camera(mode: View['mode']) {
   pointer = undefined
-  steering = 0
+  helmTouch = undefined
+  helm.reset()
   view.mode = mode
   view.angle = mode === 'Orbit' ? -0.9 : 0
   view.elevation = mode === 'Orbit' ? 0.35 : 0.24
@@ -117,7 +130,8 @@ function sound() {
 function stop() {
   keys.clear()
   pointer = undefined
-  steering = 0
+  helmTouch = undefined
+  helm.reset()
 }
 function menu(freeze: boolean) {
   if (!ready || preview || (game.event && !game.playing)) return
@@ -149,7 +163,7 @@ function resetBoat() {
   cameras.reset()
   view.angle = riding || view.mode === 'Isometric' ? 0 : -0.32
   view.elevation = 0.19
-  b = new Cutter(riding, view.swell)
+  b = new Cutter(riding, view.swell, model)
   field?.reset()
   accumulator = 0
   setPower(b.throttle)
@@ -174,10 +188,11 @@ canvas.onpointerdown = (e) => {
     x: e.clientX,
     y: e.clientY,
     orbit,
-    power: b.throttle,
+    steerOnly: power.matches(':active'),
     angle: view.angle,
     elevation: view.elevation,
   }
+  if (!orbit) helm.press(e.clientX, e.clientY, b.throttle)
   canvas.setPointerCapture(e.pointerId)
   touched = true
 }
@@ -191,17 +206,15 @@ canvas.onpointermove = (e) => {
     view.elevation = clamp(pointer.elevation + (dy * 1.4) / innerHeight, 0.06, 1.7)
     return
   }
-  const range = riding ? Math.min(90, 0.17 * innerWidth) : Math.min(106, 0.23 * innerWidth)
-  steering = clamp(dx / range, -1, 1)
-  pointer.x = e.clientX - steering * range
-  if (Math.abs(dy) > 12) setPower(pointer.power + (dy - Math.sign(dy) * 12) / 175)
+  const setting = helm.move(e.clientX, e.clientY, innerWidth, innerHeight)
+  if (setting !== undefined && !pointer.steerOnly) setPower(setting)
 }
 canvas.onlostpointercapture =
   canvas.onpointerup =
   canvas.onpointercancel =
     (e) => {
       if (pointer?.id === e.pointerId) {
-        steering = 0
+        helm.drag = 0
         pointer = undefined
       }
     }
@@ -213,6 +226,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
   keys.add(e.code)
+  helm.tapKey(e.code)
   switch (e.code) {
     case 'KeyE':
       winch.click()
@@ -246,12 +260,12 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && !dialog.open) menu(true)
 })
 const rudder = el('#rudder')
-let helmTouch: number | undefined
 function steerAt(e: PointerEvent) {
   const rect = rudder.getBoundingClientRect()
-  steering = clamp((2 * (e.clientX - rect.left)) / rect.width - 1, -1, 1)
+  helm.setPad((2 * (e.clientX - rect.left)) / rect.width - 1)
 }
 rudder.onpointerdown = (e) => {
+  if (helmTouch !== undefined) return
   helmTouch = e.pointerId
   rudder.setPointerCapture(e.pointerId)
   touched = true
@@ -260,13 +274,17 @@ rudder.onpointerdown = (e) => {
 rudder.onpointermove = (e) => {
   if (helmTouch === e.pointerId) steerAt(e)
 }
-rudder.onlostpointercapture = () => {
-  helmTouch = undefined
-  steering = 0
-}
+rudder.onpointercancel =
+  rudder.onpointerup =
+  rudder.onlostpointercapture =
+    (e) => {
+      if (e.pointerId !== helmTouch) return
+      helmTouch = undefined
+      helm.pad = undefined
+    }
 let last = 0
 async function start() {
-  const draw = await renderSea(canvas, field, trip)
+  const draw = await renderSea(canvas, field, model, trip)
   field?.update(b)
   draw(b, view, 0)
   hud(b, view.mode, touched)
@@ -291,14 +309,15 @@ async function start() {
     last = now
     if (!paused && !dialog.classList.contains('wl-photo') && dt > 0) {
       const throttle = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
-      const steer = steering + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+      const steer = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
       if (steer || throttle) touched = true
-      if (throttle) setPower(b.throttle + throttle * dt * 0.66, false)
+      if (throttle)
+        setPower(b.throttle + throttle * dt * (throttle * b.throttle < 0 ? 1.85 : 1.22), false)
       if (!pointer?.orbit && view.mode !== 'Orbit' && touched)
         view.angle = approach(view.angle, 0, 2.25, dt)
       accumulator += dt
       while (accumulator >= step) {
-        b.advance(steer, view.swell)
+        b.advance(helm.steer(steer, b.speed, riding), view.swell)
         trip?.advance(b)
         if (preview) {
           // Hold station while the hull continues responding to the water.

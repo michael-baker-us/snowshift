@@ -1,3 +1,4 @@
+import { type Car } from '../game/vehicles.ts'
 import { style } from '../shared/renderer.ts'
 import { teamColor } from '../game/paint.ts'
 import * as T from 'three/webgpu'
@@ -24,12 +25,14 @@ import { type Atmosphere } from '../sea/sky.ts'
 import { poseCar } from './chassis.ts'
 import type { RallyCar } from './drive.ts'
 import { graphic } from './signs.ts'
-import url from '../assets/rally/apex.glb?url'
+import strada from '../assets/strada.glb?url'
+import bison from '../assets/bison.glb?url'
+import apex from '../assets/rally/apex.glb?url'
 
-export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Texture) {
-  const { scene } = await new GLTFLoader().loadAsync(url)
+export async function vehicle(air: Atmosphere, chop: T.Texture, model: Car, probe?: T.Texture) {
+  const { scene } = await new GLTFLoader().loadAsync({ apex, strada, bison }[model])
   const root = new T.Group()
-  const shell = modelMesh(scene, 'Apex')
+  const shell = modelMesh(scene, model === 'apex' ? 'Apex' : model)
   const paint = new T.MeshStandardNodeMaterial({ side: T.DoubleSide })
   const base = attribute('color', 'vec3')
   const local = positionGeometry
@@ -73,7 +76,7 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
     vec3(0.005, 0.63, 0.62),
     smoothstep(0.05, 0.055, stripe.add(0.26).abs()).oneMinus(),
   )
-  const color = mix(base, body, colored)
+  const color = mix(base, model === 'apex' ? body : teamColor(base), colored)
   const eye = normalize(cameraPosition.sub(positionWorld))
   const reflection = normalWorld.mul(eye.dot(normalWorld).mul(2)).sub(eye)
   const canopy = texture(chop, positionWorld.xz.mul(0.018).add(reflection.xz.mul(0.32))).r
@@ -136,13 +139,14 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
     mesh.castShadow = mesh.receiveShadow = true
     root.add(mesh)
   }
+  const raceNumber = { apex: '17', strada: '05', bison: '64' }[model]
   const plate = graphic(512, 128, (c) => {
     c.fillStyle = '#ffcc28'
     c.fillRect(0, 0, 512, 128)
     c.fillStyle = '#10191d'
     c.textAlign = 'center'
     c.font = 'bold 105px Arial'
-    c.fillText('CR  017', 256, 101)
+    c.fillText('CR  0' + raceNumber, 256, 101)
     c.lineWidth = 6
     c.strokeStyle = '#392d23'
     c.strokeRect(6, 6, 500, 116)
@@ -164,7 +168,7 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
     c.fillRect(0, 0, 256, 256)
     c.fillStyle = 'white'
     c.font = 'italic 1000 176px Arial'
-    c.fillText('17', 23, 219)
+    c.fillText(raceNumber, 23, 219)
     c.fillStyle = '#ff5719'
     c.fillRect(0, 0, 256, 51)
     c.fillStyle = 'white'
@@ -190,17 +194,26 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
     panel.receiveShadow = true
     shell.add(panel)
   }
-  const badge = graphic(512, 96, (c) => {
-    c.fillStyle = '#0b1218'
-    c.font = 'bold italic 85px Arial'
-    c.textAlign = 'center'
-    c.fillText('A P E X', 256, 77)
-  })
-  decal(badge, 0.52, 0.09, 0, 0.866, 2.121, -0.18)
-  decal(plate, 0.491, 0.132, 0, 0.678, 2.154)
-  decal(logo, 1.03, 0.15, 0, 1.29, 1.801, -0.81)
-  decal(logo, 1.02, 0.15, 0, 1.603, 0.69, -Math.PI / 2)
-  for (const s of [-1, 1]) decal(number, 0.545, 0.545, s * 0.979, 0.631, 0, 0, (s * Math.PI) / 2)
+  if (model === 'apex') {
+    const badge = graphic(512, 96, (c) => {
+      c.fillStyle = '#0b1218'
+      c.font = 'bold italic 85px Arial'
+      c.textAlign = 'center'
+      c.fillText('A P E X', 256, 77)
+    })
+    decal(badge, 0.52, 0.09, 0, 0.866, 2.121, -0.18)
+    decal(plate, 0.491, 0.132, 0, 0.678, 2.154)
+    decal(logo, 1.03, 0.15, 0, 1.29, 1.801, -0.81)
+    decal(logo, 1.02, 0.15, 0, 1.603, 0.69, -Math.PI / 2)
+    for (const s of [-1, 1]) decal(number, 0.545, 0.545, s * 0.979, 0.631, 0, 0, (s * Math.PI) / 2)
+  } else {
+    const truck = model === 'bison'
+    decal(plate, 0.48, 0.12, 0, truck ? 0.917 : 0.734, 2.279)
+    for (const s of [-1, 1])
+      decal(number, 0.402, 0.402, s * 0.968, truck ? 0.827 : 0.63, 0.059, 0, (s * Math.PI) / 2)
+    if (truck) decal(logo, 1.12, 0.104, 0, 1.896, -0.388)
+    else decal(logo, 1.19, 0.062, 0, 1.18, 2.145)
+  }
   return {
     root,
     mirror,

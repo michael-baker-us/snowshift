@@ -70,7 +70,7 @@ export function saveCamera(mode: CameraChoice, params: URLSearchParams) {
   saveChoice(params, 'camera', cameraKey, mode.toLowerCase())
 }
 
-function saveChoice(params: URLSearchParams, field: string, key: string, value: string) {
+export function saveChoice(params: URLSearchParams, field: string, key: string, value: string) {
   try {
     localStorage.setItem(key, value)
     params.delete(field)

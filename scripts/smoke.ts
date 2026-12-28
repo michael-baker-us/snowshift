@@ -41,10 +41,10 @@ try {
       await page.goto(url)
       await page.waitForSelector('#scene img')
       assert.equal(await page.locator('footer, iframe').count(), 0)
-      const selectedStyle = () =>
-        page.getAttribute('#style-list [aria-pressed=true]', 'data-style')
+      const selectedStyle = () => page.getAttribute('#style-list [aria-pressed=true]', 'data-style')
       assert.equal(await page.locator('#style-list button:visible').count(), 5)
-      const selectedCamera = () => page.getAttribute('#camera-options [aria-pressed=true]', 'data-camera')
+      const selectedCamera = () =>
+        page.getAttribute('#camera-options [aria-pressed=true]', 'data-camera')
       assert.equal(await selectedStyle(), 'original')
       assert.equal(await selectedCamera(), 'chase')
       if (!mobile) {
@@ -153,7 +153,21 @@ try {
         await garage.evaluate((canvas) => canvas === document.querySelector('#turntable')),
         true,
       )
+      // Switch disciplines via Garage. Both choices must reach the right
+      // scene even after driving on snow, and fishing still needs its winch.
+      const boat = mobile ? 'marlin' : 'orca'
+      const car = mobile ? 'bison' : 'strada'
+      await page.selectOption('#picker', boat)
+      await page.waitForSelector('#turntable[data-model=' + boat + ']')
+      await press('close')
+      assert.equal(await page.getAttribute('#hero', 'data-course'), 'sea')
+      assert.equal(await page.textContent('#play strong'), 'Channel dash')
+      await press('machine')
+      assert.equal(await page.inputValue('#picker'), boat)
+      await page.selectOption('#picker', car)
+      await page.waitForSelector('#turntable[data-model=' + car + ']')
       await page.click('[data-page=Home]')
+      assert.equal(await page.getAttribute('#hero', 'data-course'), 'rally')
       assert.equal(await page.locator('iframe, #turntable').count(), 0)
       await press('next-course')
       await page.click('[data-page=Garage]')
@@ -343,6 +357,9 @@ try {
       assert.equal(await page.textContent('#camera span'), 'Orbit')
       await press('strike')
       await press('settings')
+      assert.equal(await page.getAttribute('body', 'data-vehicle'), boat)
+      await page.fill('#helm-sensitivity', '115')
+      assert.equal(await page.textContent('#helm-rate'), '115%')
       await page.click('[data-weather=clear]')
       assert.equal(await page.inputValue('#rain'), '0')
       assert.equal(await page.inputValue('#cycle'), '0')
@@ -379,6 +396,8 @@ try {
       await press('other')
       await page.waitForURL('**/wildline/?level=wave')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
+      assert.equal(await page.getAttribute('body', 'data-vehicle'), boat)
+      assert.equal(await page.inputValue('#helm-sensitivity'), '115')
       assert.equal(await page.textContent('#other'), 'North Sound')
       assert.equal(await page.inputValue('#swell'), '142')
       assert.equal(await page.inputValue('#rain'), '64')
@@ -403,6 +422,7 @@ try {
       await press('rally')
       await page.waitForURL('**/wildline/?level=rally')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
+      assert.equal(await page.getAttribute('body', 'data-vehicle'), car)
       assert.ok(await page.getAttribute('#race', 'data-renderer'))
       await press('start')
       if (!mobile) await page.keyboard.down('ArrowUp')
@@ -414,12 +434,14 @@ try {
         await page.mouse.move(164, height * 0.67, { steps: 4 })
         await page.waitForFunction(() => {
           const turn = document.querySelector<HTMLElement>('#steer i')!.style.transform
-          const brake = document.querySelector<HTMLElement>('#brake')!.style.getPropertyValue('--pressure')
+          const brake = document
+            .querySelector<HTMLElement>('#brake')!
+            .style.getPropertyValue('--pressure')
           return /^translateX\([1-9]/.test(turn) && parseFloat(brake) > 80
         })
         await page.mouse.up()
-        await page.waitForFunction(() =>
-          document.querySelector<HTMLElement>('#steer i')!.style.transform === 'translateX(0px)',
+        await page.waitForFunction(
+          () => document.querySelector<HTMLElement>('#steer i')!.style.transform === 'translateX(0px)',
         )
       } else await page.keyboard.up('ArrowUp')
       await press('camera')
@@ -495,6 +517,8 @@ try {
           assert.match(await page.innerText('#wl-hud b'), /P[1-4]\/4/)
         }
         if (level === 'sea') {
+          assert.equal(await page.getAttribute('body', 'data-vehicle'), 'kestrel')
+          assert.equal(await page.evaluate(() => localStorage.getItem('wildline.boat')), boat)
           await page.waitForSelector('#winch')
           assert.ok(await page.isDisabled('#winch'))
           assert.match(await page.innerText('#wl-hud b'), /0\/8 pots/)

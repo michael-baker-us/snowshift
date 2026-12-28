@@ -174,7 +174,13 @@ export function coastalLights(
   }
 
   const target = new T.Vector3()
-  function update(time: number, day: number, ship: T.Object3D, eye: T.Vector3) {
+  function update(
+    time: number,
+    day: number,
+    ship: T.Object3D,
+    eye: T.Vector3,
+    hull: { cabin: number; length: number },
+  ) {
     gain.value = 0.45 + (1 - day) * 1.55 + air.storm.value * 0.32
     if (!beam || !glare || !marker) return
     const angle = time * 0.53 + (styled ? 0.68 : 1.05)
@@ -183,7 +189,10 @@ export function coastalLights(
     beam.scale.set(1, 1, Math.min(1, (reach.value + 1) / 315))
     beam.lookAt(target.copy(main.value).add(axis.value))
     flash.value = gain.value * (0.066 + 1.7 * Math.max(0, Math.cos(time * 2.18)) ** 12)
-    deck.value.set(0, 4.3, 5.1).applyQuaternion(ship.quaternion).add(ship.position)
+    deck.value
+      .set(0, 4.3 * hull.cabin, 5.1 * hull.length)
+      .applyQuaternion(ship.quaternion)
+      .add(ship.position)
     // Move glow sprites toward the eye to avoid self-occlusion by the lens.
     for (const [sprite, origin] of [
       [glare, main.value],

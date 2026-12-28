@@ -187,7 +187,7 @@ export const disciplines: Partial<Record<Course, EventSpec[]>> = {
       distance: 0,
       marks: [300, 210, 145],
       brief:
-        'Haul eight crab pots and return to port before the storm closes in. Follow the bearing, slow to 7 knots and engage the winch.',
+        'Take Kestrel 07, haul eight crab pots and return to port before the storm closes in. Follow the bearing, slow to 7 knots and engage the winch.',
     },
   ],
   glacier: [

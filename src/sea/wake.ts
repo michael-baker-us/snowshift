@@ -16,12 +16,14 @@ interface Segment {
   time: number
   speed: number
   rpm: number
+  contact: number
   turn: number
+  length: number
 }
 
 // The red channel holds aeration. Green stores signed displacement relative
 // to still water. Segments keep their original heading as the ship turns.
-export function wash(field: DebrisField | null, styled = false) {
+export function wash(field: DebrisField | null) {
   // On the tsunami, store contact shading and buoy light in the extra channels.
   const channels = field ? 4 : 2
   const data = new Uint8Array(size * size * channels)
@@ -62,34 +64,47 @@ export function wash(field: DebrisField | null, styled = false) {
     const s = Math.sin(b.heading),
       c = Math.cos(b.heading)
     const speed = Math.abs(b.speed)
-    trail.push({
-      x: b.x,
-      z: b.z,
-      s,
-      c,
-      time: b.time,
-      speed: b.speed,
-      rpm: b.rpm,
-      turn: styled ? Math.tanh(b.yawRate * speed * 0.44) : 0,
-    })
+    const length = b.hull.length * Math.cos(b.pitch)
+    const beamScale = b.hull.beam
+    // Fill the distance between samples at speed without increasing
+    // the texture upload rate or leaving dots on a steep face.
+    const from = trail[trail.length - 1] ?? b
+    const steps = clamp(Math.ceil(Math.hypot(b.x - from.x, b.z - from.z) / 1.45), 1, 4)
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps
+      trail.push({
+        x: from.x + (b.x - from.x) * t,
+        z: from.z + (b.z - from.z) * t,
+        s,
+        c,
+        length,
+        contact: from.contact + (b.contact - from.contact) * t,
+        time: from.time + (b.time - from.time) * t,
+        speed: b.speed,
+        rpm: b.rpm,
+        turn: Math.tanh(b.yawRate * speed * 0.33),
+      })
+    }
     while (b.time - trail[0].time > duration) trail.shift()
     for (const p of trail) {
+      if (Math.abs(p.z - b.z) > 110 || Math.abs(p.x - b.x) > 110) continue
       const age = b.time - p.time
-      const decay = (1 - age / duration) ** 1.45
+      const decay = p.contact * (1 - age / duration) ** 1.45
+      if (decay < 0.008) continue
       const velocity = Math.abs(p.speed)
       const momentum = Math.min(1, velocity * 0.116) * decay
       // Distinct screw wash and displacement waves. The leading ridge
       // travels out along the old beam, followed by a trough and a smaller crest.
       const spread = age * velocity * 0.34
-      const origin = p.speed < 0 ? -7.6 : 4.8
+      const origin = (p.speed < 0 ? -7.6 : 4.8) * p.length
       const width = 1.32 + 0.105 * age
-      const aft = 10 + age * p.rpm * 2.7
+      const aft = 10 * p.length + age * p.rpm * 2.7
       for (const side of [-1, 1]) {
         // Each crest retains the helm load it had at launch. The outside
         // shoulder spreads faster and the screw wash trails the old arc.
         const outward = 1 - side * p.turn * 0.38
         const energy = momentum * outward
-        const beam = 3.22 + spread * outward
+        const beam = 3.22 * beamScale + spread * outward
         const x = p.x + p.s * origin + side * beam * p.c
         const z = p.z - p.c * origin + side * beam * p.s
         stamp(x, z, width, 246 * energy, 87 * energy)
@@ -103,26 +118,26 @@ export function wash(field: DebrisField | null, styled = false) {
             34 * energy,
           )
         const off =
-          side * (1.24 + age * 0.32) -
+          side * ((b.model === 'orca' ? 2.18 : 1.24) * beamScale + age * 0.32) -
           p.turn * Math.min(3.7, age * 1.54) +
           0.58 * Math.sin(3.8 * p.time + side)
         stamp(
           p.x - aft * p.s + off * p.c,
           p.z + aft * p.c + off * p.s,
-          2.15 + age * 0.42,
+          2.15 * beamScale + age * 0.42,
           (184 * Math.sqrt(Math.abs(p.rpm)) + 18 * velocity) * decay,
         )
       }
     }
-    const power = clamp(speed * 0.113 + b.slam * 0.55, 0, 1)
+    const power = b.contact * clamp(speed * 0.113 + b.slam * 0.55, 0, 1)
     for (let f = -10; f <= 10; f++) {
       const width = 3.05 - Math.max(0, f - 4) * 0.45
       for (const side of [-1, 1]) {
-        const r = side * width
+        const r = side * width * beamScale
         stamp(
-          b.x + f * s + r * c,
-          b.z - f * c + r * s,
-          1.66 + 0.53 * b.slam,
+          b.x + f * length * s + r * c,
+          b.z - f * length * c + r * s,
+          1.66 * beamScale + 0.53 * b.slam,
           345 * power,
           f > 4 ? 82 * power : 0,
         )

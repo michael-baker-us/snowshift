@@ -6,7 +6,7 @@
       <path d="M0 23 18 3l-1 14-7 6zm13 0L33 0l-3 21-9 4 3-9z" />
       <path fill="white" d="m0 30 12-5 10 3 17-6-7 7-10 4-11-3-11 3z" />
     </svg>
-    <span>{{course}}<small>Kestrel &nbsp; / &nbsp; Rescue 07</small></span>
+    <span>{{course}}<small></small></span>
   </a>
   <nav>
     <button id="sound" aria-label="Sound" aria-pressed="false" title="Sound · M">
@@ -67,6 +67,10 @@
     <button data-weather="clear">Clear</button><button data-weather="haze">Fog</button
     ><button data-weather="storm">Storm</button>
   </div>
+  <label
+    >Steering sensitivity <output id="helm-rate"></output
+    ><input id="helm-sensitivity" type="range" min="60" max="150" step="5" value="100"
+  /></label>
   <label>Swell <output></output><input type="range" id="swell" min="12" max="180" /></label>
   <label>Rain <output></output><input type="range" id="rain" min="0" max="100" /></label>
   <label>Time of day <output></output><input type="range" id="light" min="0" max="1439" /></label>

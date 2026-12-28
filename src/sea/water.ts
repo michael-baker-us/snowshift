@@ -95,7 +95,7 @@ export function ocean(
   const mesh = new T.Mesh(grid, mat)
   mesh.frustumCulled = false
   const origin = uniform(new T.Vector2())
-  const wake = wash(field, style !== 'original')
+  const wake = wash(field)
   const seaSurface = surface(air, origin, wind)
   const { p: world, height, slope, compression, wind: windWave } = seaSurface
   const face = riding ? tsunami(world, origin, air.time) : null
@@ -204,7 +204,8 @@ export function ocean(
   const relative = p.sub(hull)
   const along = relative.dot(axis)
   const across = relative.dot(vec2(axis.y, axis.x.negate())).abs()
-  const shadow = smoothstep(0.33, 1.22, vec2(across.div(6.1), along.div(13)).length())
+  const footprint = uniform(new T.Vector2())
+  const shadow = smoothstep(0.33, 1.22, vec2(across, along).div(footprint).length())
   const sea = mix(riding ? deep.add(green) : deep, mirrored, riding ? fresnel.mul(0.76) : fresnel)
     .add(glints)
     .mul(shadow.mul(0.8).add(0.2))
@@ -303,6 +304,7 @@ export function ocean(
     mesh,
     update(b: Cutter, isometric: boolean) {
       minimumFog.value = isometric ? 0 : 0.00145
+      footprint.value.set(6.1 * b.hull.beam, 13 * b.hull.length * Math.cos(b.pitch))
       face?.update(b)
       origin.value.set(b.x, b.z)
       hull.value.set(b.x, b.z)

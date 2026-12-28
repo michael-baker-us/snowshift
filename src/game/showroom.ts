@@ -5,14 +5,22 @@ import type { Course } from './career.ts'
 import type { decode, turntable } from './turntable.ts'
 import apex from '../assets/garage/apex.bin?url'
 import kestrel from '../assets/garage/kestrel.bin?url'
+import marlin from '../assets/garage/marlin.bin?url'
+import orca from '../assets/garage/orca.bin?url'
+import strada from '../assets/garage/strada.bin?url'
+import bison from '../assets/garage/bison.bin?url'
 import skier from '../assets/garage/skier.bin?url'
 import snowboarder from '../assets/garage/snowboarder.bin?url'
 import snowmobile from '../assets/garage/snowmobile.bin?url'
 
-const models = { apex, kestrel, skier, snowboarder, snowmobile }
+const models = { apex, strada, bison, kestrel, marlin, orca, skier, snowboarder, snowmobile }
 export type Model = keyof typeof models
 const defaultAngle: Record<Model, number> = {
   apex: 55,
+  strada: 52,
+  bison: 54,
+  marlin: -128,
+  orca: -123,
   kestrel: -122,
   skier: 146,
   snowboarder: 125,

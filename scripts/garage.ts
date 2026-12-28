@@ -6,6 +6,7 @@ import { MeshoptEncoder } from 'meshoptimizer/encoder'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelMesh } from '../src/shared/models.ts'
+import { boats, cars, type Car } from '../src/game/vehicles.ts'
 import { axle, track, tyreRadius } from '../src/rally/stage.ts'
 import { createRider } from '../src/snow/rider.ts'
 import { snowmobile } from '../src/snow/snowmobile.ts'
@@ -16,14 +17,15 @@ async function asset(name: string) {
   const bytes = await readFile('src/assets/' + name + '.glb')
   return (await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')).scene
 }
-async function car() {
-  const kit = await asset('rally/apex')
-  const shell = modelMesh(kit, 'Apex')
+async function car(id: Car) {
+  const kit = await asset(id === 'apex' ? 'rally/apex' : id)
+  const shell = modelMesh(kit, id === 'apex' ? 'Apex' : id)
   const original = modelMesh(kit, 'Wheel')
   for (const side of [-1, 1])
     for (const z of [-axle, axle]) {
       const wheel = original.clone()
-      wheel.position.set(side * track, tyreRadius, z)
+      wheel.scale.setScalar(cars[id].tyre)
+      wheel.position.set(side * track, tyreRadius * cars[id].tyre, z)
       wheel.rotation.set(0, side < 0 ? Math.PI : 0, 0)
       shell.add(wheel)
     }
@@ -81,8 +83,14 @@ function collect(root: T.Object3D) {
         normals.push(new T.Vector3(n.x, n.y, n.z).applyNormalMatrix(transform))
         const c = color ? new T.Color().fromBufferAttribute(color, i) : material.color.clone()
         let kind = 0
-        if (m.name === 'Apex' || m.name === 'Kestrel') {
+        if (
+          m.name === 'Apex' ||
+          m.name === 'Kestrel' ||
+          Object.hasOwn(boats, m.name) ||
+          Object.hasOwn(cars, m.name)
+        ) {
           const tag = Math.round(uv.getX(i))
+          if (tag === 6 && Object.hasOwn(cars, m.name)) kind = 1
           if (tag === 4 || tag === 5 || (tag === 6 && m.name === 'Apex')) kind = tag
         }
         if (material.name === 'Canopy') kind = 4
@@ -194,7 +202,7 @@ async function bake(name: string, object: T.Object3D) {
     4,
     [0.1, 0.1, 0.1, 1],
     null,
-    54000,
+    Math.min(54000, mesh.indices.length),
     0.0018,
     ['Permissive'],
   )
@@ -227,6 +235,9 @@ async function bake(name: string, object: T.Object3D) {
 
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready])
 await mkdir('src/assets/garage', { recursive: true })
-await bake('apex', await car())
-await bake('kestrel', modelMesh(await asset('cutter'), 'Kestrel'))
+for (const id of Object.keys(cars) as Car[]) await bake(id, await car(id))
+for (const id of Object.keys(boats)) {
+  const cutter = id === 'kestrel'
+  await bake(id, modelMesh(await asset(cutter ? 'cutter' : id), cutter ? 'Kestrel' : id))
+}
 for (const ride of ['snowmobile', 'skier', 'snowboarder'] as const) await bake(ride, await alpine(ride))
