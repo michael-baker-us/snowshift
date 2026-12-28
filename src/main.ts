@@ -200,6 +200,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return
   keys.add(e.code)
   if (state === 'running') {
+    controls.keyDown(e.code)
     if (e.code === 'KeyJ') input.jumpHeld = true
     const trick = trickKeys[e.code]
     if (trick) input.trick = trick
@@ -317,7 +318,7 @@ function hud(s: Sled) {
     jumpButton.style.setProperty('--charge', charge + 'deg')
     shownCharge = charge
   }
-  show('airLabel', s.air.label)
+  show('airLabel', flying ? s.air.activeTrick : s.air.label)
   const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
   show('speed', Math.round(v * (metric ? 1 : 0.621371)))
   const value = s.travel * (metric ? 1 : 3.28084)
@@ -345,6 +346,7 @@ function animate(t: number) {
     return
   }
   controls.read(input, keys, sensitivity)
+  if (state === 'running') controls.applyTricks(input, world.airtime, dt, keys.has('Space'))
   if (!dialog.open && !document.hidden) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
   const minute = Math.floor(input.hour * 60)
   if (shownMinute !== minute) {

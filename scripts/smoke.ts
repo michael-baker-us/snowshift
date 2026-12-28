@@ -159,13 +159,24 @@ try {
         await page.keyboard.press('j')
         await page.keyboard.press('q')
       }
-      await page.waitForFunction(() => document.querySelector('#airLabel')!.textContent === 'Shifty')
+      await page.waitForFunction(
+        () =>
+          document.querySelector('#airLabel')!.textContent === 'Shifty' &&
+          document.querySelector<HTMLElement>('#jump')!.dataset.airborne === 'false',
+      )
+      if (mobile) {
+        await page.mouse.move(210, 180)
+        await page.mouse.down()
+      }
       await page.keyboard.down('ArrowUp')
       await page.waitForFunction(
         () => document.querySelector<HTMLElement>('#jump')!.dataset.airborne === 'true',
       )
-      if (mobile) await press('jump')
-      else await page.keyboard.press('q')
+      // Leave forward held and trigger the trick from the normal controls.
+      if (mobile) {
+        await page.mouse.move(210, 250)
+        await page.mouse.up()
+      } else await page.keyboard.press('ArrowLeft')
       await page.waitForFunction(
         (expected) => document.querySelector('#airLabel')!.textContent === 'Landed · ' + expected,
         mobile ? 'Backflip' : 'Left 360',

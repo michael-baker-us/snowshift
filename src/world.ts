@@ -429,5 +429,12 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     else renderer.render(scene, camera)
     return s
   }
-  return { frame, reset, conditions: air.conditions }
+  return {
+    frame,
+    reset,
+    conditions: air.conditions,
+    get airtime() {
+      return player.air.airtime
+    },
+  }
 }

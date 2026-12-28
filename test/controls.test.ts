@@ -1,3 +1,4 @@
+import type { Drive } from '../src/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { RideControls } from '../src/controls.ts'
@@ -80,4 +81,84 @@ test('keyboard braking overrides touch power and held forward, then returns to t
   c.release(1)
   c.read(input, new Set(['KeyW', 'KeyA']), 0.7)
   assert.deepEqual([input.turn, input.tuck, input.brake], [-0.7, 1, 0])
+})
+
+function flightControls() {
+  const controls = new RideControls()
+  const keys = new Set<string>()
+  const input: Drive & { rider: 'snowboarder' } = {
+    rider: 'snowboarder',
+    turn: 0,
+    tuck: 0,
+    throttle: 0,
+    brake: 0,
+    jump: false,
+    jumpHeld: false,
+    trick: null,
+  }
+  function frame(airtime: number, dt = 1 / 60) {
+    input.trick = null
+    controls.read(input, keys, 1)
+    controls.applyTricks(input, airtime, dt, keys.has('Space'))
+    return { ...input }
+  }
+  return { controls, keys, frame }
+}
+
+test('holding forward through takeoff stays tucked, then a fresh direction sets a trick once', () => {
+  for (const [key, trick] of [
+    ['ArrowLeft', 'left'],
+    ['KeyD', 'right'],
+    ['KeyW', 'front'],
+    ['ArrowDown', 'back'],
+  ] as const) {
+    const { controls, keys, frame } = flightControls()
+    controls.keyDown('ArrowUp')
+    keys.add('ArrowUp')
+    for (let i = 0; i < 35; i++) assert.equal(frame(0).trick, null)
+    const launch = frame(0.03)
+    assert.equal(launch.trick, null)
+    assert.equal(launch.tuck, 1)
+    controls.keyDown(key)
+    keys.add(key)
+    const command = frame(0.07)
+    assert.equal(command.trick, trick)
+    assert.equal(command.turn, 0)
+    assert.equal(command.brake, 0)
+    assert.equal(frame(0.12).trick, null)
+    keys.add('Space')
+    assert.equal(frame(0.2).brake, 1)
+    keys.delete('Space')
+    const landing = frame(0)
+    if (trick === 'back') assert.equal(landing.brake, 1)
+    if (trick === 'right') assert.equal(landing.turn, 1)
+  }
+})
+
+test('steering swipes survive release between frames and a diagonal can set both axes', () => {
+  const { controls, frame } = flightControls()
+  controls.press(1, 150, 400, 402, 780, 1)
+  controls.move(1, 162, 390)
+  assert.equal(frame(0.02).trick, null)
+  controls.move(1, 90, 340)
+  controls.release(1)
+  assert.equal(frame(0.04).trick, 'left')
+  assert.equal(frame(0.06).trick, 'front')
+  assert.equal(frame(0.08).trick, null)
+})
+
+test('brief steering before the lip is buffered, but stale, reset and late taps are ignored', () => {
+  const { controls, frame } = flightControls()
+  controls.keyDown('KeyA')
+  assert.equal(frame(0).trick, null)
+  assert.equal(frame(0.03).trick, 'left')
+  controls.keyDown('KeyS')
+  assert.equal(frame(0.9).trick, null)
+  frame(0)
+  controls.keyDown('KeyD')
+  for (let i = 0; i < 20; i++) frame(0)
+  assert.equal(frame(0.01).trick, null)
+  controls.keyDown('ArrowUp')
+  controls.reset()
+  assert.equal(frame(0.04).trick, null)
 })

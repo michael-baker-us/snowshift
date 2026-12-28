@@ -24,6 +24,10 @@ export function flick(x: number, y: number) {
   return y < 0 ? 'front' : 'back'
 }
 
+// Leave time to react to the lip on a phone. The remaining flight time
+// and inertia still limit how much rotation the rider can complete.
+export const trickWindow = 0.4
+export const comboWindow = 0.5
 const tau = Math.PI * 2
 const unit = (x: number) => Math.max(0, Math.min(1, x))
 function smooth(x: number) {
@@ -155,7 +159,7 @@ export class Aerial {
     const spin = move.axis === 'spin'
     const inertia = s.motor ? 1.3 : s.board ? 0.96 : 1
     const minimum = (spin ? 0.93 : 1.06) * inertia
-    const window = this.moves.length ? 0.4 : 0.31
+    const window = this.moves.length ? comboWindow : trickWindow
     if (
       this.airtime > window ||
       this.remaining < minimum * 0.91 ||
@@ -243,6 +247,14 @@ export class Aerial {
       this.tip =
       this.queueTime =
         0
+  }
+
+  get activeTrick() {
+    const [first, second] = this.moves
+    if (first) return second ? first.name + ' + ' + second.name : first.name
+    if (this.tweak?.axis === 'spin') return 'Shifty'
+    if (this.tweak) return this.tweak.sign < 0 ? 'Nose dip' : 'Tail dip'
+    return ''
   }
 
   get label() {

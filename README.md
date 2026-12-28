@@ -18,15 +18,19 @@ In Summit Park, aim between the blue lines and hold forward to build speed. The 
 
 Tap **Jump** for a short hop on either course. For more height, hold **Jump** to bend your knees or load the suspension, then release near the blue lip. The ring fills in about 0.4 seconds. If you ride off the lip while holding, the jump uses that stored energy automatically. You can steer with your other thumb.
 
+Use the same steering controls in the air. Hold a turn through takeoff or flick sideways just before or after the lip to spin. For a flip, push up or down as you leave the snow. If you're already holding forward for speed, ease off and push again. A diagonal input combines both moves when the jump is big enough.
+
 | Move | iPhone | Keyboard |
 | --- | --- | --- |
 | Jump | Hold and release Jump | Hold and release J |
-| Spin left or right | Swipe left or right from Jump or Trick | Q or E |
-| Frontflip | Swipe up | F |
-| Backflip | Swipe down or tap Trick right after takeoff | B |
-| Open up to slow rotation | Drag the steering thumb down | Space or down arrow |
+| Spin left or right | Steer left or right | ← / → or A / D |
+| Frontflip | Push up | ↑ or W |
+| Backflip | Pull down | ↓ or S |
+| Open up to slow rotation | Pull down after the trick window | Space |
 
-Set the rotation at takeoff or in the first 0.3 seconds of flight. On a big jump you can combine a spin and a flip by entering both directions early. The rider tucks to rotate faster and extends to meet the landing slope. Opening up too soon can leave you short of a full turn. A hard or sideways landing costs speed.
+You can still swipe from Jump, tap Trick for a backflip, or use Q / E to spin and F / B to flip.
+
+Set the rotation at takeoff or in the first 0.4 seconds of flight. On a big jump you can combine a spin and a flip by entering both directions early. The rider tucks to rotate faster and extends to meet the landing slope. Opening up too soon can leave you short of a full turn. A hard or sideways landing costs speed.
 
 Small jumps and late inputs only allow smaller movements. For example, a sideways swipe during a short hop makes the skier or snowboarder turn their feet across the slope and back, a trick called a shifty. The snowmobile needs more airtime to rotate.
 

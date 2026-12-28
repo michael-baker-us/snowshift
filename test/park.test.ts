@@ -1,3 +1,4 @@
+import { RideControls } from '../src/controls.ts'
 import type { Drive, Rider } from '../src/types.ts'
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
@@ -211,4 +212,38 @@ test('a release just before the lip waits for snow contact at the edge and bypas
   assert.ok(run(10, true).d < 29.5)
   fly(pop)
   assert.equal(pop.air.label, 'Landed · Right 360')
+})
+
+test('a late directional push can still land a rotation without braking or yawing across the slope', () => {
+  for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
+    for (const [key, expected] of [
+      ['KeyD', 'Right 360'],
+      ['ArrowDown', 'Backflip'],
+    ] as const) {
+      const controls = new RideControls()
+      const keys = new Set<string>()
+      const s = takeoff(rider, 16)
+      const input: Drive & { rider: Rider } = {
+        rider,
+        turn: 0,
+        tuck: 0,
+        throttle: 0,
+        brake: 0,
+        jump: false,
+        jumpHeld: false,
+        trick: null,
+      }
+      fly(s, (i) => {
+        if (i === 42) {
+          keys.add(key)
+          controls.keyDown(key)
+        }
+        input.trick = null
+        controls.read(input, keys, 1)
+        controls.applyTricks(input, s.air.airtime, tick, false)
+        return input
+      })
+      assert.equal(s.air.label, 'Landed · ' + expected, rider + ' ' + key)
+    }
+  }
 })

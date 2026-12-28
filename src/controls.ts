@@ -1,4 +1,5 @@
-import type { GameInput } from './types.ts'
+import type { Drive, GameInput } from './types.ts'
+import { comboWindow } from './aerial.ts'
 import { clamp } from './pass.ts'
 
 // Distances are CSS pixels. Keep the centre quiet even with a gloved
@@ -6,6 +7,11 @@ import { clamp } from './pass.ts'
 function axis(distance: number, range: number, dead: number) {
   const amount = clamp((Math.abs(distance) - dead) / (range - dead), 0, 1)
   return Math.sign(distance) * amount * (0.66 + 0.34 * amount) || 0
+}
+
+const push = 0.32
+function crossed(previous: number, current: number) {
+  return Math.abs(current) >= push && previous * Math.sign(current) < push
 }
 
 export interface Stick {
@@ -19,11 +25,42 @@ export interface Stick {
   rangeY: number
 }
 
+// Keep short taps and swipes even when they start and finish between frames.
+// Store each axis independently so a diagonal can set a spin and a flip.
+const bufferTime = 0.24
+
 export class RideControls {
+  private spin: 'left' | 'right' | null = null
+  private flip: 'front' | 'back' | null = null
+  private spinTime = 0
+  private flipTime = 0
+  private flying = false
+  private spinning = false
+  private backHeld = false
+
   stick: Stick | null = null
   speed: Stick | null = null
   reset() {
     this.stick = this.speed = null
+    this.spin = this.flip = null
+    this.flying = this.spinning = this.backHeld = false
+  }
+
+  keyDown(code: string) {
+    if (code === 'ArrowLeft' || code === 'KeyA') this.queueSpin(-1)
+    if (code === 'ArrowRight' || code === 'KeyD') this.queueSpin(1)
+    if (code === 'ArrowUp' || code === 'KeyW') this.queueFlip(1)
+    if (code === 'ArrowDown' || code === 'KeyS') this.queueFlip(-1)
+  }
+
+  private queueSpin(value: number) {
+    this.spin = value < 0 ? 'left' : 'right'
+    this.spinTime = bufferTime
+  }
+
+  private queueFlip(value: number) {
+    this.flip = value > 0 ? 'front' : 'back'
+    this.flipTime = bufferTime
   }
 
   press(id: number, x: number, y: number, width: number, height: number, sensitivity: number) {
@@ -54,16 +91,58 @@ export class RideControls {
     p.fingerY = y
     p.x = x - dx
     p.y = y - dy
+    const previousTurn = p.turn
+    const previousDrive = p.drive
     if (p === this.stick) p.turn = axis(dx, p.rangeX, 4)
     else p.x = x
     if (this.speed && p === this.stick) p.y = y
     else p.drive = axis(-dy, p.rangeY, 8)
+    if (crossed(previousTurn, p.turn)) this.queueSpin(p.turn)
+    if (crossed(previousDrive, p.drive)) this.queueFlip(p.drive)
     return p
   }
 
   release(id: number) {
     if (this.speed?.id === id) this.speed = null
     else if (this.stick?.id === id) this.stick = null
+  }
+
+  // Call after reading the ground controls. The existing aerial simulation
+  // decides whether there's time for a full rotation, a tweak, or neither.
+  applyTricks(input: Drive, airtime: number, dt: number, space: boolean) {
+    this.spinTime -= dt
+    this.flipTime -= dt
+    if (this.spinTime <= 0) this.spin = null
+    if (this.flipTime <= 0) this.flip = null
+
+    if (!airtime) {
+      if (this.flying) this.spin = this.flip = null
+      this.flying = this.spinning = this.backHeld = false
+      // Accelerating into a ramp or slowing on the approach is not a flip.
+      if (!input.jumpHeld && !input.jump) this.flip = null
+      return
+    }
+    if (!this.flying && !this.spin && Math.abs(input.turn) >= push) this.queueSpin(input.turn)
+    this.flying = true
+
+    // Send one gesture at a time. An explicit Trick swipe or key wins.
+    if (input.trick || airtime > comboWindow) {
+      this.spin = this.flip = null
+    } else if (this.spin) {
+      input.trick = this.spin
+      this.spin = null
+      this.spinning = true
+    } else if (this.flip) {
+      input.trick = this.flip
+      this.backHeld = this.flip === 'back'
+      this.flip = null
+    }
+
+    // Don't yaw across the landing or open out of a backflip just because
+    // the player kept the direction held. Space always opens the tuck.
+    if (this.spinning) input.turn = 0
+    if (!input.brake) this.backHeld = false
+    if (!space && (this.backHeld || this.flip === 'back')) input.brake = 0
   }
 
   read(
