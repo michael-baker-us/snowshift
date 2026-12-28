@@ -1,0 +1,108 @@
+import * as T from 'three/webgpu'
+import { instancedDynamicBufferAttribute as dynamic, smoothstep, texture, uv, vec3 } from 'three/tsl'
+import { rng, clamp, type Cutter } from './navigation.ts'
+import type { Atmosphere } from './sky.ts'
+
+export function spray(chop: T.Texture, air: Atmosphere, phone: boolean) {
+  const group = new T.Group()
+  const rand = rng(74)
+  const count = phone ? 620 : 1120
+  const origins = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
+  const shapes = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4)
+  const mat = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false, fog: false })
+  const style = dynamic<'vec4'>(shapes)
+  mat.positionNode = dynamic<'vec3'>(origins)
+  mat.scaleNode = style.xy
+  mat.rotationNode = style.w
+  const edge = uv().sub(0.5).length()
+  const mist = texture(chop, uv().mul(0.57)).b
+  mat.opacityNode = smoothstep(0.06, 0.5, edge)
+    .oneMinus()
+    .mul(style.z)
+    .mul(smoothstep(0.18, 0.83, mist))
+  mat.colorNode = vec3(0.87, 1.03, 1.14).mul(air.ambient).mul(1.35)
+  const clouds = new T.Sprite(mat)
+  clouds.frustumCulled = false
+  clouds.count = count
+  group.add(clouds)
+  const drops = Array.from({ length: count }, (_, i) => ({
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    t: rand(),
+    life: 0,
+    size: 0.1,
+    angle: rand() * 6,
+    side: i % 2 ? 1 : -1,
+    alpha: 0,
+  }))
+  const rainCount = phone ? 1400 : 3200
+  const streaks = new Float32Array(rainCount * 6)
+  const geo = new T.BufferGeometry()
+  const points = new T.BufferAttribute(streaks, 3)
+  geo.setAttribute('position', points)
+  const rainMat = new T.LineBasicMaterial({ color: 0xdcefff, transparent: true, depthWrite: false })
+  const rain = new T.LineSegments(geo, rainMat)
+  rain.frustumCulled = false
+  group.add(rain)
+  const seeds = Array.from({ length: rainCount }, () => ({
+    x: rand(),
+    y: rand(),
+    z: rand(),
+    v: rand() * 0.42 + 0.81,
+  }))
+  const wrap = (x: number) => x - Math.floor(x) - 0.5
+  function update(b: Cutter, eye: T.Vector3, amount: number, dt: number) {
+    const s = Math.sin(b.heading),
+      c = Math.cos(b.heading),
+      speed = Math.abs(b.speed)
+    const power = clamp(speed / 11 + 0.48 * b.slam + 0.46 * b.hit, 0, 1)
+    for (let i = 0; i < count; i++) {
+      const p = drops[i]
+      p.t -= dt
+      if (p.t <= 0 || p.t > p.life || !dt) {
+        const bow = i % 7 > 1,
+          fine = i % 4 > 0
+        const f = bow ? 4.6 + rand() * 5.3 : -8.6 - rand() * 2.1
+        const x = p.side * (bow ? 3.2 - 0.47 * (f - 5.4) : 2.3) * (0.93 + rand() * 0.28)
+        p.x = b.x + f * s + x * c
+        p.z = b.z - f * c + x * s
+        p.y = b.y + b.pitch * f + b.roll * x + 0.055
+        const push = p.side * (1.7 + rand() * 4.3) * (0.47 + power)
+        p.vx = b.vx * 0.6 + push * c
+        p.vz = b.vz * 0.6 + push * s
+        p.vy = (2.2 + rand() * 5.6) * (0.33 + power * 0.72) * (bow ? 1 : 0.63)
+        p.size = fine ? 0.05 + rand() * 0.18 : 0.63 + rand() * 0.92
+        p.alpha = (fine ? 1 : 0.57) * power
+        p.t = p.life = 0.34 + rand() * 0.72
+      }
+      p.vy -= dt * 10.6
+      p.x += p.vx * dt
+      p.z += p.vz * dt
+      p.y += p.vy * dt
+      const t = 1 - p.t / p.life
+      const size = p.size * (0.67 + t * 1.45)
+      origins.setXYZ(i, p.x, p.y, p.z)
+      shapes.setXYZW(i, size, size * (i % 4 ? 1.44 : 1), p.alpha * (1 - t), p.angle + t)
+    }
+    origins.needsUpdate = shapes.needsUpdate = true
+    const n = Math.floor(amount * rainCount)
+    rain.visible = n > 0
+    if (!n) return
+    rainMat.opacity = 0.11 + amount * 0.14
+    for (let i = 0; i < n; i++) {
+      const p = seeds[i]
+      const x = eye.x + wrap(p.x + (b.time * 5 - eye.x) / 48) * 48
+      const y = eye.y + wrap(p.y + (-b.time * 27 * p.v - eye.y) / 33) * 33
+      const z = eye.z + wrap(p.z + (b.time * 4 - eye.z) / 48) * 48
+      points.setXYZ(i * 2, x, y, z)
+      points.setXYZ(i * 2 + 1, x - 0.13, y + 0.68 * p.v, z - 0.09)
+    }
+    geo.setDrawRange(0, n * 2)
+    points.needsUpdate = true
+  }
+  return { group, update }
+}

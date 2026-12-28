@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <style>body[data-state=loading]{background:#102634}body[data-state=loading]>*:not(#load,#loading){visibility:hidden}</style>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover,user-scalable=no"
@@ -66,6 +67,7 @@
     <div id="levels" role="group" aria-label="Choose your course">
       <button data-level="pass"><svg viewBox="0 0 24 24"><path d="m2 19 8-14 5 9 3-5 5 10H2ZM7 11l3 2 3-2"/></svg>Frostline Pass</button>
       <button data-level="park"><svg viewBox="0 0 24 24"><path d="M2 19q8 0 12-9v9H2Zm14-13 2-1m3 0 1 1"/></svg>Summit Park</button>
+      <button id="sea"><svg viewBox="0 0 24 24"><path d="M3 14 12 10l9 4-3 5H6zM7 12V6h10v6M12 6V2M2 22l5-1 5 1 5-1 5 1"/></svg>North Sound</button>
     </div>
     <div id="airLabel"></div>
     <button id="jump" aria-label="Jump or perform trick">
@@ -193,6 +195,6 @@
       <button id="resume" class="primary">Done</button>
       <button id="reset">Back to start</button>
     </dialog>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/entry.ts"></script>
   </body>
 </html>

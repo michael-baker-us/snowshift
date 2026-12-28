@@ -98,6 +98,11 @@ function chooseLevel(level: string | null) {
   if (world) restart()
 }
 chooseLevel(levelParam)
+$('sea').onclick = () => {
+  const url = new URL(location.href)
+  url.searchParams.set('level', 'sea')
+  location.assign(url)
+}
 for (const button of levels)
   button.onclick = () => {
     if (state !== 'ready') return

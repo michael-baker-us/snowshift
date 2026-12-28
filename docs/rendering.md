@@ -1,5 +1,13 @@
 # Frostline Pass rendering study
 
+## North Sound
+
+[Watch a 30 fps capture](north-sound.mp4) of the original Kestrel model running in a portrait Chrome viewport with WebGPU. The fixed simulation steps in the capture do not measure device frame rate.
+
+The [cutter](../src/sea/navigation.ts) and [water shader](../src/sea/water.ts) share twelve directional wave components. Six points across the hull sample the surface at 90 Hz. Damped vertical and angular acceleration allow the hull to lag the water. Wind ripples add fine reflections without shaking the ship. This is an approximate buoyancy model. Waves can wash through parts of the hull in heavy seas.
+
+The renderer draws the ship, beacon, sky and cliffs from a mirrored camera into a smaller texture. Water normals distort the reflection. A moving foam texture records up to thirteen seconds of the ship’s path and spreads each segment along the beam it had when it was laid down. The wake changes shading and spray without feeding energy back into the wave simulation. WebGL2 keeps the same ocean, physics and helm, with fewer sky samples and no bloom or dynamic shadows.
+
 [Initial WebGL prototype](first-pass.jpg) · [Revised WebGPU render](frostline.jpg) · [iPhone simulator fallback](iphone-simulator.jpg)
 
 ## What changed the picture

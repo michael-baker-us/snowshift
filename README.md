@@ -1,4 +1,24 @@
-# Downhill · Frostline Pass & Summit Park
+# Downhill · Frostline Pass, Summit Park & North Sound
+
+## North Sound
+
+[Watch the cutter underway](docs/north-sound.mp4). Choose **North Sound** on the course selector or add `?level=sea` to the game URL. You start underway at the helm of Kestrel, a 22 m rescue cutter. Try running past the lighthouse, turning across the swell, then cutting back through your wake. The channel opens into unrestricted water beyond the islands.
+
+| Control | iPhone | Keyboard |
+| --- | --- | --- |
+| Steer | Drag sideways, then release to center the rudder | A / D or ← / → |
+| Set power | Drag vertically or use the right slider. Below the white line is reverse. | W / S or ↑ / ↓, Space for neutral |
+| Change view | Tap Chase, Deck or Orbit | C |
+| Look around | Drag in Orbit. Steer on the small horizontal scale. | Shift-drag or right-drag |
+| Lightning | Tap the bolt | T |
+| Sound | Tap the speaker | M |
+| Pause or reset | Tap pause, then Resume or Reset boat | P / R |
+
+Open the sliders to change the swell, rain, daylight and camera distance while sailing. Clear, Fog and Storm set the overall conditions. The pause button opens the same panel with simulation time stopped. The logo returns to the mountain.
+
+The [Blender cutter and lighthouse](art/Kestrel.blend) and the runtime glTF can be rebuilt with `.venv/bin/python art/cutter.py` using Blender's bpy 4.3 package. Run `.venv/bin/python art/chop.py` with NumPy to regenerate the wind ripples and foam texture. The built game uses local assets and requires no server beyond static hosting.
+
+## Snow courses
 
 Choose a course before you drop in. **Frostline Pass** winds through alpine trees, gates, lodges and lifts. **Summit Park** is a competition-style jump line with numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. Both are endless sandboxes for snowmobiles, skis and snowboards.
 
