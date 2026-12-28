@@ -1,0 +1,123 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { length } from '../src/pass.ts'
+import { buildPiste } from '../src/snow.ts'
+import { lift, liftProfile } from '../src/lift.ts'
+import {
+  branchDetail,
+  horizon,
+  retain,
+  sceneryEnd,
+  streamCourse,
+  visibility,
+} from '../src/visibility.ts'
+
+test('scenery fades before the terrain ends and remains visible past the old cutoffs', () => {
+  for (const [type, old] of [
+    ['Spruce', 183],
+    ['Rock', 94],
+    ['Birch', 106],
+    ['Lodge', 183],
+    ['Lift', 196],
+  ] as const) {
+    assert.equal(visibility(type, old + 1, 1), 1)
+    assert.equal(visibility(type, sceneryEnd, 1), 0)
+    let previous = 1
+    for (let d = 0; d <= horizon; d++) {
+      const weight = visibility(type, d, 1)
+      assert.ok(previous >= weight && previous - weight < 0.04)
+      previous = weight
+    }
+  }
+  assert.ok(sceneryEnd + 10 < horizon)
+})
+
+test('spruce detail changes continuously during approaches, lateral turns and passes', () => {
+  assert.equal(branchDetail(5, 3, 1), 1)
+  assert.equal(branchDetail(5, 3, 0.3), 0)
+  for (const [d, x] of [
+    [39, 0],
+    [12, 23],
+    [36, 17],
+    [-13, 2],
+  ] as const) {
+    const w = branchDetail(d, x, 1)
+    assert.ok(w > 0 && w < 1)
+    assert.ok(Math.abs(w - branchDetail(d + 0.01, x + 0.01, 1)) < 0.005)
+  }
+  assert.equal(branchDetail(-retain, 0, 1), 0)
+})
+
+test('terrain prepares in batches ahead of the horizon, even at speed and after jumps', () => {
+  const attached = new Set()
+  let batches = 0
+  const stream = streamCourse(
+    function* (i, items) {
+      for (let j = 0; j < 14; j++) {
+        batches++
+        yield
+      }
+      return { i, items }
+    },
+    (part) => attached.add(part.i),
+    (part) => {
+      assert.ok(attached.delete(part.i))
+    },
+  )
+  function verify(d: number) {
+    batches = 0
+    stream.follow(d)
+    for (let i = Math.floor((d - retain) / length); i <= Math.floor((d + horizon) / length); i++)
+      assert.ok(attached.has(i), 'missing terrain at ' + d)
+    assert.ok(attached.size <= 7)
+    assert.equal(attached.size, stream.live.size)
+  }
+  verify(0)
+  stream.live.get(0)!.items.find((p) => p.type === 'Flag')!.broken = true
+  verify(105)
+  verify(0)
+  assert.ok(!stream.live.get(0)!.items.some((p) => p.broken))
+  for (let d = 1; d < 5000; d += 2.5) {
+    verify(d)
+    assert.ok(batches <= 1, 'built too many batches at ' + d)
+  }
+  verify(6380)
+  verify(0)
+})
+
+test('a streamed piste joins its neighbour without gaps in height or contact shading', () => {
+  const stream = streamCourse(
+    function* (i, items, nearby) {
+      const mesh = yield* buildPiste(undefined, i * length, (i + 1) * length, nearby)
+      return { mesh, items }
+    },
+    () => {},
+    (part) => part.mesh.geometry.dispose(),
+  )
+  stream.follow(0)
+  for (let d = 0; d <= 120; d += 2) stream.follow(d)
+  const a = stream.live.get(4)!.mesh.geometry.attributes
+  const b = stream.live.get(5)!.mesh.geometry.attributes
+  for (const key of ['position', 'ao', 'powder'] as const) {
+    const n = 101 * a[key].itemSize
+    assert.deepEqual(a[key].array.slice(-n), b[key].array.slice(0, n))
+  }
+})
+
+test('gondolas fade before wrapping around the cable and their glazing follows', () => {
+  const cabins: number[] = [],
+    windows: number[] = []
+  lift(
+    (type, ...args) => {
+      if (type === 'Lift') cabins.push(args.at(-1)!)
+      if (type === 'Glazing') windows.push(args.at(-1)!)
+    },
+    liftProfile(0),
+    (34 - 8) / 3.22,
+    0,
+    0.7,
+  )
+  assert.deepEqual(cabins, windows)
+  assert.ok(cabins.some((v) => v === 0))
+  assert.ok(cabins.some((v) => v === 0.7))
+})

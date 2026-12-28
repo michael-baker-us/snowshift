@@ -1,0 +1,143 @@
+import type { WindMode } from '../src/types.ts'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import * as T from 'three/webgpu'
+import { bakeShadow, cloudSample, sunlight, sunDirection, shadowCache } from '../src/sky.ts'
+import { advanceHour, clockLabel, dayLengths, startHours } from '../src/day.ts'
+import { weather } from '../src/weather.ts'
+
+const volume = await readFile(new URL('../src/clouds.bin', import.meta.url))
+const sheet = await readFile(new URL('../src/cirrus.bin', import.meta.url))
+
+test('the sunlight probe filters seamlessly on all three axes of the Blender field', () => {
+  assert.equal(volume.length, 72 ** 3)
+  assert.equal(sheet.length, 768 ** 2)
+  assert.equal(cloudSample(volume, 0.5 / 72, 0.5 / 72, 0.5 / 72), volume[0] / 255)
+  for (const axis of [0, 1, 2]) {
+    const p: [number, number, number] = [0.27, 0.42, 0.91]
+    p[axis] = -0.000001
+    const a = cloudSample(volume, ...p)
+    p[axis] = 1.000001
+    assert.ok(Math.abs(cloudSample(volume, ...p) - a) < 0.001)
+  }
+})
+
+test('moving cloud banks modulate direct light in both orientations and far down the pass', () => {
+  for (const narrow of [0, 1]) {
+    const sun = sunDirection(narrow)
+    assert.ok(Math.abs(sun.length() - 1) < 1e-6)
+    for (const d of [0, 9400]) {
+      const camera = new T.Vector3(0, 5 - d * 0.315, 6 - d)
+      const light = (wind: number) => sunlight(volume, sheet, camera, sun, wind)
+      const samples = Array.from({ length: 200 }, (_, i) => light(i - 100))
+      assert.ok(samples.every((v) => v >= 0 && v <= 1))
+      assert.ok(Math.max(...samples) - Math.min(...samples) > 0.25)
+      assert.equal(light(0), samples[100])
+    }
+  }
+})
+
+test('cloud travel holds in calm conditions, reverses continuously and resets', () => {
+  const air = weather()
+  const camera = new T.PerspectiveCamera()
+  const sky = { update: () => 0.5, sun: { value: sunDirection(0) } }
+  let time = 0
+  const car = new T.Object3D()
+  function step(mode: WindMode) {
+    air.flow.condition = mode
+    air.update((time += 0.1), { brake: 0 }, car, camera, sky, 0.1)
+    return air.wind.value
+  }
+  step('right')
+  const first = step('right')
+  assert.ok(first > 0)
+  assert.equal(step('calm'), first)
+  const reversed = step('left')
+  assert.ok(reversed < first && reversed > first / 2)
+  for (let i = 0; i < 25; i++) step('left')
+  assert.ok(air.wind.value < 0)
+  air.cloudSpeed = 0
+  const stopped = air.wind.value
+  assert.equal(step('right'), stopped)
+  air.cloudSpeed = 1
+  time = 0
+  assert.equal(step('calm'), 0)
+})
+
+test('changing cloud speed scales subsequent travel and leaves ground wind intact', () => {
+  const air = weather()
+  air.flow.condition = 'right'
+  const camera = new T.PerspectiveCamera()
+  const sky = { update: () => 0.5, sun: { value: sunDirection(0) } }
+  const car = new T.Object3D()
+  let time = 0
+  const tick = (speed: number) => {
+    air.cloudSpeed = speed
+    air.update((time += 0.1), { brake: 0 }, car, camera, sky, 0.1)
+    return air.wind.value
+  }
+  const offset = tick(1)
+  assert.equal(tick(0), offset)
+  assert.equal(air.flow.condition, 'right')
+  assert.ok(Math.abs(tick(3) - 4 * offset) < 1e-6)
+})
+
+test('projected cloud shadows track direct volume samples at every starting time', () => {
+  for (const narrow of [0, 1]) {
+    assert.ok(sunDirection(narrow, startHours.day).y > sunDirection(narrow).y)
+    assert.ok(sunDirection(narrow).y > sunDirection(narrow, startHours.alpine).y)
+    for (const hour of Object.values(startHours)) {
+      const sun = sunDirection(narrow, hour)
+      const tile = bakeShadow(volume, sun)
+      let error = 0
+      for (let d = 0; d < 3100; d += 10) {
+        const camera = new T.Vector3(Math.sin(d * 0.1) * 25, 4 - 0.315 * d, 6 - d)
+        const args = [volume, sheet, camera, sun, d * 0.29] as const
+        error += Math.abs(sunlight(...args) - sunlight(...args, tile))
+      }
+      assert.ok(error / 310 < 0.03)
+    }
+  }
+})
+
+test('the game clock freezes, changes speed without jumping, and wraps at midnight', () => {
+  assert.equal(advanceHour(7, 90, 0), 7)
+  assert.equal(advanceHour(7, 3600, 1), 8)
+  assert.equal(advanceHour(7, 25, 4), 8)
+  assert.equal(advanceHour(8, 5, 8), 12)
+  assert.equal(clockLabel(advanceHour(23.5, 1.25, 8)), '00:30')
+  assert.equal(clockLabel(startHours.golden), '06:24')
+  for (let i = 1; i < dayLengths.length; i++) {
+    assert.ok(Math.abs(advanceHour(5, dayLengths[i], i) - 5) < 1e-8)
+  }
+})
+
+test('the sun crosses the visible pass and the night arc wraps smoothly', () => {
+  for (const narrow of [0, 1]) {
+    assert.ok(sunDirection(narrow, 6).x < 0)
+    assert.ok(sunDirection(narrow, 18).x > 0)
+    assert.ok(sunDirection(narrow, 12).y > sunDirection(narrow, 8).y)
+    assert.ok(sunDirection(narrow, 0).distanceTo(sunDirection(narrow, 24)) < 1e-8)
+    let previous = sunDirection(narrow, 0)
+    for (let i = 1; i <= 1440; i++) {
+      const dir = sunDirection(narrow, i / 60)
+      assert.ok(dir.distanceTo(previous) < 0.018)
+      assert.ok(dir.y - 0.315 * dir.z > 0.14)
+      previous = dir
+    }
+  }
+})
+
+test('cloud lighting interpolates across midnight, fills in stages and resets on rotation', () => {
+  const cache = shadowCache(volume)
+  const last = cache(23.75, 0)
+  assert.equal(last.mix, 0.5)
+  for (let i = 0; i < 25; i++) cache(23.78 + i / 120, 0)
+  const next = cache(0, 0)
+  assert.equal(next.a, last.b)
+  assert.deepEqual(next.b, bakeShadow(volume, sunDirection(0, 0.5)))
+  const portrait = cache(0, 1)
+  assert.notEqual(portrait.a, next.a)
+  assert.deepEqual(portrait.b, bakeShadow(volume, sunDirection(1, 0.5)))
+})

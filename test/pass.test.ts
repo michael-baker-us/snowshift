@@ -1,0 +1,160 @@
+import type { Prop, Impact } from '../src/types.ts'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Sled, section, length, center, height, grade, tick } from '../src/pass.ts'
+
+function run(
+  s: Sled,
+  seconds: number,
+  input: Parameters<Sled['step']>[0] = {},
+  obstacles: Prop[] = [],
+  onHit: Impact = () => {},
+) {
+  for (let i = 0; i < seconds / tick; i++) {
+    s.step({ turn: 0, ...input }, obstacles, onHit)
+  }
+}
+
+test('banks and obstacles are repeatable on reset', () => {
+  const first = section(3)
+  assert.deepEqual(first, section(3))
+  first[0].broken = true
+  assert.equal(section(3)[0].broken, undefined)
+  assert.notDeepEqual(first, section(4))
+})
+
+test('gravity, steering, braking and restarting', () => {
+  const a = new Sled(),
+    b = new Sled()
+  run(a, 4, { turn: 0.42 })
+  run(b, 4, { turn: -0.42 })
+  assert.ok(a.x > b.x + 5)
+  assert.ok(a.v > 6)
+  run(a, 3, { brake: true })
+  assert.ok(a.v < 0.01)
+  run(a, 2)
+  assert.ok(a.v > 2)
+})
+
+test('the sled leaves a wind lip and lands without sinking', () => {
+  const s = new Sled()
+  let gap = 0,
+    landings = 0
+  for (let i = 0; i < 25 / tick; i++) {
+    run(s, tick, {}, [], (p) => {
+      if (!p) landings++
+    })
+    const h = s.y - height(s.x, s.d)
+    assert.ok(h >= 0)
+    gap = Math.max(gap, h)
+  }
+  assert.ok(gap > 0.4)
+  assert.ok(landings > 0)
+})
+
+test('a breakable barrier triggers a single impact', () => {
+  const fence: Prop = { yaw: 0, x: 0, y: height(0, 5), d: 5, type: 'Fence', scale: 1 }
+  const s = new Sled()
+  let count = 0
+  run(s, 4, {}, [fence], () => count++)
+  assert.equal(count, 1)
+  assert.ok(fence.broken)
+  assert.ok(s.d > 5)
+})
+
+test('sustained steering and repeated collisions stay continuous', () => {
+  for (const turn of [0, -1, 1, null]) {
+    const s = new Sled()
+    let index = -1,
+      obstacles: Prop[] = [],
+      hits = 0
+    for (let i = 0; i < 180 / tick; i++) {
+      if (Math.floor(s.d / length) !== index) {
+        index++
+        obstacles = obstacles.filter((p) => p.d > s.d - 7)
+        if (!index) obstacles.push(...section(0))
+        obstacles.push(...section(index + 1))
+      }
+      const x = s.x
+      s.step({ turn: turn ?? Math.cos(i * 0.013) }, obstacles, (p) => {
+        if (p) hits++
+      })
+      assert.ok(Math.abs(x - s.x) < 0.2, 'excessive lateral correction')
+      assert.ok(Math.abs(s.x - center(s.d)) < 12.7)
+      assert.ok(s.y >= height(s.x, s.d) - 1e-5)
+    }
+    assert.ok(hits > 5)
+    assert.ok(s.d > 1000)
+  }
+})
+
+test('all rides change edges promptly and settle on release', () => {
+  for (const ride of ['snowmobile', 'skier', 'snowboarder'] as const) {
+    const s = new Sled()
+    s.setRider(ride)
+    s.v = 16
+    run(s, 0.1, { turn: 1 })
+    assert.ok(s.vx > 0.7)
+    run(s, 0.25, { turn: 1 })
+    run(s, 0.4, { turn: -1 })
+    assert.ok(s.vx < 0, ride)
+    run(s, 0.5)
+    assert.ok(Math.abs(s.vx) < 1 && Math.abs(s.steer) < 0.01)
+  }
+})
+
+test('brake travel scales drag and stopping, including the snowboard heel stop', () => {
+  for (const ride of ['snowmobile', 'skier', 'snowboarder'] as const) {
+    const speeds = [0, 0.25, 0.6, 1].map((brake) => {
+      const s = new Sled()
+      s.v = 12
+      s.setRider(ride)
+      run(s, 0.5, { brake })
+      assert.ok(Math.abs(s.brake - brake) < 0.001)
+      return s.v
+    })
+    assert.ok(speeds.slice(1).every((speed, i) => speed < speeds[i]))
+  }
+})
+
+test('small ripples keep contact, while sustained crests launch all three rides', () => {
+  for (const rider of ['snowmobile', 'skier', 'snowboarder'] as const) {
+    const s = new Sled()
+    s.setRider(rider)
+    let airborne = 0,
+      landings = 0
+    for (let i = 0; i < 30 / tick; i++) {
+      run(s, tick, { throttle: 1, tuck: 1 })
+      if (!s.ground) airborne++
+      else if (airborne) {
+        assert.ok(airborne * tick >= 0.1, rider)
+        airborne = 0
+        landings++
+      }
+    }
+    assert.ok(landings >= 3)
+  }
+})
+
+test('a slow tree contact cannot launch the rider sideways and glances retain speed', () => {
+  function hit(speed: number, offset: number) {
+    const s = new Sled()
+    s.v = speed
+    const tree: Prop = { yaw: 0, type: 'Spruce', scale: 1, x: offset, d: 0.45, y: height(0, 0.45) }
+    run(s, tick, {}, [tree])
+    assert.ok(tree.struck)
+    return Math.hypot(s.v, s.vx)
+  }
+  assert.ok(hit(1, 0) < 1)
+  assert.ok(hit(15, 0.95) > hit(15, 0))
+})
+
+test('landing removes only the velocity into the surface', () => {
+  const s = new Sled()
+  Object.assign(s, { ground: false, y: s.y + 0.01, vy: -9, v: 11 })
+  run(s, tick)
+  assert.ok(s.ground && s.compression > 0)
+  const [gx, gd] = grade(s.x, s.d)
+  assert.ok(Math.abs(s.vy - gx * s.vx - gd * s.v) < 1e-8)
+  assert.ok(Math.hypot(s.vx, s.vy, s.v) < Math.hypot(11, 9))
+})

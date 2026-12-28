@@ -2,12 +2,13 @@
   "name": "downhill",
   "version": "1.0.0",
   "scripts": {
-    "test": "node --test",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
     "dev": "vite",
-    "build": "vite build --base=./",
+    "build": "npm run typecheck && vite build --base=./",
     "preview": "vite preview",
-    "smoke": "node scripts/smoke.mjs",
-    "bench": "node scripts/bench.mjs"
+    "smoke": "node --experimental-strip-types scripts/smoke.ts",
+    "bench": "node --experimental-strip-types scripts/bench.ts",
+    "typecheck": "tsc --noEmit"
   },
   "description": "Frostline Pass — a Three.js snowmobile, skiing and snowboarding sandbox",
   "type": "module",
@@ -17,7 +18,10 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
     "playwright": "^1.66.1",
+    "typescript": "~6.0",
     "vite": "^8.4.6"
   },
   "private": true

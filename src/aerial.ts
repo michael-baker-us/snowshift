@@ -1,0 +1,270 @@
+import type { Sled } from './pass.ts'
+import type { DriveCommand } from './types.ts'
+import type * as T from 'three/webgpu'
+const turns = {
+  left: { name: 'Left 360', axis: 'spin', sign: 1 },
+  right: { name: 'Right 360', axis: 'spin', sign: -1 },
+  front: { name: 'Frontflip', axis: 'flip', sign: -1 },
+  back: { name: 'Backflip', axis: 'flip', sign: 1 },
+} as const
+
+export type Trick = keyof typeof turns
+type Move = (typeof turns)[Trick]
+type Trajectory = (x: number, d: number) => number
+
+export const trickKeys: Partial<Record<string, Trick>> = {
+  KeyQ: 'left',
+  KeyE: 'right',
+  KeyF: 'front',
+  KeyB: 'back',
+}
+export function flick(x: number, y: number) {
+  if (Math.max(Math.abs(x), Math.abs(y)) < 18) return null
+  if (Math.abs(x) > Math.abs(y)) return x < 0 ? 'left' : 'right'
+  return y < 0 ? 'front' : 'back'
+}
+
+const tau = Math.PI * 2
+const unit = (x: number) => Math.max(0, Math.min(1, x))
+function smooth(x: number) {
+  const t = unit(x)
+  return t * t * (3 - 2 * t)
+}
+function wrap(angle: number) {
+  return angle - tau * Math.round(angle / tau)
+}
+
+// Forecast once at release. This informs the rider's wind-up and when
+// to extend the legs. It never changes the trajectory or snaps a turn.
+function flight(s: Sled, height: Trajectory, drag: Trajectory, h: number) {
+  let x = s.x,
+    d = s.d,
+    y = s.y,
+    v = s.v,
+    vx = s.vx,
+    vy = s.vy
+  let gap = y - height(x, d)
+  const dt = 1 / 30
+  for (let i = 0; i < 120; i++) {
+    const coast = drag(Math.hypot(v, vx), dt)
+    vx *= coast
+    v *= coast
+    x += dt * vx
+    d += dt * v
+    y += dt * (vy - 4.905 * (dt + h))
+    vy -= dt * 9.81
+    const next = y - height(x, d)
+    if (next <= 0) return (i + gap / Math.max(0.0001, gap - next)) * dt
+    gap = next
+  }
+  return 4
+}
+
+export class Aerial {
+  airtime = 0
+  spin = 0
+  flip = 0
+  tuck = 0
+  preload = 0
+  pop = 0
+  cooldown = 0
+  queueTime = 0
+  resultTime = 0
+  result = ''
+  moves: (Move & { compact: number; momentum: number })[] = []
+  queued?: Move
+  heldJump = false
+  consumed = false
+  duration = 0
+  tweak: Move | null = null
+  tweakTime = 0
+  windup = 0
+  extension = 0
+  recovery = 0
+  shift = 0
+  tip = 0
+  remaining = 0
+  lead = 0
+  look = 0
+
+  prepare(s: Sled, input: DriveCommand, h: number, toLip: number) {
+    this.cooldown = Math.max(0, this.cooldown - h)
+    this.resultTime = Math.max(0, this.resultTime - h)
+    this.queueTime = Math.max(0, this.queueTime - h)
+    if (input.trick && Object.hasOwn(turns, input.trick)) {
+      this.queued = turns[input.trick]
+      this.queueTime = 0.32
+    }
+    const press = input.jump && !this.heldJump
+    this.heldJump = !!input.jump
+    if (!s.ground) return false
+    this.recovery *= Math.exp(-7 * h)
+    this.lead *= Math.exp(-10 * h)
+    this.look *= Math.exp(-14 * h)
+    this.spin *= Math.exp(-11 * h)
+    this.flip *= Math.exp(-15 * h)
+    this.shift *= Math.exp(-12 * h)
+    this.tip *= Math.exp(-14 * h)
+    this.extension = 0
+    const setup = this.queueTime > 0 && this.queued?.axis === 'spin' ? -this.queued.sign : 0
+    this.windup += (setup - this.windup) * (1 - Math.exp(-14 * h))
+    // Crouch on approach. Only deliberate pressure on Jump loads a
+    // stronger release. Rolling over a lip consumes the held preload.
+    if (!input.jumpHeld && !press) this.consumed = false
+    const loading = input.jumpHeld && !this.consumed && !this.cooldown
+    this.preload = loading
+      ? Math.min(1, this.preload + h / 0.42)
+      : press || this.pop > 0
+        ? this.preload
+        : 0
+    if (this.cooldown || this.consumed) return false
+    if (press) {
+      this.consumed = true
+      if (toLip > 0 && toLip < 0.17) this.pop = 0.19
+      else return true
+    }
+    this.pop = Math.max(0, this.pop - h)
+    return false
+  }
+
+  // Push against the snow, along the local normal. A loaded suspension
+  // releases much less energy per kilogram than a skier's legs.
+  push(s: Sled, gx: number, gd: number, lip: boolean) {
+    const power = s.motor ? 1.42 + 0.51 * this.preload : 2.23 + 1.04 * this.preload
+    const force =
+      (power * (1 - 0.38 * s.brake) * (1 - 0.26 * s.powder) * (lip ? 0.34 : 1)) / Math.hypot(1, gx, gd)
+    s.vx -= gx * force
+    s.v = Math.max(0, s.v - gd * force)
+    s.vy += force
+  }
+
+  start(s: Sled, height: Trajectory, drag: Trajectory, h: number) {
+    this.moves.length = 0
+    this.spin = this.flip = this.shift = this.tip = 0
+    this.pop = this.preload = this.resultTime = 0
+    this.consumed = true
+    this.remaining = flight(s, height, drag, h) + h * 0.5
+    this.duration = this.remaining
+    this.tuck = 0
+  }
+
+  throw(s: Sled, move: Move) {
+    // The throw has to be set at the lip. Two early inputs can combine
+    // pitch and yaw, but can't restart or reverse an existing rotation.
+    if (this.tweak || this.moves.some((m) => m.axis === move.axis)) return
+    const spin = move.axis === 'spin'
+    const inertia = s.motor ? 1.3 : s.board ? 0.96 : 1
+    const minimum = (spin ? 0.93 : 1.06) * inertia
+    const window = this.moves.length ? 0.4 : 0.31
+    if (
+      this.airtime > window ||
+      this.remaining < minimum * 0.91 ||
+      (this.moves.length && this.duration < 1.55)
+    ) {
+      if (this.moves.length || this.remaining < 0.14) return
+      this.tweak = move
+      this.tweakTime = this.remaining
+      return
+    }
+    const compact = s.motor ? 0.27 : spin ? 0.99 : 1.53
+    // Integrate only the portion of the tuck left at the actual release.
+    const t = unit((this.airtime / this.duration - 0.05) / 0.26)
+    const folded = this.duration * (0.59 - 0.26 * t * t * t * (1 - 0.5 * t))
+    const span = Math.max(this.remaining + compact * folded, minimum * (1 + 0.59 * compact))
+    // With angular momentum fixed, rate = L / I. Choose the initial
+    // impulse for the expected flight and the integrated tuck below.
+    const wind = spin ? 1 - 0.067 * move.sign * s.edge : 1 - 0.035 * Math.abs(s.steer)
+    const momentum = (move.sign * tau * wind) / span
+    this.moves.push({ ...move, compact, momentum })
+    this.tweak = null
+  }
+
+  fly(s: Sled, h: number) {
+    if (this.queueTime > 0 && this.queued) {
+      this.throw(s, this.queued)
+      this.queueTime = 0
+    }
+    const t = unit((this.airtime + h * 0.5) / this.duration)
+    // Area under this envelope is .59. Opening early with the brake
+    // increases inertia, so the rider can actually come up short.
+    const shape = smooth((t - 0.05) / 0.26) * smooth((0.91 - t) / 0.28)
+    const rotating = this.moves.length > 0
+    this.tuck = shape * (rotating ? 1 : 0.49) * (1 - 0.28 * s.brake)
+    this.lead = 0
+    this.look = 0
+    this.extension = smooth((t - 0.67) / 0.28)
+    this.windup *= Math.exp(-13 * h)
+    for (const move of this.moves) {
+      const rate = move.momentum * (1 + move.compact * this.tuck)
+      this[move.axis] += rate * h
+      const spot = move.sign * smooth((t + 0.02) / 0.15) * (1 - smooth((t - 0.7) / 0.27))
+      if (move.axis === 'spin') this.lead = spot
+      else this.look = spot
+    }
+    if (this.tweak) {
+      const amount = Math.sin(Math.PI * unit(this.remaining / this.tweakTime)) * this.tweak.sign
+      if (this.tweak.axis === 'spin') this.shift = amount * (s.motor ? 0.18 : 0.66)
+      else this.tip = amount * (s.motor ? 0.09 : 0.21)
+    }
+    this.airtime += h
+    this.remaining = Math.max(0, this.duration - this.airtime)
+  }
+
+  land(s: Sled, impact: number) {
+    const yaw = wrap(this.spin + this.shift)
+    const pitch = wrap(this.flip + this.tip)
+    const across = Math.abs(Math.sin(s.contactYaw + Math.atan2(s.vx, s.v)))
+    const error = Math.hypot(yaw, pitch * 1.55)
+    const missed = this.moves.some((move) => Math.abs(this[move.axis]) < tau - 0.51)
+    const skid = unit((error - 0.12) * 0.85 + across * 0.46)
+    const heavy = unit((impact - 6.5) / 6)
+    this.recovery = Math.max(skid, heavy * 0.7)
+    const retained = 1 - 0.44 * skid - 0.12 * heavy * heavy
+    s.v *= retained
+    s.vx *= retained
+    s.vy *= retained
+    s.compression = Math.max(s.compression, skid)
+    s.skid = Math.max(s.skid, skid)
+    // Preserve residual misalignment as the edge bites and slides out.
+    this.spin = Math.max(-1, Math.min(1, yaw))
+    this.flip = Math.max(-0.28, Math.min(0.28, pitch))
+    if (missed || error > 0.56 || across > 0.74) this.result = 'Off balance'
+    else if (this.moves.length) this.result = 'Landed · ' + this.moves.map((m) => m.name).join(' + ')
+    else if (this.tweak?.axis === 'spin' && !s.motor) this.result = 'Shifty'
+    else this.result = heavy > 0.55 ? 'Heavy landing' : ''
+    this.resultTime = this.result ? 1.25 : 0
+    this.cooldown = 0.13 + 0.17 * this.recovery
+    this.tweak = null
+    this.airtime =
+      this.tuck =
+      this.remaining =
+      this.extension =
+      this.shift =
+      this.tip =
+      this.queueTime =
+        0
+  }
+
+  get label() {
+    if (this.airtime) return ''
+    return this.resultTime > 0 ? this.result : ''
+  }
+}
+
+// Rotate about the combined centre of mass. A shifty counter-rotates
+// the legs and shoulders without sending the whole body around.
+export function rotateTrick(object: T.Object3D, s: Sled) {
+  const air = s.air
+  if (
+    !air ||
+    Math.abs(air.spin) + Math.abs(air.flip) + Math.abs(air.shift) + Math.abs(air.tip) < 0.0001
+  )
+    return
+  const pivot = s.motor ? 0.64 : 0.82 - 0.17 * air.tuck
+  // The uphill edge catches first on a nose or tail landing.
+  const catchHeight = s.ground ? Math.abs(Math.sin(air.flip)) * (s.motor ? 1.1 : 0.7) : 0
+  object.translateY(pivot + catchHeight)
+  object.rotateY(air.spin + air.shift)
+  object.rotateX(air.flip + air.tip)
+  object.translateY(-pivot)
+}

@@ -1,0 +1,80 @@
+import { preview } from 'vite'
+import { chromium, webkit } from 'playwright'
+const server = await preview({ base: '/downhill/', preview: { host: '127.0.0.1', port: 4389 } })
+const url = server.resolvedUrls!.local[0]
+const configs = [
+  ['Chrome', chromium, false, ''],
+  ['WebKit', webkit, true, ''],
+  ['WebKit fallback', webkit, true, '?webgl'],
+] as const
+try {
+  for (const [name, engine, mobile, path] of configs) {
+    const browser = await engine.launch(
+      engine === chromium ? { channel: process.env.CHROME_CHANNEL || undefined } : {},
+    )
+    try {
+      const page = await browser.newPage({
+        viewport: mobile ? { width: 402, height: 780 } : { width: 1440, height: 900 },
+        deviceScaleFactor: mobile ? 3 : 1,
+        isMobile: mobile,
+        hasTouch: mobile,
+      })
+      page.on('pageerror', (e) => console.error(e))
+      page.on('console', (m) => {
+        if (m.type() === 'error') console.error(m.text().slice(0, 500))
+      })
+      if (process.argv.includes('--blizzard')) {
+        await page.addInitScript(() => localStorage.setItem('downhill.weather', 'blizzard'))
+      }
+      const course = new URL(url + path)
+      if (process.argv.includes('--park')) course.searchParams.set('level', 'park')
+      await page.goto(course.href)
+      await page.click('#start')
+      const result = await page.evaluate(async (carve) => {
+        const game = document.querySelector<HTMLCanvasElement>('#game')!
+        const t0 = performance.now()
+        const samples = []
+        const initial = [game.width, game.height]
+        let last = 0
+        let nextTurn = 0
+        const turns: [number, string | null][] = [
+          [4200, 'ArrowRight'],
+          [4650, 'ArrowLeft'],
+          [5450, 'ArrowRight'],
+          [6250, 'ArrowLeft'],
+          [7030, 'ArrowRight'],
+          [7750, 'ArrowLeft'],
+          [8400, 'ArrowRight'],
+          [9050, 'Space'],
+          [9440, null],
+        ]
+        while (last - t0 < 10000) {
+          const t = await new Promise<number>(requestAnimationFrame)
+          if (last - t0 > 1500) samples.push(t - last)
+          if (carve && nextTurn < turns.length && t - t0 >= turns[nextTurn][0]) {
+            const old = turns[nextTurn - 1]?.[1]
+            const code = turns[nextTurn++][1]
+            if (old) window.dispatchEvent(new KeyboardEvent('keyup', { code: old }))
+            if (code) window.dispatchEvent(new KeyboardEvent('keydown', { code }))
+          }
+          last = t
+        }
+        samples.sort((a, b) => a - b)
+        return {
+          backend: game.dataset.renderer,
+          initial,
+          final: [game.width, game.height],
+          frames: samples.length,
+          median: samples[Math.floor(samples.length * 0.5)],
+          p95: samples[Math.floor(samples.length * 0.95)],
+          m: document.getElementById('meters')!.textContent,
+        }
+      }, process.argv.includes('--carve'))
+      console.log(name, result)
+    } finally {
+      await browser.close()
+    }
+  }
+} finally {
+  await server.close()
+}
