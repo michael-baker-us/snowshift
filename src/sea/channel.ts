@@ -94,7 +94,7 @@ function cliffs(rock: T.Texture) {
   const grit = texture(rock, p.xy.mul(3).add(p.z)).r
   mat.colorNode = mat.colorNode.mul(grit.mul(2.02).add(0.39))
   mat.emissiveNode = mat.colorNode.mul(0.083)
-  mat.roughnessNode = dry.mul(0.54).add(0.27)
+  mat.roughnessNode = dry.mul(0.3).add(0.57)
   const rockFace = new T.Mesh(geo, mat)
   // Broken talus gives the surf a scale reference and interrupts the
   // junction of the near headlands and the waves.
@@ -136,7 +136,7 @@ export function channel(scene: T.Scene, asset: T.Group, rock: T.Texture, chop: T
   const eye = normalize(cameraPosition.sub(positionWorld))
   const reflected = normalWorld.dot(eye).abs().oneMinus().pow(2)
   const cabin = smoothstep(5.18, 6.59, local.y)
-  const pane = glass.mul(mix(0.45, 1.27, cabin)).mul(streaks.mul(0.25).add(0.85))
+  const pane = glass.mul(mix(0.19, 0.59, cabin)).mul(streaks.mul(0.25).add(0.85))
   paint.emissiveNode = tint
     .mul(lamp.mul(9).add(pane))
     .add(vec3(0.13, 0.22, 0.33).mul(reflected).mul(glass))
@@ -166,7 +166,7 @@ export function channel(scene: T.Scene, asset: T.Group, rock: T.Texture, chop: T
   const beam = new T.Mesh(beamGeo, beamMat)
   beam.position.set(0, 19.42, 0)
   tower.add(beam)
-  const lens = new T.PointLight(0xffb15e, 23, 14)
+  const lens = new T.PointLight(0xffb15e, 12, 14)
   lens.position.set(0, 4.85, 4.6)
   ship.add(lens)
   // Painted transom lettering.

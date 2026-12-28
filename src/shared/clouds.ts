@@ -1,14 +1,9 @@
+import { bytes } from './bytes.ts'
 import * as T from 'three/webgpu'
 
 // These dimensions must match the two fields baked by art/clouds.py.
 export const cloudSize = 72
 export const cirrusSize = 768
-
-async function bytes(url: URL) {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Unable to load ${url.pathname} (${response.status})`)
-  return new Uint8Array(await response.arrayBuffer())
-}
 
 export function loadClouds() {
   return Promise.all([

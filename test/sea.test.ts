@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { boomLength, islands, shore } from '../src/sea/chart.ts'
-import { Cutter, step, waveHeight } from '../src/sea/navigation.ts'
+import { bands, spectrum } from '../src/sea/spectrum.ts'
+import { surfaceAt, waves, choppiness, waveHeight } from '../src/sea/swell.ts'
+import { Cutter, step } from '../src/sea/navigation.ts'
 
 test('long swells lift the hull and a cross sea rolls it without destabilizing it', () => {
   const boat = new Cutter()
@@ -68,4 +70,39 @@ test('the camera boom shortens before hitting the headland and clears when facin
   const z = p.z - p.radius - 14
   assert.ok(boomLength(p.x, z, 0, 40, [p]) < 20)
   assert.equal(boomLength(p.x, z, Math.PI, 40, [p]), 40)
+})
+
+test('swell probes recover displaced wave height without overturning at full swell', () => {
+  const max = 1.8
+  assert.ok(waves.reduce((sum, w) => sum + w.k * w.a * choppiness * max, 0) < 1)
+  for (let i = 0; i < 1200; i++) {
+    const t = i * 0.03
+    const p = surfaceAt(Math.sin(i * 0.2) * 200, Math.cos(i) * 300, t, max)
+    assert.ok(Math.abs(waveHeight(p.x, p.z, t, max) - p.y) < 0.01)
+  }
+})
+
+test('calm water has no orbital drift or slam', () => {
+  const b = new Cutter()
+  b.swell = b.vx = b.vy = b.vz = b.y = b.pitch = b.roll = b.throttle = b.rpm = 0
+  for (let i = 0; i < 180; i++) b.advance(0, 0, [])
+  assert.equal(b.distance, 0)
+  assert.equal(b.y, 0)
+  assert.equal(b.slam, 0)
+})
+
+test('FFT wave bands conserve slope energy across mobile and desktop grids', () => {
+  for (const band of bands)
+    for (const size of [128, 256]) {
+      const data = spectrum(size, band)
+      let variance = 0
+      for (let i = 0; i < data.length; i += 4) {
+        const k = Math.hypot(data[i + 2], data[i + 3])
+        if (!k) continue
+        const length = (2 * Math.PI) / k
+        assert.ok(length > band.min - 1e-5 && length < band.max + 1e-5)
+        variance += 2 * (data[i] ** 2 + data[i + 1] ** 2) * k * k
+      }
+      assert.ok(Math.abs(Math.sqrt(variance) - band.slope) < 1e-6)
+    }
 })

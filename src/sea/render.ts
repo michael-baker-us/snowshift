@@ -6,11 +6,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createRenderer, pixelRatio } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
 import { atmosphere } from './sky.ts'
+import { bytes } from '../shared/bytes.ts'
+import { windSea } from './fft.ts'
+import { windTexture } from './waves.ts'
 import { ocean } from './water.ts'
 import { channel } from './channel.ts'
 import { boomLength } from './chart.ts'
 import { clamp, approach } from '../shared/math.ts'
-import { waveHeight, type Cutter } from './navigation.ts'
+import type { Cutter } from './navigation.ts'
+import { waveHeight } from './swell.ts'
 import model from '../assets/cutter.glb?url'
 import rockURL from '../assets/surfaces/rock.jpg'
 import chopURL from '../assets/chop.png'
@@ -48,7 +52,10 @@ export async function renderSea(canvas: HTMLCanvasElement) {
   chop.wrapS = chop.wrapT = T.RepeatWrapping
   const air = atmosphere(clouds, thin, mobile || lite)
   const mirror = new T.RenderTarget(384, 256, { type: lite ? T.UnsignedByteType : T.HalfFloatType })
-  const oceanView = ocean(air, chop, mirror.texture, mobile || lite)
+  const fft = lite ? null : windSea(renderer, air, mobile)
+  const wind =
+    fft?.textures ?? windTexture(await bytes(new URL('../assets/windsea.bin', import.meta.url)))
+  const oceanView = ocean(air, chop, mirror.texture, mobile || lite, wind)
   const port = channel(scene, asset.scene, rock, chop)
   const particles = spray(chop, air, mobile)
   scene.add(particles.group)
@@ -67,7 +74,7 @@ export async function renderSea(canvas: HTMLCanvasElement) {
   if (!lite) {
     const beauty = pass(scene, camera)
     const hdr = beauty.getTextureNode('output')
-    const glow = bloom(hdr, 0.27, 0.42, 1.03)
+    const glow = bloom(hdr, 0.18, 0.35, 1.09)
     glow.setResolutionScale(mobile ? 0.25 : 0.38)
     const vignette = mix(1, 0.67, smoothstep(0.24, 0.77, screenUV.sub(0.5).length()))
     post = new T.RenderPipeline(renderer, vec4(hdr.rgb.add(glow.rgb).mul(vignette), 1))
@@ -111,11 +118,12 @@ export async function renderSea(canvas: HTMLCanvasElement) {
     air.strike.value.set(Math.sin(view.strike), 0.16, -Math.cos(view.strike)).normalize()
     air.offset.value.set(Math.floor(b.time * 0.1) % 2, Math.floor(b.time * 0.05) % 2)
     port.update(b)
+    fft?.update(b.time)
     oceanView.update(b)
     fill.color.copy(air.ambient.value)
-    fill.intensity = 1.94
+    fill.intensity = 1.83 - view.storm * 0.54
     sun.color.copy(air.sunColor.value)
-    sun.intensity = 2.55
+    sun.intensity = 2.47 - view.storm * 1.63
     sun.target.position.set(b.x, 0, b.z)
     sun.position.copy(sun.target.position).addScaledVector(air.sun.value, 50)
     const snap = mode !== view.mode || dt === 0 || b.time < dt * 1.5

@@ -1,3 +1,5 @@
+import { breakers } from './breakers.ts'
+import { waveHeight } from './swell.ts'
 import * as T from 'three/webgpu'
 import { instancedDynamicBufferAttribute as dynamic, smoothstep, texture, uv, vec3 } from 'three/tsl'
 import { random as rng, clamp } from '../shared/math.ts'
@@ -6,6 +8,8 @@ import type { Atmosphere } from './sky.ts'
 
 export function spray(chop: T.Texture, air: Atmosphere, phone: boolean) {
   const group = new T.Group()
+  const surf = breakers(chop, air, phone)
+  group.add(surf.mesh)
   const rand = rng(74)
   const count = phone ? 620 : 1120
   const origins = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
@@ -57,27 +61,31 @@ export function spray(chop: T.Texture, air: Atmosphere, phone: boolean) {
   }))
   const wrap = (x: number) => x - Math.floor(x) - 0.5
   function update(b: Cutter, eye: T.Vector3, amount: number, dt: number) {
+    surf.update(b, dt)
     const s = Math.sin(b.heading),
       c = Math.cos(b.heading),
       speed = Math.abs(b.speed)
-    const power = clamp(speed / 11 + 0.48 * b.slam + 0.46 * b.hit, 0, 1)
+    const power = clamp(speed / 14 + 0.72 * b.slam + 0.46 * b.hit, 0, 1)
     for (let i = 0; i < count; i++) {
       const p = drops[i]
       p.t -= dt
       if (p.t <= 0 || p.t > p.life || !dt) {
-        const bow = i % 7 > 1,
+        const bow = i % 7 > 1 === b.speed >= 0,
           fine = i % 4 > 0
         const f = bow ? 4.6 + rand() * 5.3 : -8.6 - rand() * 2.1
         const x = p.side * (bow ? 3.2 - 0.47 * (f - 5.4) : 2.3) * (0.93 + rand() * 0.28)
         p.x = b.x + f * s + x * c
         p.z = b.z - f * c + x * s
-        p.y = b.y + b.pitch * f + b.roll * x + 0.055
+        const water = waveHeight(p.x, p.z, b.time, b.swell)
+        const hull = b.y + b.pitch * f + b.roll * x - 0.26
+        const wet = clamp((water - hull + 0.5) * 1.55, 0, 1)
+        p.y = water - 0.065
         const push = p.side * (1.7 + rand() * 4.3) * (0.47 + power)
-        p.vx = b.vx * 0.6 + push * c
-        p.vz = b.vz * 0.6 + push * s
-        p.vy = (2.2 + rand() * 5.6) * (0.33 + power * 0.72) * (bow ? 1 : 0.63)
+        p.vx = b.vx * 0.49 + push * c + air.storm.value * 1.36
+        p.vz = b.vz * 0.49 + push * s + air.storm.value * 1.75
+        p.vy = (2.2 + rand() * 5.6) * (0.33 + power * 0.72) * (bow ? 1 + b.slam * 0.54 : 0.63)
         p.size = fine ? 0.05 + rand() * 0.18 : 0.63 + rand() * 0.92
-        p.alpha = (fine ? 1 : 0.57) * power
+        p.alpha = (fine ? 1 : 0.45) * power * wet
         p.t = p.life = 0.34 + rand() * 0.72
       }
       p.vy -= dt * 10.6
@@ -93,14 +101,14 @@ export function spray(chop: T.Texture, air: Atmosphere, phone: boolean) {
     const n = Math.floor(amount * rainCount)
     rain.visible = n > 0
     if (!n) return
-    rainMat.opacity = 0.11 + amount * 0.14
+    rainMat.opacity = 0.045 + amount * 0.093
     for (let i = 0; i < n; i++) {
       const p = seeds[i]
       const x = eye.x + wrap(p.x + (b.time * 5 - eye.x) / 48) * 48
       const y = eye.y + wrap(p.y + (-b.time * 27 * p.v - eye.y) / 33) * 33
       const z = eye.z + wrap(p.z + (b.time * 4 - eye.z) / 48) * 48
       points.setXYZ(i * 2, x, y, z)
-      points.setXYZ(i * 2 + 1, x - 0.13, y + 0.68 * p.v, z - 0.09)
+      points.setXYZ(i * 2 + 1, x - 0.086, y + 0.4 * p.v, z - 0.067)
     }
     geo.setDrawRange(0, n * 2)
     points.needsUpdate = true

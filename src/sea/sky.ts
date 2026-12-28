@@ -74,17 +74,19 @@ export function atmosphere(
         .clamp(0, 1)
       const shadow = texture3D(field, p.add(sun.mul(0.052))).level(float(0)).r
       const rim = density.sub(shadow).mul(2.7).add(0.23).clamp(0, 1)
-      const light = vec3(0.117, 0.164, 0.216)
+      const light = vec3(0.28, 0.37, 0.48)
         .mul(ambient)
         .mul(f.mul(2.2).add(0.48))
-        .add(backlight.mul(rim).mul(0.49))
+        .add(backlight.mul(rim).mul(0.25))
         .add(beam.pow(18).mul(flash).mul(2.7))
       clouds.addAssign(cover.mul(opacity).mul(light))
       cover.mulAssign(opacity.oneMinus())
     }
     Loop(steps, ({ i }) => sample(float(i)))
-    const result = clouds.add(skyLight.mul(cover))
-    const skyFade = smoothstep(-0.016, 0.239, dir.y).pow(0.71)
+    const veil = texture(cirrus, dir.xz.div(alt.add(0.16)).mul(0.26).sub(time.mul(0.0021))).r
+    const overcast = mix(haze.mul(0.52), haze.mul(1.85), high.mul(0.48).add(veil.mul(0.52)))
+    const result = mix(clouds.add(skyLight.mul(cover)), overcast, storm.mul(0.45))
+    const skyFade = smoothstep(-0.016, 0.41, dir.y).pow(0.71)
     const boltUV = vec2(dir.x.mul(strike.z).sub(dir.z.mul(strike.x)), dir.y)
       .mul(2.56)
       .add(vec2(0.5, -0.005))
@@ -92,7 +94,7 @@ export function atmosphere(
       smoothstep(0.47, 0.5, boltUV.sub(0.5).abs().x.max(boltUV.sub(0.5).abs().y)).oneMinus(),
     )
     const spark = texture(bolt, boltUV.add(offset).mul(0.5)).r.mul(visible).mul(12)
-    return mix(haze.rgb.add(sunColor.rgb.mul(cosSun.pow(9)).mul(0.32)), result, skyFade).add(
+    return mix(haze.rgb.add(sunColor.rgb.mul(cosSun.pow(9)).mul(0.09)), result, skyFade).add(
       vec3(0.56, 0.77, 1)
         .mul(flash)
         .mul(spark.add(beam.pow(36))),
@@ -115,24 +117,24 @@ export function atmosphere(
     swell.value = wave
     storm.value = cloud
     flash.value = lightning
-    fog.value = 0.00084 + 0.00228 * cloud + mist * 0.011
+    fog.value = 0.00084 + 0.00365 * cloud + mist * 0.011
     const bright = 0.15 + 0.85 * day
-    sun.value.set(-0.79, 0.04 + day * 0.49, -0.61).normalize()
+    sun.value.set(-0.79 + cloud * 0.84, 0.04 + day * 0.49, -0.61 - cloud * 0.43).normalize()
     top.value
       .copy(blue.setRGB(0.046, 0.18, 0.36))
       .lerp(grey.setRGB(0.067, 0.106, 0.15), cloud)
       .multiplyScalar(bright)
     haze.value
       .copy(blue.setRGB(0.78, 0.82, 0.85))
-      .lerp(grey.setRGB(0.294, 0.4, 0.495), cloud)
+      .lerp(grey.setRGB(0.116, 0.155, 0.206), cloud)
       .multiplyScalar(bright)
       .addScalar(lightning * 0.44)
     ambient.value
       .setRGB(0.67, 0.81, 0.97)
-      .multiplyScalar((1 - 0.38 * cloud) * bright)
+      .multiplyScalar((1 - 0.55 * cloud) * bright)
       .addScalar(lightning * 1.52)
     sunColor.value
-      .setRGB(1, 0.64 + day * 0.28, 0.43 + day * 0.4)
+      .setRGB(1, 0.64 + day * 0.28 + cloud * 0.23, 0.43 + day * 0.4 + cloud * 0.51)
       .multiplyScalar((1.56 - cloud) * clamp(day * 3, 0.12, 1) * 1.32)
   }
   return {
