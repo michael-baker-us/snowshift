@@ -1,3 +1,4 @@
+import { inPark, selectLevel } from './park.js'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createRider } from './rider.js'
@@ -25,6 +26,7 @@ import {
   smoothstep,
   mix as blend,
 } from 'three/tsl'
+import { shadowRig, shadowRange } from './shadows.js'
 import { SnowWake } from './wake.js'
 import { knock } from './wind.js'
 import { weather } from './weather.js'
@@ -107,10 +109,9 @@ export async function createWorld(canvas) {
   light.colorNode = air.light
   light.castShadow = true
   const size = phone ? 1536 : 2048
-  light.shadow.mapSize.set(size, size)
-  Object.assign(light.shadow.camera, { left: -28, right: 28, bottom: -26, top: 26, near: 1, far: 140 })
+  const aimShadow = shadowRig(light, size)
   light.shadow.normalBias = 0.038
-  light.shadow.bias = -0.00019
+  light.shadow.bias = -0.00014
   light.shadow.radius = 2.1
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = phone && !gpu ? T.BasicShadowMap : T.PCFShadowMap
@@ -140,10 +141,15 @@ export async function createWorld(canvas) {
   }
   // Taper shadows inside the moving light frustum. Otherwise an entire
   // tree shadow can appear as the edge of the shadow map crosses the run.
-  air.shadowFade = (shadow) => {
-    const coord = lightShadowMatrix(light).mul(vec4(positionWorld, 1))
+  const shadowFade = (shadow, coord) => {
     const edge = coord.xy.sub(0.5).abs()
-    return blend(shadow, 1, smoothstep(0.37, 0.49, edge.x.max(edge.y)))
+    const rim = smoothstep(0.34, 0.49, edge.x.max(edge.y))
+    const ahead = cameraPosition.z.sub(positionWorld.z)
+    const distance = smoothstep(shadowRange.full, shadowRange.end, ahead)
+    return blend(shadow, 1, rim.max(distance))
+  }
+  air.shadowFade = (shadow) => {
+    return shadowFade(shadow, lightShadowMatrix(light).mul(vec4(positionWorld, 1)))
   }
   // Sample the existing sun shadow when the spray first enters the scene.
   // The fallback on mobile uses manual comparison, like the opaque pass.
@@ -155,7 +161,7 @@ export async function createWorld(canvas) {
     const z = coord.z.sub(0.00048)
     const shadow = texture(map, uv)
     const visible = phone && !gpu ? step(z, shadow.r) : shadow.compare(z)
-    return air.sun.mul(visible.mul(0.79).add(0.21))
+    return air.sun.mul(shadowFade(visible, coord).mul(0.79).add(0.21))
   })()
   const fill = new T.HemisphereLight()
   scene.add(light, light.target, fill)
@@ -234,12 +240,14 @@ export async function createWorld(canvas) {
     look,
     camRoll,
     portrait
-  function reset() {
+  function reset(level) {
+    const old = inPark
+    selectLevel(level)
     player = new Sled()
     air.conditions.reset()
     fx.reset()
     wake.clear()
-    course.reset()
+    course.reset(old!==inPark)
     time = accum = runTime = shake = anchorX = lead = camRoll = 0
     anchorY = player.y
     look = 0.297
@@ -317,6 +325,8 @@ export async function createWorld(canvas) {
       accum += dt
       while (accum >= tick) {
         s.step(input, course.props, hit)
+        input.jump=false
+        input.trick=null
         wake.stamp(s)
         fx.contact(s, tick)
         accum -= tick
@@ -337,14 +347,15 @@ export async function createWorld(canvas) {
     lead = approach(lead, reduced ? 0 : anticipation, 8, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
-    anchorY = approach(anchorY, s.y + 0.054 * s.vy - 0.31 * rise - 0.18 * s.compression, 11, dt)
+    anchorY = approach(anchorY, s.y + 0.054 * s.vy - Math.min(1.7,0.22 * rise) - 0.18 * s.compression, 11, dt)
+    const framing = inPark ? 1.14 : 1
     const back =
-      input.zoom *
+      framing * input.zoom *
       (human
         ? mix(4.25, 4.85 + pace * 0.67, motion)
         : mix(5.45 + portrait * 0.93, 6.22 + pace * 1.05 + portrait * 0.68, motion))
     const up =
-      input.zoom *
+      framing * input.zoom *
       (human
         ? mix(2.45 + portrait * 0.16, 3.31 + pace * 0.13 - s.tuck * 0.32, motion)
         : mix(3.23 + portrait * 0.37, 3.94 + pace * 0.31 + portrait * 0.37, motion))
@@ -361,7 +372,7 @@ export async function createWorld(canvas) {
     const ahead = height(s.x, s.d + 13)
     look = approach(
       look,
-      mix(0.297 - portrait * 0.021, 0.312 + (s.y - ahead - 4) * 0.026, motion),
+      mix(0.297 - portrait * 0.021, 0.312 + clamp((s.y - ahead - 4) * 0.026,-0.1,0.16), motion),
       4,
       dt,
     )
@@ -375,8 +386,7 @@ export async function createWorld(canvas) {
     camera.fov = 56 + portrait * 10 + (reduced ? 0 : motion * (pace * 5 + s.tuck * 2))
     camera.updateProjectionMatrix()
     course.sightLine(s, camera)
-    light.target.position.set(s.x, s.y - 4, -s.d - 13)
-    light.position.copy(sky.sun.value).multiplyScalar(66).add(light.target.position)
+    aimShadow(s, sky.sun.value)
     air.update(time, s, car, camera, sky, dt)
     const { x, y, z } = air.diffuse.value
     fill.color.setRGB(x, y, z)

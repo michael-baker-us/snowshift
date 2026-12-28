@@ -80,7 +80,11 @@ The [course streamer](../src/visibility.js) starts building 72 m sections 360 m 
 | Main rocks | 106 m | 178 m |
 | Low spruces beneath the lift | 85 m | 152 m |
 
-Distances are measured along the course. Bends, intervening slopes, trees and haze limit what the camera can see. The near and distant spruce meshes use the same crown vertices and texture coordinates. Extra boughs emerge along the needle texture between 48 and 27 m on a direct approach. Side passes also account for lateral separation. Shadows fade near the boundary of the moving shadow map.
+Distances are measured along the course. Bends, intervening slopes, trees and haze limit what the camera can see. The near and distant spruce meshes use the same crown vertices and texture coordinates. Extra boughs emerge along the needle texture between 48 and 27 m on a direct approach. Side passes also account for lateral separation.
+
+[Compare shadows before and after the fix](shadow-pass.mp4). The two clips start at 82 m and 162 m. Each pair uses the same skier, steering inputs, clear sky and fixed golden-hour sun. Watch the snow to the left of the skier near the fence, then the lift crossing by the lodge.
+
+The [shadow camera](../src/shadows.js) follows the mean slope 26 m ahead. It moves in whole shadow texels along the light’s two image axes. The primary spruce silhouette casts at both detail levels, and camera cutaways leave the shadow intact. Scenery can cast across the piste from 100 m ahead of the rider, tapering off by 134 m. On the snow, shadows fade between 45 and 78 m from the camera and near the map edges. This extra coverage keeps the low sun from clipping long shadows under the lift.
 
 ## Renderer decisions and implementation
 

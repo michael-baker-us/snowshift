@@ -29,7 +29,7 @@ export function weather() {
   const clock = uniform(0)
   const flow = new WindField()
   const warmth = uniform(1)
-  const porch = uniform(new T.Vector3(0, -999, 0))
+  const porch = uniform(new T.Vector4(0, 0, 0, 0))
   const lamp = uniform(new T.Vector3())
   const braking = uniform(0)
   const distance = positionWorld.sub(lamp)

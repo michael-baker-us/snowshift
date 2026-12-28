@@ -1,3 +1,4 @@
+import { inPark } from './park.js'
 import { uploadActive } from './uploads.js'
 import * as T from 'three/webgpu'
 import {
@@ -26,6 +27,7 @@ import { hearth } from './hearth.js'
 import { surfaces } from './materials.js'
 import { cableGeometry, lift } from './lift.js'
 import { length, height, center, random } from './pass.js'
+import { shadowRange } from './shadows.js'
 import { surface } from './surface.js'
 import {
   branchDetail,
@@ -303,22 +305,26 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
       .mul(tint)
       .add(air.solar.mul(sunlit))
       .mul(snowLoss.oneMinus()),
-    needles.a
-      .mul(visible)
-      .mul(matte)
-      .mul(mix(1, smoothstep(0.072, 0.135, level), response.w)),
+    needles.a.mul(matte).mul(mix(1, smoothstep(0.072, 0.135, level), response.w)),
   )
+  // Three reuses colorNode.a in the depth pass. Keep camera cutaways in
+  // opacityNode so walking past a trunk never erases its cast shadow.
+  foliage.opacityNode = visible
   const wire = new T.MeshStandardNodeMaterial({ color: 0x182638 })
   const reveal = attribute('rangeWeight', 'float')
   const show = reveal.greaterThan(noise)
+  // Both tree meshes have the same primary shell. Keep it casting through
+  // the detail switch. Only the extra needles depend on branch detail.
+  const castWeight = smoothstep(shadowRange.casterFull, shadowRange.casterEnd, distance).oneMinus()
+  const cast = reveal.mul(castWeight).greaterThan(noise)
   for (const mat of [wire, stone, winterWood, trunk, cloth, foliage, prop, coach, glazing]) {
     mat.maskNode = show
+    mat.maskShadowNode = cast
     mat.receivedShadowNode = air.shadowFade
   }
   // A gate just passed can sweep across the whole portrait view.
   // Clear the camera sight line without removing shadows on the snow.
   prop.maskNode = cloth.maskNode = show.and(visible.greaterThan(0))
-  foliage.maskShadowNode = reveal.mul(smoothstep(0, 0.56, response.w)).greaterThan(noise)
   for (const name of [
     'Pine0',
     'Pine1',
@@ -375,7 +381,7 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
     geo.setAttribute('rangeWeight', new T.InstancedBufferAttribute(new Float32Array(420), 1))
     const obj = new T.InstancedMesh(geo, mat, 420)
     obj.frustumCulled = false
-    obj.castShadow = !name.startsWith('Far') && name !== 'Glazing'
+    obj.castShadow = name !== 'Glazing'
     obj.receiveShadow = true
     obj.count = 0
     scene.add(obj)
@@ -420,7 +426,12 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
     get props() {
       return active
     },
-    reset() {
+    reset(levelChanged) {
+      if(levelChanged){
+        stream.clear()
+        layer.reset()
+        active.length=0
+      }
       smoke.reset()
       lastShed = -1
       for (const list of lists.values())
@@ -446,7 +457,7 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
       air.flow.update(time, sled, trees)
       sled.wind = air.flow.at(sled.x, sled.d, Math.max(0, sled.y - height(sled.x, sled.d)))
       smoke.advance(dt)
-      air.porch.value.set(0, -999, 0)
+      air.porch.value.w = 0
       function shed(...args) {
         lastShed = time
         release(...args)
@@ -476,7 +487,7 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
           const wind = air.flow.at(p.x, p.d, 6 * p.scale)
           canopy(p, false, wind * p.scale * 0.042, 0, 1, 0, weight)
         }
-        if (i % 3 === 0) {
+        if (!inPark && i % 3 === 0) {
           const dist = start + 49
           if (dist > -retain && dist < limit)
             lift(put, i, time, air.flow, visibility('Lift', dist, 1) * fade(dist, fogEnd - 16, fogEnd))
@@ -594,11 +605,14 @@ export function forest(scene, assets, powder, atlas, wake, air, detail, peaks, s
           if (type === 'Lodge') {
             const sill = p.y + 1.05 * p.scale
             put(type, p.x, sill, p.d, p.yaw, p.scale, p.scale, p.scale, 0, 0, weight)
-            if (dist < 40)
+            // Only one porch spill is needed. The handoff fits between
+            // consecutive lodges, even on the shortest 72 m spacing.
+            if (dist > -14 && dist < 56)
               air.porch.value.set(
                 p.x + Math.sin(p.yaw) * 4.25 * p.scale,
                 sill + 0.07,
                 -p.d + Math.cos(p.yaw) * 4.25 * p.scale,
+                fade(dist, 31, 56) * fade(-dist, 8, 14),
               )
             if (dist < 100) smoke.emit(p, sill, time, dist)
             continue

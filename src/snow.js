@@ -157,7 +157,7 @@ export function snow(map, wake, air, detail) {
     .mul(smoothstep(0.62, 0.98, flicker))
     .mul(air.sun)
     .mul(pressed.mul(-0.71).add(1))
-  const clear = positionWorld.sub(air.porch)
+  const clear = positionWorld.sub(air.porch.xyz)
   const amber = vec3(0.42, 0.164, 0.033).mul(smoothstep(0.42, 13.1, clear.dot(clear)).oneMinus().pow(2))
   material.emissiveNode = vec3(0.58, 0.73, 0.91)
     .mul(
@@ -170,7 +170,7 @@ export function snow(map, wake, air, detail) {
     .add(air.solar.add(0.66).mul(glint))
     .mul(air.night.mul(-0.8).add(1))
     .add(air.spill)
-    .add(amber.mul(air.lampStrength))
+    .add(amber.mul(air.lampStrength).mul(air.porch.w))
   return material
 }
 // Build a full-resolution tile incrementally while it is outside the view.

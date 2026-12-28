@@ -42,6 +42,12 @@ export function streamCourse(prepare, attach, release) {
   }
   return {
     live,
+    clear(){
+      for(const part of live.values())release(part)
+      pending=null
+      live.clear()
+      props.clear()
+    },
     follow(d) {
       const first = Math.floor((d - retain) / length)
       const last = Math.floor((d + preload) / length)

@@ -125,5 +125,5 @@ export function surface(material) {
     updateBed(start)
     buffer.needsUpdate = true
   }
-  return { mesh, follow, bedHeight }
+  return { mesh, follow, bedHeight, reset(){origin=undefined} }
 }

@@ -1,3 +1,4 @@
+import { rotateTrick } from './aerial.js'
 import * as T from 'three/webgpu'
 import { blanket, clamp, grade, height, penetration, powderDepth } from './pass.js'
 import { finish } from './finish.js'
@@ -89,6 +90,7 @@ export function snowmobile(assets, environment, powder, atlas, detail, peaks, ai
     const bed = blanket(powderDepth(s.x, s.d)) - 0.046 * Math.min(s.travel * 4, 1)
     body.position.set(s.x, s.y + bed - 0.025 * s.compression, -s.d)
     body.rotation.set(s.ground ? pitch : s.pitch, yaw, s.ground ? roll - s.edge * 0.1 : s.roll, 'YXZ')
+    rotateTrick(body,s)
     bar.rotation.y = s.steering
     for (let i = 0; i < 2; i++) {
       const blade = s.runners[i]
