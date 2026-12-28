@@ -1,6 +1,6 @@
 import './style.css'
 import { session } from '../game/session.ts'
-import { preview, link } from '../game/links.ts'
+import { preview } from '../game/links.ts'
 import { capture, playback, saveGhost, readGhost, type Tape } from './recording.ts'
 import { timed } from '../game/career.ts'
 import markup from './cockpit.html?raw'
@@ -343,10 +343,4 @@ async function load() {
   }
   requestAnimationFrame(frame)
 }
-load().catch((error) => {
-  console.error(error)
-  const tip = el('#loading')
-  tip.textContent = 'Tap to retry with WebGL'
-  tip.onclick = () =>
-    location.replace(link({ ...Object.fromEntries(new URLSearchParams(location.search)), webgl: '' }))
-})
+await load()

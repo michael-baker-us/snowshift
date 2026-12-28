@@ -30,7 +30,7 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
   const light = new T.DirectionalLight(0xffd096, 3.35)
   Object.assign(light, { colorNode: air.light })
   light.castShadow = true
-  const size = phone ? 1536 : 2048
+  const size = display.lite ? 1024 : 2048
   const aimShadow = shadowRig(light, size)
   light.shadow.normalBias = 0.038
   light.shadow.bias = -0.00014

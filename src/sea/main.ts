@@ -5,7 +5,7 @@ import { bindSettings, weather } from './settings.ts'
 import { createHud } from './hud.ts'
 import './helm.css'
 import { session } from '../game/session.ts'
-import { preview, link, orbit } from '../game/links.ts'
+import { preview, orbit } from '../game/links.ts'
 import { islands } from './chart.ts'
 import markup from './helm.html?raw'
 import { renderSea, type View } from './render.ts'
@@ -368,10 +368,4 @@ async function start() {
   }
   requestAnimationFrame(frame)
 }
-start().catch((error) => {
-  console.error(error)
-  el('#loading').textContent = 'Unable to start. Tap to retry with WebGL.'
-  el('#loading').style.pointerEvents = 'auto'
-  el('#loading').onclick = () =>
-    location.replace(link({ ...Object.fromEntries(new URLSearchParams(location.search)), webgl: '' }))
-})
+await start()

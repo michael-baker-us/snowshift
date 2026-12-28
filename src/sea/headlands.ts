@@ -40,17 +40,42 @@ export function ledge(p: Island, a: number, f: number) {
   return { radius, height, shade: 0.97 - 0.36 * fault - 0.11 * notch }
 }
 
+// Write directly into the GPU upload arrays. Building the coast in growing
+// JS arrays first would keep several copies of the entire mesh at startup.
+export function rockBuffers(vertices: number, elements: number) {
+  return {
+    positions: new Float32Array(vertices * 3),
+    colors: new Float32Array(vertices * 3),
+    indices: new Uint32Array(elements),
+  }
+}
+
 export function headlands() {
-  const positions: number[] = [],
-    indices: number[] = [],
-    colors: number[] = []
-  for (const p of islands) {
-    const rand = random(917 + Math.floor(p.seed * 203))
+  let vertices = 0,
+    elements = 0
+  const layout = islands.map((p) => {
     const near = Math.hypot(p.x, p.z) < 356
     const sides = coastSides * (near ? Math.max(8, Math.min(24, Math.ceil(p.radius / 2))) : 6)
+    const steps = near ? Math.max(3, Math.min(14, Math.ceil(p.high / 4.1))) : 3
+    // Two stepped bands, six rim/base rows and one cap vertex.
+    const rows = steps * 2 + 6
+    vertices += rows * sides + 1
+    elements += (2 * (rows - 1) + 1) * sides * 3
+    return { p, sides, steps }
+  })
+  const { positions, colors, indices } = rockBuffers(vertices, elements)
+  let vertex = 0,
+    index = 0
+  function triangle(a: number, b: number, c: number) {
+    indices[index++] = a
+    indices[index++] = b
+    indices[index++] = c
+  }
+  for (const { p, sides, steps } of layout) {
+    const rand = random(917 + Math.floor(p.seed * 203))
     const platform = p === beacon ? 12 : p === rangeLight ? 4.4 : 0
     const scale = Math.min(p.radius * 0.05, 1.45)
-    const start = positions.length / 3
+    const start = vertex
     // Split the cliff vertically into irregular slabs. Keep breaks aligned up
     // the wall, with occasional changes of depth where part of a slab fell.
     const columns = Array.from({ length: sides }, (_, i) => {
@@ -68,7 +93,7 @@ export function headlands() {
     }
 
     function row(at: number, grass = 0, inset = 0) {
-      const first = positions.length / 3
+      const first = vertex
       for (let i = 0; i < sides; i++) {
         const { a, level, width, split, breakage, top } = columns[i]
         // Rows near the one landslip follow its local height.
@@ -88,23 +113,27 @@ export function headlands() {
         const rim = Math.max(platform + 0.25, radius + scale * strength * fractured)
         const r = mix(rim, platform, inset)
         const chip = scale * strength * (top * 0.53 * smooth((f - 0.78) / 0.22) + 0.15 * (rand() - 0.5))
-        positions.push(p.x + r * Math.cos(a), mix(height, p.high, inset) + chip, p.z + r * Math.sin(a))
+        positions[vertex * 3] = p.x + r * Math.cos(a)
+        positions[vertex * 3 + 1] = mix(height, p.high, inset) + chip
+        positions[vertex * 3 + 2] = p.z + r * Math.sin(a)
         const turf =
           at >= 0.5 && at <= 0.6
             ? unit((width - 1.1) * 0.127) * (0.84 + 0.19 * Math.cos(a * 11 + p.seed) + 0.24 * top)
             : grass
         const ao = 1 + Math.min(0, fractured) * 0.155 * strength
-        colors.push(ao * shade, p.high < 10 ? 0 : turf, 0)
+        colors[vertex * 3] = ao * shade
+        colors[vertex * 3 + 1] = p.high < 10 ? 0 : turf
+        vertex++
         if (first > start) {
           const j = first + i,
             k = first + ((i + 1) % sides)
-          indices.push(j - sides, j, k, k, k - sides, j - sides)
+          triangle(j - sides, j, k)
+          triangle(k, k - sides, j - sides)
         }
       }
     }
     row(-1)
     row(0)
-    const steps = near ? Math.max(3, Math.min(14, Math.ceil(p.high / 4.1))) : 3
     for (let j = 1; j < steps; j++) row((j / steps) * 0.5)
     row(0.5)
     row(0.6)
@@ -113,11 +142,11 @@ export function headlands() {
     row(1, 0.48)
     row(1, 1, 0.08)
     row(1, 1, platform ? 1 : 0.66)
-    const center = positions.length / 3
-    positions.push(p.x, p.high, p.z)
-    colors.push(0.92, p.high < 10 ? 0 : 1, 0)
+    const center = vertex++
+    positions.set([p.x, p.high, p.z], center * 3)
+    colors.set([0.92, p.high < 10 ? 0 : 1, 0], center * 3)
     for (let i = 0; i < sides; i++)
-      indices.push(center, center - sides + ((i + 1) % sides), center - sides + i)
+      triangle(center, center - sides + ((i + 1) % sides), center - sides + i)
   }
   return { positions, indices, colors }
 }

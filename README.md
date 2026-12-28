@@ -181,7 +181,11 @@ npm ci
 npm run dev -- --host 0.0.0.0
 ```
 
-Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Open `?level=pass&stats` to display the backend and frame rate. Try `?level=pass&webgl&stats` to force fallback or `?level=pass&lite&stats` to skip the WebGPU post-processing pipeline.
+Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Open `?level=pass&stats` to display the backend and frame rate. Try `?level=pass&webgl&stats` to force fallback or `?level=pass&lite&stats` to test the reduced graphics settings on desktop.
+
+Phones start with smaller baked textures, a 680,000-pixel ceiling and no multisampling or post-processing. WebGPU stays enabled where available. The ocean uses the baked wind field, rally skips its reflection camera and snow uses a smaller shadow map. After a mobile tab reopens an interrupted level load within two minutes, the game tries WebGL 2 at up to 400,000 pixels if the browser retained tab storage. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` to request this recovery profile directly.
+
+Run `python3 art/mobile.py` with Pillow installed after changing source textures. The smaller copies in `src/assets/mobile/` ship with the site so phones can request them directly without decoding the originals.
 
 ## Source layout
 
@@ -217,13 +221,14 @@ For automated browser tests, run the following separately after building. Both s
 npx playwright install chromium webkit
 npm run smoke
 npm run bench
+npm run bench -- --load
 npm run bench -- --menu
 npm run bench -- --garage
 npm run bench -- --carve --blizzard
 npm run bench -- --park
 ```
 
-Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
+Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens all six event briefings at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
 
 ## Rebuild the models
 

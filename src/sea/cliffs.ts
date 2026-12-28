@@ -20,7 +20,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelMesh } from '../shared/models.ts'
 import { random } from '../shared/math.ts'
 import { islands, shore } from './chart.ts'
-import { beacon, escarpment, headlands } from './headlands.ts'
+import { beacon, escarpment, headlands, rockBuffers } from './headlands.ts'
 import type { Atmosphere } from './sky.ts'
 import type { Lights } from './lights.ts'
 import scanURL from '../assets/coast.glb?url'
@@ -137,9 +137,9 @@ function geology(
 
 function surface({ positions, indices, colors }: ReturnType<typeof headlands>) {
   const geo = new T.BufferGeometry()
-  geo.setIndex(indices)
-  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.setIndex(new T.BufferAttribute(indices, 1))
+  geo.setAttribute('position', new T.BufferAttribute(positions, 3))
+  geo.setAttribute('color', new T.BufferAttribute(colors, 3))
   geo.computeVertexNormals()
   return geo
 }
@@ -148,26 +148,30 @@ function outcrops(template: T.BufferGeometry) {
   const source = template.getAttribute('position'),
     uv = template.getAttribute('uv'),
     index = template.getIndex()!
-  const positions: number[] = [],
-    indices: number[] = [],
-    colors: number[] = [],
-    coords: number[] = []
-  for (const p of islands) {
-    if (Math.hypot(p.x, p.z) > 235 || (p.high < 15 && p !== beacon)) continue
+  const strips = islands.flatMap((p) => {
+    if (Math.hypot(p.x, p.z) > 235 || (p.high < 15 && p !== beacon)) return []
     const count = Math.max(3, Math.min(5, Math.ceil((2 * Math.PI * p.radius) / 43)))
-    for (let strip = 0; strip < count; strip++) {
-      const start = positions.length / 3
-      for (let i = 0; i < source.count; i++) {
-        const v = escarpment(p, strip, count, source.getX(i), source.getY(i), source.getZ(i))
-        positions.push(v.x, v.y, v.z)
-        colors.push(v.shade, 0, 0)
-        coords.push(uv.getX(i), uv.getY(i))
-      }
-      for (let i = 0; i < index.count; i++) indices.push(start + index.getX(i))
+    return Array.from({ length: count }, (_, strip) => ({ p, strip, count }))
+  })
+  const vertices = strips.length * source.count
+  const data = rockBuffers(vertices, strips.length * index.count)
+  const coords = new Float32Array(vertices * 2)
+  for (const [n, { p, strip, count }] of strips.entries()) {
+    const start = n * source.count
+    for (let i = 0; i < source.count; i++) {
+      const v = escarpment(p, strip, count, source.getX(i), source.getY(i), source.getZ(i))
+      const j = start + i
+      data.positions[j * 3] = v.x
+      data.positions[j * 3 + 1] = v.y
+      data.positions[j * 3 + 2] = v.z
+      data.colors[j * 3] = v.shade
+      coords[j * 2] = uv.getX(i)
+      coords[j * 2 + 1] = uv.getY(i)
     }
+    for (let i = 0; i < index.count; i++) data.indices[n * index.count + i] = start + index.getX(i)
   }
-  const geo = surface({ positions, indices, colors })
-  geo.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
+  const geo = surface(data)
+  geo.setAttribute('uv', new T.BufferAttribute(coords, 2))
   return geo
 }
 

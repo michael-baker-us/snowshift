@@ -1,3 +1,4 @@
+import { compact } from '../../shared/launch.ts'
 import type { Sled } from '../physics.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import * as T from 'three/webgpu'
@@ -15,10 +16,17 @@ function canvas(width: number, height: number) {
 
 // Paint in course metres. The same world UVs run across both snow meshes.
 export function courseDye() {
-  const ctx = canvas(384, 4096)
+  const ctx = compact ? canvas(192, 2048) : canvas(384, 4096)
   ctx.fillStyle = 'black'
   ctx.fillRect(0, 0, 384, 4096)
-  ctx.setTransform(16, 0, 0, 4096 / (parkLength * lines.length), 192, 0)
+  ctx.setTransform(
+    ctx.canvas.width / 24,
+    0,
+    0,
+    ctx.canvas.height / (parkLength * lines.length),
+    ctx.canvas.width / 2,
+    0,
+  )
   ctx.fillStyle = ctx.strokeStyle = '#f00'
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
@@ -106,7 +114,8 @@ export function courseDye() {
 // Course textiles use a single atlas. Long rows cover the 6 m barrier
 // panels, double-height rows wrap around the five pairs of feather flags.
 function graphics() {
-  const c = canvas(1024, 2048)
+  const c = compact ? canvas(512, 1024) : canvas(1024, 2048)
+  if (compact) c.scale(0.5, 0.5)
   const navy = '#091e37',
     white = '#f4fbff',
     orange = '#ff5015',

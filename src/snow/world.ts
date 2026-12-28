@@ -24,10 +24,17 @@ import { effects } from './particles/effects.ts'
 import { detailMap } from './scenery/materials.ts'
 import { forest } from './scenery/forest.ts'
 
-export async function createWorld(canvas: HTMLCanvasElement, initial: Level = 'pass', key?: string) {
+export async function createWorld(
+  canvas: HTMLCanvasElement,
+  initial: Level = 'pass',
+  key?: string,
+  event = false,
+) {
+  // Only free ride can switch between the pass and park without navigating.
+  const includePark = initial === 'park' || (!event && initial === 'pass')
   const [display, assets, [cloudData, highData]] = await Promise.all([
     createRenderer(canvas, 1.04),
-    loadAssets(),
+    loadAssets(includePark),
     loadClouds(),
   ])
   const { renderer, gpu, mobile: phone, lite, stats } = display
@@ -43,7 +50,7 @@ export async function createWorld(canvas: HTMLCanvasElement, initial: Level = 'p
   })
   scene.add(sky)
   const updateLighting = createLighting(scene, display, sky, air)
-  const environment = peaks.clone()
+  const environment = assets.reflectionMap ?? peaks.clone()
   environment.mapping = T.EquirectangularReflectionMapping
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
@@ -64,7 +71,7 @@ export async function createWorld(canvas: HTMLCanvasElement, initial: Level = 'p
   const chase = chaseCamera(camera)
   const { lens } = chase
   const { mistScene, depth, pipeline } = createPasses(scene, camera, display, air, lens.flow)
-  if (!inPipe) air.dye = courseDye()
+  if (includePark && !inPipe) air.dye = courseDye()
   const stadium = new T.Group()
   scene.add(stadium)
   let arrange: ReturnType<typeof venue> | undefined
@@ -89,7 +96,8 @@ export async function createWorld(canvas: HTMLCanvasElement, initial: Level = 'p
     selectLevel(level, inPipe)
     air.park.value = inPark ? 1 : 0
     stadium.visible = inPark
-    if (inPark && !arrange) arrange = venue(stadium, air, parkModels.scene, environment, detail)
+    if (inPark && parkModels && !arrange)
+      arrange = venue(stadium, air, parkModels.scene, environment, detail)
     player = new Sled()
     competition.reset()
     chase.reset(player)
@@ -111,7 +119,7 @@ export async function createWorld(canvas: HTMLCanvasElement, initial: Level = 'p
     portrait = clamp((1.2 - camera.aspect) * 1.33, 0, 1)
     sky.resize(portrait)
     camera.updateProjectionMatrix()
-    renderer.setDrawingBufferSize(w, h, density * pixelRatio(phone ? 1.75 : 2, 2800000))
+    renderer.setDrawingBufferSize(w, h, density * pixelRatio(2, 2800000))
   }
   resize()
   window.addEventListener('resize', resize)
@@ -154,7 +162,7 @@ export async function createWorld(canvas: HTMLCanvasElement, initial: Level = 'p
     }
   }
 
-  function frame(dt: number, playing: boolean, input: GameInput) {
+  function update(dt: number, playing: boolean, input: GameInput) {
     updateResolution(dt, playing)
     time += dt
     const s = player
@@ -197,13 +205,22 @@ export async function createWorld(canvas: HTMLCanvasElement, initial: Level = 'p
     updateLighting(time, s, car, camera, dt)
     if (pipeline) lens.project(camera, s)
     fx.update(s, dt, time, playing, camera.position, lens.rush)
-    if (pipeline) pipeline.render()
-    else renderer.render(scene, camera)
-    return s
   }
   return {
     competition,
-    frame,
+    async prepare(input: GameInput) {
+      if (!phone) return
+      // Pose the visible riders and course before compiling. Three can then
+      // yield between shaders while Safari still displays the loading screen.
+      update(0, false, input)
+      await renderer.compileAsync(scene, camera)
+    },
+    frame(dt: number, playing: boolean, input: GameInput) {
+      update(dt, playing, input)
+      if (pipeline) pipeline.render()
+      else renderer.render(scene, camera)
+      return player
+    },
     reset,
     conditions: air.conditions,
     get airtime() {

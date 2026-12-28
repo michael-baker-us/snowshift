@@ -1,3 +1,4 @@
+import { textures as loader } from '../shared/textures.ts'
 import { fishingGear } from './gear.ts'
 import type { Fishing } from './fishing.ts'
 import { preview } from '../game/links.ts'
@@ -9,6 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createRenderer, pixelRatio } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
 import { atmosphere } from './sky.ts'
+import { compact } from '../shared/launch.ts'
 import { bytes } from '../shared/bytes.ts'
 import { windSea } from './fft.ts'
 import { windTexture } from './waves.ts'
@@ -45,11 +47,11 @@ export interface View {
 }
 
 export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | null, trip?: Fishing) {
+  const loadWind = () => bytes(new URL('../assets/windsea.bin', import.meta.url))
   const riding = !!field
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(51, 1, 0.18, riding ? 15000 : 2800)
   const mirrorCam = camera.clone()
-  const loader = new T.TextureLoader()
   const [
     { renderer, gpu, mobile, lite: requestedLite, stats },
     asset,
@@ -57,6 +59,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     coast,
     [clouds, thin],
     debris,
+    bakedWind,
   ] = await Promise.all([
     createRenderer(canvas, 1.1),
     new GLTFLoader().loadAsync(model),
@@ -64,6 +67,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     riding ? null : loadCoast(loader),
     loadClouds(),
     riding ? new GLTFLoader().loadAsync(debrisURL) : null,
+    compact ? loadWind() : null,
   ])
   const lite = !gpu || requestedLite
   renderer.shadowMap.enabled = !lite
@@ -77,8 +81,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
   }
   const mirror = new T.RenderTarget(384, 256, { type: lite ? T.UnsignedByteType : T.HalfFloatType })
   const fft = lite ? null : windSea(renderer, air, mobile)
-  const wind =
-    fft?.textures ?? windTexture(await bytes(new URL('../assets/windsea.bin', import.meta.url)))
+  const wind = fft?.textures ?? windTexture(bakedWind ?? (await loadWind()))
   const shelter = riding ? null : coastalShadow(mobile || lite ? 1024 : 2048)
   const lights = coastalLights(
     riding ? null : scene,
@@ -115,9 +118,9 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     const w = innerWidth,
       h = innerHeight
     camera.aspect = w / h
-    renderer.setPixelRatio(quality * pixelRatio(mobile ? 1.7 : 1.5, 2048000))
-    renderer.setSize(w, h, false)
-    mirror.setSize(Math.round(w * (mobile ? 0.78 : 0.57)), Math.round(h * (mobile ? 0.78 : 0.57)))
+    renderer.setDrawingBufferSize(w, h, quality * pixelRatio(1.5, 2048000))
+    const scale = mobile ? Math.min(0.55, Math.sqrt(160000 / (w * h))) : 0.57
+    mirror.setSize(Math.round(w * scale), Math.round(h * scale))
   }
   resize()
   addEventListener('resize', resize)

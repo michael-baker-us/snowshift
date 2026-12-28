@@ -14,6 +14,7 @@ try {
       const errors: string[] = []
       const page = await browser.newPage({
         viewport: mobile ? { width: 402, height: 780 } : { width: 1366, height: 768 },
+        deviceScaleFactor: mobile ? 3 : 1,
         isMobile: mobile,
         hasTouch: mobile,
       })
@@ -404,6 +405,33 @@ try {
           assert.ok(await page.isDisabled('#winch'))
           assert.match(await page.innerText('#wl-hud b'), /0\/8 pots/)
         }
+      }
+      if (mobile) {
+        // Reopen a tab that stopped before first paint, then simulate a
+        // second interrupted start. Never keep booting a failing renderer.
+        const mark = (recovery: boolean) =>
+          page.evaluate((recovery) => {
+            sessionStorage.setItem(
+              'wildline.loading',
+              JSON.stringify({ level: 'pass', time: Date.now(), recovery }),
+            )
+          }, recovery)
+        await page.waitForFunction(() => !sessionStorage.getItem('wildline.loading'))
+        const canvas = page.locator('canvas[data-renderer]')
+        assert.ok(await canvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth * 1.25))
+        await mark(false)
+        await page.goto(url + '?level=pass&event=slalom')
+        await page.waitForSelector('#wl-go')
+        assert.equal(await canvas.getAttribute('data-renderer'), 'WebGL2')
+        assert.ok(await canvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth))
+        await page.waitForFunction(() => !sessionStorage.getItem('wildline.loading'))
+        await mark(true)
+        await page.reload()
+        await page.waitForSelector('#wl-retry')
+        assert.equal(await canvas.count(), 0)
+        await page.getByRole('link', { name: 'Retry' }).tap()
+        await page.waitForSelector('#wl-go')
+        assert.equal(await canvas.getAttribute('data-renderer'), 'WebGL2')
       }
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')

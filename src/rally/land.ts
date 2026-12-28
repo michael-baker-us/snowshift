@@ -1,3 +1,4 @@
+import { textures } from '../shared/textures.ts'
 import * as T from 'three/webgpu'
 import {
   asin,
@@ -17,19 +18,8 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
-import {
-  axle,
-  track,
-  ground,
-  position,
-  section,
-  terrain,
-  width,
-  roadBed,
-  bridge,
-  onBridge,
-  channelHeight,
-} from './stage.ts'
+import { axle, track, position } from './stage.ts'
+import { roadWindow } from './road.ts'
 import { tracks } from './tracks.ts'
 import { skyline } from '../shared/skyline.ts'
 import panorama from '../assets/sky.jpg'
@@ -46,116 +36,15 @@ import bankNormal from '../assets/rally/bank-normal.jpg'
 import soil from '../assets/surfaces/turf.jpg'
 
 export async function maps(names: string[]) {
-  const loader = new T.TextureLoader()
   return Promise.all(
     names.map(async (name) => {
-      const t = await loader.loadAsync(name)
+      const t = await textures.loadAsync(name)
       t.wrapS = t.wrapT = T.RepeatWrapping
       t.anisotropy = 4
       t.colorSpace = T.SRGBColorSpace
       return t
     }),
   )
-}
-
-function surface(from: number) {
-  const offsets = [
-    ...Array.from({ length: 46 }, (_, i) => i * 0.125),
-    6,
-    6.5,
-    7,
-    7.5,
-    8,
-    9,
-    10,
-    11,
-    12,
-    14,
-    16,
-    19,
-    23,
-    28,
-    33,
-    39,
-    48,
-    61,
-    79,
-    105,
-    143,
-    198,
-    280,
-  ]
-  const across = [
-    ...offsets
-      .slice(1)
-      .reverse()
-      .map((x) => -x),
-    ...offsets,
-  ]
-  // Bake the local contact shadows once, including objects either side of
-  // each mesh seam. The moving sun shadow is rendered separately.
-  const anchors = terrain
-    .flatMap((t) => t.objects)
-    .filter((o) => o.s > from - 8 && o.s < from + section + 8 && Math.abs(o.r) < 38)
-  const cover: number[] = []
-  const points: number[] = [],
-    idx: number[] = [],
-    tex: number[] = [],
-    edge: number[] = []
-  for (let i = 0; i <= section; i += 0.5) {
-    const s = from + i
-    const near = anchors.filter((o) => Math.abs(o.s - s) < 8)
-    for (const r of across) {
-      const { x, z } = position(s, r)
-      const j = points.length / 3
-      const outside = onBridge(s) && Math.abs(r) > 5.375 && Math.abs(r) < 8
-      const y = outside ? channelHeight(s, r) : ground(s, r)
-      points.push(x, y, z)
-      let ambient = 1
-      if (Math.abs(r) > 3 && Math.abs(r) < 45) {
-        for (const o of near) {
-          const radius = o.kind === 'pine' ? 2.3 : o.radius * 1.52
-          const t = Math.max(0, 1 - ((r - o.r) ** 2 + (s - o.s) ** 2) / (radius * radius))
-          ambient *= 1 - t * (o.kind === 'pine' ? 0.61 : 0.83)
-        }
-      }
-      cover.push(Math.max(0.17, ambient))
-      tex.push(r, s)
-      const { wear, loose } = roadBed(s, r)
-      edge.push(Math.abs(r) - width(s), wear, loose)
-      const slot = onBridge(s + 0.25) && (r === 5.375 || r === -5.5)
-      if (!slot && i < section && r < 280)
-        idx.push(j, j + 1, j + across.length, j + across.length, j + 1, j + across.length + 1)
-    }
-  }
-  // The deck and stream bed occupy the same road coordinates but need
-  // separate vertices. Leave the air below the edge girders open.
-  for (
-    let s = Math.max(from, bridge.start);
-    s <= Math.min(from + section, bridge.start + bridge.span * bridge.bays);
-    s += 0.5
-  ) {
-    for (let k = 0; k <= 12; k++) {
-      const u = k / 12,
-        r = 11 * u - 5.5
-      const { x, z } = position(s, r)
-      const j = points.length / 3
-      points.push(x, channelHeight(s, r), z)
-      tex.push(r, s)
-      edge.push(9, 0, 1)
-      cover.push(0.42)
-      if (k < 12 && s < from + section && onBridge(s + 0.25))
-        idx.push(j, j + 1, j + 13, j + 13, j + 1, j + 14)
-    }
-  }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
-  geo.setAttribute('bed', new T.Float32BufferAttribute(edge, 3))
-  geo.setAttribute('cover', new T.Float32BufferAttribute(cover, 1))
-  geo.setIndex(idx)
-  geo.computeVertexNormals()
-  return geo
 }
 
 // Road coordinates give a pair of worn lines and a loose shoulder, while
@@ -273,16 +162,13 @@ export async function stageFloor() {
     .mul(smoothstep(1.7, 2.41, along.negate()))
     .mul(brake)
   mat.emissiveNode = spill.mul(color).mul(0.42)
-  const meshes = terrain.map((t) => {
-    const mesh = new T.Mesh(surface(t.start), mat)
-    mesh.receiveShadow = true
-    return mesh
-  })
+  const roadSurface = roadWindow(mat)
   return {
-    meshes,
+    road: roadSurface.root,
     mat,
     spill,
     update(b: RallyCar) {
+      roadSurface.update(b.s)
       grounded.value = 1 - b.air
       brake.value = Number(b.braking)
       marks.update(b)
@@ -296,7 +182,7 @@ export async function stageFloor() {
 // Separate the mountain skyline from the sky to keep cloud motion and
 // forward scattering live behind the photographic ridges.
 export async function highlands() {
-  const image = await new T.TextureLoader().loadAsync(panorama)
+  const image = await textures.loadAsync(panorama)
   image.colorSpace = T.SRGBColorSpace
   image.wrapS = T.MirroredRepeatWrapping
   const mat = new T.MeshBasicNodeMaterial({

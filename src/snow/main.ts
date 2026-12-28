@@ -315,13 +315,9 @@ function animate(t: number) {
   sound.update(s, false, world.conditions)
   requestAnimationFrame(animate)
 }
-try {
-  el('#load').textContent = 'Loading ' + el('#levelName').textContent + '…'
-  world = await createWorld(canvas, input.level, gates.length ? game.key : undefined)
-  animate((last = performance.now()))
-  change('ready')
-  game.ready(begin)
-} catch (e) {
-  console.error(e)
-  el('#load').textContent = 'Unable to load the pass. Check WebGL and reload.'
-}
+el('#load').textContent = 'Loading ' + el('#levelName').textContent + '…'
+world = await createWorld(canvas, input.level, gates.length ? game.key : undefined, !!game.event)
+await world.prepare(input)
+animate((last = performance.now()))
+change('ready')
+game.ready(begin)

@@ -80,7 +80,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     sun,
     sun.target,
     ambient,
-    ...land.meshes,
+    land.road,
     ...trees,
     ...signs,
   )
@@ -126,8 +126,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     frames = 0,
     elapsed = 0
   function resize() {
-    renderer.setPixelRatio(quality * pixelRatio(mobile ? 1.65 : 1.5, 1800000))
-    renderer.setSize(innerWidth, innerHeight, false)
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, quality * pixelRatio(1.5, 1800000))
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
@@ -221,7 +220,6 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     sun.position.copy(sun.target.position).addScaledVector(air.sun.value, 87)
     for (let j = 0; j < terrain.length; j++) {
       const gap = terrain[j].start - b.s
-      land.meshes[j].visible = gap >= -235 && gap < 610
       signs[j].visible = gap >= -143 && gap < 360
     }
     if (probe && (age - captured >= (mobile ? 1 / 24 : 1 / 45) || hood !== previousHood)) {

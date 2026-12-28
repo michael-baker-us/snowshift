@@ -1,3 +1,6 @@
+import { textures as loader } from '../shared/textures.ts'
+import { compact } from '../shared/launch.ts'
+import reflection from '../assets/mobile/reflection.jpg'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import riderKit from '../assets/rider.glb?url'
@@ -15,7 +18,7 @@ import barkURL from '../assets/surfaces/bark.jpg'
 import furrowURL from '../assets/surfaces/bark-normal.jpg'
 // Scanned rock UVs use glTF orientation. Repeating bark and wood grain are
 // projected in object coordinates, so the grain follows each moving branch.
-async function loadSurfaces(loader: T.TextureLoader) {
+async function loadSurfaces() {
   const [rock, rockNormal, timber, bark, barkNormal] = await Promise.all(
     [rockURL, normalURL, timberURL, barkURL, furrowURL].map((url) => loader.loadAsync(url)),
   )
@@ -28,19 +31,20 @@ async function loadSurfaces(loader: T.TextureLoader) {
   return { rock, rockNormal, timber, bark, barkNormal }
 }
 
-export async function loadAssets() {
-  const loader = new T.TextureLoader()
+export async function loadAssets(includePark: boolean) {
   const glb = new GLTFLoader()
-  const [gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels] = await Promise.all([
-    glb.loadAsync(models),
-    loader.loadAsync(vista),
-    loader.loadAsync(grain),
-    loader.loadAsync(trees),
-    loader.loadAsync(densityAtlas),
-    glb.loadAsync(aggregate),
-    glb.loadAsync(riderKit),
-    loadSurfaces(loader),
-    glb.loadAsync(parkKit),
-  ])
-  return { gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels }
+  const [gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels, reflectionMap] =
+    await Promise.all([
+      glb.loadAsync(models),
+      loader.loadAsync(vista),
+      loader.loadAsync(grain),
+      loader.loadAsync(trees),
+      loader.loadAsync(densityAtlas),
+      glb.loadAsync(aggregate),
+      glb.loadAsync(riderKit),
+      loadSurfaces(),
+      includePark ? glb.loadAsync(parkKit) : null,
+      compact ? loader.loadAsync(reflection) : null,
+    ])
+  return { gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels, reflectionMap }
 }

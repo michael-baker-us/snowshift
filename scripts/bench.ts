@@ -1,8 +1,10 @@
+import { measureLoads } from './loading.ts'
 import { preview } from 'vite'
 import { chromium, webkit, type Page } from 'playwright'
 const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4389 } })
 const url = server.resolvedUrls!.local[0]
 const menu = process.argv.includes('--menu')
+const loads = process.argv.includes('--load')
 const garage = process.argv.includes('--garage')
 
 // Count from tab selection through a paint opportunity after the real model
@@ -90,13 +92,18 @@ const configs = [
 ] as const
 try {
   for (const [name, engine, mobile, path] of configs) {
+    if (loads && (!mobile || path)) continue
     if ((garage || menu) && path) continue
     const browser = await engine.launch(
       engine === chromium ? { channel: process.env.CHROME_CHANNEL || undefined } : {},
     )
     try {
       const page = await browser.newPage({
-        viewport: mobile ? { width: 402, height: 780 } : { width: 1440, height: 900 },
+        viewport: loads
+          ? { width: 440, height: 956 }
+          : mobile
+            ? { width: 402, height: 780 }
+            : { width: 1440, height: 900 },
         deviceScaleFactor: mobile ? 3 : 1,
         isMobile: mobile,
         hasTouch: mobile,
@@ -105,6 +112,10 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
+      if (loads) {
+        await measureLoads(page, url)
+        continue
+      }
       if (garage) {
         console.log(name)
         await measureGarage(page)
