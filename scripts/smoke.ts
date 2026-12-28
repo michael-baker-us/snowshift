@@ -3,7 +3,7 @@ import { preview } from 'vite'
 import { webkit, chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
-const server = await preview({ base: '/downhill/', preview: { host: '127.0.0.1', port: 4388 } })
+const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4388 } })
 const url = server.resolvedUrls!.local[0]
 try {
   for (const mobile of [true, false]) {
@@ -24,10 +24,30 @@ try {
       })
       page.on('response', (r) => {
         if (!r.ok() && r.status() !== 304) errors.push(r.url())
+        if (
+          r.status() === 200 &&
+          r.url().endsWith('.webp') &&
+          !r.headers()['content-type']?.startsWith('image/')
+        ) {
+          errors.push('Invalid artwork response for ' + r.url())
+        }
       })
       const press = (id: string) => (mobile ? page.tap('#' + id) : page.click('#' + id))
       await page.goto(url)
-      await page.waitForSelector('iframe.live')
+      await page.waitForSelector('#scene img')
+      await page.waitForFunction(() => {
+        const tiles = document.querySelectorAll<HTMLImageElement>('#tiles img')
+        return tiles.length === 6 && Array.from(tiles).every((img) => img.naturalWidth > 0)
+      })
+      assert.equal(await page.locator('iframe').count(), 0)
+      for (const id of ['park', 'sea', 'pass', 'wave', 'glacier', 'rally']) {
+        await press('card-' + id)
+        assert.equal(await page.getAttribute('#card-' + id, 'aria-pressed'), 'true')
+      }
+      await page.waitForFunction(() =>
+        document.querySelector<HTMLImageElement>('#scene img')?.src.includes('/rally'),
+      )
+      assert.equal(await page.locator('iframe').count(), 0)
       await press('play')
       assert.equal(await page.locator('[data-event]:disabled').count(), 2)
       await page.click('[data-event=sprint]')
@@ -41,11 +61,21 @@ try {
       await page.click('[data-page=Garage]')
       await page.click('[data-paint="1"]')
       assert.equal(await page.locator('#equip').isDisabled(), true)
+      assert.equal(await page.locator('iframe').count(), 0)
+      await press('live')
+      await page.waitForSelector('#scene.inspecting', { state: 'attached', timeout: 30000 })
+      const garage = page.frames()[1]
+      await page.click('[data-paint="2"]')
+      assert.equal(page.frames()[1], garage)
+      await page.focus('#orbit')
+      await page.keyboard.press('ArrowRight')
+      assert.equal(await page.getAttribute('#card-rally', 'aria-pressed'), 'true')
       await page.click('[data-page=Home]')
+      assert.equal(await page.locator('iframe').count(), 0)
       await press('card-pass')
       await page.click('[data-mode="1"]')
       await press('play')
-      await page.waitForURL('**/downhill/?level=pass')
+      await page.waitForURL('**/wildline/?level=pass')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       const chosen = () => page.getAttribute('#rides [aria-pressed="true"]', 'data-ride')
       assert.equal(await chosen(), 'snowmobile')
@@ -209,7 +239,7 @@ try {
       await press('sea')
       await page.waitForSelector('#water[data-renderer]')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
-      assert.ok(page.url().includes('/downhill/?level=sea'))
+      assert.ok(page.url().includes('/wildline/?level=sea'))
       await press('camera')
       assert.equal(await page.textContent('#camera span'), 'Deck')
       await press('camera')
@@ -247,7 +277,7 @@ try {
       assert.equal(await page.inputValue('#power input'), '29')
       await press('settings')
       await press('other')
-      await page.waitForURL('**/downhill/?level=wave')
+      await page.waitForURL('**/wildline/?level=wave')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       assert.equal(await page.textContent('#other'), 'North Sound')
       assert.equal(await page.inputValue('#swell'), '142')
@@ -271,7 +301,7 @@ try {
       await page.goto(url + '?level=pass')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       await press('rally')
-      await page.waitForURL('**/downhill/?level=rally')
+      await page.waitForURL('**/wildline/?level=rally')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       assert.ok(await page.getAttribute('#race', 'data-renderer'))
       await press('start')

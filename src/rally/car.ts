@@ -61,15 +61,11 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
       .add(mud.mul(0.34)),
   )
   const stripe = local.x.add(local.z.mul(0.48)).add(local.y.mul(0.26))
-  const team = teamColor()
-  const livery = mix(
-    vec3(0.007, 0.023, 0.052),
-    team ?? vec3(0.96, 0.97, 0.96),
-    smoothstep(-0.14, -0.13, stripe),
-  )
+  const white = vec3(0.96, 0.97, 0.96)
+  const livery = mix(vec3(0.007, 0.023, 0.052), teamColor(white), smoothstep(-0.14, -0.13, stripe))
   const flash = mix(
     livery,
-    team ? vec3(0.96, 0.97, 0.96) : vec3(1, 0.081, 0.007),
+    teamColor(vec3(1, 0.081, 0.007), white),
     smoothstep(0.155, 0.163, stripe.sub(0.04).abs()).oneMinus(),
   )
   const body = mix(

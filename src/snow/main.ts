@@ -49,7 +49,16 @@ const input: GameInput = {
   timeSpeed: 0,
 }
 const preferences = bindSettings(input, forced)
-if (preview) input.timeSpeed = 0
+if (preview) {
+  input.timeSpeed = 0
+  if (!forced)
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'wildline-orbit')
+        return
+      const ride = e.data.rider
+      if (ride === 'skier' || ride === 'snowboarder' || ride === 'snowmobile') input.rider = ride
+    })
+}
 const hud = createHud()
 const sound = new SnowAudio()
 const keys = new Set<string>()
@@ -268,6 +277,10 @@ canvas.onlostpointercapture =
 canvas.oncontextmenu = (e) => e.preventDefault()
 
 function animate(t: number) {
+  if (state === 'ready' && t - last < 31) {
+    requestAnimationFrame(animate)
+    return
+  }
   const dt = clamp((t - last) / 1000, 0, 0.075)
   last = t
   if (state === 'finished' || state === 'paused' || (dialog.open && state === 'ready')) {
@@ -303,6 +316,7 @@ function animate(t: number) {
   requestAnimationFrame(animate)
 }
 try {
+  el('#load').textContent = 'Loading ' + el('#levelName').textContent + '…'
   world = await createWorld(canvas, input.level, gates.length ? game.key : undefined)
   animate((last = performance.now()))
   change('ready')

@@ -278,6 +278,10 @@ async function load() {
   change('ready')
   game.ready(start)
   function frame(now: number) {
+    if (state === 'ready' && now - previous < 31) {
+      requestAnimationFrame(frame)
+      return
+    }
     const dt = clamp((now - previous) / 1000, 0, 0.08)
     previous = now
     if (state === 'running') {

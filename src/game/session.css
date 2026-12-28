@@ -78,8 +78,7 @@ body.wl-photo dialog {
     max(16px, env(safe-area-inset-bottom));
 }
 #wl-card {
-  background: #08111deb;
-  backdrop-filter: blur(14px);
+  background: linear-gradient(120deg, #0b1624fb, #08111df5);
   border-top: 4px solid #ff561c;
   max-height: 100%;
   overflow: auto;
@@ -131,8 +130,8 @@ body.wl-photo dialog {
   color: #ffda73;
 }
 #wl-go {
-  background: #ff561c;
-  color: white;
+  background: #ff612c;
+  color: #0c1118;
   border: none;
   border-radius: 0;
   width: 100%;
@@ -192,7 +191,7 @@ body[data-event] #message {
     margin: 7px 0;
   }
   #wl-go {
-    height: 42px;
+    height: 44px;
   }
   #wl-hud {
     top: 62px;
@@ -238,4 +237,140 @@ body[data-event] #trickHint {
   body[data-event='sea'] #wl-hud {
     top: 78px;
   }
+}
+/* Shared shell for settings, race briefings and results. Avoid filtering
+   a full-screen game framebuffer underneath a scrolling sheet. */
+body dialog:not(.wl-photo) {
+  background: #0b1523fa;
+  color: #f6f8fc;
+  border: 0;
+  border-top: 3px solid #ff612c;
+  border-radius: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overscroll-behavior: contain;
+  scrollbar-color: #617185 transparent;
+  scrollbar-width: thin;
+}
+body dialog:not(.wl-photo)::backdrop {
+  background: #03091591;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body dialog h2 {
+  font:
+    italic 800 clamp(30px, 4.4vh, 44px)/1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+}
+body dialog button,
+body dialog select,
+body dialog .round {
+  border-radius: 0;
+  border-color: #ffffff26;
+}
+body dialog #close {
+  width: 44px;
+  height: 44px;
+}
+body dialog select {
+  background-color: #1f3146;
+  font-size: 16px;
+}
+body dialog input {
+  accent-color: #ff612c;
+}
+body dialog output {
+  color: #ffd186;
+}
+body dialog #presets [aria-pressed='true'] {
+  color: white;
+  background: #27394e;
+  box-shadow: inset 0 -3px #ff612c;
+}
+body dialog #presets button {
+  min-height: 44px;
+}
+body dialog #resume,
+body dialog .cta,
+#wl-go {
+  background: #ff612c;
+  color: #0c1118;
+  border: none;
+  border-radius: 0;
+  font:
+    italic 800 26px/1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  box-shadow: none;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+}
+#wl-links {
+  margin-top: 10px;
+  border-top: 1px solid #ffffff26;
+}
+#wl-links a,
+#wl-links button,
+.wl-options a,
+.wl-options button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+#wl-card {
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#wl-card small {
+  color: #e2eafa;
+}
+#wl-card strong {
+  font-size: clamp(36px, 5.5vh, 54px);
+  letter-spacing: -0.02em;
+}
+.wl-goals span {
+  flex: 1;
+}
+.wl-goals span + span {
+  padding-left: 12px;
+  border-left: 1px solid #ffffff33;
+}
+.wl-goals b {
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+#wl-overlay :focus-visible,
+dialog :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -3px;
+}
+@media (max-height: 490px) {
+  #wl-card strong {
+    font-size: 32px;
+  }
+  #wl-card {
+    padding: 10px 16px 4px;
+  }
+  #wl-card p {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .wl-goals:not(:empty) {
+    padding: 7px 0;
+  }
+  #wl-go {
+    margin-bottom: 0;
+  }
+}
+
+body:has(#wl-overlay:not([hidden]))
+  > :is(header, #course, #speed, #helm, #power, .instruments, #airLabel, #jump, #status) {
+  visibility: hidden;
+}
+body dialog #resume {
+  transform: none;
+}
+body[data-state='paused'] dialog #reset {
+  height: 44px;
 }

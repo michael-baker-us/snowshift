@@ -1,6 +1,7 @@
 import './home.css'
 import { ambience } from './ambience.ts'
-import { el } from '../shared/dom.ts'
+import { showroom } from './showroom.ts'
+import { el, setText } from '../shared/dom.ts'
 import {
   calendar,
   eventsFor,
@@ -13,65 +14,97 @@ import {
   loadProfile,
   medals,
   metric,
-  objective,
   order,
   paints,
   saveProfile,
   survival,
   unlocked,
   type Course,
+  type EventSpec,
 } from './career.ts'
-import { link, playLink, query } from './links.ts'
+import { playLink, query } from './links.ts'
 
-const p = loadProfile()
+const paths = {
+  arrow: 'M3 12h17m-7-7 7 7-7 7',
+  next: 'm9 5 7 7-7 7',
+  close: 'm5 5 14 14M19 5 5 19',
+  clock: 'M10 2h4m-2 4V2m6 6 2-2m-8 4v4l3 1m5-1a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+  flag: 'M5 21V4c5-5 9 5 15 0v10c-6 5-10-5-15 0',
+  free: 'm2 19 8-15 8 15H2m12-9 2-3 6 12h-4m-12-7 3-1 2 2 3-2',
+  survival: 'M2 12h5l3-8 4 16 3-8h5',
+  lock: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3m-4 5v1',
+  cup: 'M6 4h12v5a6 6 0 0 1-12 0zm0 2H2v1a5 5 0 0 0 5 5m11-6h4v1a5 5 0 0 1-5 5m-5 3v5m-4 0h8',
+  credits: 'M12 2 21 7v10l-9 5-9-5V7zM15 9H9v6h6',
+  sound: 'M11 4 5 9H2v6h3l6 5zM16 9q3 3 0 6m3-9q6 6 0 12',
+  mute: 'M11 4 5 9H2v6h3l6 5zM16 10l5 5m0-5-5 5',
+  check: 'm4 12 5 5L20 6',
+}
+function icon(name: keyof typeof paths) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`
+}
+const two = (n: number) => String(n).padStart(2, '0')
+const pages = ['Home', 'Events', 'Cup', 'Garage', 'Profile'] as const
+type Page = (typeof pages)[number]
+const modes = ['Career', 'Free ride', 'Survival']
+const symbols = ['flag', 'free', 'survival'] as const
+const rides = ['snowmobile', 'skier', 'snowboarder']
+let p = loadProfile()
 let course = order.find((id) => id === query.get('home')) ?? 'rally'
-const modes = ['Career', 'Free Ride', 'Survival']
-let mode = 0
-let swatch = p.paint
+let page: Page = 'Home'
+let mode = 0,
+  swatch = p.paint
 let today = daily()
-const arrows = '<svg viewBox="0 0 24 24"><path d="m3 4 8 8-8 8m10-16 8 8-8 8"/></svg>'
+let rider = readRider()
+function readRider() {
+  try {
+    const saved = localStorage.getItem('downhill.rider')
+    if (saved && rides.includes(saved)) return saved
+  } catch {}
+  return rides[0]
+}
 document.body.innerHTML = `
-<div id="scene"></div><div id="veil"></div>
+<div id="scene" aria-hidden="true"></div><div id="veil"></div>
 <header>
- <div class="word"><img src="./wildline.svg" alt="">WILDLINE</div>
- <nav>${['Home', 'Garage', 'Events', 'Cup', 'Profile'].map((name) => `<button data-page="${name}">${name}</button>`).join('')}</nav>
- <div class="wallet"><button id="wind" aria-label="Ambient sound" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none"><path d="M11 4 5 9H2v6h3l6 5z"/><path id="muted" d="m16 10 5 5m0-5-5 5"/><path id="audible" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button><span id="rank">LV ${level(p)}</span><span id="balance"></span></div>
+ <div class="word"><img src="./wildline.svg" alt="">Wildline</div>
+ <nav aria-label="Main">${pages.map((name) => `<button data-page="${name}">${name === 'Home' ? 'Play' : name}</button>`).join('')}</nav>
+ <div class="wallet"><button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button><button data-page="Profile" id="account" aria-label="Open profile"><span id="rank"></span>${icon('credits')}<span id="balance"></span></button></div>
 </header>
 <main>
  <div id="hero">
- <button id="daily"></button>
- <div class="hero-bottom">
- <div><div class="kicker" id="sport"></div><h1></h1><div id="spec"></div></div>
- <div class="actions">
- <div id="modes">${modes.map((m, i) => `<button data-mode="${i}">${m}</button>`).join('')}</div>
- <button class="launch" id="play">Play ${arrows}</button>
- </div></div></div>
- <section hidden id="panel">
- <button id="close" aria-label="Close">×</button>
- <div id="content"></div>
+  <button id="daily"></button>
+  <section id="selection">
+    <div id="sport" class="kicker"></div><h1></h1><div id="spec"></div>
+    <div id="modes" role="group" aria-label="Mode">${modes.map((name, i) => `<button data-mode="${i}">${icon(symbols[i])}${name}</button>`).join('')}</div>
+    <button class="launch" id="play"><span></span>${icon('arrow')}</button>
+  </section>
+ </div>
+ <section hidden id="panel" aria-labelledby="panel-name">
+  <div class="panel-head"><div><div class="kicker" id="context"></div><h2 id="panel-name"></h2></div><button id="close" aria-label="Back to play">${icon('close')}</button></div>
+  <div id="content"></div>
+  <div id="garage" hidden>
+   <div id="riders" role="group" aria-label="Ride">${rides.map((r) => `<button data-rider="${r}">${r}</button>`).join('')}</div>
+   <div class="pair"><span>Team color</span><strong id="color-name"></strong></div>
+   <div id="paints" role="group" aria-label="Team color">${paints.map((x, i) => `<button aria-label="${x.name}" data-paint="${i}" style="--paint:${x.color}">${icon('check')}</button>`).join('')}</div>
+   <div class="inspect"><button id="live" aria-pressed="false">View in 3D</button><input aria-label="Rotate 3D view" type="range" min="-160" max="160" id="orbit" disabled></div>
+   <button id="equip" class="launch"></button>
+  </div>
  </section>
 </main>
-<footer>${order.map((id, i) => `<button id="card-${id}" data-id="${id}" style="background-image:url(./scenes/${id}.jpg)"><small>0${i + 1}</small><span>${courses[id].name}</span></button>`).join('')}</footer>
-`
-const scene = el('#scene'),
-  panel = el('#panel'),
-  content = el('#content')
-let page = 'Home',
-  timer = 0
-let frame: HTMLIFrameElement | undefined
+<footer aria-label="Destinations">
+ <div class="rail-head"><span>Destinations</span><i></i><span id="position"></span></div>
+ <div id="tiles">${order.map((id, i) => `<button id="card-${id}" data-id="${id}" aria-label="${courses[id].name}"><img src="./scenes/${id}-tile.webp" alt="" decoding="async"><small>${two(i + 1)}</small><span>${courses[id].name}</span></button>`).join('')}</div>
+</footer>`
+const panel = el('#panel'),
+  content = el('#content'),
+  hero = el('#hero')
+const stage = showroom(el('#scene'), el('#live'), el('#orbit'))
 let sound: ReturnType<typeof ambience> | undefined
-let angle = 0
-function orbit() {
-  frame?.contentWindow?.postMessage(
-    { type: 'wildline-orbit', angle: page === 'Garage' ? angle : null },
-    location.origin,
-  )
-}
 const wind = el('#wind')
 wind.onclick = () => {
   sound ??= ambience()
   const enabled = wind.getAttribute('aria-pressed') !== 'true'
   wind.setAttribute('aria-pressed', String(enabled))
+  wind.innerHTML = icon(enabled ? 'sound' : 'mute')
   if (enabled) {
     sound.tune(course)
     void sound.ctx.resume()
@@ -79,152 +112,175 @@ wind.onclick = () => {
 }
 addEventListener('pagehide', () => {
   void sound?.ctx.close()
+  sound = undefined
+  wind.setAttribute('aria-pressed', 'false')
+  wind.innerHTML = icon('mute')
 })
-const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-function showScene() {
-  scene.style.backgroundImage = 'url(./scenes/' + course + '.jpg)'
-  scene.replaceChildren()
-  frame = undefined
-  clearTimeout(timer)
-  if (reduced.matches && page !== 'Garage') return
-  timer = window.setTimeout(() => {
-    frame = document.createElement('iframe')
-    frame.tabIndex = -1
-    frame.setAttribute('aria-hidden', 'true')
-    frame.src = link({ level: course, preview: '1', paint: String(swatch) })
-    scene.append(frame)
-  }, 230)
-}
-addEventListener('message', (e) => {
-  if (
-    frame &&
-    e.source === frame.contentWindow &&
-    e.origin === location.origin &&
-    e.data === 'wildline-ready'
-  ) {
-    frame.classList.add('live')
-    orbit()
-  }
-})
-function select(id: Course) {
-  course = id
-  sound?.tune(course)
-  angle = 0
-  swatch = p.paint
-  showScene()
-  for (const card of document.querySelectorAll<HTMLElement>('[data-id]'))
-    card.setAttribute('aria-pressed', String(course === card.dataset.id))
-  el('#sport').textContent =
-    '0' + (order.indexOf(course) + 1) + ' / 0' + order.length + '　' + courses[course].sport
-  el('h1').textContent = courses[course].name
-  el('#spec').textContent = courses[course].detail
-  if (page !== 'Home') openPage(page)
+function pressed(key: string, value: string | number) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-' + key + ']'))
+    button.setAttribute('aria-pressed', String(button.dataset[key] === String(value)))
 }
 function balance() {
-  el('#balance').textContent = p.credits.toLocaleString('en-US') + ' CR'
-}
-function events() {
-  return `<div class="kicker">${courses[course].name}</div><h2>Career events</h2>
- ${eventsFor(course)
-   .map((event, number) => {
-     const i = calendar[course].indexOf(event)
-     const open = i < 0 || unlocked(p, course, i)
-     const type = i < 0 ? (event.ride ?? 'Fishing') : ['Time trial', 'Score attack', 'Clean run'][i]
-     const entry = p.records[eventKey(course, event)]
-     return `<button class="event" data-event="${event.id}" ${open ? '' : 'disabled'}>
- <small>${open ? (entry?.medal ? medals[entry.medal] : type) : 'Locked · Earn bronze in ' + calendar[course][i - 1].name}</small>
- <strong>0${number + 1}　${event.name} ${open ? '›' : ''}</strong>
- ${objective(course, event)} ${entry?.top.length ? 'Best ' + metric(event, entry.top[0]) : ''}</button>`
-   })
-   .join('')}
- <p>Bronze in the time trial opens Score Attack. Bronze there opens the clean run. Each new medal tier earns 150 CR.</p>`
-}
-function garage() {
-  let rider = 'snowmobile'
-  try {
-    rider = localStorage.getItem('downhill.rider') ?? rider
-  } catch {}
-  const snow = courses[course].ride === 'Snow'
-  const paint = paints[swatch],
-    owned = p.owned.includes(swatch)
-  return `<div class="kicker">${courses[course].name}</div><h2>${snow ? 'Ride setup' : courses[course].ride}</h2>
- ${snow ? `<div id="riders">${['snowmobile', 'skier', 'snowboarder'].map((r) => `<button data-rider="${r}" aria-pressed="${r === rider}">${r}</button>`).join('')}</div>` : ''}
- <label id="orbit">Rotate view <input type="range" min="-160" max="160" value="${(angle * 180) / Math.PI}"></label>
- <p>Team color · ${paint.name}</p>
- <div id="paints">${paints.map((x, i) => `<button aria-label="${x.name}" data-paint="${i}" aria-pressed="${i === swatch}" style="background:${x.color}"></button>`).join('')}</div>
- <p>One color for your rally livery, alpine gear and rescue boat.</p>
- <button id="equip" class="launch" ${swatch === p.paint || (!owned && paint.cost > p.credits) ? 'disabled' : ''}>${swatch === p.paint ? 'Equipped' : owned ? 'Equip' : (p.credits < paint.cost ? 'Need ' + (paint.cost - p.credits) + ' more' : 'Buy · ' + paint.cost) + ' CR'}</button>`
-}
-function championship() {
-  const { rounds, tier, completed } = cup(p)
-  return `<div class="kicker">Six rounds　/　${completed} complete</div>
- <h2>Wildline Cup</h2>
- <p>${tier ? medals[tier] + ' cup earned. ' : ''}Your lowest medal across all six rounds decides the cup. Earn 500 CR per cup tier.</p>
- ${rounds.map(({ course: id, event, medal }, i) => `<button class="event" data-round="${i}"><small>${courses[id].name} · ${medals[medal]}</small><strong>0${i + 1}　${event.name} ›</strong></button>`).join('')}`
-}
-function profile() {
-  const count = Object.values(p.records).filter((x) => x.medal).length
-  return `<div class="kicker">Level ${level(p)} · ${p.xp} XP</div><h2>Profile</h2>
- <progress value="${p.xp % 500}" max="500"></progress>
- <p>${500 - (p.xp % 500)} XP to next level</p><p>${count}/${order.reduce((n, c) => n + eventsFor(c).length, 0)} medals　 ${p.runs} runs　 ${(p.meters / 1000).toFixed(1)} km</p>
- <div class="kicker">${courses[course].name} · Local top 5</div>
- ${[...eventsFor(course), survival(course)]
-   .map((event) => {
-     const entry = p.records[eventKey(course, event)]
-     return `<div class="record"><b>${event.name}</b> ${entry?.medal ? medals[entry.medal] : ''}<br>${entry?.top.length ? entry.top.map((n) => metric(event, n)).join('　') : 'No runs yet'}</div>`
-   })
-   .join('')}`
-}
-function openPage(next: string) {
-  if (page === 'Garage' && next !== 'Garage' && swatch !== p.paint) {
-    swatch = p.paint
-    showScene()
-  }
-  const changePreview = reduced.matches && (next === 'Garage') !== (page === 'Garage')
-  page = next
-  if (changePreview) showScene()
-  orbit()
-  document.body.dataset.page = page
-  for (const button of document.querySelectorAll<HTMLElement>('[data-page]'))
-    button.setAttribute('aria-pressed', String(button.dataset.page === page))
-  panel.hidden = page === 'Home'
-  el('#hero').hidden = !panel.hidden
-  content.innerHTML =
-    page === 'Cup'
-      ? championship()
-      : page === 'Events'
-        ? events()
-        : page === 'Garage'
-          ? garage()
-          : page === 'Profile'
-            ? profile()
-            : ''
-  if (page === 'Garage') {
-    const slider = el<HTMLInputElement>('#orbit input')
-    slider.oninput = () => {
-      angle = (slider.valueAsNumber * Math.PI) / 180
-      orbit()
-    }
-  }
-  panel.scrollTop = 0
+  setText(el('#rank'), 'LV ' + level(p))
+  setText(el('#balance'), p.credits.toLocaleString('en-US') + ' CR')
 }
 function setMode(i: number) {
   mode = i
-  for (const button of document.querySelectorAll<HTMLElement>('[data-mode]'))
-    button.setAttribute('aria-pressed', String(Number(button.dataset.mode) === mode))
+  pressed('mode', i)
+  setText(el('#play span'), ['Choose event', 'Start free ride', 'Start survival'][i])
+}
+function summary(event: EventSpec) {
+  if (event.kind === 'haul') return '8 pots · 5 min'
+  if (event.kind === 'score') return '45 s · ' + (event.ride ?? 'Score attack')
+  return (
+    (event.distance >= 1000 ? event.distance / 1000 + ' km' : event.distance + ' m') +
+    ' · ' +
+    (event.ride === 'skier'
+      ? 'Ski race'
+      : event.id === 'race'
+        ? '4 riders'
+        : event.kind === 'clean'
+          ? 'Clean run'
+          : 'Time trial')
+  )
+}
+function entry(i: number, name: string, note: string, award: number, attr: string, locked = false) {
+  return `<button class="event" ${attr} ${locked ? 'disabled' : ''}><span class="num">${two(i + 1)}</span>
+ <span><strong>${name}</strong><small>${note}</small></span>
+ <span class="medal tier-${award}">${award ? medals[award] : ''}</span>${icon(locked ? 'lock' : 'next')}</button>`
+}
+function events() {
+  return (
+    eventsFor(course)
+      .map((e, i) => {
+        const stageIndex = calendar[course].indexOf(e)
+        const locked = stageIndex > 0 && !unlocked(p, course, stageIndex)
+        const best = p.records[eventKey(course, e)]
+        const note = locked
+          ? 'Bronze in ' + calendar[course][stageIndex - 1].name + ' required'
+          : summary(e) + (best?.top.length ? ' · PB ' + metric(e, best.top[0]) : '')
+        return entry(i, e.name, note, best?.medal ?? 0, `data-event="${e.id}"`, locked)
+      })
+      .join('') + '<p>Earn 150 CR for each new medal tier.</p>'
+  )
+}
+function championship() {
+  const { rounds, tier } = cup(p)
+  return (
+    rounds
+      .map(({ course: id, event, medal }, i) =>
+        entry(i, event.name, courses[id].name, medal, `data-round="${i}"`),
+      )
+      .join('') +
+    `<p>${tier ? medals[tier] + ' cup earned. ' : ''}Your lowest medal in six rounds sets your Cup tier. Each new tier earns 500 CR.</p>`
+  )
+}
+function profile() {
+  const count = Object.values(p.records).filter((x) => x.medal).length
+  const stats = [
+    ['Medals', count + '/' + order.reduce((n, c) => n + eventsFor(c).length, 0)],
+    ['Runs', p.runs],
+    ['Distance', (p.meters / 1000).toFixed(1) + ' km'],
+  ]
+  return `<div class="pair"><span>${p.xp} XP</span><span>${500 - (p.xp % 500)} XP to level ${level(p) + 1}</span></div>
+ <progress value="${p.xp % 500}" max="500" aria-label="Level progress"></progress>
+ <div class="stats">${stats.map(([k, v]) => `<div><strong>${v}</strong><small>${k}</small></div>`).join('')}</div>
+ <div class="pair"><span>${courses[course].name}</span><span>Local top 5</span></div>
+ ${[...eventsFor(course), survival(course)]
+   .map((e) => {
+     const record = p.records[eventKey(course, e)]
+     return `<div class="record"><div>${e.name}${record?.medal ? `<span class="tier-${record.medal}">${medals[record.medal]}</span>` : ''}</div><small>${record?.top.length ? record.top.map((n) => metric(e, n)).join('　') : 'No runs yet'}</small></div>`
+   })
+   .join('')}`
+}
+function configure() {
+  const paint = paints[swatch],
+    owned = p.owned.includes(swatch)
+  el('#riders').hidden = courses[course].ride !== 'Snow'
+  pressed('rider', rider)
+  pressed('paint', swatch)
+  setText(el('#color-name'), paint.name)
+  const equipButton = el<HTMLButtonElement>('#equip')
+  const need = paint.cost - p.credits
+  equipButton.disabled = swatch === p.paint || (!owned && need > 0)
+  setText(
+    equipButton,
+    swatch === p.paint
+      ? 'Equipped'
+      : owned
+        ? 'Equip color'
+        : need > 0
+          ? 'Need ' + need + ' more CR'
+          : 'Buy & equip · ' + paint.cost + ' CR',
+  )
+  stage.configure(swatch, rider)
+}
+function openPage(next: Page) {
+  if (page === 'Garage' && next !== 'Garage') {
+    stage.stop()
+    swatch = p.paint
+  }
+  page = next
+  document.body.dataset.page = page
+  pressed('page', page)
+  panel.hidden = page === 'Home'
+  hero.hidden = !panel.hidden
+  const garage = page === 'Garage'
+  el('#garage').hidden = !garage
+  content.hidden = garage
+  if (panel.hidden) return
+  let title = '',
+    context = courses[course].name
+  switch (page) {
+    case 'Garage':
+      title = courses[course].ride === 'Snow' ? 'Ride setup' : courses[course].ride
+      configure()
+      break
+    case 'Cup':
+      title = 'Wildline Cup'
+      context = cup(p).completed + ' of ' + order.length + ' rounds complete'
+      content.innerHTML = championship()
+      break
+    case 'Events':
+      title = 'Career events'
+      content.innerHTML = events()
+      break
+    case 'Profile':
+      title = 'Profile'
+      context = 'Level ' + level(p)
+      content.innerHTML = profile()
+  }
+  setText(el('#context'), context)
+  setText(el('#panel-name'), title)
+  content.scrollTop = panel.scrollTop = 0
+}
+function select(id: Course) {
+  course = id
+  swatch = p.paint
+  sound?.tune(course)
+  stage.select(course)
+  pressed('id', course)
+  const data = courses[course]
+  setText(el('#position'), two(order.indexOf(course) + 1) + ' / ' + two(order.length))
+  setText(el('#sport'), data.sport)
+  setText(el('h1'), data.name)
+  el('#spec').innerHTML = data.detail
+    .split(' · ')
+    .map((t) => `<span>${t}</span>`)
+    .join('')
+  if (page !== 'Home') openPage(page === 'Cup' ? 'Events' : page)
 }
 function play() {
-  if (!mode) openPage('Events')
-  else location.assign(playLink(course, mode === 2 ? 'survival' : undefined))
+  if (mode) location.assign(playLink(course, mode === 2 ? 'survival' : undefined))
+  else openPage('Events')
 }
 el('#play').onclick = play
 el('#close').onclick = () => openPage('Home')
 function setDaily() {
   today = daily()
   el('#daily').innerHTML =
-    `<small>Daily challenge　${p.claimed === today.day ? '✓ Complete' : '+250 CR'}</small>${courses[today.course].name} · ${calendar[today.course][0].name}　›`
+    `${icon('clock')}<span><small>Daily challenge <b>${p.claimed === today.day ? 'Complete' : '+250 CR'}</b></small>${courses[today.course].name} · ${calendar[today.course][0].name}</span>${icon('next')}`
 }
-setDaily()
 setInterval(() => {
   if (today.day !== daily().day) setDaily()
 }, 30000)
@@ -233,8 +289,8 @@ document.addEventListener('click', (e) => {
   const target = (e.target as Element).closest('button')
   if (!target) return
   const d = target.dataset
-  if (d.page) openPage(d.page)
-  if (d.id) select(d.id as Course)
+  if (d.page) openPage(d.page as Page)
+  if (d.id && course !== d.id) select(d.id as Course)
   if (d.mode) setMode(Number(d.mode))
   if (d.round !== undefined) {
     const { course, event } = cup(p).rounds[Number(d.round)]
@@ -243,42 +299,75 @@ document.addEventListener('click', (e) => {
   if (d.event) location.assign(playLink(course, d.event))
   if (d.paint) {
     swatch = Number(d.paint)
-    showScene()
-    openPage('Garage')
+    configure()
   }
   if (d.rider) {
+    rider = d.rider
     try {
-      localStorage.setItem('downhill.rider', d.rider)
-    } catch {
-      return
-    }
-    showScene()
-    openPage('Garage')
+      localStorage.setItem('downhill.rider', rider)
+    } catch {}
+    configure()
   }
   if (target.id === 'equip' && equip(p, swatch)) {
     balance()
-    openPage('Garage')
-    if (!saveProfile(p)) el('#equip').textContent = 'Storage unavailable'
+    configure()
+    if (!saveProfile(p)) setText(el('#equip'), 'Storage unavailable')
   }
 })
 const cycle = (delta: number) =>
   select(order[(order.indexOf(course) + order.length + delta) % order.length])
-let origin = 0
-el('#hero').onpointerdown = (e) => {
-  origin = e.clientX
+let start: PointerEvent | undefined
+hero.onpointerdown = (e) => {
+  if (e.isPrimary && !(e.target as Element).closest('button')) start = e
 }
-el('#hero').onpointerup = (e) => {
-  if (Math.abs(e.clientX - origin) > 60) cycle(Math.sign(origin - e.clientX))
+hero.onpointercancel = () => {
+  start = undefined
+}
+hero.onpointerup = (e) => {
+  if (start?.pointerId !== e.pointerId) return
+  const dx = start.clientX - e.clientX
+  if (Math.abs(dx) > Math.max(56, Math.abs(start.clientY - e.clientY))) cycle(Math.sign(dx))
+  start = undefined
 }
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') openPage('Home')
-  if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') cycle(e.code === 'ArrowRight' ? 1 : -1)
-  if (e.code === 'Enter' && page === 'Home' && e.target === document.body) play()
+  if (e.metaKey || e.altKey || e.ctrlKey) return
+  if (e.code === 'Escape') {
+    openPage('Home')
+    el('#play').focus()
+    return
+  }
+  const from = e.target as HTMLElement
+  if (from instanceof HTMLInputElement) return
+  const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+  if (dir) {
+    if (from.matches('[data-mode],[data-id],[data-paint],[data-rider],nav button')) {
+      const group = [...from.parentElement!.querySelectorAll('button')]
+      const index = group.findIndex((b) => b === from)
+      const button = group[(index + dir + group.length) % group.length]
+      button.focus()
+      button.click()
+    } else if (page !== 'Cup') cycle(dir)
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const choices = [...content.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+    if (!choices.length || panel.hidden || content.hidden) return
+    e.preventDefault()
+    const i = choices.findIndex((b) => b === from)
+    choices[Math.max(0, Math.min(choices.length - 1, i + (e.key === 'ArrowUp' ? -1 : 1)))].focus()
+  }
+  if (e.code === 'Enter' && page === 'Home' && from === document.body) play()
 })
 addEventListener('pageshow', (e) => {
-  if (e.persisted) location.reload()
+  if (!e.persisted) return
+  p = loadProfile()
+  swatch = p.paint
+  rider = readRider()
+  balance()
+  setDaily()
+  openPage(page)
 })
 balance()
+setDaily()
 setMode(0)
 select(course)
 openPage(query.get('tab') === 'cup' ? 'Cup' : query.get('tab') === 'events' ? 'Events' : 'Home')

@@ -1,7 +1,58 @@
 import { preview } from 'vite'
-import { chromium, webkit } from 'playwright'
-const server = await preview({ base: '/downhill/', preview: { host: '127.0.0.1', port: 4389 } })
+import { chromium, webkit, type Page } from 'playwright'
+const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4389 } })
 const url = server.resolvedUrls!.local[0]
+const menu = process.argv.includes('--menu')
+
+async function measureMenu(page: Page, mobile: boolean) {
+  await page.goto(url)
+  await page.waitForSelector('#card-glacier')
+  await page.waitForTimeout(3200)
+  let requests = 0,
+    previews = 0
+  page.on('request', (r) => {
+    requests++
+    if (new URL(r.url()).searchParams.has('preview')) previews++
+  })
+  const stats = await page.evaluateHandle(() => {
+    const gaps: number[] = []
+    let last = 0
+    function frame(now: number) {
+      if (last) gaps.push(now - last)
+      last = now
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+    return gaps
+  })
+  for (const selector of [
+    '#card-pass',
+    '#card-park',
+    '#card-glacier',
+    '#card-sea',
+    '#card-rally',
+    '[data-page=Events]',
+    '[data-page=Cup]',
+    'nav [data-page=Profile]',
+    '[data-page=Garage]',
+    '[data-paint="1"]',
+    '[data-paint="2"]',
+    '[data-page=Home]',
+  ]) {
+    if (mobile) await page.tap(selector)
+    else await page.click(selector)
+    await page.waitForTimeout(650)
+  }
+  await page.waitForTimeout(1700)
+  const gaps = await stats.jsonValue()
+  return {
+    requests,
+    previews,
+    gapsOver50ms: gaps.filter((g) => g > 50).length,
+    maxGapMs: Math.round(Math.max(...gaps)),
+  }
+}
+
 const configs = [
   ['Chrome', chromium, false, ''],
   ['WebKit', webkit, true, ''],
@@ -9,6 +60,7 @@ const configs = [
 ] as const
 try {
   for (const [name, engine, mobile, path] of configs) {
+    if (menu && path) continue
     const browser = await engine.launch(
       engine === chromium ? { channel: process.env.CHROME_CHANNEL || undefined } : {},
     )
@@ -23,6 +75,10 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
+      if (menu) {
+        console.log(name, await measureMenu(page, mobile))
+        continue
+      }
       if (process.argv.includes('--blizzard')) {
         await page.addInitScript(() => localStorage.setItem('downhill.weather', 'blizzard'))
       }

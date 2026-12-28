@@ -286,6 +286,10 @@ async function start() {
   })
   const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
   function frame(now: number) {
+    if ((preview || dialog.open) && now - last < 31) {
+      requestAnimationFrame(frame)
+      return
+    }
     const dt = clamp((now - last) / 1000, 0, 0.12)
     last = now
     if (!paused && !dialog.classList.contains('wl-photo') && dt > 0) {
