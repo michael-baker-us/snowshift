@@ -6,7 +6,7 @@ import type { GameInput } from './types.ts'
 import type { Stick } from './controls.ts'
 import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
-import { preview, link, query } from '../game/links.ts'
+import { preview, homeLink, query } from '../game/links.ts'
 import markup from './menu.html?raw'
 import { bindSettings } from './settings.ts'
 import { createHud } from './hud.ts'
@@ -90,9 +90,9 @@ if (level === 'glacier') {
   el('#start').firstChild!.textContent = 'Ride out '
 }
 function updateHomeLinks() {
-  el<HTMLAnchorElement>('header a').href = el<HTMLAnchorElement>('#wl-links a').href = link({
-    home: input.level,
-  })
+  el<HTMLAnchorElement>('header a').href = el<HTMLAnchorElement>('#wl-links a').href = homeLink(
+    input.level,
+  )
 }
 el('#rider').addEventListener('change', updateHomeLinks)
 function chooseLevel(level: string | null) {

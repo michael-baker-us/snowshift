@@ -207,13 +207,6 @@
   }
 }
 @media (orientation: landscape) {
-  #actions {
-    height: var(--card-height);
-    grid-template-rows: 1.55fr 1fr;
-  }
-  #actions #play {
-    height: 100%;
-  }
   body[data-page='Home'] #scene img {
     height: 86%;
   }
@@ -228,12 +221,8 @@
     grid-template-columns: minmax(0, 1fr) 32%;
     column-gap: 2vw;
   }
-  #actions button:not(#play) {
-    font-size: 12px;
-    gap: 6px;
-  }
   #play {
-    font-size: min(2.6vw, 26px);
+    font-size: min(3.55vw, 38px);
     padding-inline: 14px;
   }
 }
@@ -243,10 +232,8 @@
     row-gap: 0;
     --card-height: clamp(74px, min(13dvh, 28vw), 180px);
   }
-  #actions {
+  #play {
     margin-top: clamp(12px, 2.2dvh, 28px);
-  }
-  #actions #play {
     height: clamp(55px, 8.5dvh, 86px);
   }
   body[data-page='Home'] #scene img {
@@ -299,13 +286,8 @@
 @media (orientation: landscape) and (max-height: 480px) {
   #selection {
     row-gap: 0;
-    --card-height: 104px;
-  }
-  #actions {
-    grid-template-rows: 1fr 44px;
-  }
-  #actions button:not(#play) svg {
-    display: none;
+    /* Leave the top of a short landscape viewport for the mode bar. */
+    --card-height: clamp(54px, 84dvh - 214px - env(safe-area-inset-bottom), 104px);
   }
   #style-list span {
     font-size: clamp(14px, 2.4vw, 20px);

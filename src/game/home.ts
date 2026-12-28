@@ -27,13 +27,30 @@ import {
   type EventSpec,
 } from './career.ts'
 import { playLink, query } from './links.ts'
+import {
+  activities,
+  activityEntries,
+  activityKeys,
+  courseEntries,
+  coursesFor,
+  modeCourse,
+  modeKeys,
+  modes,
+  readMode,
+  startEvent,
+  type CourseEntry,
+} from './activities.ts'
 
 const paths = {
   arrow: 'M3 12h17m-7-7 7 7-7 7',
   next: 'm9 5 7 7-7 7',
   close: 'm5 5 14 14M19 5 5 19',
   clock: 'M10 2h4m-2 4V2m6 6 2-2m-8 4v4l3 1m5-1a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
-  free: 'm2 19 8-15 8 15H2m12-9 2-3 6 12h-4m-12-7 3-1 2 2 3-2',
+  all: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  races: 'M4 21V3h16v12H4M4 9h16M9.3 3v12M14.7 3v12M6.6 4v4m5.4 2v4m5.4-10v4',
+  downhill: 'm2 6 10 7 10-7M2 12l10 7 10-7',
+  free: 'M2 19 10 4l8 15H2m12-8 2-3 6 11h-4m-12-7 3-1 2 2 3-2',
+  list: 'M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12',
   survival: 'M2 12h5l3-8 4 16 3-8h5',
   lock: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3m-4 5v1',
   credits: 'M12 2 21 7v10l-9 5-9-5V7zM15 9H9v6h6',
@@ -50,7 +67,11 @@ const pages = ['Home', 'Events', 'Cup', 'Garage', 'Profile'] as const
 type Page = (typeof pages)[number]
 const vehicles = Object.entries(machines).map(([id, profile]) => [id, profile.name])
 let p = loadProfile()
-let course = order.find((id) => id === query.get('home')) ?? 'rally'
+let mode = readMode(query.get('mode'))
+let course = modeCourse(
+  mode,
+  order.find((id) => id === query.get('home')),
+)
 let page: Page = 'Home'
 let swatch = p.paint
 let today = daily()
@@ -69,11 +90,14 @@ document.body.innerHTML = `
  <div id="hero">
   <button id="daily"></button>
   <section id="selection">
+    <div id="modes" role="group" aria-label="Game mode">
+      ${modeKeys.map((key) => `<button data-mode="${key}">${icon(key)}${modes[key]}</button>`).join('')}
+    </div>
     <div class="course-info">
       <div id="browse" role="group" aria-label="Choose course">
        <div class="course-switch">
         <button id="previous-course" aria-label="Previous course">${icon('next')}</button>
-        <span id="position"></span>
+        <button id="course-list" aria-haspopup="dialog">${icon('list')}<span id="position"></span></button>
         <button id="next-course" aria-label="Next course">${icon('next')}</button>
        </div>
        <button id="machine"><span></span>${icon('next')}</button>
@@ -81,11 +105,7 @@ document.body.innerHTML = `
       <h1 aria-live="polite"></h1><div id="spec"></div>
     </div>
     <section id="art" aria-label="Art style and camera"></section>
-    <div id="actions">
-      <button class="launch" id="play"><span><small>Quick start</small><strong></strong></span>${icon('arrow')}</button>
-      <button id="free">${icon('free')}Free ride</button>
-      <button id="survival">${icon('survival')}Survival</button>
-    </div>
+    <button class="launch" id="play"><span><small></small><strong></strong></span>${icon('arrow')}</button>
   </section>
  </div>
  <section hidden id="panel" aria-labelledby="panel-name">
@@ -107,7 +127,13 @@ document.body.innerHTML = `
    <button id="equip" class="launch"></button>
   </div>
  </section>
-</main>`
+</main>
+<dialog id="chooser" aria-labelledby="chooser-title">
+ <div class="panel-head"><div><div class="kicker">Choose course</div><h2 id="chooser-title"></h2></div>
+ <button id="dismiss" aria-label="Back to play">${icon('close')}</button></div>
+ <div id="grid"></div>
+</dialog>`
+const chooser = el<HTMLDialogElement>('#chooser')
 const panel = el('#panel'),
   content = el('#content'),
   picker = el<HTMLSelectElement>('#picker'),
@@ -141,6 +167,7 @@ function balance() {
   setText(el('#balance'), p.credits.toLocaleString('en-US') + ' CR')
 }
 function summary(event: EventSpec) {
+  if (event.kind === 'survival') return event.distance + ' m checkpoints'
   if (event.kind === 'haul') return 'Kestrel 07 · 8 pots · 5 min'
   if (event.kind === 'score') return '45 s · ' + (event.ride ?? 'Score attack')
   return (
@@ -155,34 +182,58 @@ function summary(event: EventSpec) {
           : 'Time trial')
   )
 }
-function entry(i: number, name: string, note: string, award: number, attr: string, locked = false) {
-  return `<button class="event" ${attr} ${locked ? 'disabled' : ''}><span class="num">${two(i + 1)}</span>
+function thumbnails() {
+  const style = readStyle(query)
+  const camera = readCamera(query)
+  return (id: Course) =>
+    `<img src="${posterURL(id, 'tile', style, camera)}" alt="" decoding="async">`
+}
+function entry(
+  i: number,
+  name: string,
+  note: string,
+  award: number,
+  attr: string,
+  locked = false,
+  art?: string,
+) {
+  return `<button class="event" ${attr} ${locked ? 'disabled' : ''}>${art ?? `<span class="num">${two(i + 1)}</span>`}
  <span><strong>${name}</strong><small>${note}</small></span>
  <span class="medal tier-${award}">${award ? medals[award] : ''}</span>${icon(locked ? 'lock' : 'next')}</button>`
 }
-function events(id: Course) {
-  const list = eventsFor(id)
-  const rows = list
-    .map((event, i) => {
-      const index = calendar[id].indexOf(event)
-      const locked = index > 0 && !unlocked(p, id, index)
-      const best = p.records[eventKey(id, event)]
-      const note = locked
-        ? 'Bronze in ' + calendar[id][index - 1].name + ' required'
-        : summary(event) + (best?.top.length ? ' · PB ' + metric(event, best.top[0]) : '')
-      return entry(
-        i,
-        event.name,
-        note,
-        best?.medal ?? 0,
-        `data-event="${event.id}" data-preview="${id}"`,
-        locked,
-      )
-    })
-    .join('')
-  return `<section class="schedule" aria-label="${courses[id].name}">
-   <h3 data-preview="${id}"><img src="${posterURL(id, 'tile', readStyle(query), readCamera(query))}" alt="" decoding="async">
-   <span>${courses[id].name}<small>${courses[id].sport}</small></span></h3>${rows}</section>`
+function eventRow({ course: id, event, activity }: CourseEntry, i: number, art?: string) {
+  const index = event ? calendar[id].indexOf(event) : -1
+  const locked = index > 0 && !unlocked(p, id, index)
+  const best = event && p.records[eventKey(id, event)]
+  const destination = courses[id]
+  // A course filter already names the location in the heading. When
+  // browsing by activity, repeat the location on every row instead.
+  const titled = event && event.kind !== 'survival'
+  const name = art && !titled ? destination.name : (event?.name ?? modes.free)
+  const details = []
+  if (art && titled) details.push(destination.name)
+  if (locked) details.push('Bronze in ' + calendar[id][index - 1].name + ' required')
+  else {
+    details.push(event ? summary(event) : destination.sport)
+    if (event && best?.top.length) details.push('PB ' + metric(event, best.top[0]))
+  }
+  const attrs =
+    `data-activity="${activity}" data-preview="${id}"` + (event ? ` data-event="${event.id}"` : '')
+  return entry(i, name, details.join(' · '), best?.medal ?? 0, attrs, locked, art)
+}
+function eventList(filter: string) {
+  const tile = thumbnails()
+  function schedule(title: string, entries: CourseEntry[], id?: Course) {
+    const rows = entries
+      .map((item, i) => eventRow(item, i, id ? undefined : tile(item.course)))
+      .join('')
+    return `<section class="schedule" aria-label="${title}">
+      <h3>${id ? tile(id) : ''}${title}<small>${two(entries.length)}</small></h3>${rows}</section>`
+  }
+  const id = order.find((key) => key === filter)
+  if (id) return schedule(courses[id].name, courseEntries(id), id)
+  const groups = activityKeys.filter((key) => filter === 'all' || filter === key)
+  return groups.map((key) => schedule(activities[key], activityEntries(key))).join('')
 }
 function championship() {
   const { rounds, tier } = cup(p)
@@ -263,16 +314,38 @@ function options(label: string, items: string[][], value: string) {
   el('#prev-option').setAttribute('aria-label', 'Previous ' + label)
   el('#next-option').setAttribute('aria-label', 'Next ' + label)
 }
+// A reload or browser Back should restore the same list without adding a
+// history entry for every course swipe. Keep launch flags and style overrides.
+function rememberMenu() {
+  if (document.body.dataset.state !== 'home' || (page !== 'Home' && page !== 'Events')) return
+  query.set('home', course)
+  if (mode === 'all') query.delete('mode')
+  else query.set('mode', mode)
+  if (page === 'Events') {
+    query.set('tab', 'events')
+    query.set('group', picker.value)
+  } else {
+    query.delete('tab')
+    query.delete('group')
+  }
+  const search = '?' + query
+  if (search !== location.search) history.replaceState(history.state, '', search + location.hash)
+}
 function updatePanel() {
   if (page === 'Garage') {
     configure()
     return
   }
-  const id = picker.value as Course | 'all'
   if (page === 'Events') {
-    const groups = id === 'all' ? [course, ...order.filter((other) => other !== course)] : [id]
-    content.innerHTML = groups.map(events).join('') + '<p>Earn 150 CR for each new medal tier.</p>'
-  } else if (page === 'Profile' && id !== 'all') content.innerHTML = profile(id)
+    const info =
+      picker.value === 'free'
+        ? 'Explore without an event timer.'
+        : picker.value === 'survival'
+          ? 'Beat the clock to each checkpoint. One crash ends your run.'
+          : 'Earn 150 CR for each new medal tier.'
+    content.innerHTML = eventList(picker.value) + '<p>' + info + '</p>'
+    rememberMenu()
+  } else if (page === 'Profile') content.innerHTML = profile(picker.value as Course)
   stage.showPoster(background())
   content.scrollTop = 0
 }
@@ -289,24 +362,38 @@ function stepOption(delta: number) {
 el('#prev-option').onclick = () => stepOption(-1)
 el('#next-option').onclick = () => stepOption(1)
 function background(): Course {
-  if ((page === 'Events' || page === 'Profile') && picker.value !== 'all') return picker.value as Course
+  if (page === 'Events' || page === 'Profile') {
+    const id = order.find((key) => key === picker.value)
+    if (id) return id
+    const activity = activityKeys.find((key) => key === picker.value)
+    if (activity) {
+      const group = activityEntries(activity)
+      if (!group.some((item) => item.course === course)) return group[0].course
+    }
+  }
   return course
 }
-function openPage(next: Page) {
+function garageCourse(model: string) {
+  const type = category(model)
+  if (type === 'boat' && !boatCourse(course)) return 'sea'
+  if (type === 'car' && !carCourse(course)) return 'rally'
+  if (type === 'rider' && course !== 'pass' && course !== 'park') {
+    if (model === 'snowboarder') return 'park'
+    if (model === 'skier') return 'pass'
+    return 'glacier'
+  }
+  return course
+}
+function openPage(next: Page, group?: string) {
   if (page === 'Garage' && next !== 'Garage') {
     stage.stop()
     swatch = p.paint
     if (next === 'Home') {
-      const type = category(picker.value)
-      if (type === 'boat' && !boatCourse(course)) select('sea')
-      else if (type === 'car' && !carCourse(course)) select('rally')
-      else if (type === 'rider' && course !== 'pass' && course !== 'park') {
-        if (picker.value === 'snowboarder') select('park')
-        else if (picker.value === 'skier') select('pass')
-        else if (course !== 'glacier') select('glacier')
-      }
-    }
-    showVehicle()
+      const id = garageCourse(picker.value)
+      // Glacier Run only supports snowmobiles.
+      if (mode === 'races' && (id === 'pass' || id === 'park')) mode = 'all'
+      select(modeCourse(mode, id))
+    } else showVehicle()
   }
   page = next
   stage.showPoster(course)
@@ -317,7 +404,7 @@ function openPage(next: Page) {
   el('#garage').hidden = page !== 'Garage'
   content.hidden = page === 'Garage'
   el('#filter').hidden = page === 'Cup'
-  if (panel.hidden) return
+  if (panel.hidden) return rememberMenu()
   let title = '',
     context = ''
   switch (page) {
@@ -333,8 +420,18 @@ function openPage(next: Page) {
       break
     case 'Events':
       title = 'Events'
-      context = 'Career'
-      options('course', [['all', 'All courses'], ...courseOptions], 'all')
+      context = 'Browse'
+      options('activity or course', [['all', 'All activities']], 'all')
+      for (const [label, list] of [
+        ['By activity', activityKeys.map((key) => [key, activities[key]])],
+        ['By course', courseOptions],
+      ] as const) {
+        const section = document.createElement('optgroup')
+        section.label = label
+        section.append(...list.map(([key, name]) => new Option(name, key)))
+        picker.append(section)
+      }
+      picker.value = [...picker.options].find((option) => option.value === group)?.value ?? mode
       break
     case 'Profile':
       title = 'Profile'
@@ -348,7 +445,16 @@ function openPage(next: Page) {
 }
 function showVehicle() {
   const model = garageVehicle()
-  setText(el('#play strong'), featuredEvent(model).name)
+  const event = startEvent(mode, course, model)
+  setText(el('#play strong'), event?.name ?? modes.free)
+  setText(
+    el('#play small'),
+    !event
+      ? 'Explore at your pace'
+      : mode === 'downhill'
+        ? modes.downhill + ' · ' + event.distance + ' m'
+        : summary(event),
+  )
   const name = machines[model].name
   setText(el('#machine span'), name)
   el('#machine').setAttribute('aria-label', name + ' · Change vehicle in Garage')
@@ -356,11 +462,18 @@ function showVehicle() {
 el('#machine').onclick = () => openPage('Garage')
 function select(id: Course) {
   course = id
+  rememberMenu()
+  const choices = coursesFor(mode)
+  pressed('mode', mode)
+  el('#course-list').setAttribute(
+    'aria-label',
+    'Choose course, ' + (choices.indexOf(id) + 1) + ' of ' + choices.length,
+  )
   sound?.tune(course)
   styles.update(course)
   hero.dataset.course = course
   const data = courses[course]
-  setText(el('#position'), two(order.indexOf(course) + 1) + ' / ' + two(order.length))
+  setText(el('#position'), two(choices.indexOf(course) + 1) + ' / ' + two(choices.length))
   showVehicle()
   setText(el('h1'), data.name)
   el('#spec').innerHTML = data.detail
@@ -368,22 +481,45 @@ function select(id: Course) {
     .map((t) => `<span>${t}</span>`)
     .join('')
 }
-// Keep Quick Start compatible with the chosen ride. The first open
-// time trial accepts any rider when a specialist event requires other gear.
-function featuredEvent(ride = garageVehicle()) {
-  if (course === 'sea' && ride !== 'kestrel') return calendar.sea[0]
-  const events = eventsFor(course)
-  if (course === 'pass' || course === 'park') {
-    return events.find((event) => event.ride === ride) ?? calendar[course][0]
-  }
-  return events[0]
-}
 function play() {
-  location.assign(playLink(course, featuredEvent().id))
+  location.assign(playLink(course, startEvent(mode, course, garageVehicle())?.id, mode))
 }
 el('#play').onclick = play
-el('#free').onclick = () => location.assign(playLink(course))
-el('#survival').onclick = () => location.assign(playLink(course, 'survival'))
+el('#course-list').onclick = () => {
+  const tile = thumbnails()
+  setText(el('#chooser-title'), mode === 'all' ? 'All courses' : modes[mode])
+  el('#grid').innerHTML = coursesFor(mode)
+    .map(
+      (id) =>
+        `<button data-course="${id}" data-preview="${id}" aria-pressed="${id === course}">
+     ${tile(id)}<span><strong>${courses[id].name}</strong><small>${courses[id].sport}</small></span>${icon(id === course ? 'check' : 'next')}</button>`,
+    )
+    .join('')
+  chooser.showModal()
+  el('#grid [aria-pressed=true]').focus()
+}
+el('#dismiss').onclick = () => chooser.close()
+chooser.onclick = (e) => {
+  if (e.target === chooser) chooser.close()
+}
+chooser.onclose = () => stage.showPoster(course)
+chooser.onkeydown = (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || !e.key.startsWith('Arrow')) return
+  const grid = el('#grid')
+  const items = [...grid.querySelectorAll('button')]
+  const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length
+  const step =
+    e.key === 'ArrowUp'
+      ? -columns
+      : e.key === 'ArrowDown'
+        ? columns
+        : e.key === 'ArrowRight'
+          ? 1
+          : -1
+  e.preventDefault()
+  const index = items.indexOf(document.activeElement as HTMLButtonElement)
+  items[index < 0 ? 0 : (index + step + items.length) % items.length].focus()
+}
 el('#previous-course').onclick = () => cycle(-1)
 el('#next-course').onclick = () => cycle(1)
 el('#close').onclick = () => openPage('Home')
@@ -415,7 +551,8 @@ document.addEventListener('pointerout', (e) => {
 })
 document.addEventListener('focusin', (e) => {
   const id = previewFor(e.target)
-  if (id && page !== 'Garage' && (e.target as Element).matches(':focus-visible')) stage.showPoster(id)
+  if (id && page !== 'Garage' && (e.target as Element).matches(':focus-visible'))
+    stage.showPoster(id)
 })
 document.addEventListener('focusout', (e) => {
   if (previewFor(e.target) && !previewFor(e.relatedTarget)) stage.showPoster(background())
@@ -425,11 +562,19 @@ document.addEventListener('click', (e) => {
   if (!target) return
   const d = target.dataset
   if (d.page) openPage(d.page as Page)
+  if (d.mode) {
+    mode = readMode(d.mode)
+    select(modeCourse(mode, course))
+  }
+  if (d.course) {
+    chooser.close()
+    select(d.course as Course)
+  }
   if (d.round !== undefined) {
     const { course, event } = cup(p).rounds[Number(d.round)]
     location.assign(playLink(course, event.id) + '&cup=1')
   }
-  if (d.event) location.assign(playLink(d.preview as Course, d.event))
+  if (d.activity) location.assign(playLink(d.preview as Course, d.event, readMode(d.activity)))
   if (d.paint) {
     swatch = Number(d.paint)
     configure()
@@ -440,8 +585,10 @@ document.addEventListener('click', (e) => {
     if (!saveProfile(p)) setText(el('#equip'), 'Storage unavailable')
   }
 })
-const cycle = (delta: number) =>
-  select(order[(order.indexOf(course) + order.length + delta) % order.length])
+function cycle(delta: number) {
+  const choices = coursesFor(mode)
+  select(choices[(choices.indexOf(course) + choices.length + delta) % choices.length])
+}
 let start: PointerEvent | undefined
 hero.onpointerdown = (e) => {
   if (e.isPrimary && !(e.target as Element).closest('button')) start = e
@@ -456,7 +603,7 @@ hero.onpointerup = (e) => {
   start = undefined
 }
 addEventListener('keydown', (e) => {
-  if (styles.dialog.open || e.metaKey || e.altKey || e.ctrlKey) return
+  if (styles.dialog.open || chooser.open || e.metaKey || e.altKey || e.ctrlKey) return
   if (e.code === 'Escape') {
     openPage('Home')
     el('#play').focus()
@@ -466,7 +613,7 @@ addEventListener('keydown', (e) => {
   if (from instanceof HTMLInputElement || from instanceof HTMLSelectElement) return
   const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
   if (dir) {
-    if (from.matches('[data-paint], [data-style], [data-camera], nav button')) {
+    if (from.matches('[data-paint], [data-style], [data-camera], [data-mode], nav button')) {
       const group = [...from.parentElement!.querySelectorAll('button')]
       const index = group.findIndex((b) => b === from)
       const button = group[(index + dir + group.length) % group.length]
@@ -494,10 +641,13 @@ addEventListener('pageshow', (e) => {
   showVehicle()
   balance()
   setDaily()
-  openPage(page)
+  openPage(page, picker.value)
 })
 balance()
 setDaily()
 select(course)
-openPage(query.get('tab') === 'cup' ? 'Cup' : query.get('tab') === 'events' ? 'Events' : 'Home')
+openPage(
+  query.get('tab') === 'cup' ? 'Cup' : query.get('tab') === 'events' ? 'Events' : 'Home',
+  query.get('group') ?? undefined,
+)
 document.body.dataset.state = 'home'

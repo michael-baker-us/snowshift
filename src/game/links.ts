@@ -1,6 +1,7 @@
 import { parseStyle, parseCamera } from '../shared/art.ts'
 import { category } from './vehicles.ts'
 import type { Course } from './career.ts'
+import type { Mode } from './activities.ts'
 export const query = new URLSearchParams(location.search)
 export const preview = query.has('preview')
 export function link(params: Record<string, string>) {
@@ -16,8 +17,16 @@ export function link(params: Record<string, string>) {
   if (camera) q.set('camera', camera.toLowerCase())
   return '?' + q
 }
-export const homeLink = (course: Course) => link({ home: course })
-export const playLink = (level: Course, event?: string) => link(event ? { level, event } : { level })
+export function homeLink(course: Course) {
+  const mode = query.get('mode')
+  return link(mode ? { home: course, mode } : { home: course })
+}
+export function playLink(level: Course, event?: string, mode: Mode = 'all') {
+  const params: Record<string, string> = { level }
+  if (event) params.event = event
+  if (mode !== 'all') params.mode = mode
+  return link(params)
+}
 
 // Only the embedding menu can control the garage camera.
 export let orbit: number | undefined

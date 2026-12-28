@@ -6,7 +6,15 @@
 
 ![WILDLINE home screen with Copper Ridge selected](docs/wildline.jpg)
 
-On **Play**, swipe or use the arrows to change course. **Quick start** opens the featured event for that course. Start with **Copper Ridge → Shakedown** for a short rally sprint. **Free ride** and **Survival** are one tap away on the same screen. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
+On **Play**, choose a mode, then swipe or use the arrows to change course. Tap the counter between the arrows to see every course in that mode. The orange button starts the selected run. Switching modes keeps your course when possible, then looks for another course for the same type of ride. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
+
+| Play mode | Courses |
+| --- | --- |
+| [All](https://michael-baker-us.github.io/wildline/) | All nine courses with a featured event for your ride. Try Copper Ridge → Shakedown for a short rally sprint. |
+| [Races](https://michael-baker-us.github.io/wildline/?mode=races) | Race three rivals on Glacier Run by snowmobile, Timberline by car or Breaker Strait by boat. |
+| [Downhill Rush](https://michael-baker-us.github.io/wildline/?mode=downhill) | Beat the clock on Frostline Pass (480 m), Tsunami (600 m) or Granite Plunge (880 m). Choose Free Roam on the same course to keep descending past the finish. |
+| [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore any of the nine courses without a career objective. |
+| [Survival](https://michael-baker-us.github.io/wildline/?mode=survival) | Chase checkpoints on all nine courses with shrinking time bonuses. One crash or a missed deadline ends the run. Copper Ridge loops at the finish. |
 
 **Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all nine courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
@@ -14,33 +22,29 @@ Choose **Compare** to see two styles full screen. Drag the divider or use the ar
 
 For the reference view, start Slalom on Frostline Pass in portrait and hold forward through the first red gate. Pixel art clusters the crust into blocks, Painterly follows the slope with brush marks, and Miniature builds a layer of soft, fibrous snow. Watch the tufts around the gate and behind the bindings. The skis flatten the pile in two grooves and lift it along the edges. Loose snow rolls back into steep cuts, and a second pass meets less resistance. Carving, braking and landing change the powder fan. Nearby gate cloth ripples in the slipstream and struck poles spring back.
 
-**Camera** is independent of art style. Choose **Chase** (the default) or **Isometric** on Play. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera. Rally also has Hood. Both boat courses have Deck and Orbit.
+**Camera** is independent of art style. Choose **Chase** (the default) or **Isometric** on Play. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera. Rally also has Hood. Boat courses have Deck and Orbit.
 
 Try [Poly in Chase](https://michael-baker-us.github.io/wildline/?home=pass&style=poly&camera=chase) or [Miniature in Isometric](https://michael-baker-us.github.io/wildline/?home=pass&style=miniature&camera=isometric). Poly has faceted spruce trees, blue ski tracks, banded grass and white glints on the water. The Isometric view follows the course from a high diagonal angle and leaves room for touch controls in portrait.
 
 Use `?level=pass&event=slalom&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](art/style-prompts.md) for the texture sources and menu capture workflow.
 
-| Mode | Goal |
-| --- | --- |
-| Career | Each destination has a time trial, a 45-second score attack and a longer clean run. Earn bronze or better to open the next event at that location. A crash ends a clean run. |
-| Free Ride | Explore any of the nine destinations. Keep the original controls, camera options and local settings. |
-| Survival | Reach checkpoint after checkpoint with shrinking time bonuses. One crash or a missed deadline ends the attempt. Copper Ridge loops at the finish. |
+**Career** gives you a time trial, a 45-second score attack and a longer clean run at each destination. Earn bronze or better to open the next event at that location. A crash ends a clean run.
 
 **Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
 
 **Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable lets you inspect all nine models. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
 
-**Profile** lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Both car courses offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
+**Profile** lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Car courses offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
-Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave`, `?level=rally`, `?level=timber`, `?level=strait` and `?level=plunge` start Free Ride. Add `&event=sprint` or `&event=survival` for a competitive run.
+Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave`, `?level=rally`, `?level=timber`, `?level=strait` and `?level=plunge` start Free Roam. Add `&event=sprint` or `&event=survival` for a competitive run.
 
 ## Discipline events
 
-Open **Events** to browse every race, grouped by course with your current course first. Use the course filter to narrow the list. The following events are available from the start. The game equips the right ride for the event and preserves your Garage selection for Free Ride.
+Open [Events](https://michael-baker-us.github.io/wildline/?tab=events) for the activity list. Use the selector to browse by activity or course. The list includes ski racing, freestyle, fishing, time trials, score attack and clean runs alongside the four modes on Play. The following events are available from the start. The game equips the right ride for the event and preserves your Garage selection for Free Roam.
 
 | Destination | Event links | How to play |
 | --- | --- | --- |
-| Frostline Pass | `?level=pass&event=slalom` · `giant` · `superg` · `downhill` · `backcountry` | Ski between the paired panels. The arrow points to the next opening. A missed gate adds 5 seconds and a crash adds 2. Race your personal best ghost on later attempts. In Free Ride, cut through the trees to find four side runs across the roughly 220 m face. |
+| Frostline Pass | `?level=pass&event=slalom` · `giant` · `superg` · `downhill` · `backcountry` | Ski between the paired panels. The arrow points to the next opening. A missed gate adds 5 seconds and a crash adds 2. Race your personal best ghost on later attempts. In Free Roam, cut through the trees to find four side runs across the roughly 220 m face. |
 | Summit Park | `?level=park&event=slopestyle` · `freeski` | Score for 45 seconds. Steer in the air to rotate. Hold Trick or J in flight to grab. Approach the side rails and boxes straight on and steer against the balance drift. Vary your moves for more points. A wipeout loses the pending combo. |
 | Summit Park | `?level=park&event=pipe` | Build speed along the flat bottom. Ride up one wall, spin or grab above the lip, then cut across to the opposite wall. |
 | Glacier Run | `?level=glacier&event=race` | Chase three computer riders over 5.4 km. Drag up or hold W for power. Turn with a sideways drag or A/D. Hold down or S to brake, then reverse. Ease off before the bends and three icy lake crossings. Position shows the running order on the track. Medals use time including penalties. |
@@ -48,15 +52,15 @@ Open **Events** to browse every race, grouped by course with your current course
 | Breaker Strait | [Breaker Grand Prix](https://michael-baker-us.github.io/wildline/?level=strait&event=race) | Race three boats over 3 km. Start at full power, then steer between 25 buoy pairs. The yellow pair and the bearing arrow indicate the next gate. |
 | North Sound | `?level=sea&event=pots` | Haul eight pots and get back to port in five minutes. The plot points bow-up. Follow the yellow target, come within 14 m and slow to about 7 knots. Tap Winch or press E. Let the line pull for three seconds. Heavy throttle, drifting away or hitting rocks interrupts the haul. Return to the cyan marker at low speed. |
 
-Use **Quick start** at either Grand Prix destination to race. The field runs without contact, as on Glacier Run. Position tracks crossing order. Missed gates add five seconds to your medal time and impacts add two. Choose a car or boat in the Garage. Breaker Strait defaults to the Marlin 24 if you have no boat selected.
+Choose **Races** on Play to enter a Grand Prix. The field runs without contact, as on Glacier Run. Position tracks crossing order. Missed gates add five seconds to your medal time and impacts add two. Choose a car or boat in the Garage. Breaker Strait defaults to the Marlin 24 if you have no boat selected.
 
 **Wildline Cup** combines Shakedown, Giant Slalom, Board Slopestyle, Deadliest Waters, Over the Edge and Glacier Grand Prix. Open **Cup** to choose a round. Your best medal in each round counts, including runs started through Career. The lowest of the six medals sets your cup tier. Each new tier pays 500 CR once.
 
 ## Garage and ride selection
 
-Tap the ride name above any course on Play to open Garage. Choosing a model saves it immediately. The game remembers your boat, car and snow rider separately. Return to Play and choose Free Ride to try it.
+Tap the ride name above any course on Play to open Garage. Choosing a model saves it immediately. The game remembers your boat, car and snow rider separately. Return to Play and choose Free Roam to try it.
 
-On snow, Quick Start matches your rider. Try [Board slopestyle](https://michael-baker-us.github.io/wildline/?level=park&event=slopestyle), [Glacier Grand Prix](https://michael-baker-us.github.io/wildline/?level=glacier&event=race) or [a snowboard descent on Frostline Pass](https://michael-baker-us.github.io/wildline/?level=pass&rider=snowboarder). On Frostline Pass and Summit Park, use `rider=skier`, `rider=snowboarder` or `rider=snowmobile` in a Free Ride link to try a different ride without changing your preference. Glacier Run always supplies a snowmobile.
+On snow, **All** matches the featured event to your rider. Try [Board slopestyle](https://michael-baker-us.github.io/wildline/?level=park&event=slopestyle), [Glacier Grand Prix](https://michael-baker-us.github.io/wildline/?level=glacier&event=race) or [a snowboard descent on Frostline Pass](https://michael-baker-us.github.io/wildline/?level=pass&rider=snowboarder). On Frostline Pass and Summit Park, use `rider=skier`, `rider=snowboarder` or `rider=snowmobile` in a Free Roam link to try a different ride without changing your preference. Glacier Run always supplies a snowmobile.
 
 | Boat | Handling | Calm water at full throttle |
 | --- | --- | --- |
@@ -64,13 +68,13 @@ On snow, Quick Start matches your rider. Try [Board slopestyle](https://michael-
 | [Marlin 24](https://michael-baker-us.github.io/wildline/?level=sea&boat=marlin) | Short offshore racer with the quickest turn | 53 kn |
 | [Orca 88](https://michael-baker-us.github.io/wildline/?level=wave&boat=orca) | Twin hulls, strong acceleration and a wider turn | 65 kn |
 
-These are approximate speeds in the simulation. Tsunami adds gravity down the face. On North Sound, Quick Start opens Channel Dash with a racer and Deadliest Waters with Kestrel. The fishing event always supplies the winch boat and preserves your selection.
+These are approximate speeds in the simulation. Tsunami adds gravity down the face. On North Sound, **All** opens Channel Dash with a racer and Deadliest Waters with Kestrel. The fishing event always supplies the winch boat and preserves your selection.
 
 On gravel, **Apex 17** is the balanced hatchback. The [Strada 05 coupe](https://michael-baker-us.github.io/wildline/?level=rally&car=strada) has faster turn-in and more grip on the racing line. The [Bison 64 trophy truck](https://michael-baker-us.github.io/wildline/?level=rally&car=bison) has larger tyres, more suspension travel and less drag on the shoulder.
 
 ## Granite Plunge · Mountain descent
 
-[Drop into Free Ride](https://michael-baker-us.github.io/wildline/?level=plunge) or [choose a car and art style](https://michael-baker-us.github.io/wildline/?home=plunge). The mountain continues past each crest. Orange posts follow the main trail. Take a narrower fork or cut across the open slope to avoid rocks and trees. Tall pennants mark the jump crests. Straighten before takeoff and brake early for a shorter landing.
+[Drop into Free Roam](https://michael-baker-us.github.io/wildline/?level=plunge) or [choose a car and art style](https://michael-baker-us.github.io/wildline/?home=plunge). The mountain continues past each crest. Orange posts follow the main trail. Take a narrower fork or cut across the open slope to avoid rocks and trees. Tall pennants mark the jump crests. Straighten before takeoff and brake early for a shorter landing.
 
 The car rolls downhill under gravity. Hold W or ↑ to accelerate. On touch, drag to steer and pull down to brake. The drop meter shows how far you have descended. Race the 880 m **Fall line** sprint, bank jumps and drifts in **Air time**, or drive 2.2 km clean in **Rock garden**. [Survival](https://michael-baker-us.github.io/wildline/?level=plunge&event=survival) gives you a new checkpoint every 440 m.
 

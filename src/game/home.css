@@ -133,7 +133,14 @@ body[data-page='Garage'] #scene img {
 #veil {
   z-index: -1;
   background:
-    linear-gradient(180deg, #050b13e3, transparent 26%, transparent 51%, #060c15aa 77%, #060b12 98%),
+    linear-gradient(
+      180deg,
+      #050b13e3,
+      transparent 26%,
+      transparent 51%,
+      #060c15aa 77%,
+      #060b12 98%
+    ),
     linear-gradient(90deg, #060d17fa, #081322ab 25%, transparent 64%);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -225,6 +232,7 @@ nav [aria-pressed='true']::after {
   gap: 12px;
 }
 #wind,
+#dismiss,
 #close {
   width: 44px;
   display: grid;
@@ -256,6 +264,7 @@ main,
   display: flex;
   align-items: flex-end;
   touch-action: pan-y;
+  container-type: inline-size;
 }
 #daily {
   position: absolute;
@@ -316,37 +325,51 @@ main,
   transform: rotate(180deg);
 }
 #position {
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 700;
   word-spacing: 3px;
 }
-#actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
+#modes {
+  display: flex;
+  align-items: stretch;
+  width: fit-content;
+  background: #081422ed;
+  border: 1px solid var(--fine);
 }
-#actions button:not(#play) {
-  min-height: clamp(48px, 6vh, 72px);
+#modes button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.55em;
+  padding-inline: clamp(14px, 1.28vw, 28px);
+  min-height: clamp(50px, 6vh, 76px);
+  color: #d7e3f0;
+  font: var(--display);
+  font-size: clamp(17px, 1.36vw, 26px);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+#modes svg {
+  width: 1.08em;
+  height: 1.08em;
+}
+#modes button[aria-pressed='true'] {
+  color: #0b1523;
+  background: var(--hot);
+}
+#course-list {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: white;
-  font-size: clamp(13px, 1vw, 18px);
-  text-transform: uppercase;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  background: #0b1726e3;
-  border: 1px solid #c4d5ec47;
+  gap: 8px;
+  width: auto;
+  padding-inline: 7px;
+  border-inline: 1px solid var(--fine);
 }
-#actions button:not(#play) svg {
-  color: #c9d9ea;
-}
-#actions #play {
-  grid-column: 1/-1;
-  margin-top: 0;
-  height: clamp(74px, 9.5vh, 112px);
-  text-align: left;
+#course-list svg {
+  width: 16px;
+  color: var(--hot);
 }
 #play small {
   display: block;
@@ -354,9 +377,10 @@ main,
     700 clamp(11px, 0.86vw, 16px)/1.2 Barlow,
     sans-serif;
   letter-spacing: 0.14em;
-  margin-bottom: 3px;
+  margin-bottom: 6px;
 }
 #play strong {
+  display: block;
   font: inherit;
   white-space: nowrap;
 }
@@ -391,7 +415,7 @@ main,
   font-weight: 700;
 }
 body[data-page='Events'] #content {
-  scroll-padding-top: 63px;
+  scroll-padding-top: 54px;
 }
 .schedule h3 {
   position: sticky;
@@ -403,20 +427,29 @@ body[data-page='Events'] #content {
   margin: 0;
   border-bottom: 1px solid var(--fine);
   background: #162438;
-  font-size: 17px;
+  font: var(--display);
+  font-size: 24px;
+  text-transform: uppercase;
   letter-spacing: 0.01em;
   z-index: 1;
 }
 .schedule img {
-  width: 74px;
-  height: 44px;
+  width: 64px;
+  height: 42px;
   object-fit: cover;
 }
-.schedule small {
-  display: block;
-  color: #bbcade;
-  margin-top: 3px;
-  font-size: 11px;
+.schedule h3 small {
+  color: var(--hot);
+  margin-left: auto;
+  font:
+    700 14px Barlow,
+    sans-serif;
+}
+.schedule .event:has(img) {
+  grid-template-columns: auto minmax(0, 1fr) auto 17px;
+}
+.schedule .event:disabled img {
+  opacity: 0.5;
 }
 #garage .pair:first-child {
   margin-top: 0;
@@ -480,7 +513,11 @@ h1 {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
 }
 #play {
-  padding: 0 clamp(20px, 1.7vw, 34px);
+  padding: 0 clamp(16px, 1.55vw, 34px);
+  text-align: left;
+  height: var(--card-height);
+  font-size: clamp(26px, 3vw, 52px);
+  margin-top: 0;
 }
 .launch svg {
   width: 1em;
@@ -694,7 +731,9 @@ body[data-page='Garage'] #panel {
   .event:hover:not(:disabled),
   #reset-view:enabled:hover,
   #retry-preview:hover,
-  #actions button:not(#play):hover,
+  #modes button[aria-pressed='false']:hover,
+  #grid button[aria-pressed='false']:hover,
+  #dismiss:hover,
   .course-switch button:hover,
   #filter button:hover,
   #wind:hover,
@@ -996,15 +1035,6 @@ body[data-page='Garage'] #panel {
   }
 }
 @media (max-height: 720px) {
-  #actions {
-    gap: 7px;
-  }
-  #actions #play {
-    height: 58px;
-  }
-  #actions button:not(#play) {
-    min-height: 44px;
-  }
   #filter {
     margin-block: 6px;
   }
@@ -1013,6 +1043,14 @@ body[data-page='Garage'] #panel {
   #browse {
     margin-bottom: 0;
     gap: 6px;
+  }
+  #course-list {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  #browse #machine {
+    padding-inline: 8px;
+    gap: 4px;
   }
   #filter {
     margin-inline: 3.5%;
@@ -1029,16 +1067,12 @@ body[data-page='Garage'] #panel {
 
 @media (orientation: landscape) and (max-height: 440px) {
   .schedule h3 {
-    padding-block: 5px;
-    font-size: 15px;
+    padding-block: 6px;
+    font-size: 19px;
   }
   .schedule img {
     width: 55px;
     height: 32px;
-  }
-  .schedule small {
-    font-size: 10px;
-    margin-top: 1px;
   }
   body[data-page='Events'] #content {
     scroll-padding-top: 44px;
@@ -1109,4 +1143,209 @@ body[data-page='Garage'] #panel {
 }
 #machine:hover {
   border-color: var(--hot);
+}
+
+#chooser {
+  background: #0c1828;
+  color: white;
+  padding: 0;
+  margin: auto;
+  width: min(92vw, 900px, 100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-width: none;
+  max-height: 90dvh;
+  border: none;
+  border-top: 3px solid var(--hot);
+  overflow: hidden;
+}
+#chooser[open] {
+  display: flex;
+  flex-direction: column;
+}
+#chooser::backdrop {
+  background: #010914bf;
+}
+#chooser .panel-head {
+  padding: 12px 16px 12px 22px;
+}
+#grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 12px;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#grid button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px;
+  text-align: left;
+  background: #16263b;
+  align-items: center;
+  gap: 6px;
+  border: 2px solid transparent;
+  padding: 0 12px 10px;
+}
+#grid img {
+  grid-column: 1/-1;
+  width: calc(100% + 24px);
+  margin-inline: -12px;
+  height: clamp(60px, 13dvh, 155px);
+  object-fit: cover;
+}
+#grid strong {
+  font: var(--display);
+  font-size: clamp(22px, 2.2vw, 28px);
+  text-transform: uppercase;
+}
+#grid small {
+  display: block;
+  color: #c1d0e4;
+  font-size: 11px;
+  margin-top: 3px;
+}
+#grid [aria-pressed='true'] {
+  border-color: var(--hot);
+}
+#grid [aria-pressed='true']:focus-visible {
+  outline-offset: -6px;
+  outline-width: 1px;
+}
+#grid [aria-pressed='true'] svg {
+  color: var(--hot);
+  stroke-width: 3;
+}
+@media (orientation: landscape) {
+  #play strong {
+    white-space: normal;
+    text-wrap: balance;
+  }
+  #play small {
+    font-size: clamp(11px, 0.98vw, 18px);
+    letter-spacing: 0.1em;
+  }
+  #modes {
+    position: absolute;
+    top: clamp(12px, 2.8vh, 44px);
+    left: 0;
+  }
+}
+@media (orientation: landscape) and (max-width: 1060px) {
+  #modes button {
+    padding-inline: 1.25cqw;
+    font-size: 1.95cqw;
+    gap: 0.4em;
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #modes,
+  #daily {
+    top: 6px;
+  }
+  #modes button {
+    min-height: 44px;
+  }
+  #chooser .panel-head {
+    padding-block: 2px;
+  }
+  #chooser .kicker {
+    display: none;
+  }
+}
+@media (orientation: portrait) {
+  #modes {
+    width: 100%;
+    margin-bottom: clamp(6px, 1.2dvh, 18px);
+  }
+  #modes button {
+    flex: 1 0 auto;
+    min-width: 44px;
+    font-size: clamp(12px, 3.8vw, 21px);
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px 0.8vw;
+    min-height: clamp(44px, 6.2dvh, 70px);
+  }
+}
+@media (max-width: 720px), (max-height: 520px) {
+  #grid button {
+    grid-template-columns: 24% minmax(0, 1fr) 18px;
+    padding: 5px 9px 5px 5px;
+    gap: 9px;
+  }
+  #grid img {
+    grid-column: auto;
+    width: 100%;
+    margin: 0;
+    height: 48px;
+  }
+  #grid strong {
+    font-size: clamp(18px, 4.9vw, 24px);
+  }
+  #grid small {
+    letter-spacing: 0.04em;
+  }
+}
+@media (min-width: 721px) and (max-height: 520px) {
+  #grid strong {
+    font-size: clamp(16px, 2.05vw, 22px);
+  }
+}
+@media (max-width: 720px) {
+  #grid {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 8px;
+  }
+}
+@media (orientation: landscape) {
+  @container (max-width: 745px) {
+    #modes svg,
+    #daily svg:last-child {
+      display: none;
+    }
+    #modes button {
+      font-size: 2.32cqw;
+    }
+    #daily {
+      padding-inline: 6px;
+      font-size: 12px;
+    }
+  }
+  @container (max-width: 620px) {
+    #play small {
+      font-size: 10px;
+    }
+    #play svg {
+      display: none;
+    }
+    #play strong {
+      font-size: 3cqw;
+      white-space: nowrap;
+    }
+    #play {
+      padding-inline: 8px;
+    }
+    #daily svg:first-child {
+      display: none;
+    }
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #play {
+    font-size: min(3.4vw, 6.25vh);
+  }
+  #play small {
+    margin-bottom: 3px;
+  }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  #play {
+    font-size: 2.55vw;
+  }
+  #play svg {
+    display: none;
+  }
+  #play small {
+    font-size: 10px;
+  }
 }

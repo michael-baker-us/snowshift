@@ -23,6 +23,7 @@ import {
   type Course,
 } from './career.ts'
 import { homeLink, link, playLink, preview, query } from './links.ts'
+import { activityFor } from './activities.ts'
 
 const touch = matchMedia('(pointer:coarse)').matches
 const tips: Record<Course, string> = {
@@ -109,7 +110,9 @@ export function session(course: Course) {
   const key = eventKey(course, e)
   document.body.dataset.event = course
   const touring = query.has('cup')
-  const hub = link({ home: course, tab: touring ? 'cup' : 'events' })
+  const hub = touring
+    ? link({ home: course, tab: 'cup' })
+    : home + '&tab=events&group=' + activityFor(course, e)
   let run = new Run(course, e)
   let phase: 'brief' | 'play' | 'results' = 'brief'
   let begin: () => void
