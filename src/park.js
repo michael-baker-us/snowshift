@@ -6,21 +6,25 @@ export function selectLevel(level) {
 }
 
 export const parkLength = 72
+export const towers = [
+  { x: -14.9, d: 45 },
+  { x: 14.9, d: 24 },
+]
 // Each section holds one long transition or a pair of shorter jumps.
 // All lengths are in metres. A negative wing lowers the right-hand line.
 export const lines = [
-  [{ lip: 30, width: 5.4, rise: 3.8, run: 12, table: 8, landing: 24, wing: 0 }],
-  [{ lip: 30, width: 6.3, rise: 4.9, run: 15, table: 11, landing: 24, wing: -1.35 }],
+  [{ lip: 30, width: 5.4, rise: 3.8, run: 12, table: 8, landing: 33, wing: 0 }],
+  [{ lip: 30, width: 6.3, rise: 4.9, run: 15, table: 11, landing: 31, wing: -1.35 }],
   [
-    { lip: 15, width: 4.6, rise: 1.8, run: 9, table: 3, landing: 14, wing: 0 },
-    { lip: 51, width: 5.6, rise: 2.2, run: 10, table: 4, landing: 16, wing: 0 },
+    { lip: 15, width: 4.6, rise: 1.8, run: 9, table: 3, landing: 22, wing: 0 },
+    { lip: 51, width: 5.6, rise: 2.2, run: 10, table: 4, landing: 22, wing: 0 },
   ],
-  [{ lip: 30, width: 6.9, rise: 5.7, run: 17, table: 13, landing: 24, wing: 0 }],
+  [{ lip: 30, width: 6.9, rise: 5.7, run: 17, table: 13, landing: 29, wing: 0 }],
 ]
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
 function rampAt(index, local) {
   const line = lines[((index % lines.length) + lines.length) % lines.length]
-  return line.length === 2 && local >= 36 ? line[1] : line[0]
+  return line.length === 2 && local >= 40 ? line[1] : line[0]
 }
 
 export function pastLip(d) {
@@ -30,7 +34,9 @@ export function pastLip(d) {
 }
 
 export function parkHeight(x, d) {
-  const index = Math.floor(d / parkLength)
+  // The second short landing rolls through the streaming seam. Allow
+  // six metres of runout before the next section starts its transition.
+  const index = Math.floor((d - 6) / parkLength)
   const local = d - index * parkLength
   const { lip, width, rise, run, table, landing, wing } = rampAt(index, local)
   const t = local - lip
@@ -42,6 +48,14 @@ export function parkHeight(x, d) {
   // The curved takeoff rolls over a sharp lip to a knuckle. The long
   // downslope beyond it catches the rider before the next transition.
   const scale =
-    t < 0 ? (1 + t / run) ** 2 : (1 - smooth(t / 3.5) * 0.25) * (1 - smooth((t - table) / landing))
+    t < 0 ? (1 + t / run) ** 2 : (1 - smooth(t / table) * 0.09) * (1 - smooth((t - table) / landing))
   return base + shoulder * (rise + wing * smooth((x - 1) / 4)) * scale
+}
+
+// Gallery footprints leave the right bank free for the existing chalet.
+export function galleries(index) {
+  const cycle = ((index % 4) + 4) % 4
+  const seats = [{ x: -17.9, d: cycle === 2 ? 18 : 29 }]
+  if (index % 3 !== 1 && cycle !== 2) seats.push({ x: 17.9, d: 53 })
+  return seats
 }

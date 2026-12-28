@@ -1,3 +1,4 @@
+import { floodLight } from './stands.js'
 import { rotateTrick } from './aerial.js'
 import { grip } from './snowmobile.js'
 import * as T from 'three/webgpu'
@@ -97,7 +98,7 @@ function limb(mesh, a, b, l1, l2, x, z, yaw) {
   align(mesh, joint, upper, lower)
 }
 
-export function createRider(scene, kit, powder, environment, detail = powder) {
+export function createRider(scene, kit, powder, environment, detail = powder, air) {
   const root = new T.Group()
   scene.add(root)
   const dust = uniform(0)
@@ -163,6 +164,10 @@ export function createRider(scene, kit, powder, environment, detail = powder) {
     base.mul(vec3(0.065, 0.095, 0.13)),
     helmetTint.mul(smoothstep(0.3, 0.52, base.b)),
   )
+  const spill = floodLight(air)
+  for (const m of [fabric, hard, equipment, enamel]) {
+    m.emissiveNode = m.colorNode.mul(spill).add(m.emissiveNode ?? vec3(0))
+  }
   helmet.material = enamel
   const lens = part('Lens', mirror)
   const deck = part('Board', equipment)
@@ -202,7 +207,11 @@ export function createRider(scene, kit, powder, environment, detail = powder) {
     const motor = s.motor
     const board = s.board
     const pace = clamp(s.v / 17, 0, 1)
-    const edge = s.edge * 0.58 + s.steer * 0.42
+    const air = s.air
+    const edge = (s.edge * 0.58 + s.steer * 0.42) * (1 - 0.78 * airborne)
+    const coil = s.coil ?? 0
+    const counter = air.windup * 0.35 + air.lead * 0.28 - air.shift * 0.85
+    const spread = air.extension + air.recovery
     // Different response times for the feet, hips and shoulders. Let the
     // poles and trailing arm finish a swing after an edge change.
     if (!motion) airborne = load = follow = landing = 0
@@ -210,15 +219,16 @@ export function createRider(scene, kit, powder, environment, detail = powder) {
     follow = approach(follow, load, 5, dt)
     landing = approach(landing, s.compression, s.compression > landing ? 28 : 6, dt)
     airborne = approach(airborne, s.ground ? 0 : 1, 8, dt)
-    const tuck = Math.max(s.tuck, (s.air?.tuck ?? 0) * 0.95)
+    // Separate leg compression from the aerodynamic tuck. A rider
+    // held forward still extends at release and reaches for the landing.
+    const tuck = s.tuck * (1 - airborne) * (1 - 0.73 * landing) + air.tuck * 0.83
     const swing = load - follow
+    const stance = 0.32 * pace + 0.39 * Math.abs(load) + 0.37 * s.brake + 0.48 * s.tuck
     const flex = clamp(
-      0.32 * pace +
-        0.4 * Math.abs(load) +
-        0.37 * s.brake +
+      stance * (1 - airborne) +
+        airborne * (0.23 + 0.78 * air.tuck - 0.13 * air.extension) +
         0.78 * landing +
-        0.4 * airborne +
-        0.55 * tuck,
+        0.56 * coil,
       0,
       1,
     )
@@ -255,22 +265,32 @@ export function createRider(scene, kit, powder, environment, detail = powder) {
     deck.rotation.z = -0.51 * edge * (1 - s.brake) + s.brake * 0.46
     deck.position.y = 0.128 * Math.abs(Math.sin(deck.rotation.z))
 
-    const twist = motor ? -0.1 * load : board ? -0.71 - 0.15 * follow - 0.22 * s.brake : 0.27 * load
+    const twist = motor
+      ? -0.1 * load + counter * 0.24
+      : (board ? -0.71 - 0.15 * follow - 0.22 * s.brake : 0.27 * load) + counter
     const lean = motor
-      ? 0.36 + 0.13 * pace + 0.13 * s.throttle + 0.085 * landing
+      ? 0.36 + 0.13 * pace + 0.13 * s.throttle + 0.085 * landing + 0.115 * coil - 0.11 * air.look
       : board
-        ? 0.36 + 0.18 * flex + 0.34 * tuck
-        : 0.33 + 0.51 * flex + 0.27 * tuck
+        ? 0.36 + 0.18 * flex + 0.34 * tuck - 0.17 * air.look
+        : 0.33 + 0.51 * flex + 0.27 * tuck - 0.18 * air.look
     const incline = motor ? -0.24 * load : board ? -0.44 * load + 0.12 * s.brake : -0.245 * load
     hips.set(
       (board ? -0.087 - 0.114 * s.brake : 0) + load * (board ? 0.385 : 0.415) - 0.024 * s.brush,
       (board ? 0.912 : 0.935) - flex * 0.285 + breathe,
       board ? -0.02 + 0.091 * s.brake : 0.124 + 0.12 * flex,
     )
+    hips.z -= 0.066 * air.look
+    hips.x += 0.085 * air.recovery * Math.sign(air.spin)
     if (motor)
       hips.set(
         0.064 * load,
-        0.878 + 0.058 * Math.abs(load) + 0.034 * s.throttle - 0.035 * landing + breathe,
+        0.878 +
+          0.058 * Math.abs(load) +
+          0.034 * s.throttle -
+          0.035 * landing +
+          breathe +
+          0.078 * airborne -
+          0.07 * coil,
         0.25,
       )
     // Lean along the chest's local forward axis, then bank across the piste.
@@ -284,8 +304,8 @@ export function createRider(scene, kit, powder, environment, detail = powder) {
     align(outfit.torso, axis, chest, pelvis)
     helmet.position.set(0, 0.535, -0.067).applyQuaternion(chest).add(hips)
     helmet.rotation.set(
-      0.036 - 0.1 * flex + 0.14 * tuck,
-      -0.32 * s.steer - (board ? 0.19 + 0.76 * s.brake : 0),
+      0.036 - 0.1 * flex + 0.14 * tuck + 0.37 * air.look,
+      -0.32 * s.steer - (board ? 0.19 + 0.76 * s.brake : 0) + counter + air.lead * 0.38,
       -0.09 * follow,
       'YXZ',
     )
@@ -306,7 +326,11 @@ export function createRider(scene, kit, powder, environment, detail = powder) {
         boot.position.set(0, deck.position.y, side * 0.298)
         boot.rotation.set(0, -Math.PI / 2 - side * 0.27, deck.rotation.z, 'ZXY')
       } else {
-        ski.position.set(s.spacing * side, 0.024 * Math.abs(edge), -0.093 * inside)
+        ski.position.set(
+          (s.spacing - 0.082 * air.tuck) * side,
+          0.024 * Math.abs(edge),
+          -0.093 * inside + side * 0.081 * air.tuck,
+        )
         ski.rotation.set(0, side * s.wedge, -edge * 0.49, 'YXZ')
         boot.position.copy(ski.position)
         boot.rotation.copy(ski.rotation)
@@ -364,6 +388,14 @@ export function createRider(scene, kit, powder, environment, detail = powder) {
         axis.set(-side * 0.087, -0.108, -0.34)
       }
       glove.position.lerp(axis, tuck)
+      // Lead with the shoulders, draw the hands towards the knees and
+      // spread them to arrest the rotation as the landing comes into view.
+      glove.position.y += 0.13 * spread - 0.13 * air.tuck
+      if (board) glove.position.z += side * 0.18 * spread - 0.13 * counter
+      else {
+        glove.position.x += side * 0.21 * spread
+        glove.position.z += side * 0.17 * counter
+      }
       // Keep the target within reach even during a hard reversal.
       glove.position.clampLength(0, 0.562).add(shoulder)
       limb(

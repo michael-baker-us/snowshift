@@ -1,3 +1,4 @@
+import { floodLight } from './stands.js'
 import { lines, parkLength } from './park.js'
 import { density, width, rows, cutScale, bankScale } from './wake.js'
 import { blanket, center, height, powderDepth } from './pass.js'
@@ -92,7 +93,15 @@ export function snow(map, wake, air, detail) {
   const roughBank = local.g.mul(bankScale).mul(ripple.mul(2.15).add(1))
   material.positionNode = positionLocal.add(vec3(0, bed.add(roughBank).sub(local.r.mul(cutScale)), 0))
   const packed = powder.oneMinus()
-  const rowsOfSnow = cos(lateral.mul(92).add(drift.mul(4)))
+  const guided = point.x.add(sin(point.y.mul(0.29)).mul(0.023))
+  const groom = guided
+    .mul(1 / 4.55)
+    .add(0.5)
+    .fract()
+    .sub(0.5)
+  const seam = smoothstep(0.002, 0.025, groom.abs()).oneMinus().mul(air.park).mul(packed)
+  const phase = lateral.mul(92).add(drift.mul(4))
+  const rowsOfSnow = cos(mix(phase, guided.mul(88).add(crust.mul(1.8)), air.park))
     .mul(packed)
     .mul(smoothstep(0.015, 0.061, fwidth(lateral)).oneMinus())
   // The floor of a rut is still snow. Change grain, tint and gloss rather
@@ -105,7 +114,8 @@ export function snow(map, wake, air, detail) {
     .add(grain.r.sub(0.5).mul(0.096))
     .add(crust.mul(0.76))
     .add(drift.mul(0.76))
-    .add(rowsOfSnow.mul(0.048))
+    .add(rowsOfSnow.mul(air.park.mul(0.041).add(0.048)))
+    .sub(seam.mul(0.106))
     .mul(pressed.mul(-0.63).add(1))
     .add(0.99)
     .add(powder.mul(0.071))
@@ -121,15 +131,25 @@ export function snow(map, wake, air, detail) {
     .mul(cavity.oneMinus())
     .mul(attribute('ao', 'float'))
     .mul(occlusion.mul(-0.56).add(1))
-  if (air.dye) {
-    const dyeUV = vec2(point.x.div(24).add(0.5), point.y.negate().div(parkLength * lines.length))
-    const ink = texture(air.dye, dyeUV.add(grain.gb.sub(0.5).mul(vec2(0.004, 0.0004))))
-      .r.mul(air.park)
-      .mul(grain.r.mul(0.27).add(0.82))
-      .mul(pressed.mul(-0.34).add(1))
-      .clamp()
-    material.colorNode = material.colorNode.mul(mix(vec3(1), vec3(0.012, 0.35, 0.89), ink))
-  }
+  // The red mask is spray dye. Powder softens the edge, old ruts
+  // split the colour and freshly carved snow erases the surface layer.
+  const dyeUV = vec2(point.x.div(24).add(0.5), point.y.negate().div(parkLength * lines.length))
+  const spray = grain.gb.sub(0.5).add(scoured.gb.sub(0.5).mul(0.7))
+  const piste = air.dye
+    ? texture(air.dye, dyeUV.add(spray.mul(vec2(0.002, 0.00017)))).rgb.mul(air.park)
+    : vec3(0)
+  const worn = pressed.mul(-0.91).add(1)
+  const old = piste.g.max(piste.b).mul(worn)
+  const cuts = piste.g.sub(piste.b).mul(worn)
+  const ink = piste.r
+    .mul(grain.r.mul(0.47).add(0.76))
+    .mul(fine.mul(0.84).add(0.99))
+    .mul(pressed.mul(-0.84).add(1))
+    .mul(old.mul(-0.38).add(1))
+    .clamp()
+  material.colorNode = material.colorNode
+    .mul(mix(vec3(1), vec3(0.007, 0.26, 0.77), ink))
+    .mul(old.mul(-0.155).add(1))
   const driftUV = point.mul(vec2(0.18, 0.36))
   const h = texture(map, driftUV).level(4).g
   const rippleNormal = vec3(
@@ -144,7 +164,12 @@ export function snow(map, wake, air, detail) {
     .add(vec3(facets.x, 0, facets.y))
     .add(
       vec3(
-        crust.mul(0.58).add(fine.mul(0.47)).add(rowsOfSnow.mul(0.042)),
+        crust
+          .mul(0.58)
+          .add(fine.mul(0.47))
+          .add(rowsOfSnow.mul(air.park.mul(0.036).add(0.042)))
+          .add(cuts.mul(0.245))
+          .add(seam.mul(groom.sign()).mul(0.09)),
         0,
         drift.mul(0.37).sub(fine.mul(0.45)),
       ),
@@ -157,6 +182,7 @@ export function snow(map, wake, air, detail) {
     .add(grain.r.sub(0.5).mul(0.18))
     .add(shoulder.mul(0.1))
     .sub(pressed.mul(0.24))
+    .sub(old.mul(0.13))
     .add(drift.mul(0.55))
     .clamp(0.46, 1)
   // A sparse glint appears only at a matching view angle. Minification
@@ -181,14 +207,7 @@ export function snow(map, wake, air, detail) {
     .mul(air.night.mul(-0.8).add(1))
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))
-  if (air.dye) {
-    // Broad pools under the two floodlight towers, repeated with the venue.
-    const along = point.y.negate().mod(parkLength)
-    const lamp = (x, d) =>
-      smoothstep(0, 370, vec2(point.x.sub(x), along.sub(d)).length().pow(2)).oneMinus()
-    const spill = lamp(6, 24).add(lamp(-6, 45)).mul(air.park).mul(air.night)
-    material.emissiveNode = material.emissiveNode.add(vec3(0.11, 0.16, 0.23).mul(spill))
-  }
+  material.emissiveNode = material.emissiveNode.add(floodLight(air).mul(material.colorNode))
   return material
 }
 // Build a full-resolution tile incrementally while it is outside the view.

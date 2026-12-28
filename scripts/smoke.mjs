@@ -142,7 +142,10 @@ try {
       await page.click('[data-level="park"]')
       assert.equal(await page.textContent('#levelName'), 'Summit Park')
       assert.equal(new URL(page.url()).searchParams.get('level'), 'park')
+      await page.click('[data-ride="snowboarder"]')
       await press('start')
+      // A short hop on the flat permits a shifty. A full rotation
+      // needs an actual takeoff and room to extend before touchdown.
       if (mobile) {
         const button = await page.locator('#jump').boundingBox()
         const x = button.x + button.width / 2
@@ -155,12 +158,17 @@ try {
         await page.keyboard.press('j')
         await page.keyboard.press('q')
       }
-      await page.waitForFunction(() =>
-        document.querySelector('#airLabel').textContent.includes('Left 360'),
+      await page.waitForFunction(() => document.querySelector('#airLabel').textContent === 'Shifty')
+      await page.keyboard.down('ArrowUp')
+      await page.waitForFunction(() => document.querySelector('#jump').dataset.airborne === 'true')
+      if (mobile) await press('jump')
+      else await page.keyboard.press('q')
+      await page.waitForFunction(
+        (expected) => document.querySelector('#airLabel').textContent === 'Landed · ' + expected,
+        mobile ? 'Backflip' : 'Left 360',
       )
-      await page.waitForFunction(() =>
-        document.querySelector('#airLabel').textContent.includes('Landed'),
-      )
+
+      await page.keyboard.up('ArrowUp')
       await press('again')
       await page.click('[data-level="pass"]')
       assert.equal(await page.textContent('#levelName'), 'Frostline Pass')

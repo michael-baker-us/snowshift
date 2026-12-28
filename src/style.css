@@ -733,13 +733,22 @@ body[data-state='running'] #jump {
   -webkit-touch-callout: none;
   box-shadow: 0 3px 14px #1933573b;
 }
+#jump::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(#ff702a var(--charge, 0deg), transparent 0);
+  -webkit-mask: radial-gradient(closest-side, transparent 89%, #000 91%);
+  mask: radial-gradient(closest-side, transparent 89%, #000 91%);
+}
 #jump svg {
   stroke-width: 3;
   margin-top: -5px;
 }
 #jump:active,
 #jump[data-airborne='true'] {
-  background: #f15415ed;
+  background: #1d4060d9;
 }
 #trickHint,
 #airLabel {
@@ -757,8 +766,8 @@ body[data-state='running'] #jump {
 }
 #airLabel {
   top: max(95px, calc(env(safe-area-inset-top) + 66px));
-  text-transform: uppercase;
-  font: italic 900 20px Barlow;
+  font: 700 14px Barlow;
+  background: #10274296;
 }
 body[data-state='ready'] #trickHint,
 body[data-state='running'] #airLabel:not(:empty) {

@@ -1,3 +1,4 @@
+import { floodLight } from './stands.js'
 import { reflection } from './materials.js'
 import * as T from 'three/webgpu'
 import {
@@ -86,6 +87,7 @@ export function finish(car, environment, powder, atlas, detail, peaks, air) {
       buildup,
     )
     material.metalnessNode = float(paint ? 0.23 : base.metalness).mul(buildup.oneMinus())
+    material.emissiveNode = material.colorNode.mul(floodLight(air))
     if (glass) {
       material.emissiveNode = reflection(peaks, atlas, offset, air)
         .mul(vec3(0.106, 0.158, 0.195))

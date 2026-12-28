@@ -1,8 +1,8 @@
 # Downhill · Frostline Pass & Summit Park
 
-Choose a course before you drop in. **Frostline Pass** winds through alpine trees, gates, lodges and lifts. **Summit Park** is a competition-style jump line with painted lips, floodlights and groomed landing zones. Both are endless sandboxes for snowmobiles, skis and snowboards.
+Choose a course before you drop in. **Frostline Pass** winds through alpine trees, gates, lodges and lifts. **Summit Park** is a competition-style jump line with numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. Both are endless sandboxes for snowmobiles, skis and snowboards.
 
-[Watch a run through Summit Park](docs/summit-park.mp4)
+[Watch Summit Park at sunrise and under the lights](docs/summit-park.mp4) · [Opening jump](docs/summit-dawn.jpg) · [Night run](docs/summit-night.jpg)
 
 ![Snowmobile at the top of Frostline Pass on WebGPU](docs/pass-launch.jpg)
 
@@ -14,16 +14,21 @@ Earlier builds · [Watch a branch brush](docs/wind-run.mp4) · [Watch a powder r
 
 In Summit Park, aim between the blue lines and hold forward to build speed. The ramps launch you automatically. Each 288 m stretch has an opening tabletop, a ramp with a lower right side, two quick jumps and a big-air finale. Use the outside lanes to bypass a jump. Restart to choose a different course, or add `?level=park` to the game URL to open Summit Park directly.
 
-Jump and trick controls work on both courses. On a phone, tap **Jump** to hop or swipe from the button to jump straight into a trick. Once airborne, the button changes to **Flip**. Tap it for a backflip or swipe it to choose a trick. You can keep steering with your other thumb.
+[Watch the updated jump physics](docs/jump-physics.mp4)
 
-| Move | Swipe from Jump or Flip | Keyboard |
+Tap **Jump** for a short hop on either course. For more height, hold **Jump** to bend your knees or load the suspension, then release near the blue lip. The ring fills in about 0.4 seconds. If you ride off the lip while holding, the jump uses that stored energy automatically. You can steer with your other thumb.
+
+| Move | iPhone | Keyboard |
 | --- | --- | --- |
-| Jump | Tap on the ground | J |
-| Left or right 360 | Left or right | Q or E |
-| Frontflip | Up | F |
-| Backflip | Down | B |
+| Jump | Hold and release Jump | Hold and release J |
+| Spin left or right | Swipe left or right from Jump or Trick | Q or E |
+| Frontflip | Swipe up | F |
+| Backflip | Swipe down or tap Trick right after takeoff | B |
+| Open up to slow rotation | Drag the steering thumb down | Space or down arrow |
 
-Start another trick as the first one finishes to chain rotations. A clean landing keeps your speed. Touching down mid-rotation costs momentum.
+Set the rotation at takeoff or in the first 0.3 seconds of flight. On a big jump you can combine a spin and a flip by entering both directions early. The rider tucks to rotate faster and extends to meet the landing slope. Opening up too soon can leave you short of a full turn. A hard or sideways landing costs speed.
+
+Small jumps and late inputs only allow smaller movements. For example, a sideways swipe during a short hop makes the skier or snowboarder turn their feet across the slope and back, a trick called a shifty. The snowmobile needs more airtime to rotate.
 
 ## Ride
 
@@ -105,8 +110,11 @@ python3.11 -m venv .venv
 .venv/bin/pip install bpy==4.3.0 'numpy<2'
 .venv/bin/python art/model.py
 .venv/bin/python art/rider.py
+.venv/bin/python art/park.py
 .venv/bin/python art/spindrift.py
 .venv/bin/python art/clouds.py
 ```
+
+[The park generator](art/park.py) builds [Summit.blend](art/Summit.blend) and `src/summit.glb`. Keep the Floodlight and Gallery mesh origins, vertex colours and UVs when editing. The shader reads the material ID and spectator animation phase from UV.x and the movement weight from UV.y. [The venue renderer](src/venue.js) uses the jump dimensions to place the flags, paint and tracks. The [floodlight shader](src/stands.js) uses the same tower locations as the mesh instances. Each pair lights the snow, rider and vehicle without extra shadow maps. To see the effect, select Summit Park and set Start time to Moonlight.
 
 The model script replaces the scene and export. It loads [art/scenery.py](art/scenery.py) to build the lodge, lift, trees, rocks, and course markers. Most scenery carries baked occlusion in the vertex colors and a surface ID in the first UV coordinate. Rocks use the original UVs from the simplified [boulder mesh](art/boulder.glb). The generator stores snow cover, height and ridge variation in the red, green and blue channels. Keep these attributes when editing the scenery. The bark, timber and stone maps in `src/surfaces/` ship with the build. The rider script builds both outfits and their equipment in `src/rider.glb`, baking occlusion into vertex colors. At runtime, `src/rider.js` bends the clothing around the hips, knees, and elbows and keeps the boots aligned with the bindings. The spindrift script separately rebuilds the snow clump and powder atlas in `src/aggregate.glb` and `src/spindrift.png`. Keep hand-edited variants in separate files. The [cloud generator](art/clouds.py) bakes the local density maps `src/clouds.bin` and `src/cirrus.bin`. The sky renderer projects the moving layers above a distant mountain panorama. The snow texture and evergreen atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party asset, font and Three.js notices ship in [licenses.txt](public/licenses.txt).

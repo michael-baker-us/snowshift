@@ -3,18 +3,16 @@ import {
   uniform,
   attribute,
   positionLocal,
-  positionWorld,
   texture,
   uv,
   vec3,
-  smoothstep,
   sin,
-  interleavedGradientNoise,
-  screenCoordinate,
-  cameraPosition,
+  normalFlat,
+  vec2,
 } from 'three/tsl'
 import { lines, parkHeight, parkLength } from './park.js'
-import { shadowRange } from './shadows.js'
+import { random } from './pass.js'
+import { venueMaterial, stands } from './stands.js'
 
 function canvas(width, height) {
   const c = document.createElement('canvas')
@@ -29,7 +27,9 @@ export function courseDye() {
   ctx.fillStyle = 'black'
   ctx.fillRect(0, 0, 384, 4096)
   ctx.setTransform(16, 0, 0, 4096 / (parkLength * lines.length), 192, 0)
-  ctx.fillStyle = ctx.strokeStyle = 'white'
+  ctx.fillStyle = ctx.strokeStyle = '#f00'
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
   for (let i = 0; i < lines.length; i++) {
     for (const side of [-1, 1])
       for (let k = 0; k < 6; k++) ctx.fillRect(side * 9.6, i * parkLength + 3 + 12 * k, 0.13, 7.6)
@@ -47,16 +47,61 @@ export function courseDye() {
           ctx.fillRect(width - 0.5, table + 2 + 3 * k, 0.54, 1.5)
         ctx.restore()
       }
-      ctx.lineWidth = 0.38
-      for (let n = 0; n < 3; n++) {
-        const y = -run + 3.1 + 1.62 * n
+      // A sprayed double peak below the lip, stretched up the approach
+      // so the graphic reads at a grazing angle.
+      ctx.translate(0, -run * 0.47)
+      ctx.scale(width / 5.4, run / 12)
+      ctx.lineWidth = 0.39
+      for (const [x, span, h] of [
+        [-0.5, 1.38, 2.92],
+        [0.91, 1.04, 2.07],
+      ]) {
         ctx.beginPath()
-        ctx.moveTo(-1.38, y - 0.7)
-        ctx.lineTo(0, y)
-        ctx.lineTo(1.38, y - 0.7)
+        ctx.moveTo(x - span, -1.42)
+        ctx.lineTo(x, h - 1.42)
+        ctx.lineTo(x + span, -1.42)
         ctx.stroke()
       }
       ctx.restore()
+    }
+  }
+  // G and B hold opposing banks of old tracks. Draw a continuous line
+  // across the texture seam, leaving each airborne stretch untouched.
+  const rand = random(9031)
+  const cycle = parkLength * lines.length
+  ctx.globalCompositeOperation = 'lighter'
+  const jumps = lines.flatMap((line, i) =>
+    line.map(({ lip, table }) => ({ d: i * parkLength + lip, table })),
+  )
+  for (let i = 0; i < jumps.length; i++) {
+    const { d, table } = jumps[i]
+    const next = jumps[i + 1]?.d ?? cycle + jumps[0].d
+    for (let j = 0; j < 12; j++) {
+      const a = d + table + rand() * 7 + 1
+      const x = (rand() - 0.5) * 7
+      const end = (rand() - 0.5) * 6
+      const carve = (rand() - 0.5) * 15
+      ctx.lineWidth = j < 8 ? 0.071 : 0.145
+      ctx.globalAlpha = 0.39 + rand() * 0.47
+      for (const ski of j < 8 ? [-0.17, 0.17] : [0]) {
+        for (const side of [-1, 1]) {
+          const offset = ski + side * ctx.lineWidth * 0.51
+          ctx.strokeStyle = side > 0 ? '#0f0' : '#00f'
+          ctx.beginPath()
+          for (const shift of next > cycle ? [0, -cycle] : [0]) {
+            ctx.moveTo(x + offset, a + shift)
+            ctx.bezierCurveTo(
+              x + carve + offset,
+              a + shift + (next - a) * 0.32,
+              end + offset,
+              next + shift - (next - a) * 0.37,
+              end + offset,
+              next + shift,
+            )
+          }
+          ctx.stroke()
+        }
+      }
     }
   }
   const dye = new T.CanvasTexture(ctx.canvas)
@@ -66,42 +111,92 @@ export function courseDye() {
   return dye
 }
 
+// Course textiles use a single atlas. Long rows cover the 6 m barrier
+// panels, double-height rows wrap around the five pairs of feather flags.
 function graphics() {
-  const c = canvas(1024, 1024)
-  c.fillStyle = 'white'
-  c.fillRect(0, 0, 1024, 1024)
-  function banner(row, bg, fg, accent, title) {
+  const c = canvas(1024, 2048)
+  const navy = '#091e37',
+    white = '#f4fbff',
+    orange = '#ff5015',
+    ice = '#15b4db'
+  c.fillStyle = white
+  c.fillRect(0, 0, 1024, 2048)
+  function stripe(x, y, width, height, slant, colour) {
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(x + width, y)
+    c.lineTo(x + width - slant, y + height)
+    c.lineTo(x - slant, y + height)
+    c.closePath()
+    c.fillStyle = colour
+    c.fill()
+  }
+  function panel(row, bg, accent, title, number = 0) {
     c.save()
     c.translate(0, 128 * row)
+    const h = number ? 256 : 128
+    c.beginPath()
+    c.rect(0, 0, 1024, h)
+    c.clip()
     c.fillStyle = bg
-    c.fillRect(0, 0, 1024, 128)
-    for (const edge of [0, 824]) {
-      c.fillStyle = accent
-      for (let i = 0; i < 3; i++) {
-        const u = edge + 44 + i * 48
+    c.fillRect(0, 0, 1024, h)
+    for (let i = 0; i < 15; i++) stripe(50 + i * 75, 0, 36, h, 120, '#ffffff0b')
+    for (let i = 0; i < 3; i++) stripe(i * 48, 0, 34, h, 65, accent)
+    if (number) {
+      stripe(116, 0, 267, h, 88, accent)
+      c.fillStyle = white
+      c.font = 'italic 900 184px Barlow, sans-serif'
+      c.fillText('0' + number, 94, 190, 205)
+      c.font = 'italic 900 119px Barlow, sans-serif'
+      c.fillText(title, 396, 169, 505)
+      stripe(942, 0, 90, h, 96, accent)
+    } else {
+      for (let i = 0; i < 3; i++) stripe(934 + i * 48, 0, 34, h, 65, accent)
+      c.fillStyle = white
+      c.textAlign = 'center'
+      c.font = 'italic 900 105px Barlow, sans-serif'
+      c.fillText(title, 510, 100, 654)
+    }
+    // Hem tapes, stitching and eyelets.
+    for (const y of [8, h - 8]) {
+      c.fillStyle = '#0006'
+      c.fillRect(0, y - 4, 1024, 8)
+      c.fillStyle = '#fff9'
+      for (let i = 0; i < 1024; i += 8) c.fillRect(i, y, 5, 1)
+      for (let i = 14; i < 1024; i += 142) {
         c.beginPath()
-        c.moveTo(u, 0)
-        c.lineTo(u + 32, 0)
-        c.lineTo(u - 8, 128)
-        c.lineTo(u - 40, 128)
+        c.arc(i, y, 4, 0, Math.PI * 2)
         c.fill()
+        c.strokeStyle = navy
+        c.lineWidth = 2
+        c.stroke()
       }
     }
-    c.font = 'italic 900 112px Barlow, sans-serif'
-    c.textAlign = 'center'
-    c.fillStyle = fg
-    c.fillText(title, 512, 103, 602)
     c.restore()
   }
-  banner(1, '#0a213b', '#fff', '#ff5814', 'SUMMIT PARK')
-  banner(2, '#fc4c0b', '#fff', '#981601', 'DOWNHILL')
-  banner(3, '#006392', '#f5ffff', '#00e8fc', 'BIG AIR')
-  // Tensioned orange safety net with a heavier woven rim.
+  panel(1, navy, orange, 'SUMMIT PARK')
+  panel(2, orange, navy, 'DOWNHILL')
+  panel(3, '#054268', ice, 'BIG AIR')
+  for (let i = 0; i < 5; i++)
+    panel(5 + 2 * i, navy, i === 2 || i === 3 ? ice : orange, i === 4 ? 'BIG AIR' : 'SUMMIT', i + 1)
   c.clearRect(0, 512, 1024, 128)
-  c.fillStyle = '#ff4304'
-  for (let i = 0; i < 1024; i += 12) c.fillRect(i, 512, 2.4, 128)
-  for (let i = 512; i < 640; i += 12) c.fillRect(0, i, 1024, 2.4)
-  for (const v of [512, 633]) c.fillRect(0, v, 1024, 7)
+  c.save()
+  c.beginPath()
+  c.rect(0, 512, 1024, 128)
+  c.clip()
+  c.strokeStyle = '#ff5012'
+  c.lineWidth = 2
+  c.beginPath()
+  for (let x = -112; x < 1140; x += 15) {
+    c.moveTo(x, 512)
+    c.lineTo(x + 86, 640)
+    c.moveTo(x, 512)
+    c.lineTo(x - 86, 640)
+  }
+  c.stroke()
+  c.fillStyle = orange
+  for (const y of [512, 632]) c.fillRect(0, y, 1024, 8)
+  c.restore()
   const tex = new T.CanvasTexture(c.canvas)
   tex.flipY = false
   tex.colorSpace = T.SRGBColorSpace
@@ -109,189 +204,179 @@ function graphics() {
   return tex
 }
 
-// Build one continuous 72 m section, then reuse it down the course.
-// Vertex colours carry metal, padding, safety net and lamp intensities.
-export function venue(scene, air) {
+function textileGeometry() {
   const positions = [],
     colors = [],
     coords = [],
-    emission = [],
-    bend = [],
+    motion = [],
     indices = []
-  const metal = 0x536271,
-    silver = 0xc5ced3,
-    dark = 0x192636,
-    orange = 0xf7430c,
-    white = 0xffffff
-  function quad(a, b, c, d, color, row = 0, glow = 0, flex = 0, vertical = false) {
-    const i = positions.length / 3
-    const col = new T.Color(color)
-    for (const p of [a, b, c, d]) {
-      positions.push(...p)
-      colors.push(col.r, col.g, col.b)
-      emission.push(glow)
-    }
-    bend.push(flex, 0, 0, flex)
-    const t = (row + 0.025) / 8,
-      u = (row + 0.975) / 8
-    if (vertical) coords.push(0.995, t, 0.995, u, 0.005, u, 0.005, t)
-    else coords.push(0.005, t, 0.995, t, 0.995, u, 0.005, u)
-    indices.push(i, i + 3, i + 1, i + 1, i + 3, i + 2)
+  function vertex(p, color, u = 0, v = 0, wave = 0, bow = 0) {
+    positions.push(...p)
+    colors.push(color.r, color.g, color.b)
+    coords.push(0.005 + 0.99 * u, (v + 0.024) / 16)
+    motion.push(wave, bow)
   }
-  function beam(a, b, r, color, edges = 5) {
-    const axis = new T.Vector3().subVectors(new T.Vector3(...b), new T.Vector3(...a)).normalize()
-    const x = new T.Vector3(0, 0, 1)
-    if (Math.abs(axis.z) > 0.9) x.set(1, 0, 0)
-    x.cross(axis).normalize()
-    const y = new T.Vector3().crossVectors(axis, x)
-    const ring = (p, j) => {
-      const t = (2 * Math.PI * j) / edges
-      return new T.Vector3(...p)
-        .addScaledVector(x, r * Math.cos(t))
-        .addScaledVector(y, r * Math.sin(t))
-        .toArray()
-    }
-    for (let j = 0; j < edges; j++) quad(ring(a, j), ring(a, j + 1), ring(b, j + 1), ring(b, j), color)
+  function cell(a, b, c, d) {
+    indices.push(a, b, d, b, c, d)
   }
-  function mast(x, d) {
-    const y = parkHeight(x, d),
-      z = -d
-    const h = 11.6
-    for (const a of [-1, 1]) {
-      for (const b of [-1, 1])
-        beam([x + a * 0.46, y - 0.3, z + b * 0.46], [x + a * 0.46, y + h, z + b * 0.46], 0.076, silver)
-      for (let j = 0; j < 9; j++) {
-        const l = y + j * 1.26
-        const w = j % 2 ? 0.46 : -0.46
-        beam([x + w, l, z + a * 0.46], [x - w, l + 1.26, z + a * 0.46], 0.05, metal, 4)
-        beam([x + a * 0.46, l, z + w], [x + a * 0.46, l + 1.26, z - w], 0.05, metal, 4)
-      }
+  function pole(x, y, z, h, radius, hex) {
+    const color = new T.Color(hex)
+    const base = positions.length / 3
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4
+      const dx = radius * Math.cos(angle),
+        dz = radius * Math.sin(angle)
+      vertex([x + dx, y, z + dz], color)
+      vertex([x + dx, y + h, z + dz], color)
+      const a = base + 2 * i,
+        b = base + 2 * ((i + 1) % 8)
+      cell(a, a + 1, b + 1, b)
     }
-    const p = (u, v, w) => [
-      x + u * 0.84 - w * 0.54 * Math.sign(x),
-      y + h + v + w * 0.32,
-      z + u * 0.54 * Math.sign(x) + w * 0.84 - v * 0.38,
-    ]
-    for (const w of [-0.22, 0.22])
-      quad(p(-1.85, 1, w), p(1.85, 1, w), p(1.85, -1, w), p(-1.85, -1, w), dark)
-    for (let j = 0; j < 2; j++)
-      for (let i = 0; i < 4; i++) {
-        const u = (i - 1.5) * 0.88,
-          v = (j - 0.5) * 0.94
-        for (const r of [0.39, 0.31]) {
-          const w = r > 0.35 ? 0.25 : 0.27
-          quad(
-            p(u - r, v + r, w),
-            p(u + r, v + r, w),
-            p(u + r, v - r, w),
-            p(u - r, v - r, w),
-            r > 0.35 ? silver : 0xeaf8ff,
-            0,
-            r > 0.35 ? 0 : 5,
-          )
+    for (let i = 1; i <= 6; i++) indices.push(base + 1, base + 2 * i + 3, base + 2 * i + 1)
+  }
+  function cloth(cols, rows, point) {
+    const base = positions.length / 3
+    for (let i = 0; i <= cols; i++)
+      for (let j = 0; j <= rows; j++) {
+        point(i / cols, j / rows)
+        if (i && j) {
+          const a = base + i * (rows + 1) + j
+          cell(a - rows - 2, a - 1, a, a - rows - 1)
         }
       }
   }
-  for (const side of [-1, 1]) {
+  function fences(side) {
     const x = side * 13.6
-    mast(side * 14.5, side === 1 ? 24 : 45)
     for (let i = 0; i < 12; i++) {
-      const d = i * 6
-      const y = parkHeight(x, d)
-      beam([x, y - 0.25, -d], [x, y + 1.65, -d], 0.058, orange)
-      const pt = (t, h) => [x - side * 0.11, parkHeight(x, t) + h, -t]
+      const d = i * 6,
+        y = parkHeight(x, d)
+      pole(x, y - 0.25, -d, 2.07, 0.043, 0xfc4710)
+      pole(x, y + 1.65, -d, 0.19, 0.054, 0x19283a)
       const row = [1, 2, 4, 4, 3, 4][i % 6]
-      const a = side > 0 ? d + 6 : d,
-        b = side > 0 ? d : d + 6
-      quad(pt(a, 1.46), pt(b, 1.46), pt(b, 0.18), pt(a, 0.18), white, row, 0.09)
-      beam(pt(a, 1.48), pt(b, 1.48), 0.05, white, 4)
-    }
-    for (const d of [11, 28, 33, 56]) {
-      const u = side * (d === 11 ? 7.1 : 10.7)
-      const y = parkHeight(u, d)
-      const h = d === 11 ? 4.6 : 5.7
-      const p = (w, v) => [u + side * w, y + v, -d + w * 0.36]
-      beam(p(0, -0.2), p(0, h), 0.046, dark)
-      beam(p(0, 0), p(0, 1.2), 0.16, orange, 8)
-      for (let i = 0; i < 9; i++) {
-        const a = i / 9,
-          b = (i + 1) / 9
-        const width = (t) => 1.06 - 0.66 * t ** 7
-        const top = (t) => 1.25 + (h - 1.25) * t
-        const row = d === 11 ? 1 : d === 56 ? 3 : 2
-        quad(
-          p(width(b), top(b)),
-          p(0, top(b)),
-          p(0, top(a)),
-          p(width(a), top(a)),
-          white,
-          row,
-          0.11,
-          0.14,
-          true,
+      const net = row === 4
+      cloth(12, 4, (u, v) => {
+        const t = side > 0 ? 1 - u : u
+        const along = d + t * 6
+        const sag = 4 * t * (1 - t)
+        const fold = Math.sin(t * 17 + i + v * 2.5)
+        const dx = sag * ((net ? 0.16 : 0.055) + fold * 0.029)
+        const top = parkHeight(x, along) + 1.63 - sag * (net ? 0.21 : 0.078)
+        const shade = 1 + 0.08 * fold - 0.16 * v * v
+        vertex(
+          [x - side * (0.047 + dx), top - v * 1.38, -along],
+          new T.Color(shade, shade, shade),
+          u,
+          row + v * 0.95,
+          sag * (net ? 0.067 : 0.023),
         )
-        const k = coords.length - 8
-        if (side > 0) for (let j = 1; j < 8; j += 2) coords[k + j] = (2 * row + 1) / 8 - coords[k + j]
-        coords[k] = coords[k + 2] = 0.005 + 0.99 * b
-        coords[k + 4] = coords[k + 6] = 0.005 + 0.99 * a
-      }
+      })
     }
   }
-  const geo = new T.BufferGeometry()
-  for (const [key, data, n] of [
-    ['position', positions, 3],
-    ['tint', colors, 3],
-    ['uv', coords, 2],
-    ['lit', emission, 1],
-    ['flex', bend, 1],
-  ])
-    geo.setAttribute(key, new T.Float32BufferAttribute(data, n))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  const material = new T.MeshStandardNodeMaterial({
-    side: T.DoubleSide,
-    alphaTest: 0.25,
-    roughness: 0.78,
-  })
-  const print = texture(graphics(), uv())
-  const color = print.rgb.mul(attribute('tint', 'vec3'))
-  material.colorNode = color
-  material.opacityNode = print.a
-  material.emissiveNode = color.mul(attribute('lit', 'float')).mul(air.night.mul(0.9).add(0.48))
-  material.positionNode = positionLocal.add(
-    vec3(0, 0, sin(positionLocal.y.mul(3).add(air.wind.mul(1.8))).mul(attribute('flex', 'float'))),
-  )
+  function flag(side, x, d, h, row) {
+    const y = parkHeight(x, d)
+    pole(x, y - 0.32, -d, 1.86, 0.047, 0x162632)
+    pole(x, y - 0.24, -d, 1.47, 0.154, 0xfd4612)
+    for (const z of [0.61, 1.1]) pole(x, y + z, -d, 0.074, 0.162, 0x202a3a)
+    const full = row >= 5
+    const width = full ? 1.22 : 0.98
+    cloth(8, 22, (s, t) => {
+      const r = side > 0 ? s : 1 - s
+      const roll = Math.sin(r * 11 + t * 4.7 + d)
+      const w = width * (r * (1 - 0.37 * t ** 9) + 0.36 * t ** 7)
+      const v = 1.14 + (h - 1.14) * t - 0.48 * r * t ** 9 + 0.15 * r * (1 - t) ** 6
+      const shade = 0.99 + 0.076 * roll - (r < 0.05 ? 0.41 : 0)
+      vertex(
+        [x + side * w, y + v, -d + 0.27 * w + 0.064 * r * roll],
+        new T.Color(shade, shade, shade),
+        t,
+        row + s * (full ? 1.95 : 0.95),
+        r * 0.159,
+        t * t,
+      )
+    })
+  }
+  function build() {
+    const geo = new T.BufferGeometry()
+    for (const [key, data, n] of [
+      ['position', positions, 3],
+      ['tint', colors, 3],
+      ['uv', coords, 2],
+      ['clothMotion', motion, 2],
+    ])
+      geo.setAttribute(key, new T.Float32BufferAttribute(data, n))
+    geo.setIndex(indices)
+    geo.computeVertexNormals()
+    return geo
+  }
+  return { fences, flag, build }
+}
+
+export function venue(scene, air, models, environment, detail) {
   const origin = uniform(0)
-  const dist = cameraPosition.z.sub(positionWorld.z)
-  const noise = interleavedGradientNoise(screenCoordinate)
-  // Drop foreground banners once the skier passes their poles.
-  const behind = positionWorld.z.sub(origin)
-  material.maskNode = smoothstep(125, 182, dist)
-    .max(smoothstep(0.7, 3.4, behind))
-    .lessThanEqual(noise)
-  material.maskShadowNode = smoothstep(
-    shadowRange.casterFull,
-    shadowRange.casterEnd,
-    origin.sub(positionWorld.z),
+  const wind = uniform(0)
+  const arrangeStands = stands(scene, air, origin, models, environment)
+  const mat = venueMaterial(air, origin, { side: T.DoubleSide, alphaTest: 0.25, roughness: 0.82 })
+  const print = texture(graphics(), uv())
+  const thread = texture(detail, uv().mul(vec2(4, 11))).r
+  const color = print.rgb.mul(attribute('tint', 'vec3')).mul(thread.mul(0.22).add(0.89))
+  mat.colorNode = color
+  mat.opacityNode = print.a
+  mat.emissiveNode = color.mul(air.night.mul(0.25).add(0.09))
+  const motion = attribute('clothMotion', 'vec2')
+  const phase = positionLocal.y.mul(3.3).add(positionLocal.x.mul(4)).add(positionLocal.z.mul(0.86))
+  const flutter = sin(phase.add(air.clock.mul(7.8))).add(
+    sin(phase.mul(1.68).sub(air.clock.mul(10.7))).mul(0.38),
   )
-    .lessThanEqual(noise)
-    .and(print.a.greaterThan(0.25))
-  material.receivedShadowNode = air.shadowFade
-  const mesh = new T.InstancedMesh(geo, material, 5)
-  mesh.frustumCulled = false
-  mesh.castShadow = mesh.receiveShadow = true
-  scene.add(mesh)
+  const wave = flutter.mul(motion.x).mul(wind.abs())
+  mat.positionNode = positionLocal.add(vec3(wind.mul(motion.y).mul(0.32), wave.mul(0.16), wave))
+  mat.normalNode = normalFlat
+  mat.maskShadowNode = mat.maskShadowNode.and(print.a.greaterThan(0.25))
+
+  // Four consecutive sections always contain each of the four layouts.
+  // Recycle only the instance transforms when passing a streaming seam.
+  function batch(geo, count) {
+    const mesh = new T.InstancedMesh(geo, mat, count)
+    mesh.frustumCulled = false
+    mesh.castShadow = mesh.receiveShadow = true
+    scene.add(mesh)
+    return mesh
+  }
+  const rails = textileGeometry()
+  for (const side of [-1, 1]) rails.fences(side)
+  const fence = batch(rails.build(), lines.length)
+  let number = 0
+  const markers = lines.map((line, index) => {
+    const flags = textileGeometry()
+    for (const { width, lip, table } of line) {
+      for (const side of [-1, 1]) {
+        // Model in the correct section so footings sit on the split jump too.
+        const d = index * parkLength + lip
+        flags.flag(side, side * (width + 0.74), d, line.length === 2 ? 4.23 : 5.16, 5 + 2 * number)
+        flags.flag(side, side * (width + 2.58), d + table + 4, 4.67, number === 4 ? 3 : 2)
+      }
+      number++
+    }
+    return batch(flags.build(), 1)
+  })
   const matrix = new T.Matrix4()
   let first
   return (s) => {
     origin.value = -s.d
+    wind.value = Math.tanh(air.flow.at(s.x, s.d, 5) * 0.16)
     const start = Math.floor((s.d - 16) / parkLength)
+    arrangeStands(s)
     if (first === start) return
     first = start
-    for (let i = 0; i < 5; i++) {
-      const d = (first + i) * parkLength
-      mesh.setMatrixAt(i, matrix.makeTranslation(0, -0.315 * d, -d))
+    for (let i = 0; i < lines.length; i++) {
+      const index = first + i
+      const d = index * parkLength
+      fence.setMatrixAt(i, matrix.makeTranslation(0, -0.315 * d, -d))
+      const layout = ((index % lines.length) + lines.length) % lines.length
+      const offset = d - layout * parkLength
+      const marker = markers[layout]
+      marker.setMatrixAt(0, matrix.makeTranslation(0, -0.315 * offset, -offset))
+      marker.instanceMatrix.needsUpdate = true
     }
-    mesh.instanceMatrix.needsUpdate = true
+    fence.instanceMatrix.needsUpdate = true
   }
 }

@@ -4,6 +4,7 @@ import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createRider } from './rider.js'
 import riderKit from './rider.glb?url'
+import parkKit from './summit.glb?url'
 import models from './alpine.glb?url'
 import vista from './sky.jpg'
 import grain from './powder.jpg'
@@ -11,7 +12,6 @@ import trees from './trees.webp'
 import densityAtlas from './spindrift.png'
 import aggregate from './aggregate.glb?url'
 import {
-  uniform,
   texture,
   Fn,
   lightShadowMatrix,
@@ -77,7 +77,7 @@ export async function createWorld(canvas) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(54, 1, 0.1, 410)
   const loader = new T.TextureLoader()
-  const [gltf, peaks, powder, atlas, spindrift, lump, kit, maps, cloudData, highData] =
+  const [gltf, peaks, powder, atlas, spindrift, lump, kit, maps, cloudData, highData, parkModels] =
     await Promise.all([
       new GLTFLoader().loadAsync(models),
       loader.loadAsync(vista),
@@ -89,6 +89,7 @@ export async function createWorld(canvas) {
       loadSurfaces(loader),
       new T.FileLoader().setResponseType('arraybuffer').loadAsync(cloudURL),
       new T.FileLoader().setResponseType('arraybuffer').loadAsync(cirrusURL),
+      new GLTFLoader().loadAsync(parkKit),
       renderer.init(),
     ])
   const gpu = renderer.backend.isWebGPUBackend === true
@@ -181,12 +182,11 @@ export async function createWorld(canvas) {
     air,
   )
   scene.add(car)
-  const pose = createRider(scene, kit.scene, powder, environment, detail)
+  const pose = createRider(scene, kit.scene, powder, environment, detail, air)
   const wake = new SnowWake()
   const full = gpu && !params.has('lite')
   const beauty = full ? pass(scene, camera) : null
   const mistScene = full ? new T.Scene() : scene
-  air.park = uniform(0)
   air.dye = courseDye()
   const stadium = new T.Group()
   scene.add(stadium)
@@ -252,7 +252,7 @@ export async function createWorld(canvas) {
     selectLevel(level)
     air.park.value = inPark ? 1 : 0
     stadium.visible = inPark
-    if (inPark && !arrange) arrange = venue(stadium, air)
+    if (inPark && !arrange) arrange = venue(stadium, air, parkModels.scene, environment, detail)
     player = new Sled()
     air.conditions.reset()
     fx.reset()
@@ -289,7 +289,7 @@ export async function createWorld(canvas) {
       return
     }
     fx.hit(p, force, player)
-    shake = force
+    shake = p ? force : force * force * 0.29
   }
   let sampleTime = 0,
     frames = 0,
@@ -357,10 +357,11 @@ export async function createWorld(canvas) {
     lead = approach(lead, reduced ? 0 : anticipation, 8, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
+    const flight = clamp(rise * 0.78, 0, 1)
     anchorY = approach(
       anchorY,
-      s.y + 0.054 * s.vy - Math.min(1.7, 0.22 * rise) - 0.18 * s.compression,
-      11,
+      s.y + 0.054 * s.vy - Math.min(1.2, 0.13 * rise) - 0.26 * s.compression,
+      11 - 3 * flight,
       dt,
     )
     const framing = inPark ? 1.14 : 1
@@ -386,10 +387,13 @@ export async function createWorld(canvas) {
       camY + shake * 0.14 * Math.cos(133 * time),
       -s.d + back,
     )
+    // In flight follow the arc gently. Avoid pitching down at the
+    // knuckle when the terrain rolls away underneath the rider.
     const ahead = height(s.x, s.d + 13)
+    const gradeLook = 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
     look = approach(
       look,
-      mix(0.297 - portrait * 0.021, 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16), motion),
+      mix(0.297 - portrait * 0.021, mix(gradeLook, 0.31 - 0.006 * s.vy, flight * 0.78), motion),
       4,
       dt,
     )

@@ -90,6 +90,7 @@ function change(next) {
   state = document.body.dataset.state = next
   controls.reset()
   jumpTouch = null
+  input.jumpHeld = false
   input.jump = false
   input.trick = null
   stick.style.display = speedStick.style.display = 'none'
@@ -175,7 +176,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return
   keys.add(e.code)
   if (state === 'running') {
-    if (e.code === 'KeyJ') input.jump = true
+    if (e.code === 'KeyJ') input.jumpHeld = true
     if (trickKeys[e.code]) input.trick = trickKeys[e.code]
   }
   if (e.code === 'KeyM') $('audio').click()
@@ -190,7 +191,13 @@ window.addEventListener('keydown', (e) => {
     settings()
   }
 })
-window.addEventListener('keyup', (e) => keys.delete(e.code))
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'KeyJ' && keys.has(e.code) && state === 'running') {
+    input.jumpHeld = false
+    input.jump = true
+  }
+  keys.delete(e.code)
+})
 window.addEventListener('blur', () => {
   if (state === 'running') settings()
 })
@@ -204,13 +211,17 @@ jumpButton.onpointerdown = (e) => {
   jumpButton.setPointerCapture(e.pointerId)
   const inAir = jumpButton.dataset.airborne === 'true'
   jumpTouch = { id: e.pointerId, x: e.clientX, y: e.clientY, inAir }
-  if (!inAir) input.jump = true
+  if (!inAir) input.jumpHeld = true
 }
 jumpButton.onpointermove = (e) => {
   if (jumpTouch?.id !== e.pointerId || jumpTouch.sent) return
   const move = flick(e.clientX - jumpTouch.x, e.clientY - jumpTouch.y)
   if (move) {
     input.trick = move
+    if (!jumpTouch.inAir) {
+      input.jumpHeld = false
+      input.jump = true
+    }
     jumpTouch.sent = true
   }
 }
@@ -218,10 +229,15 @@ jumpButton.onpointerup = (e) => {
   if (jumpTouch?.id !== e.pointerId) return
   const move = flick(e.clientX - jumpTouch.x, e.clientY - jumpTouch.y)
   if (!jumpTouch.sent && (move || jumpTouch.inAir)) input.trick = move ?? 'back'
+  if (!jumpTouch.inAir && !jumpTouch.sent) input.jump = true
+  input.jumpHeld = false
   jumpTouch = null
 }
 jumpButton.onlostpointercapture = jumpButton.onpointercancel = (e) => {
-  if (jumpTouch?.id === e.pointerId) jumpTouch = null
+  if (jumpTouch?.id === e.pointerId) {
+    input.jumpHeld = false
+    jumpTouch = null
+  }
 }
 jumpButton.oncontextmenu = (e) => e.preventDefault()
 jumpButton.onclick = (e) => {
@@ -258,7 +274,7 @@ canvas.onlostpointercapture =
 canvas.oncontextmenu = (e) => e.preventDefault()
 
 const ticks = document.querySelector('.ticks')
-let shownPower
+let shownPower, shownCharge
 function show(id, value) {
   const el = $(id)
   if (el.textContent !== String(value)) el.textContent = value
@@ -267,7 +283,13 @@ function hud(s) {
   const flying = !s.ground
   if (jumpButton.dataset.airborne !== String(flying)) {
     jumpButton.dataset.airborne = flying
-    show('jumpText', flying ? 'Flip' : 'Jump')
+  }
+  const loading = s.air.preload
+  show('jumpText', flying ? 'Trick' : loading > 0.12 ? 'Pop' : 'Jump')
+  const charge = Math.round(loading * 360)
+  if (charge !== shownCharge) {
+    jumpButton.style.setProperty('--charge', charge + 'deg')
+    shownCharge = charge
   }
   show('airLabel', s.air.label)
   const v = Math.hypot(s.v, s.vx, s.vy) * 3.6

@@ -88,7 +88,7 @@ export function snowmobile(assets, environment, powder, atlas, detail, peaks, ai
     const pitch = Math.atan(gd * Math.cos(yaw) - gx * Math.sin(yaw))
     const roll = Math.atan((gx * Math.cos(yaw) + gd * Math.sin(yaw)) * Math.cos(pitch))
     const bed = blanket(powderDepth(s.x, s.d)) - 0.046 * Math.min(s.travel * 4, 1)
-    body.position.set(s.x, s.y + bed - 0.025 * s.compression, -s.d)
+    body.position.set(s.x, s.y + bed - 0.025 * s.compression - 0.043 * (s.coil ?? 0), -s.d)
     body.rotation.set(s.ground ? pitch : s.pitch, yaw, s.ground ? roll - s.edge * 0.1 : s.roll, 'YXZ')
     rotateTrick(body, s)
     bar.rotation.y = s.steering

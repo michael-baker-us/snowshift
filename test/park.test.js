@@ -67,7 +67,34 @@ test('one deliberate jump per press and no second jump in the air on either cour
   }
 })
 
-test('flicks map to opposite rotations and a tap has no direction', () => {
+function takeoff(rider = 'snowboarder', speed = 16) {
+  selectLevel('park')
+  const s = new Sled()
+  s.setRider(rider)
+  s.d = 28
+  s.v = speed
+  s.y = height(0, s.d)
+  for (let i = 0; i < 120 && s.ground; i++) step(s)
+  assert.ok(!s.ground)
+  return s
+}
+
+function fly(s, inputs = () => ({})) {
+  const record = []
+  for (let i = 0; i < 400 && !s.ground; i++) {
+    record.push({
+      angle: s.air.flip,
+      spin: s.air.spin,
+      tuck: s.air.tuck,
+      height: s.y - height(s.x, s.d),
+    })
+    step(s, inputs(i))
+  }
+  assert.ok(s.ground)
+  return record
+}
+
+test('flicks initiate opposite rotations and real takeoffs provide enough time for each', () => {
   assert.equal(flick(4, 5), null)
   for (const [x, y, name, axis, sign] of [
     [40, 7, 'right', 'spin', -1],
@@ -75,44 +102,112 @@ test('flicks map to opposite rotations and a tap has no direction', () => {
     [3, 42, 'back', 'flip', 1],
     [0, -42, 'front', 'flip', -1],
   ]) {
-    const s = new Sled()
+    const s = takeoff()
     const trick = flick(x, y)
     assert.equal(trick, name)
-    step(s, { jump: true, trick })
-    for (let i = 0; i < 32; i++) step(s)
+    step(s, { trick })
+    for (let i = 0; i < 65; i++) step(s)
     assert.ok(s.air[axis] * sign > 1)
-    for (let i = 0; i < 120; i++) step(s)
-    assert.equal(s.air[axis], 0)
+    assert.equal(s.air.label, '')
+    fly(s)
+    assert.ok(Math.abs(s.air[axis]) < 0.08)
     assert.match(s.air.label, /Landed/)
   }
 })
 
-test('tricks chain in flight and late attempts lose speed on landing', () => {
+test('release after a crouch gives more lift and the heavier sled hops lower', () => {
+  function hop(rider, frames) {
+    selectLevel('park')
+    const s = new Sled()
+    s.setRider(rider)
+    for (let i = 0; i < frames; i++) step(s, { jumpHeld: true })
+    assert.ok(s.ground)
+    step(s, { jump: true, trick: 'back' })
+    const record = fly(s)
+    assert.ok(record.every((f) => f.angle === 0))
+    assert.doesNotMatch(s.air.label, /Backflip/)
+    return Math.max(...record.map((f) => f.height))
+  }
+  const low = hop('snowboarder', 0)
+  assert.ok(low < 0.35 && low > 0.16)
+  assert.ok(hop('snowboarder', 60) > low * 1.6)
+  assert.ok(hop('skier', 60) > hop('snowmobile', 60))
+})
+
+test('nothing can give extra lift after takeoff, even in the first tenth of a second', () => {
+  const reference = takeoff()
+  const launch = takeoff()
+  const plain = fly(reference)
+  const trick = fly(launch, (i) => ({ jump: i % 4 === 0, trick: i === 2 ? 'back' : null }))
+  assert.deepEqual(
+    trick.map((f) => f.height),
+    plain.map((f) => f.height),
+  )
+  assert.equal(launch.d, reference.d)
+  const slow = fly(takeoff('snowboarder', 12))
+  assert.ok(slow.length < plain.length)
+})
+
+test('spin and flip overlap on a big jump, accelerating in tuck and slowing on extension', () => {
+  const s = takeoff()
+  const frames = fly(s, (i) => ({
+    trick: i === 2 ? 'back' : i === 24 ? 'left' : i === 36 ? 'right' : null,
+  }))
+  const rate = (f) => {
+    const i = Math.floor(frames.length * f)
+    return (frames[i + 1].angle - frames[i].angle) / tick
+  }
+  const peak = frames[Math.floor(frames.length * 0.5)]
+  assert.ok(peak.angle > 2 && peak.spin > 2 && peak.tuck > 0.95)
+  assert.ok(rate(0.5) > 2 * rate(0.05) && rate(0.5) > 2 * rate(0.95))
+  assert.ok(frames.every((f, i) => !i || f.spin >= frames[i - 1].spin))
+  assert.equal(s.air.label, 'Landed · Backflip + Left 360')
+})
+
+test('late inputs make a small adjustment, braking out of a flip scrubs speed at touchdown', () => {
+  const late = takeoff()
+  const safe = takeoff()
+  const under = takeoff()
+  let shift = 0
+  fly(late, (i) => {
+    shift = Math.max(shift, late.air.shift)
+    return { trick: i === 100 ? 'left' : null }
+  })
+  assert.ok(shift > 0.5 && shift < 0.8)
+  assert.equal(late.air.label, 'Shifty')
+  fly(safe, (i) => ({ trick: i === 2 ? 'back' : null }))
+  fly(under, (i) => ({ trick: i === 2 ? 'back' : null, brake: i > 14 ? 1 : 0 }))
+  assert.equal(safe.air.label, 'Landed · Backflip')
+  assert.equal(under.air.label, 'Off balance')
+  assert.ok(under.v < safe.v * 0.7)
+  assert.ok(under.air.recovery > 0.65 && Math.abs(under.air.flip) > 0.1)
+  for (let i = 0; i < 60; i++) step(under)
+  assert.ok(under.air.recovery < 0.05 && Math.abs(under.air.flip) < 0.01)
+})
+
+test('a release just before the lip waits for snow contact at the edge and bypass lanes still hop', () => {
   selectLevel('park')
-  const chain = new Sled(),
-    late = new Sled()
-  for (const s of [chain, late]) {
-    s.v = 17
-    s.d = 29
-    s.y = height(0, 29)
-  }
-  let didFlip = false,
-    didSpin = false
-  for (let i = 0; i < 400; i++) {
-    let trick
-    if (chain.air.airtime > 0 && !didFlip) {
-      trick = 'back'
-      didFlip = true
+  const run = (x, charge) => {
+    const s = new Sled()
+    s.setRider('skier')
+    s.x = x
+    s.v = 12
+    s.d = 24
+    s.y = height(s.x, s.d)
+    let released = false
+    for (let i = 0; i < 120 && s.ground; i++) {
+      const jump = charge && !released && s.d >= 28.9
+      step(s, { jumpHeld: charge && !released && !jump, jump, trick: jump ? 'right' : null })
+      released ||= jump
     }
-    if (chain.air.airtime > 0.9 && !didSpin) {
-      trick = 'left'
-      didSpin = true
-    }
-    step(chain, { trick })
-    step(late, { trick: i === 237 ? 'right' : null })
-    if (chain.ground && didFlip) break
+    assert.ok(!s.ground)
+    return s
   }
-  assert.equal(chain.air.label, 'Landed · Backflip + Left 360')
-  assert.equal(late.air.label, 'Off balance')
-  assert.ok(late.v < chain.v * 0.7)
+  const pop = run(0, true),
+    natural = run(0, false)
+  assert.ok(pop.d >= 30 && pop.d < 30.15)
+  assert.ok(pop.vy > natural.vy + 0.5)
+  assert.ok(run(10, true).d < 29.5)
+  fly(pop)
+  assert.equal(pop.air.label, 'Landed · Right 360')
 })

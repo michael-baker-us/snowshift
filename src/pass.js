@@ -1,5 +1,5 @@
 import { Aerial } from './aerial.js'
-import { inPark, parkHeight, parkLength, pastLip } from './park.js'
+import { galleries, inPark, parkHeight, parkLength, pastLip, towers } from './park.js'
 import { growForest } from './woodland.js'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
@@ -47,7 +47,11 @@ export function height(x, d) {
       ? 2.15 * Math.exp(-sq(t / (t > 0 ? 3 : 6)) - sq((u - 4.8 * Math.sin(n * 3.9)) / 4.8))
       : 0
   return (
-    -0.315 * d + swell + bank + lip + 0.045 * Math.sin(0.8 * x + 0.4 * d) * Math.sin(0.39 * x - 0.43 * d)
+    -0.315 * d +
+    swell +
+    bank +
+    lip +
+    0.045 * Math.sin(0.8 * x + 0.4 * d) * Math.sin(0.39 * x - 0.43 * d)
   )
 }
 export function grade(x, d) {
@@ -85,12 +89,15 @@ export function section(index) {
     return p
   }
   if (inPark) {
+    const stands = galleries(index)
     // Keep the entire landing and both bypass lanes clear.
     for (const side of [-1, 1]) {
       if (index % 3 === 1 && side === 1) add('Lodge', 21, 51, 1.1, -0.56)
       for (let i = 0; i < 37; i++) {
         const t = rand() * length
         const bank = side * (16.5 + rand() * 22)
+        if (stands.some((stand) => Math.abs(stand.x - bank) < 5 && Math.abs(stand.d - t) < 9)) continue
+        if (towers.some((p) => Math.abs(p.d - t) < 3.6 && Math.abs(p.x - bank) < 3.9)) continue
         if (props.some((p) => sq(p.x - bank) + sq(p.d - base - t) < (p.type === 'Lodge' ? 49 : 12)))
           continue
         add(i % 9 ? 'Spruce' : 'Rock', bank, t, 0.68 + rand() * 0.93, rand() * 6)
@@ -151,6 +158,11 @@ export function section(index) {
 }
 
 export const tick = 1 / 120
+function airCoast(speed, h) {
+  return inPark
+    ? Math.exp(-0.0021 * speed * h)
+    : 1 - (0.017 * sq(Math.max(0, speed - 19)) * h) / Math.max(1, speed)
+}
 // Contact geometry in metres. The board uses two edges of a single base.
 const rides = {
   snowmobile: {
@@ -223,6 +235,7 @@ export class Sled {
       brush: 0,
       coating: [0, 0],
       compression: 0,
+      coil: 0,
       travel: 0,
     })
   }
@@ -259,27 +272,30 @@ export class Sled {
     const slope = grade(this.x, this.d)
     const [gx, gd] = slope
     const g = 9.81
-    // A single pop per press. Allow 100 ms of grace at an automatic
-    // takeoff, without allowing extra thrust during the rest of a jump.
-    const jump = input.jump && !this.heldJump
-    this.heldJump = !!input.jump
-    if (jump && this.ground && !this.air.cooldown) {
+    const lipDistance = inPark ? -pastLip(this.d) : Infinity
+    // Don't catch a jump press in a bypass lane just because a ramp is
+    // alongside. The takeoff rises above the underlying 31.5% grade.
+    const onRamp =
+      lipDistance > 0 &&
+      this.v > 3 &&
+      lipDistance < this.v * 0.37 &&
+      parkHeight(this.x, this.d + lipDistance) + 0.315 * (this.d + lipDistance) > 1
+    const toLip = onRamp ? lipDistance / this.v : Infinity
+    if (this.air.prepare(this, input, h, toLip)) {
       this.ground = false
       this.unload = 0
-      this.vy = Math.min(6.4, gx * this.vx + gd * this.v + 4.85)
-    } else if (jump && this.air.airtime > 0 && this.air.airtime < 0.1 && !this.manualJump) {
-      this.vy = Math.min(6.4, this.vy + 2.6)
+      this.vy = gx * this.vx + gd * this.v
+      this.air.push(this, gx, gd, false)
     }
-    if (jump) this.manualJump = true
-    if (this.ground) this.manualJump = false
+    const bend = this.ground ? Math.max(this.air.preload, clamp(1 - toLip / 0.37, 0, 1) * 0.7) : 0
+    this.coil = approach(this.coil, bend, bend > this.coil ? 26 : 20, h)
     // The knees or suspension follow small ripples. At a convex crest
     // accumulate only the drop in terrain velocity that gravity can't follow.
     if (this.ground && this.slope) {
       const drop = (this.slope[0] - gx) * this.vx + (this.slope[1] - gd) * this.v
       const previousUnload = this.unload
       this.unload = Math.max(0, previousUnload + drop - g * h)
-      const toLip = inPark ? -pastLip(this.d) : Infinity
-      const runIn = toLip > 0 && toLip <= 1
+      const runIn = lipDistance > 0 && lipDistance <= 1
       if (this.unload > 1.45 && !runIn) {
         this.ground = false
         this.vy = gx * this.vx + gd * this.v + this.unload
@@ -302,8 +318,10 @@ export class Sled {
     this.compression *= Math.exp(-h * 9)
     const speed = Math.hypot(this.v, this.vx)
     const engaged = clamp(speed / 3, 0, 1)
+    // Keep the approach speed matched to the landing length. Once
+    // launched only aerodynamic resistance acts along the flight path.
     const highSpeedDrag = inPark
-      ? 0.089 * sq(Math.max(0, speed - 14))
+      ? 0.16 * sq(Math.max(0, speed - 11.8))
       : 0.017 * sq(Math.max(0, speed - 19))
     const retained = Math.exp(
       -h * (0.065 + speed * 0.026 + Math.abs(this.wind) * 0.04 + this.compression * 1.4),
@@ -337,7 +355,7 @@ export class Sled {
     )
     // A heel stop swings the board across the direction of travel.
     // The brake force scrubs speed along the path while steering controls the arc.
-    this.contactYaw = this.board ? mix(this.yaw, 1.1 - bearing, this.brake) : this.yaw
+    this.contactYaw = this.board && this.ground ? mix(this.yaw, 1.1 - bearing, this.brake) : this.yaw
     const yawRate = (this.contactYaw - previousYaw) / h
     const cosine = Math.cos(this.contactYaw),
       sine = Math.sin(this.contactYaw)
@@ -379,7 +397,10 @@ export class Sled {
       // skidding sideways and near the top of the drive's speed range.
       const drive = pressure
         ? 0
-        : this.throttle * 6.8 * clamp(1 - speed / 34, 0, 1) * (1 - 0.41 * this.powder - 0.25 * this.skid)
+        : this.throttle *
+          6.8 *
+          clamp(1 - speed / 34, 0, 1) *
+          (1 - 0.41 * this.powder - 0.25 * this.skid)
       const along = Math.max(0, speed + (push + drive - drag) * h)
       const heading = bearing + (grip * h) / Math.max(speed, 1)
       const glide = along * Math.cos(heading) - gd * gravity * h
@@ -388,7 +409,7 @@ export class Sled {
       if (pressure > 0 && pressure * ride.brake > -gd * gravity && speed < 0.12) this.v = this.vx = 0
       this.vy = gx * this.vx + gd * this.v
     } else {
-      const coast = 1 - (highSpeedDrag * h) / Math.max(1, speed)
+      const coast = airCoast(speed, h)
       this.v *= coast
       this.vx *= coast
       this.vy -= h * g
@@ -425,11 +446,15 @@ export class Sled {
         const k = this.vx / this.v
         const x = this.x - k * past,
           d = this.d - past
-        const slope = (height(x, d) - height(x - 0.7 * k, d - 0.7)) / 0.7
+        const reach = this.motor ? 2.65 : this.board ? 1.74 : 1.92
+        const slope = (height(x, d) - height(x - reach * k, d - reach)) / reach
         if (slope > -0.17) {
           this.ground = false
           this.unload = 0
-          this.vy = Math.min(0.265, slope * 0.8) * this.v
+          const along = Math.hypot(this.v, this.vy) / Math.hypot(1, slope)
+          this.v = along
+          this.vy = slope * along
+          if (this.air.pop > 0 || this.air.preload > 0) this.air.push(this, gx, slope - gx * k, true)
           this.y = Math.max(floor + 0.001, height(x, d) + past * slope)
         }
       }
@@ -450,30 +475,38 @@ export class Sled {
         this.vy = nx * this.vx + nd * this.v
         const landing = closing / Math.sqrt(normal2)
         if (landing > 1.4) {
-          this.compression = Math.min(1, landing * 0.12)
+          this.compression = clamp((landing - 0.85) * 0.12, 0, 1)
           landed = true
         }
+        if (this.air.airtime) this.air.land(this, landing)
       }
       this.ground = true
       this.y = floor
     }
-    this.air.step(this, input.trick, h, this.y - floor)
+    if (!this.ground) {
+      if (!this.air.airtime) this.air.start(this, height, airCoast, h)
+      this.air.fly(this, h)
+    }
     this.travel += h * Math.hypot(this.v, this.vx, this.vy)
     if (this.motor)
       this.trackDistance +=
         h *
         (Math.max(0, this.v * cosine - this.vx * sine) * (1 - 0.83 * this.brake) + this.throttle * 2.1)
     const yaw = this.yaw
-    this.pitch = approach(
-      this.pitch,
-      Math.atan(this.ground ? gd * Math.cos(yaw) - gx * Math.sin(yaw) : this.vy / Math.max(4, this.v)),
-      this.ground ? 14 : 4,
-      h,
-    )
+    // Spot the landing. During flight, the base follows the trajectory
+    // and then lines up with the approaching snow before it touches.
+    const reach = Math.min(0.31, this.air.remaining)
+    const [bank, fall] = this.ground
+      ? this.slope
+      : grade(this.x + reach * this.vx, this.d + reach * this.v)
+    const surfacePitch = Math.atan(fall * Math.cos(yaw) - bank * Math.sin(yaw))
+    const ballistic = Math.atan2(this.vy, Math.max(4, this.v))
+    const align = this.ground ? 1 : 1 - clamp((this.air.remaining - 0.05) / 0.31, 0, 1)
+    this.pitch = approach(this.pitch, mix(ballistic, surfacePitch, align), 5 + align * 14, h)
     this.roll = approach(
       this.roll,
-      Math.atan(gx * Math.cos(yaw) + gd * Math.sin(yaw)) - this.edge * 0.084,
-      8,
+      Math.atan(bank * Math.cos(yaw) + fall * Math.sin(yaw)) * align - this.edge * 0.084,
+      8 + align * 6,
       h,
     )
     for (const p of props) {
@@ -531,7 +564,8 @@ export class Sled {
       const direct = clamp(closing / Math.max(0.01, incoming), 0, 1)
       const remaining = incoming * (0.98 - 0.41 * direct)
       this.vx =
-        sign * Math.min(remaining * 0.8, Math.abs(this.vx) * 0.75 + Math.min(6, incoming * direct * 0.3))
+        sign *
+        Math.min(remaining * 0.8, Math.abs(this.vx) * 0.75 + Math.min(6, incoming * direct * 0.3))
       this.v = Math.sqrt(Math.max(0, remaining ** 2 - this.vx ** 2))
       this.hit = 0.48
       impact(p, clamp(closing / 14, 0.12, 0.97))

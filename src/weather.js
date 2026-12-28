@@ -41,6 +41,7 @@ export function weather() {
   const sunPoint = new T.Vector3()
   return {
     conditions,
+    park: uniform(0),
     cover,
     clear,
     hazeAmount: haze,
