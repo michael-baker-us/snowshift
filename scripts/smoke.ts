@@ -35,22 +35,27 @@ try {
       const press = (id: string) => (mobile ? page.tap('#' + id) : page.click('#' + id))
       await page.goto(url)
       await page.waitForSelector('#scene img')
-      await page.waitForFunction(() => {
-        const tiles = document.querySelectorAll<HTMLImageElement>('#tiles img')
-        return tiles.length === 6 && Array.from(tiles).every((img) => img.naturalWidth > 0)
-      })
-      assert.equal(await page.locator('iframe').count(), 0)
-      for (const id of ['park', 'sea', 'pass', 'wave', 'glacier', 'rally']) {
-        await press('card-' + id)
-        assert.equal(await page.getAttribute('#card-' + id, 'aria-pressed'), 'true')
+      assert.equal(await page.locator('footer, iframe').count(), 0)
+      for (const id of ['pass', 'park', 'sea', 'wave', 'glacier', 'rally']) {
+        await press('next-course')
+        assert.equal(await page.getAttribute('#hero', 'data-course'), id)
       }
-      await page.waitForFunction(() =>
-        document.querySelector<HTMLImageElement>('#scene img')?.src.includes('/rally'),
-      )
-      assert.equal(await page.locator('iframe').count(), 0)
-      await press('play')
+      assert.equal(await page.textContent('#play strong'), 'Shakedown')
+      await page.click('[data-page=Events]')
+      await page.waitForFunction(() => {
+        const photos = document.querySelectorAll<HTMLImageElement>('.schedule img')
+        return photos.length === 6 && Array.from(photos).every((img) => img.naturalWidth > 0)
+      })
+      assert.equal(await page.locator('[data-event]').count(), 28)
+      await page.selectOption('#picker', 'glacier')
+      assert.equal(await page.locator('[data-event=race]').count(), 1)
+      await press('next-option')
+      assert.equal(await page.inputValue('#picker'), 'all')
+      await press('next-option')
+      assert.equal(await page.inputValue('#picker'), 'rally')
       assert.equal(await page.locator('[data-event]:disabled').count(), 2)
       await page.click('[data-event=sprint]')
+      await page.waitForURL('**/wildline/?level=rally&event=sprint')
       await press('wl-go')
       await page.waitForSelector('#wl-hud')
       await press('pause')
@@ -80,25 +85,24 @@ try {
       assert.equal(Number(await page.inputValue('#orbit')), angle + 1)
       await press('reset-view')
       assert.equal(Number(await page.inputValue('#orbit')), angle)
-      assert.equal(await page.getAttribute('#card-rally', 'aria-pressed'), 'true')
+      assert.equal(await page.getAttribute('#hero', 'data-course'), 'rally')
       assert.equal(
         await garage.evaluate((canvas) => canvas === document.querySelector('#turntable')),
         true,
       )
       await page.click('[data-page=Home]')
       assert.equal(await page.locator('iframe, #turntable').count(), 0)
-      await press('card-pass')
+      await press('next-course')
       await page.click('[data-page=Garage]')
       await page.waitForSelector('#turntable[data-model=snowmobile]')
       assert.equal(await page.isVisible('#preview-label'), false)
-      await page.click('[data-rider=skier]')
-      await page.click('[data-rider=snowboarder]')
+      await page.selectOption('#picker', 'skier')
+      await page.selectOption('#picker', 'snowboarder')
       await page.waitForSelector('#turntable[data-model=snowboarder]')
-      await page.click('[data-rider=snowmobile]')
+      await page.selectOption('#picker', 'snowmobile')
       await page.waitForSelector('#turntable[data-model=snowmobile]')
       await page.click('[data-page=Home]')
-      await page.click('[data-mode="1"]')
-      await press('play')
+      await press('free')
       await page.waitForURL('**/wildline/?level=pass')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       const chosen = () => page.getAttribute('#rides [aria-pressed="true"]', 'data-ride')
@@ -354,7 +358,7 @@ try {
           page.waitForSelector(`#scene img[src$="/${course}.webp"]`)
         await page.hover('[data-round="5"] strong')
         await background('glacier')
-        assert.equal(await page.getAttribute('#card-rally', 'aria-pressed'), 'true')
+        assert.equal(await page.getAttribute('#hero', 'data-course'), 'rally')
         await page.hover('[data-round="3"] small')
         await background('sea')
         await page.hover('#panel-name')
@@ -378,7 +382,15 @@ try {
         ['glacier', 'race', 'snowmobile'],
         ['sea', 'pots', ''],
       ]) {
-        await page.goto(url + '?level=' + level + '&event=' + event)
+        if (level === 'glacier') {
+          await page.goto(url + '?home=rally&tab=events')
+          await page.click('[data-event=race]')
+          await page.waitForURL('**/wildline/?level=glacier&event=race')
+        } else if (level === 'park') {
+          await page.goto(url + '?home=park')
+          await press('play')
+          await page.waitForURL('**/wildline/?level=park&event=slopestyle')
+        } else await page.goto(url + '?level=' + level + '&event=' + event)
         await press('wl-go')
         if (ride) assert.equal(await page.inputValue('#rider'), ride)
         if (level === 'glacier') {

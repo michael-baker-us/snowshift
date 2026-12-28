@@ -40,7 +40,7 @@ async function measureGarage(page: Page) {
 
 async function measureMenu(page: Page, mobile: boolean) {
   await page.goto(url)
-  await page.waitForSelector('#card-glacier')
+  await page.waitForSelector('#next-course')
   await page.waitForTimeout(3200)
   let requests = 0,
     previews = 0
@@ -60,11 +60,7 @@ async function measureMenu(page: Page, mobile: boolean) {
     return gaps
   })
   for (const selector of [
-    '#card-pass',
-    '#card-park',
-    '#card-glacier',
-    '#card-sea',
-    '#card-rally',
+    ...Array(6).fill('#next-course'),
     '[data-page=Events]',
     '[data-page=Cup]',
     'nav [data-page=Profile]',

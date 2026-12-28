@@ -28,7 +28,7 @@ body {
   height: 100dvh;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   padding: max(10px, env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
     max(3.7vh, env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
 }
@@ -44,6 +44,7 @@ svg {
   flex-shrink: 0;
 }
 button,
+select,
 input {
   font: inherit;
   cursor: pointer;
@@ -57,7 +58,8 @@ button {
   min-height: 44px;
 }
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible {
   outline: 3px solid white;
   outline-offset: -3px;
 }
@@ -144,9 +146,6 @@ body[data-page='Garage'] #scene img {
       opacity: 0.7;
     }
   }
-  #tiles img {
-    transition: transform 0.3s ease;
-  }
 }
 header,
 .word,
@@ -156,15 +155,11 @@ nav,
 #daily,
 .kicker,
 #spec,
-#modes,
-#modes button,
 .launch,
-.rail-head,
 .panel-head,
 .pair,
 .stats,
 .inspect,
-#riders,
 #paints,
 .record > div {
   display: flex;
@@ -195,10 +190,7 @@ nav {
   height: 100%;
 }
 nav button,
-#modes button,
-#riders button,
 .pair,
-.rail-head,
 #rank,
 small,
 .kicker,
@@ -264,7 +256,7 @@ main,
   display: flex;
   align-items: flex-end;
   touch-action: pan-y;
-  padding-bottom: clamp(18px, 4.5vh, 64px);
+  padding-bottom: clamp(32px, 8vh, 148px);
 }
 #daily {
   position: absolute;
@@ -300,6 +292,139 @@ main,
 #selection {
   width: 100%;
 }
+#browse,
+.course-switch,
+#filter {
+  display: flex;
+  align-items: center;
+}
+#browse {
+  gap: clamp(14px, 1.6vw, 28px);
+  margin-bottom: 6px;
+}
+.course-switch {
+  background: #071222a8;
+  border: 1px solid var(--fine);
+}
+.course-switch button,
+#filter button {
+  width: 44px;
+  display: grid;
+  place-items: center;
+}
+#previous-course svg,
+#prev-option svg {
+  transform: rotate(180deg);
+}
+#position {
+  font-size: 13px;
+  font-weight: 700;
+  word-spacing: 3px;
+}
+#actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: clamp(364px, 31vw, 540px);
+  gap: 9px;
+  margin-top: clamp(24px, 4vh, 56px);
+}
+#actions button:not(#play) {
+  min-height: clamp(48px, 6vh, 72px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: white;
+  font-size: clamp(13px, 1vw, 18px);
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  background: #0b1726e3;
+  border: 1px solid #c4d5ec47;
+}
+#actions button:not(#play) svg {
+  color: #c9d9ea;
+}
+#actions #play {
+  grid-column: 1/-1;
+  margin-top: 0;
+  height: clamp(74px, 9.5vh, 112px);
+  text-align: left;
+}
+#play small {
+  display: block;
+  font:
+    700 clamp(11px, 0.86vw, 16px)/1.2 Barlow,
+    sans-serif;
+  letter-spacing: 0.14em;
+  margin-bottom: 3px;
+}
+#play strong {
+  font: inherit;
+  white-space: nowrap;
+}
+#filter {
+  margin: 14px 5%;
+  flex: none;
+  background: #192b40;
+  border: 1px solid var(--fine);
+}
+#filter label {
+  position: relative;
+  flex: 1;
+  border-inline: 1px solid var(--fine);
+}
+#filter label svg {
+  position: absolute;
+  right: 10px;
+  top: 12px;
+  transform: rotate(90deg);
+  pointer-events: none;
+}
+#picker {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  border-radius: 0;
+  background: #192b40;
+  width: 100%;
+  padding: 0 36px 0 12px;
+  height: 44px;
+  font-size: 16px;
+  font-weight: 700;
+}
+body[data-page='Events'] #content {
+  scroll-padding-top: 63px;
+}
+.schedule h3 {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 5%;
+  margin: 0;
+  border-bottom: 1px solid var(--fine);
+  background: #162438;
+  font-size: 17px;
+  letter-spacing: 0.01em;
+  z-index: 1;
+}
+.schedule img {
+  width: 74px;
+  height: 44px;
+  object-fit: cover;
+}
+.schedule small {
+  display: block;
+  color: #bbcade;
+  margin-top: 3px;
+  font-size: 11px;
+}
+#garage .pair:first-child {
+  margin-top: 0;
+}
+
 .kicker {
   gap: 11px;
   font-size: clamp(13px, 1vw, 18px);
@@ -322,7 +447,6 @@ main,
 h1,
 h2,
 .launch,
-#tiles span,
 .event strong,
 .stats strong {
   font: var(--display);
@@ -346,38 +470,6 @@ h1 {
   color: var(--hot);
   margin: 0 12px;
 }
-#modes,
-#play {
-  width: clamp(364px, 30vw, 550px);
-}
-#modes {
-  margin-top: clamp(22px, 4vh, 60px);
-  background: #08101dbd;
-}
-#modes button,
-#riders button {
-  flex: 1;
-  justify-content: center;
-  gap: 7px;
-  border-bottom: 3px solid transparent;
-  color: #c4ccda;
-  white-space: nowrap;
-  font-size: clamp(12px, 0.92vw, 16px);
-  letter-spacing: 0.045em;
-  min-height: clamp(46px, 6.2vh, 66px);
-}
-#modes svg {
-  width: 17px;
-}
-#modes [aria-pressed='true'],
-#riders [aria-pressed='true'] {
-  color: white;
-  background: #ffffff1c;
-  border-color: var(--hot);
-}
-#modes [aria-pressed='true'] svg {
-  color: var(--hot);
-}
 .launch {
   width: 100%;
   justify-content: space-between;
@@ -397,90 +489,6 @@ h1 {
   width: 1em;
   height: 1em;
   stroke-width: 2.35;
-}
-.rail-head {
-  gap: 14px;
-  color: #d2dce7;
-  font-size: 12px;
-  letter-spacing: 0.15em;
-  margin-bottom: 12px;
-}
-.rail-head i {
-  flex: 1;
-  height: 1px;
-  background: var(--fine);
-}
-#position {
-  letter-spacing: 0.06em;
-}
-#tiles {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: clamp(7px, 0.95vw, 26px);
-}
-#tiles button {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  height: clamp(88px, 14.3vh, 192px);
-  text-align: left;
-  background: #101927;
-}
-#tiles img,
-#tiles button:before,
-#tiles button:after {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  box-sizing: border-box;
-}
-#tiles button:before,
-#tiles button:after {
-  content: '';
-}
-#tiles img {
-  z-index: 0;
-}
-#tiles button:before {
-  z-index: 1;
-  background:
-    linear-gradient(160deg, #080e1b80, transparent 40%),
-    linear-gradient(0deg, #07101aef, transparent 75%);
-}
-#tiles button:after {
-  z-index: 3;
-  border: 1px solid #b9cdd750;
-}
-#tiles [aria-pressed='true']:after {
-  border: 3px solid var(--hot);
-}
-#tiles small,
-#tiles span {
-  position: absolute;
-  z-index: 2;
-  left: 7%;
-  text-shadow: 0 2px 5px #000b;
-}
-#tiles small {
-  top: 10%;
-  font-size: 12px;
-}
-#tiles [aria-pressed='true'] small {
-  top: 0;
-  left: 0;
-  padding: 4px 14px 4px 9px;
-  background: var(--hot);
-  color: #07111f;
-  text-shadow: none;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
-}
-#tiles span {
-  bottom: 12%;
-  right: 2%;
-  font-size: clamp(16px, 1.68vw, 38px);
-  letter-spacing: 0;
 }
 #panel {
   position: absolute;
@@ -625,9 +633,6 @@ body[data-page='Garage'] #panel {
   margin: 16px 0 6px;
   width: 100%;
 }
-#riders button {
-  font-size: 13px;
-}
 #paints {
   gap: 10px;
 }
@@ -692,8 +697,9 @@ body[data-page='Garage'] #panel {
   .event:hover:not(:disabled),
   #reset-view:enabled:hover,
   #retry-preview:hover,
-  #modes button:hover,
-  #riders button:hover,
+  #actions button:not(#play):hover,
+  .course-switch button:hover,
+  #filter button:hover,
   #wind:hover,
   #close:hover {
     background: #ffffff19;
@@ -701,9 +707,6 @@ body[data-page='Garage'] #panel {
   }
   nav button:hover {
     color: white;
-  }
-  #tiles button:hover img {
-    transform: scale(1.075);
   }
   .launch:hover:not(:disabled) {
     background: #ff804d;
@@ -763,9 +766,9 @@ body[data-page='Garage'] #panel {
       #071323f5,
       #08132488 14%,
       transparent 28%,
-      transparent 39%,
-      #060e1bc7 57%,
-      #060d19 79%
+      transparent 47%,
+      #060e1bc7 68%,
+      #060d19 92%
     );
   }
   #hero {
@@ -787,50 +790,17 @@ body[data-page='Garage'] #panel {
     margin-block: 0.07em 0.13em;
   }
   #spec,
-  .kicker,
-  .rail-head {
+  .kicker {
     font-size: clamp(11px, 2.94vw, 16px);
   }
   #spec span + span:before {
     margin: 0 8px;
   }
-  #modes,
-  #play {
+  #actions {
     width: 100%;
-  }
-  #modes {
-    margin-top: 2.2vh;
-  }
-  #modes button {
-    gap: 5px;
-    min-height: 44px;
   }
   .launch {
     height: clamp(50px, 6.8vh, 76px);
-  }
-  .rail-head {
-    font-size: 11px;
-    margin-bottom: 8px;
-  }
-  #tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-  #tiles button {
-    height: clamp(52px, 8vh, 120px);
-  }
-  #tiles small {
-    font-size: 10px;
-    top: 8%;
-  }
-  #tiles span {
-    font-size: clamp(14px, 4vw, 28px);
-  }
-  #tiles [aria-pressed='true']:after {
-    border-width: 2px;
-  }
-  #tiles [aria-pressed='true'] small {
-    padding: 2px 10px 2px 6px;
   }
   #panel {
     top: 14px;
@@ -852,18 +822,12 @@ body[data-page='Garage'] #panel {
   body[data-page='Garage'] #panel {
     top: auto;
   }
-  body[data-page='Garage'] #tiles,
-  body[data-page='Garage'] .rail-head {
-    display: none;
-  }
+
   body[data-page='Garage'] #veil {
     background: linear-gradient(#081322ea, transparent 31%, transparent 44%, #081322);
   }
   body[data-page='Garage'] #garage {
     padding-bottom: 12px;
-  }
-  #riders button {
-    font-size: 12px;
   }
   #garage .pair {
     margin-top: 10px;
@@ -882,18 +846,6 @@ body[data-page='Garage'] #panel {
   #hero {
     padding-bottom: 12px;
   }
-  .rail-head {
-    display: none;
-  }
-  #tiles button {
-    height: clamp(47px, 7.75vh, 56px);
-  }
-  #modes {
-    margin-top: 10px;
-  }
-  #modes svg {
-    display: none;
-  }
   #daily {
     font-size: 12px;
     top: 8px;
@@ -903,8 +855,6 @@ body[data-page='Garage'] #panel {
     font-size: min(13vw, 7.5vh);
   }
   #play {
-    margin-top: 5px;
-    height: 46px;
     font-size: 22px;
   }
   body[data-page='Garage'] #panel {
@@ -955,12 +905,8 @@ body[data-page='Garage'] #panel {
     font-size: 12px;
     letter-spacing: 0.025em;
   }
-  #modes,
-  #play {
+  #actions {
     width: 340px;
-  }
-  #tiles span {
-    font-size: 1.9vw;
   }
 }
 @media (orientation: landscape) and (max-height: 600px) {
@@ -969,18 +915,6 @@ body[data-page='Garage'] #panel {
   }
   header {
     height: 44px;
-  }
-  .rail-head {
-    display: none;
-  }
-  #tiles button {
-    height: 16.5vh;
-  }
-  #tiles small {
-    font-size: 10px;
-  }
-  #tiles [aria-pressed='true']:after {
-    border-width: 2px;
   }
   #hero {
     padding-bottom: 3.8vh;
@@ -1001,24 +935,11 @@ body[data-page='Garage'] #panel {
   #spec {
     font-size: 11px;
   }
-  #modes,
-  #play {
-    width: min(40vw, 380px);
-  }
-  #modes {
-    margin-top: 3vh;
-  }
-  #modes button {
-    min-height: 44px;
-    font-size: 12px;
-  }
-  #modes svg {
-    display: none;
+  #actions {
+    width: clamp(252px, 40vw, 380px);
   }
   #play {
-    height: 46px;
-    margin-top: 5px;
-    font-size: 23px;
+    font-size: min(3.55vw, 23px);
   }
   #panel {
     top: 8px;
@@ -1044,9 +965,7 @@ body[data-page='Garage'] #panel {
   .event small {
     font-size: 12px;
   }
-  body[data-page='Garage'] footer {
-    display: none;
-  }
+
   body[data-page='Garage'] #panel {
     max-height: 100%;
     width: 40vw;
@@ -1060,10 +979,6 @@ body[data-page='Garage'] #panel {
   .inspect,
   #garage .pair {
     margin: 4px 0;
-  }
-  #riders button {
-    font-size: 11px;
-    letter-spacing: 0;
   }
   #equip {
     height: 44px;
@@ -1086,7 +1001,123 @@ body[data-page='Garage'] #panel {
   nav button {
     font-size: 11px;
   }
-  #tiles span {
-    font-size: 13px;
+}
+
+@media (orientation: portrait) {
+  #browse {
+    justify-content: space-between;
+    flex-direction: row-reverse;
+  }
+  #actions {
+    margin-top: 3vh;
+  }
+  #position {
+    font-size: 12px;
+    word-spacing: 0;
+  }
+  #filter {
+    margin-block: 10px;
+  }
+}
+@media (max-height: 720px) {
+  #actions {
+    margin-top: 16px;
+    gap: 7px;
+  }
+  #actions #play {
+    height: 58px;
+  }
+  #actions button:not(#play) {
+    min-height: 44px;
+  }
+  #filter {
+    margin-block: 6px;
+  }
+}
+@media (max-width: 360px), (orientation: landscape) and (max-height: 600px) {
+  #sport:before {
+    display: none;
+  }
+  #sport {
+    letter-spacing: 0.09em;
+  }
+  #browse {
+    margin-bottom: 0;
+    gap: 6px;
+  }
+  #filter {
+    margin-inline: 3.5%;
+  }
+  #picker {
+    padding-left: 8px;
+    padding-right: 25px;
+  }
+  #filter label svg {
+    right: 4px;
+    width: 16px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .schedule h3 {
+    padding-block: 5px;
+    font-size: 15px;
+  }
+  .schedule img {
+    width: 55px;
+    height: 32px;
+  }
+  .schedule small {
+    font-size: 10px;
+    margin-top: 1px;
+  }
+  body[data-page='Events'] #content {
+    scroll-padding-top: 44px;
+  }
+  #content .event {
+    min-height: 52px;
+  }
+  #garage .pair {
+    font-size: 11px;
+  }
+  /* Keep the course filter and back button together on short landscape screens. */
+  body:is([data-page='Events'], [data-page='Profile']) .panel-head {
+    position: absolute;
+    top: 7px;
+    right: 4px;
+    padding: 0;
+    border: 0;
+  }
+  body:is([data-page='Events'], [data-page='Profile']) .panel-head > div {
+    position: absolute;
+    clip-path: inset(100%);
+    width: 1px;
+    overflow: hidden;
+  }
+  body:is([data-page='Events'], [data-page='Profile']) #close {
+    margin: 0;
+  }
+  body:is([data-page='Events'], [data-page='Profile']) #filter {
+    margin-right: 54px;
+  }
+  body[data-page='Garage'] #panel {
+    min-width: 268px;
+  }
+  #paints {
+    gap: 5px;
+  }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  body[data-page='Garage'] .panel-head {
+    padding-block: 0;
+  }
+  body[data-page='Garage'] #filter {
+    margin-block: 3px;
+  }
+  .inspect {
+    margin: 0;
+  }
+  #garage {
+    padding-bottom: 4px;
   }
 }

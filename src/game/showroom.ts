@@ -1,6 +1,5 @@
 import { el } from '../shared/dom.ts'
 import type { Course } from './career.ts'
-import type { Rider } from '../snow/types.ts'
 import type { decode, turntable } from './turntable.ts'
 import apex from '../assets/garage/apex.bin?url'
 import kestrel from '../assets/garage/kestrel.bin?url'
@@ -9,7 +8,7 @@ import snowboarder from '../assets/garage/snowboarder.bin?url'
 import snowmobile from '../assets/garage/snowmobile.bin?url'
 
 const models = { apex, kestrel, skier, snowboarder, snowmobile }
-type Model = keyof typeof models
+export type Model = keyof typeof models
 const defaultAngle: Record<Model, number> = {
   apex: 55,
   kestrel: -122,
@@ -18,13 +17,6 @@ const defaultAngle: Record<Model, number> = {
   snowmobile: 132,
 }
 type Mesh = Awaited<ReturnType<typeof decode>>
-function modelFor(course: Course, rider: Rider): Model {
-  if (course === 'rally') return 'apex'
-  if (course === 'sea' || course === 'wave') return 'kestrel'
-  if (course === 'glacier') return 'snowmobile'
-  return rider
-}
-
 // Share in-flight requests and decoded geometry when switching back to a ride.
 const meshes = new Map<Model, Promise<Mesh>>()
 function prepare(model: Model, module: Promise<typeof import('./turntable.ts')>) {
@@ -210,9 +202,8 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
       artwork = next
       poster()
     },
-    configure(course: Course, swatch: number, ride: Rider) {
+    configure(model: Model, swatch: number) {
       paint = swatch
-      const model = modelFor(course, ride)
       if (model !== selected) void show(model)
       else if (mesh) schedule()
     },

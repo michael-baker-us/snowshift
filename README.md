@@ -4,7 +4,7 @@
 
 ![WILDLINE home screen with Copper Ridge selected](docs/wildline.jpg)
 
-Swipe on the home screen, press the arrow keys, or pick a destination from the thumbnails. Start with **Copper Ridge → Career → Choose event → Shakedown** for a short rally sprint. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
+On **Play**, swipe or use the arrows to change course. **Quick start** opens the featured event for that course. Start with **Copper Ridge → Shakedown** for a short rally sprint. **Free ride** and **Survival** are one tap away on the same screen. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
 
 | Mode | Goal |
 | --- | --- |
@@ -14,15 +14,15 @@ Swipe on the home screen, press the arrow keys, or pick a destination from the t
 
 **Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
 
-**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Use **Garage** to choose a snow rider or equip a team color across disciplines. The Garage opens in 3D. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
+**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Use **Garage** to choose a snow rider or equip a team color across disciplines. The Garage opens in 3D. Use its vehicle selector to switch between all five models. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
 
-**Profile** lists the five best results per event on this browser. Progress, ski race ghosts and Copper Ridge time-trial and clean-run ghosts are saved in local storage. Clearing site data removes them. Copper Ridge event results offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
+**Profile** lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and Copper Ridge time-trial and clean-run ghosts are saved in local storage. Clearing site data removes them. Copper Ridge event results offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
 Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave` and `?level=rally` start Free Ride. Add `&event=sprint` or `&event=survival` for a competitive run.
 
 ## Discipline events
 
-Choose a destination and open **Events**. The following events are available from the start. The game equips the right ride for the event and preserves your Garage selection for Free Ride.
+Open **Events** to browse every race, grouped by course with your current course first. Use the course filter to narrow the list. The following events are available from the start. The game equips the right ride for the event and preserves your Garage selection for Free Ride.
 
 | Destination | Event links | How to play |
 | --- | --- | --- |
