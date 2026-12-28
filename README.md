@@ -1,4 +1,14 @@
-# Downhill · Frostline Pass, Summit Park & North Sound
+# Downhill · Frostline Pass, Summit Park, North Sound & Tsunami
+
+## Tsunami
+
+[Watch the descent](docs/tsunami.mp4) · [View the drop from the chase camera](docs/tsunami.jpg)
+
+Choose **Tsunami** or open `?level=wave`. Take the rescue cutter over the crest and down an endless wall of water in a thunderstorm. Steer around flashing buoys and wrecked freighters. A warning shows the distance to obstacles in your path. Thread consecutive gaps to build a streak. Hits break it and cost speed, especially if you clip a wreck. **M DROP** shows your cumulative descent in meters.
+
+Drag sideways or use **A / D**. Release to straighten out. Drag up or press **W** to add power, and drag down or press **S** to slow down. Gravity still pulls the boat downhill in neutral. Tap **Chase** or press **C** for the view over the bow. Both sea courses share the controls below. Switch between them from the pause menu.
+
+The wave is fictional. Long rolling swells travel over a continuous slope, so you can cross each ridge and keep descending. The water shader, hull probes and floating obstacles sample the same shape. Rebuild the [Blender wreck and buoy](art/Adrift.blend) and their runtime mesh with `.venv/bin/python art/adrift.py` using the Blender setup below.
 
 ## North Sound
 

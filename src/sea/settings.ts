@@ -8,7 +8,7 @@ export const weather = {
   storm: { storm: 0.86, fog: 0, hour: 16.6, rain: 0.55, swell: 1.04 },
 }
 
-export function bindSettings(view: View) {
+export function bindSettings(view: View, storm: typeof weather.storm) {
   const presets = document.querySelectorAll<HTMLButtonElement>('[data-weather]')
   const sliders = (['swell', 'rain', 'zoom'] as const).map((k) => {
     const slider = el<HTMLInputElement>('#' + k)
@@ -48,12 +48,19 @@ export function bindSettings(view: View) {
     showTime()
     for (const update of sliders) update()
   }
-  for (const button of presets)
+  for (const button of presets) {
+    button.setAttribute('aria-pressed', String(button.dataset.weather === 'storm'))
     button.onclick = () => {
       for (const p of presets) p.setAttribute('aria-pressed', String(p === button))
-      Object.assign(view, weather[button.dataset.weather as keyof typeof weather])
+      Object.assign(
+        view,
+        button.dataset.weather === 'storm'
+          ? storm
+          : weather[button.dataset.weather as keyof typeof weather],
+      )
       refresh()
     }
+  }
   refresh()
   return (dt: number, open: boolean) => {
     if (!view.rate) return

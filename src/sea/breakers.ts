@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { instancedDynamicBufferAttribute as dynamic, smoothstep, texture, uv, vec3 } from 'three/tsl'
 import { random, unit } from '../shared/math.ts'
+import { faceHeight, grade } from './ride.ts'
 import { islands, shore } from './chart.ts'
 import type { Cutter } from './navigation.ts'
 import type { Atmosphere } from './sky.ts'
@@ -8,7 +9,7 @@ import { surfaceAt, waveHeight } from './swell.ts'
 
 // Probe a moving neighbourhood, not the whole chart. Emit only during
 // run-up. The airborne plume outlives the crest that launched it.
-export function breakers(chop: T.Texture, air: Atmosphere, phone: boolean) {
+export function breakers(chop: T.Texture, air: Atmosphere, phone: boolean, riding = false) {
   const rand = random(813)
   const count = phone ? 340 : 620
   const positions = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
@@ -28,6 +29,39 @@ export function breakers(chop: T.Texture, air: Atmosphere, phone: boolean) {
   const mesh = new T.Sprite(mat)
   mesh.frustumCulled = false
   mesh.count = count
+  if (riding) {
+    // Seed separate plumes of wind-blown spray across the steep faces.
+    // Each patch passes under the boat before it wraps behind the camera.
+    const jets = Array.from({ length: count }, () => ({
+      x: rand() * 430,
+      z: rand() * 430,
+      phase: rand(),
+      period: 1.7 + rand() * 2,
+      up: rand() ** 2 * 9,
+      r: 5 + rand() * 13,
+    }))
+    function update(b: Cutter) {
+      for (let i = 0; i < count; i++) {
+        const jet = jets[i]
+        const t = (b.time / jet.period + jet.phase) % 1
+        const x = jet.x + 430 * Math.round((b.x - jet.x) / 430) + t * 6
+        const z = jet.z + 430 * Math.round((b.z - 158 - jet.z) / 430) - t * 11
+        const d = Math.hypot(x - b.x, z - b.z)
+        const pulse = unit((d - 24) / 55) * unit((208 - Math.abs(x - b.x)) / 45) * unit((360 - d) / 75)
+        const strength = pulse * unit((grade({ x, z, time: b.time }) - 0.84) * 2.1)
+        if (strength === 0) {
+          shapes.setXYZW(i, 0, 0, 0, 0)
+          continue
+        }
+        const y = faceHeight(x, z, b) + jet.up * 4 * t * (1 - t)
+        positions.setXYZ(i, x, y, z)
+        const r = jet.r * (0.6 + t)
+        shapes.setXYZW(i, 1.47 * r, r, strength * 0.57 * Math.sin(t * Math.PI), jet.phase * 6 + t)
+      }
+      positions.needsUpdate = shapes.needsUpdate = true
+    }
+    return { mesh, update }
+  }
   const drops = Array.from({ length: count }, () => ({
     x: 0,
     y: 0,

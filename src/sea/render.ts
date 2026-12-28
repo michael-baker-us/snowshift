@@ -16,6 +16,10 @@ import { channel } from './channel.ts'
 import { boomLength } from './chart.ts'
 import { clamp, approach } from '../shared/math.ts'
 import type { Cutter } from './navigation.ts'
+import { flotsam } from './flotsam.ts'
+import type { DebrisField } from './hazards.ts'
+import debrisURL from '../assets/adrift.glb?url'
+import { faceHeight } from './ride.ts'
 import { waveHeight } from './swell.ts'
 import model from '../assets/cutter.glb?url'
 import { cliffs, loadCoast } from './cliffs.ts'
@@ -37,36 +41,55 @@ export interface View {
   strike: number
 }
 
-export async function renderSea(canvas: HTMLCanvasElement) {
+export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | null) {
+  const riding = !!field
   const scene = new T.Scene()
-  const camera = new T.PerspectiveCamera(51, 1, 0.18, 2800)
+  const camera = new T.PerspectiveCamera(51, 1, 0.18, riding ? 15000 : 2800)
   const mirrorCam = camera.clone()
   const loader = new T.TextureLoader()
-  const [{ renderer, gpu, mobile, lite: requestedLite, stats }, asset, chop, coast, [clouds, thin]] =
-    await Promise.all([
-      createRenderer(canvas, 1.1),
-      new GLTFLoader().loadAsync(model),
-      loader.loadAsync(chopURL),
-      loadCoast(loader),
-      loadClouds(),
-    ])
+  const [
+    { renderer, gpu, mobile, lite: requestedLite, stats },
+    asset,
+    chop,
+    coast,
+    [clouds, thin],
+    debris,
+  ] = await Promise.all([
+    createRenderer(canvas, 1.1),
+    new GLTFLoader().loadAsync(model),
+    loader.loadAsync(chopURL),
+    riding ? null : loadCoast(loader),
+    loadClouds(),
+    riding ? new GLTFLoader().loadAsync(debrisURL) : null,
+  ])
   const lite = !gpu || requestedLite
   renderer.shadowMap.enabled = !lite
   renderer.shadowMap.type = T.PCFShadowMap
   chop.wrapS = chop.wrapT = T.RepeatWrapping
   const air = atmosphere(clouds, thin, mobile || lite)
+  const obstacles = debris && field ? flotsam(debris.scene, field, chop) : null
+  if (obstacles) {
+    air.mesh.scale.setScalar(6.5)
+    scene.add(obstacles.root)
+  }
   const mirror = new T.RenderTarget(384, 256, { type: lite ? T.UnsignedByteType : T.HalfFloatType })
   const fft = lite ? null : windSea(renderer, air, mobile)
   const wind =
     fft?.textures ?? windTexture(await bytes(new URL('../assets/windsea.bin', import.meta.url)))
-  const shelter = coastalShadow(mobile || lite ? 1024 : 2048)
-  const lights = coastalLights(scene, air, shelter.sunlight.mul(air.column))
-  const oceanView = ocean(air, chop, mirror.texture, mobile || lite, wind, lights)
-  const land = cliffs(coast, modelMesh(asset.scene, 'Talus').geometry, air, lights)
-  land.traverse((object) => object.layers.enable(landLayer))
-  scene.add(land)
-  const port = channel(scene, asset.scene, chop, air, lights)
-  const particles = spray(chop, air, mobile)
+  const shelter = riding ? null : coastalShadow(mobile || lite ? 1024 : 2048)
+  const lights = coastalLights(
+    riding ? null : scene,
+    air,
+    shelter ? shelter.sunlight.mul(air.column) : air.column,
+  )
+  const oceanView = ocean(air, chop, mirror.texture, mobile || lite, wind, lights, field)
+  if (coast) {
+    const land = cliffs(coast, modelMesh(asset.scene, 'Talus').geometry, air, lights)
+    land.traverse((object) => object.layers.enable(landLayer))
+    scene.add(land)
+  }
+  const port = channel(scene, asset.scene, chop, air, lights, riding)
+  const particles = spray(chop, air, mobile, riding)
   scene.add(particles.group)
   const sun = new T.DirectionalLight()
   Object.assign(sun, { colorNode: air.sunColor.mul(2.45).mul(lights.sunlight) })
@@ -127,21 +150,24 @@ export async function renderSea(canvas: HTMLCanvasElement) {
     const day = air.update(b.time, b.swell, view.storm, view.fog, view.hour, view.flash)
     air.strike.value.set(Math.sin(view.strike), 0.16, -Math.cos(view.strike)).normalize()
     air.offset.value.set(Math.floor(b.time * 0.1) % 2, Math.floor(b.time * 0.05) % 2)
+    if (riding) air.fog.value *= 0.54
+    obstacles?.update(b)
     port.update(b)
     fft?.update(b.time)
     oceanView.update(b)
     fill.color.copy(air.ambient.value)
     fill.intensity = 1.83 - view.storm * 0.54
     fill.groundColor.copy(air.ambient.value).multiplyScalar(0.23)
-    sun.target.position.set(b.x, 0, b.z)
+    sun.target.position.set(b.x, riding ? b.y : 0, b.z)
     sun.position.copy(sun.target.position).addScaledVector(air.sun.value, 50)
     const snap = mode !== view.mode || dt === 0 || b.time < dt * 1.5
     mode = view.mode
     const portrait = clamp((1.24 - camera.aspect) * 1.6, 0, 1)
     const bridge = mode === 'Deck'
-    yaw = snap ? b.heading : approach(yaw, b.heading, bridge ? 10 : 4, dt)
+    const follow = riding && mode === 'Chase' ? b.heading * 0.36 : b.heading
+    yaw = snap ? follow : approach(yaw, follow, bridge ? 10 : 4, dt)
     base = snap ? b.y : approach(base, b.y, reduced.matches ? 1.2 : 2.8, dt)
-    const a = yaw + view.angle
+    const a = yaw + view.angle - (riding && mode === 'Chase' ? 0.32 - portrait * 0.13 : 0)
     if (bridge) {
       eye.set(0, 6.09, -4.96).applyQuaternion(port.ship.quaternion).add(port.ship.position)
       target
@@ -149,44 +175,61 @@ export async function renderSea(canvas: HTMLCanvasElement) {
         .add(
           new T.Vector3(
             Math.sin(a),
-            b.pitch * (reduced.matches ? 0.08 : 0.5) + view.elevation - 0.17,
+            b.pitch * (riding ? 1.08 : reduced.matches ? 0.08 : 0.5) + view.elevation - 0.17,
             -Math.cos(a),
           ),
         )
     } else {
-      const reach = (31 + portrait * 9) * view.zoom
-      const clear = boomLength(b.x, b.z, a, reach)
+      const reach = (riding ? 24 + portrait * 4 : 31 + portrait * 9) * view.zoom
+      const clear = riding ? reach : boomLength(b.x, b.z, a, reach)
       boom = snap ? clear : Math.min(clear, approach(boom, clear, 2.9, dt))
       const rise = view.elevation * reach + 0.73 * (reach - boom)
       const fwd = mode === 'Chase' ? 5 * (1 - Math.min(1, Math.abs(view.angle) * 1.9)) : 0
       eye.set(b.x - Math.sin(a) * boom, base + rise + 2, b.z + Math.cos(a) * boom)
       target.set(b.x + fwd * Math.sin(yaw), base + 5.6, b.z - fwd * Math.cos(yaw))
     }
-    eye.y = Math.max(eye.y, waveHeight(eye.x, eye.z, b.time, b.swell) + 0.81)
+    if (riding && !bridge) {
+      if (mode === 'Chase') {
+        const plunge = clamp(-b.z / 77, 0, 1)
+        eye.x = b.x - Math.sin(a) * boom * (0.84 - 0.24 * plunge)
+        eye.z = b.z + Math.cos(a) * boom * (0.82 - 0.43 * plunge)
+        eye.y += boom * (0.84 + 0.52 * plunge)
+        target.y = base + 1.4
+      } else eye.y += boom * 0.5
+    }
+    const face = riding ? faceHeight(eye.x, eye.z, b) : 0
+    if (!bridge) eye.y += face
+    eye.y = Math.max(eye.y, face + waveHeight(eye.x, eye.z, b.time, b.swell) + (riding ? 3 : 0.81))
     camera.position.copy(eye)
-    camera.fov = bridge ? 69 : 44 + portrait * 14 + Math.abs(b.speed) * 0.21
+    camera.fov = bridge
+      ? 69
+      : riding
+        ? 52 + portrait * 10 + Math.abs(b.speed) * 0.13
+        : 44 + portrait * 14 + Math.abs(b.speed) * 0.21
     camera.updateProjectionMatrix()
     camera.lookAt(target)
     air.mesh.position.copy(eye)
-    shelter.update(renderer, scene, air.sun.value)
+    shelter?.update(renderer, scene, air.sun.value)
     lights.update(b.time, day, port.ship, eye)
     // Render only above-water scenery into a smaller mirrored camera.
-    mirrorCam.copy(camera)
-    mirrorCam.position.y = -eye.y
-    mirrorCam.lookAt(target.x, -target.y, target.z)
-    mirrorCam.updateMatrixWorld()
-    lights.mirror.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse)
-    lights.clipping.value = -0.1
-    air.mesh.position.copy(mirrorCam.position)
-    oceanView.mesh.visible = false
-    particles.group.visible = false
-    renderer.setRenderTarget(mirror)
-    renderer.render(scene, mirrorCam)
-    renderer.setRenderTarget(null)
-    lights.clipping.value = -100
-    air.mesh.position.copy(eye)
-    oceanView.mesh.visible = true
-    particles.group.visible = true
+    if (!riding) {
+      mirrorCam.copy(camera)
+      mirrorCam.position.y = -eye.y
+      mirrorCam.lookAt(target.x, -target.y, target.z)
+      mirrorCam.updateMatrixWorld()
+      lights.mirror.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse)
+      lights.clipping.value = -0.1
+      air.mesh.position.copy(mirrorCam.position)
+      oceanView.mesh.visible = false
+      particles.group.visible = false
+      renderer.setRenderTarget(mirror)
+      renderer.render(scene, mirrorCam)
+      renderer.setRenderTarget(null)
+      lights.clipping.value = -100
+      air.mesh.position.copy(eye)
+      oceanView.mesh.visible = true
+      particles.group.visible = true
+    }
     particles.update(b, eye, view.rain, dt)
     sun.shadow.needsUpdate = !lite
     if (post) post.render()

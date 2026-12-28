@@ -1,5 +1,6 @@
 import { approach, clamp } from '../shared/math.ts'
-import { islands, shore } from './chart.ts'
+import { islands, shore, type Island } from './chart.ts'
+import { descend } from './ride.ts'
 import { support } from './buoyancy.ts'
 
 // North is -Z, positive helm turns to starboard.
@@ -25,8 +26,17 @@ export class Cutter {
   hit = 0
   distance = 0
   time = 0
-  swell = 1.04
-  constructor() {
+  swell: number
+  descent = 0
+  readonly riding: boolean
+  constructor(riding = false, swell = riding ? 1.42 : 1.04) {
+    this.riding = riding
+    this.swell = swell
+    if (riding) {
+      this.vz = -16
+      this.speed = 16
+      this.pitch = -0.23
+    }
     const sea = support(this)
     this.y = sea.heave
     this.roll = sea.roll
@@ -37,11 +47,40 @@ export class Cutter {
     this.time += dt
     this.hit = Math.max(0, this.hit - dt)
     this.swell = approach(this.swell, seaState, 0.52, dt)
-    this.rudder = approach(this.rudder, clamp(steer, -1, 1), 4.6, dt)
+    this.rudder = approach(this.rudder, clamp(steer, -1, 1), this.riding ? 8 : 4.6, dt)
     this.rpm = approach(this.rpm, clamp(this.throttle, -0.5, 1), 1.55, dt)
     const s = Math.sin(this.heading),
       c = Math.cos(this.heading)
     const sea = support(this)
+    if (this.riding) descend(this, dt)
+    else this.navigate(sea, rocks, s, c)
+    this.speed = this.vx * s - this.vz * c
+    this.distance += Math.hypot(this.vx, this.vz) * dt
+    // Hydrostatic restoring force and drag relative to the water.
+    // The downward acceleration of an unsupported hull is bounded by gravity.
+    const force = clamp(
+      14.2 * (sea.heave - this.y) + 4.9 * (sea.vy - this.vy) + 1.7 * sea.entry,
+      -9.81,
+      17,
+    )
+    this.vy += force * dt
+    this.y += this.vy * dt
+    const trim = clamp(this.speed * 0.0036, -0.02, 0.045)
+    this.pitchRate +=
+      ((sea.pitch + trim - this.pitch) * 23 - this.pitchRate * 6.2 + sea.entry * 0.42) * dt
+    const bank = this.riding
+      ? clamp(this.yawRate * this.speed * 0.006, -0.16, 0.16)
+      : this.yawRate * this.speed * 0.075
+    this.rollRate += this.riding
+      ? ((sea.roll + bank - this.roll) * 34 - this.rollRate * 8.6) * dt
+      : ((sea.roll + bank - this.roll) * 14 - this.rollRate * 3.6) * dt
+    this.pitch += this.pitchRate * dt
+    this.roll += this.rollRate * dt
+    this.slam = Math.max(this.slam * Math.exp(-dt * 5), sea.entry)
+  }
+
+  private navigate(sea: ReturnType<typeof support>, rocks: Island[], s: number, c: number) {
+    const dt = step
     const relativeX = this.vx - sea.vx,
       relativeZ = this.vz - sea.vz
     const lateral = relativeX * c + relativeZ * s
@@ -82,24 +121,5 @@ export class Cutter {
         if (closing < -1) this.hit = 1.15
       }
     }
-    this.speed = this.vx * s - this.vz * c
-    this.distance += Math.hypot(this.vx, this.vz) * dt
-    // Hydrostatic restoring force and drag relative to the water.
-    // The downward acceleration of an unsupported hull is bounded by gravity.
-    const force = clamp(
-      14.2 * (sea.heave - this.y) + 4.9 * (sea.vy - this.vy) + 1.7 * sea.entry,
-      -9.81,
-      17,
-    )
-    this.vy += force * dt
-    this.y += this.vy * dt
-    const trim = clamp(this.speed * 0.0036, -0.02, 0.045)
-    this.pitchRate +=
-      ((sea.pitch + trim - this.pitch) * 23 - this.pitchRate * 6.2 + sea.entry * 0.42) * dt
-    this.rollRate +=
-      ((sea.roll + this.yawRate * this.speed * 0.075 - this.roll) * 14 - this.rollRate * 3.6) * dt
-    this.pitch += this.pitchRate * dt
-    this.roll += this.rollRate * dt
-    this.slam = Math.max(this.slam * Math.exp(-dt * 5), sea.entry)
   }
 }

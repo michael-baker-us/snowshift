@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {
+  varying,
   cameraPosition,
   float,
   mix,
@@ -17,6 +18,8 @@ import { clamp } from '../shared/math.ts'
 import { islands, shore } from './chart.ts'
 import { surface, type WindField } from './waves.ts'
 import type { Lights } from './lights.ts'
+import { tsunami } from './tsunami.ts'
+import type { DebrisField } from './hazards.ts'
 import { wash } from './wake.ts'
 import type { Cutter } from './navigation.ts'
 import type { Atmosphere } from './sky.ts'
@@ -45,6 +48,35 @@ function surf() {
   return map
 }
 
+function tsunamiFoam(
+  steepness: T.Node<'float'>,
+  p: T.Node<'vec2'>,
+  time: T.Node<'float'>,
+  chop: T.Texture,
+  grain: T.Node<'float'>,
+) {
+  const current = vec2(p.x, p.y.add(time.mul(3.3)))
+  const froth = texture(chop, current.mul(vec2(0.006, 0.003))).b
+  const stream = texture(chop, current.mul(vec2(0.041, 0.007)).add(froth.mul(0.13))).b
+  const cascade = smoothstep(0.54, 0.78, stream.mul(0.6).add(froth.mul(0.4)))
+  const aeration = smoothstep(0.82, 1.42, steepness.add(froth.sub(0.5).mul(0.43)))
+  return cascade
+    .mul(aeration.mul(0.72).add(0.73))
+    .add(aeration.mul(froth).mul(0.36))
+    .mul(grain.mul(1.43).add(0.37))
+}
+
+function seaGrid(mobile: boolean, riding: boolean) {
+  // A graded mesh reserves most vertices for the first few wavelengths.
+  const n = mobile ? 222 : 312
+  const grid = new T.PlaneGeometry(2, 2, n, n)
+  grid.rotateX(-Math.PI / 2)
+  const pos = grid.attributes.position
+  const curve = (x: number) => x * (51 + 191 * x ** 4 + 1750 * x ** 18 + (riding ? 8400 * x ** 54 : 0))
+  for (let i = 0; i < pos.count; i++) pos.setXYZ(i, curve(pos.getX(i)), 0, curve(pos.getZ(i)))
+  return grid
+}
+
 export function ocean(
   air: Atmosphere,
   chop: T.Texture,
@@ -52,30 +84,29 @@ export function ocean(
   mobile: boolean,
   wind: WindField,
   lights: Lights,
+  field: DebrisField | null,
 ) {
-  // A graded mesh reserves most vertices for the first few wavelengths.
-  const n = mobile ? 222 : 312
-  const grid = new T.PlaneGeometry(2, 2, n, n)
-  grid.rotateX(-Math.PI / 2)
-  const pos = grid.attributes.position
-  const curve = (x: number) => x * (51 + 191 * x ** 4 + 1750 * x ** 18)
-  for (let i = 0; i < pos.count; i++) pos.setXYZ(i, curve(pos.getX(i)), 0, curve(pos.getZ(i)))
+  const riding = !!field
+  const grid = seaGrid(mobile, riding)
   const mat = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, fog: false })
   const mesh = new T.Mesh(grid, mat)
   mesh.frustumCulled = false
   const origin = uniform(new T.Vector2())
-  const wake = wash()
+  const wake = wash(field)
   const seaSurface = surface(air, origin, wind)
   const { p: world, height, slope, compression, wind: windWave } = seaSurface
-  mat.positionNode = vec3(world.x, height.add(wake.displacement(world)), world.y)
+  const face = riding ? tsunami(world, origin, air.time) : null
+  mat.positionNode = vec3(world.x, height.add(face?.height ?? 0).add(wake.displacement(world)), world.y)
   const p = positionWorld.xz
   const eye = cameraPosition.sub(positionWorld)
   const v = normalize(eye)
   const d = eye.length()
   const shoreUV = p.div(1024)
-  const coast = texture(surf(), shoreUV.add(0.5)).r.mul(
-    smoothstep(0.46, 0.5, shoreUV.abs().x.max(shoreUV.abs().y)).oneMinus(),
-  )
+  const coast = riding
+    ? float(0)
+    : texture(surf(), shoreUV.add(0.5)).r.mul(
+        smoothstep(0.46, 0.5, shoreUV.abs().x.max(shoreUV.abs().y)).oneMinus(),
+      )
   const t = air.time
   const swell = air.swell
   const broad = texture(chop, p.mul(0.0106).sub(vec2(t.mul(0.006), t.mul(0.024))))
@@ -101,7 +132,8 @@ export function ocean(
     .add(micro.mul(0.12).mul(swell.add(0.83)))
     .mul(float(1).sub(smoothstep(55, 390, d).mul(0.55)))
   const grad = slope.add(windSlope.mul(swell).mul(windVisibility)).add(detail).add(wake.slope)
-  const normal = normalize(vec3(grad.x.negate(), 1, grad.y.negate()))
+  const slopeSum = face ? grad.add(face.slope) : grad
+  const normal = normalize(vec3(slopeSum.x.negate(), 1, slopeSum.y.negate()))
   const facing = v.dot(normal).abs().clamp(0, 1)
   const reflected = normal.mul(normal.dot(v).mul(2)).sub(v)
   // Water's normal-incidence reflectance is about 2%. At long range
@@ -123,9 +155,9 @@ export function ocean(
   const reflection = texture(mirror, projected.clamp(0.002, 0.998)).rgb
   const sky = air.reflectedSky(reflected)
   const edge = projected.sub(0.5).abs()
-  const mirrored = mix(reflection, sky, smoothstep(0.46, 0.528, edge.x.max(edge.y))).mul(
-    mix(1, 0.86, air.storm),
-  )
+  const mirrored = riding
+    ? sky.mul(vec3(0.38, 0.61, 0.78))
+    : mix(reflection, sky, smoothstep(0.46, 0.528, edge.x.max(edge.y))).mul(mix(1, 0.86, air.storm))
   const nDotL = normal.dot(air.sun).max(0).mul(lights.sunlight)
   const half = normalize(v.add(air.sun))
   const a2 = rough.mul(rough)
@@ -141,12 +173,12 @@ export function ocean(
     .div(facing.add(rough).mul(nDotL.add(rough)))
     .mul(lights.sunlight)
     .mul(air.sunColor)
-    .mul(reflection.g.mul(5).clamp(0, 1))
+    .mul(riding ? float(1) : reflection.g.mul(5).clamp(0, 1))
     .mul(air.storm.mul(0.17).add(0.16))
     .mul(smoothstep(54, 184, d).mul(-0.95).add(1))
     .min(11)
   // Light transmitted through the thinner, sun-facing lip of a crest.
-  const hill = smoothstep(-0.82, 2.3, positionWorld.y)
+  const hill = smoothstep(-0.82, 2.3, riding ? varying(height) : positionWorld.y)
   const backlit = v.dot(air.sun).negate().max(0).pow(3)
   const ridge = compression.add(windWave.b.mul(windVisibility).mul(0.32))
   const lip = smoothstep(0.066, 0.33, ridge).mul(hill.mul(0.64).add(0.36))
@@ -158,6 +190,11 @@ export function ocean(
   const transmission = vec3(0.016, 0.115, 0.124)
     .mul(lip)
     .mul(air.ambient.rgb.add(air.sunColor.mul(backlit).mul(0.24)))
+  const wall = face ? face.slope.y.clamp(0.24, 1) : float(0)
+  const green = vec3(0.002, 0.118, 0.144)
+    .mul(air.ambient.rgb.add(air.sunColor.mul(0.18)))
+    .mul(broad.b.mul(1.2).add(0.29))
+    .mul(wall)
   const deep = body.mul(air.ambient).mul(nDotL.mul(0.62).add(0.72)).add(transmission)
   const hull = uniform(new T.Vector2())
   const axis = uniform(new T.Vector2())
@@ -165,7 +202,9 @@ export function ocean(
   const along = relative.dot(axis)
   const across = relative.dot(vec2(axis.y, axis.x.negate())).abs()
   const shadow = smoothstep(0.33, 1.22, vec2(across.div(6.1), along.div(13)).length())
-  const sea = mix(deep, mirrored, fresnel).add(glints).mul(shadow.mul(0.8).add(0.2))
+  const sea = mix(riding ? deep.add(green) : deep, mirrored, riding ? fresnel.mul(0.76) : fresnel)
+    .add(glints)
+    .mul(shadow.mul(0.8).add(0.2))
 
   // Aeration below the surface travels farther than the lacy surface film.
   const breakup = chopA.b.mul(0.42).add(broad.b.mul(0.26)).add(chopB.b.mul(0.2)).add(ripple.b.mul(0.12))
@@ -187,7 +226,8 @@ export function ocean(
   const fringe = smoothstep(0.62, 1, coast.add(breakup.sub(0.5).mul(0.38)))
     .mul(0.61)
     .mul(smoothstep(0.12, 1.24, swell).mul(0.69).oneMinus())
-  const churn = wake.value.mul(0.87).add(runup).add(fringe).add(whitecap)
+  const foamBand = face ? tsunamiFoam(face.slope.y, p, t, chop, breakup) : float(0)
+  const churn = foamBand.add(wake.value.mul(0.87).add(runup).add(fringe).add(whitecap))
   const foam = smoothstep(0.42, 1.1, churn.add(frothNoise)).mul(churn.mul(3.2).clamp(0, 1))
   const froth = mix(vec3(0.79, 0.93, 1), vec3(1.14, 1.13, 1.1), churn.clamp(0, 1))
     .mul(air.ambient)
@@ -196,12 +236,31 @@ export function ocean(
     .mul(bubbles.mul(0.96).add(0.52))
     .mul(breakup.mul(1.48).add(0.26))
   const water = mix(sea.add(vec3(0.047, 0.182, 0.177).mul(churn).mul(air.ambient)), froth, foam)
-  const reflectedLights = lights.reflections(v, normal, facets).mul(foam.mul(0.83).oneMinus())
-  const result = water.add(reflectedLights).add(air.flash.mul(vec3(0.22, 0.36, 0.5)).mul(fresnel))
-  mat.colorNode = mix(result, air.fogColor, air.fog.mul(d).negate().exp().oneMinus())
+  const reflectedLights = riding
+    ? vec3(0)
+    : lights.reflections(v, normal, facets).mul(foam.mul(0.83).oneMinus())
+  const shaded = riding
+    ? water
+        .mul(wake.shadow.oneMinus())
+        .add(
+          vec3(0.92, 0.045, 0.009)
+            .mul(wake.light)
+            .mul(breakup.mul(1.75).sub(0.45).max(0))
+            .mul(facing.oneMinus().add(0.28)),
+        )
+    : water
+  const result = shaded.add(reflectedLights).add(air.flash.mul(vec3(0.22, 0.36, 0.5)).mul(fresnel))
+  mat.colorNode = mix(
+    result,
+    air.fogColor,
+    riding
+      ? air.fog.max(0.00145).mul(d).pow(1.46).negate().exp().oneMinus()
+      : air.fog.mul(d).negate().exp().oneMinus(),
+  )
   return {
     mesh,
     update(b: Cutter) {
+      face?.update(b)
       origin.value.set(b.x, b.z)
       hull.value.set(b.x, b.z)
       axis.value.set(Math.sin(b.heading), -Math.cos(b.heading))

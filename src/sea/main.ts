@@ -4,29 +4,39 @@ import { createHud } from './hud.ts'
 import './helm.css'
 import markup from './helm.html?raw'
 import { renderSea, type View } from './render.ts'
+import { DebrisField } from './hazards.ts'
 import { Cutter, step } from './navigation.ts'
 import { clamp, approach } from '../shared/math.ts'
 import { seaAudio } from './audio.ts'
 
-document.title = 'North Sound · Kestrel'
-document.body.innerHTML = markup
+const riding = new URLSearchParams(location.search).get('level') === 'wave'
+const course = riding ? 'Tsunami' : 'North Sound'
+document.title = course + ' · Kestrel'
+document.body.innerHTML = markup.replaceAll('{{course}}', course)
+const other = el<HTMLAnchorElement>('#other')
+const next = new URL(location.href)
+next.searchParams.set('level', riding ? 'sea' : 'wave')
+other.href = next.href
+other.textContent = riding ? 'North Sound' : 'Tsunami'
 for (const svg of document.querySelectorAll('button svg')) svg.setAttribute('viewBox', '0 0 24 24')
-const hud = createHud()
+const field = riding ? new DebrisField() : null
+const hud = createHud(field)
 const canvas = el<HTMLCanvasElement>('#water')
 const dialog = el<HTMLDialogElement>('dialog')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const power = el<HTMLInputElement>('#power input')
+const storm = riding ? { ...weather.storm, swell: 1.42, hour: 14.8, rain: 0.64 } : weather.storm
 const view: View = {
   mode: 'Chase',
-  angle: -0.32,
+  angle: riding ? 0 : -0.32,
   elevation: 0.19,
   zoom: 1,
-  ...weather.storm,
+  ...storm,
   rate: 0,
   flash: 0,
   strike: -0.53,
 }
-let b = new Cutter()
+let b = new Cutter(riding, view.swell)
 let paused = false,
   ready = false,
   steering = 0,
@@ -109,10 +119,10 @@ dialog.onclose = () => {
 function reset() {
   stop()
   camera('Chase')
-  view.angle = -0.32
+  view.angle = riding ? 0 : -0.32
   view.elevation = 0.19
-  b = new Cutter()
-  b.swell = view.swell
+  b = new Cutter(riding, view.swell)
+  field?.reset()
   accumulator = 0
   setPower(b.throttle)
   nextFlash = 7
@@ -127,7 +137,7 @@ el('#reset').onclick = reset
 el('#camera').onclick = cycle
 el('#strike').onclick = strike
 el('#sound').onclick = sound
-const advanceClock = bindSettings(view)
+const advanceClock = bindSettings(view, storm)
 setPower(b.throttle)
 canvas.onpointerdown = (e) => {
   if (!ready || dialog.open || pointer) return
@@ -154,7 +164,7 @@ canvas.onpointermove = (e) => {
     view.elevation = clamp(pointer.elevation + (dy * 1.4) / innerHeight, 0.06, 1.7)
     return
   }
-  const range = Math.min(106, 0.23 * innerWidth)
+  const range = riding ? Math.min(90, 0.17 * innerWidth) : Math.min(106, 0.23 * innerWidth)
   steering = clamp(dx / range, -1, 1)
   pointer.x = e.clientX - steering * range
   if (Math.abs(dy) > 12) setPower(pointer.power + (dy - Math.sign(dy) * 12) / 175)
@@ -226,8 +236,10 @@ rudder.onlostpointercapture = () => {
 }
 let last = 0
 async function start() {
-  const draw = await renderSea(canvas)
+  const draw = await renderSea(canvas, field)
+  field?.update(b)
   draw(b, view, 0)
+  hud(b, view.mode, touched)
   el('#loading').remove()
   document.body.dataset.state = 'ready'
   ready = true
@@ -246,6 +258,7 @@ async function start() {
       accumulator += dt
       while (accumulator >= step) {
         b.advance(steer, view.swell)
+        field?.update(b)
         accumulator -= step
       }
       if (b.time > nextFlash && view.storm > 0.75) strike()
@@ -264,5 +277,5 @@ start().catch((error) => {
   console.error(error)
   el('#loading').textContent = 'Unable to start. Tap to retry with WebGL.'
   el('#loading').style.pointerEvents = 'auto'
-  el('#loading').onclick = () => location.replace('?level=sea&webgl')
+  el('#loading').onclick = () => location.replace('?level=' + (riding ? 'wave' : 'sea') + '&webgl')
 })

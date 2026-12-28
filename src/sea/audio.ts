@@ -27,6 +27,8 @@ export function seaAudio() {
   const wind = band(740, 0.7),
     surf = band(3200, 0.3),
     bass = band(127, 2.2)
+  const impact = band(204, 1.9)
+  let hit = 0
   const engines = [1, 1.98, 3, 4.04].map((h) => {
     const tone = ctx.createOscillator(),
       gain = ctx.createGain()
@@ -53,6 +55,12 @@ export function seaAudio() {
         t,
         0.092,
       )
+      if (b.riding && b.hit > hit) {
+        impact.level.cancelScheduledValues(t)
+        impact.level.setTargetAtTime(2.4, t, 0.008)
+        impact.level.setTargetAtTime(0, t + 0.06, 0.107)
+      }
+      hit = b.hit
       if (thunder) {
         bass.level.cancelScheduledValues(t)
         bass.level.setTargetAtTime(1.65, t + 0.64, 0.043)

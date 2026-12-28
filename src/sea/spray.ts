@@ -1,4 +1,5 @@
 import { breakers } from './breakers.ts'
+import { faceHeight, grade } from './ride.ts'
 import { waveHeight } from './swell.ts'
 import * as T from 'three/webgpu'
 import { instancedDynamicBufferAttribute as dynamic, smoothstep, texture, uv, vec3 } from 'three/tsl'
@@ -6,9 +7,9 @@ import { random as rng, clamp } from '../shared/math.ts'
 import { type Cutter } from './navigation.ts'
 import type { Atmosphere } from './sky.ts'
 
-export function spray(chop: T.Texture, air: Atmosphere, phone: boolean) {
+export function spray(chop: T.Texture, air: Atmosphere, phone: boolean, riding = false) {
   const group = new T.Group()
-  const surf = breakers(chop, air, phone)
+  const surf = breakers(chop, air, phone, riding)
   group.add(surf.mesh)
   const rand = rng(74)
   const count = phone ? 620 : 1120
@@ -60,32 +61,45 @@ export function spray(chop: T.Texture, air: Atmosphere, phone: boolean) {
     v: rand() * 0.42 + 0.81,
   }))
   const wrap = (x: number) => x - Math.floor(x) - 0.5
+  let lastTime = 0
   function update(b: Cutter, eye: T.Vector3, amount: number, dt: number) {
+    const reset = b.time < lastTime || !dt
+    lastTime = b.time
     surf.update(b, dt)
     const s = Math.sin(b.heading),
       c = Math.cos(b.heading),
       speed = Math.abs(b.speed)
+    const gradient = riding ? grade(b) : 0
     const power = clamp(speed / 14 + 0.72 * b.slam + 0.46 * b.hit, 0, 1)
     for (let i = 0; i < count; i++) {
       const p = drops[i]
       p.t -= dt
-      if (p.t <= 0 || p.t > p.life || !dt) {
+      if (p.t <= 0 || p.t > p.life || reset) {
         const bow = i % 7 > 1 === b.speed >= 0,
           fine = i % 4 > 0
         const f = bow ? 4.6 + rand() * 5.3 : -8.6 - rand() * 2.1
         const x = p.side * (bow ? 3.2 - 0.47 * (f - 5.4) : 2.3) * (0.93 + rand() * 0.28)
-        p.x = b.x + f * s + x * c
-        p.z = b.z - f * c + x * s
-        const water = waveHeight(p.x, p.z, b.time, b.swell)
-        const hull = b.y + b.pitch * f + b.roll * x - 0.26
+        const along = riding ? Math.cos(b.pitch) * f - Math.sin(b.pitch) * Math.sin(b.roll) * x : f
+        const across = riding ? Math.cos(b.roll) * x : x
+        p.x = b.x + along * s + across * c
+        p.z = b.z - along * c + across * s
+        const water = waveHeight(p.x, p.z, b.time, b.swell) + (riding ? faceHeight(p.x, p.z, b) : 0)
+        const hull =
+          b.y +
+          (riding
+            ? Math.sin(b.pitch) * f + Math.cos(b.pitch) * Math.sin(b.roll) * x
+            : b.pitch * f + b.roll * x) -
+          0.26
         const wet = clamp((water - hull + 0.5) * 1.55, 0, 1)
         p.y = water - 0.065
         const push = p.side * (1.7 + rand() * 4.3) * (0.47 + power)
         p.vx = b.vx * 0.49 + push * c + air.storm.value * 1.36
         p.vz = b.vz * 0.49 + push * s + air.storm.value * 1.75
         p.vy = (2.2 + rand() * 5.6) * (0.33 + power * 0.72) * (bow ? 1 + b.slam * 0.54 : 0.63)
-        p.size = fine ? 0.05 + rand() * 0.18 : 0.63 + rand() * 0.92
-        p.alpha = (fine ? 1 : 0.45) * power * wet
+        // Spray falls back relative to the moving wall of water.
+        p.vy += gradient * (p.vz - b.vz)
+        p.size = (fine ? 0.05 + rand() * 0.18 : 0.63 + rand() * 0.92) * (riding ? 1.75 : 1)
+        p.alpha = (fine ? 1 : riding ? 0.71 : 0.45) * power * wet
         p.t = p.life = 0.34 + rand() * 0.72
       }
       p.vy -= dt * 10.6

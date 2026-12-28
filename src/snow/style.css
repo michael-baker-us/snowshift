@@ -820,3 +820,17 @@ body[data-state='running'] #airLabel:not(:empty) {
   #levels button { padding:0 clamp(7px,3vw,15px);font-size:clamp(12px,3.65vw,15px) }
   #levels svg {display:none}
 }
+
+@media (max-width: 690px) and (min-height: 551px) {
+  body[data-state='ready'] #levels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: min(94vw, 366px);
+  }
+  #levels button { justify-content: center; }
+}
+
+@media (max-width: 690px) and (max-height: 550px) {
+  #levels button { padding: 0 1.7vw; font-size: clamp(12px, 2.5vw, 15px); }
+  #levels svg { display: none; }
+}

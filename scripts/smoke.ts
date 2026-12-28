@@ -186,6 +186,7 @@ try {
       await press('again')
       await page.click('[data-level="pass"]')
       assert.equal(await page.textContent('#levelName'), 'Frostline Pass')
+      assert.ok(await page.isVisible('#wave'))
       await press('sea')
       await page.waitForSelector('#water[data-renderer]')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
@@ -225,6 +226,29 @@ try {
       assert.equal(await page.textContent('dialog h2'), 'Paused')
       await press('reset')
       assert.equal(await page.inputValue('#power input'), '29')
+      await press('settings')
+      await press('other')
+      await page.waitForURL('**/downhill/?level=wave')
+      await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
+      assert.equal(await page.textContent('#other'), 'North Sound')
+      assert.equal(await page.inputValue('#swell'), '142')
+      assert.equal(await page.inputValue('#rain'), '64')
+      assert.equal(await page.getAttribute('[data-weather=storm]', 'aria-pressed'), 'true')
+      await page.keyboard.down('ArrowLeft')
+      await page.waitForFunction(() => document.querySelector('#hint')!.textContent!.startsWith('Port'))
+      await page.keyboard.up('ArrowLeft')
+      await page.waitForFunction(() => parseInt(document.querySelector('#distance')!.textContent!) >= 5)
+      await press('pause')
+      await press('reset')
+      await page.waitForFunction(() =>
+        /^\d m drop$/.test(document.querySelector('#distance')!.textContent!),
+      )
+      assert.equal(await page.textContent('#camera span'), 'Chase')
+      assert.equal(await page.textContent('header small'), '0 clear · 0 hits')
+      await page.waitForFunction(
+        () => document.querySelector('#heading')!.textContent === 'Buoy impact',
+      )
+      assert.equal(await page.textContent('header small'), '0 clear · 1 hit')
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')
     } finally {

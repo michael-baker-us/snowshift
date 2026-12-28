@@ -106,7 +106,7 @@ function shaft(
   return mesh
 }
 
-export function coastalLights(scene: T.Scene, air: Atmosphere, sunlight: T.Node<'float'>) {
+export function coastalLights(scene: T.Scene | null, air: Atmosphere, sunlight: T.Node<'float'>) {
   const main = source(beacon.x, beacon.high + 23.32, beacon.z)
   const range = source(rangeLight.x, rangeLight.high + 12.97, rangeLight.z)
   const deck = source(0, 0, 0)
@@ -121,12 +121,13 @@ export function coastalLights(scene: T.Scene, air: Atmosphere, sunlight: T.Node<
   const toward = normalize(cameraPosition.sub(main))
   const direct = smoothstep(0.978, 0.9998, toward.xz.normalize().dot(axis.xz.normalize()))
   const strength = gain.mul(direct.mul(3.7).add(0.83))
-  const beam = shaft(scene, main, axis, warm.mul(gain).mul(air.storm.mul(0.52).add(0.8)), reach)
-  beam.position.copy(main.value)
-  const glare = halo(scene, main.value, warm.mul(strength), 25)
-  const marker = halo(scene, range.value, red.mul(flash), 15)
+  const beam =
+    scene && shaft(scene, main, axis, warm.mul(gain).mul(air.storm.mul(0.52).add(0.8)), reach)
+  beam?.position.copy(main.value)
+  const glare = scene && halo(scene, main.value, warm.mul(strength), 25)
+  const marker = scene && halo(scene, range.value, red.mul(flash), 15)
   const station = new T.Vector3(beacon.x + 7.45, beacon.high + 2, beacon.z + 4.2)
-  halo(scene, station, warm.mul(gain).mul(0.37), 10)
+  if (scene) halo(scene, station, warm.mul(gain).mul(0.37), 10)
   const cottage = source(station.x, station.y, station.z)
   const sweep = positionWorld.sub(main)
   const distance = sweep.length().max(1)
@@ -168,12 +169,13 @@ export function coastalLights(scene: T.Scene, air: Atmosphere, sunlight: T.Node<
 
   const target = new T.Vector3()
   function update(time: number, day: number, ship: T.Object3D, eye: T.Vector3) {
+    gain.value = 0.45 + (1 - day) * 1.55 + air.storm.value * 0.32
+    if (!beam || !glare || !marker) return
     const angle = time * 0.53 + 1.05
     axis.value.set(Math.sin(angle), -0.048, Math.cos(angle)).normalize()
     reach.value = beamReach(main.value, axis.value)
     beam.scale.set(1, 1, Math.min(1, (reach.value + 1) / 315))
     beam.lookAt(target.copy(main.value).add(axis.value))
-    gain.value = 0.45 + (1 - day) * 1.55 + air.storm.value * 0.32
     flash.value = gain.value * (0.066 + 1.7 * Math.max(0, Math.cos(time * 2.18)) ** 12)
     deck.value.set(0, 4.3, 5.1).applyQuaternion(ship.quaternion).add(ship.position)
     // Move glow sprites toward the eye to avoid self-occlusion by the lens.

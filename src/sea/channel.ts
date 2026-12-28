@@ -25,6 +25,7 @@ export function channel(
   chop: T.Texture,
   air: Atmosphere,
   lights: Lights,
+  riding = false,
 ) {
   const paint = new T.MeshStandardNodeMaterial({ side: T.DoubleSide })
   const kind = uv().x
@@ -51,28 +52,29 @@ export function channel(
   ship.material = paint
   ship.castShadow = ship.receiveShadow = true
   scene.add(ship)
-  for (const [name, site, light] of [
-    ['Beacon', beacon, lights.warm.mul(lights.strength)],
-    ['RangeLight', rangeLight, lights.red.mul(lights.flash)],
-  ] as const) {
-    const tower = modelMesh(asset, name)
-    const masonry = new T.MeshStandardNodeMaterial({ side: T.DoubleSide })
-    const scuff = texture(chop, local.xz.mul(0.12).add(local.y.mul(0.011))).b
-    const rust = smoothstep(0.56, 0.83, scuff).mul(streaks)
-    const stained = tint.mul(mix(vec3(1), vec3(0.68, 0.41, 0.24), rust))
-    masonry.colorNode = stained.mul(lamp.oneMinus())
-    masonry.roughnessNode = mix(salt.mul(0.26).add(0.54), 0.17, glass)
-    masonry.emissiveNode = light
-      .mul(lamp)
-      .mul(7)
-      .add(lights.warm.mul(glass).mul(lights.gain).mul(1.21))
-      .add(stained.mul(air.ambient.rgb).mul(0.23))
-      .add(windowSky)
-    tower.material = masonry
-    tower.position.set(site.x, site.high, site.z)
-    tower.layers.enable(landLayer)
-    scene.add(tower)
-  }
+  if (!riding)
+    for (const [name, site, light] of [
+      ['Beacon', beacon, lights.warm.mul(lights.strength)],
+      ['RangeLight', rangeLight, lights.red.mul(lights.flash)],
+    ] as const) {
+      const tower = modelMesh(asset, name)
+      const masonry = new T.MeshStandardNodeMaterial({ side: T.DoubleSide })
+      const scuff = texture(chop, local.xz.mul(0.12).add(local.y.mul(0.011))).b
+      const rust = smoothstep(0.56, 0.83, scuff).mul(streaks)
+      const stained = tint.mul(mix(vec3(1), vec3(0.68, 0.41, 0.24), rust))
+      masonry.colorNode = stained.mul(lamp.oneMinus())
+      masonry.roughnessNode = mix(salt.mul(0.26).add(0.54), 0.17, glass)
+      masonry.emissiveNode = light
+        .mul(lamp)
+        .mul(7)
+        .add(lights.warm.mul(glass).mul(lights.gain).mul(1.21))
+        .add(stained.mul(air.ambient.rgb).mul(0.23))
+        .add(windowSky)
+      tower.material = masonry
+      tower.position.set(site.x, site.high, site.z)
+      tower.layers.enable(landLayer)
+      scene.add(tower)
+    }
   const radar = new T.Mesh(
     new T.BoxGeometry(2.5, 0.26, 0.36),
     new T.MeshStandardMaterial({ color: 0xebeee3 }),

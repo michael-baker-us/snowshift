@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { float, positionWorld, smoothstep, texture, uniform, vec2 } from 'three/tsl'
 import { clamp } from '../shared/math.ts'
+import { blink, type DebrisField } from './hazards.ts'
 import type { Cutter } from './navigation.ts'
 
 const size = 320
@@ -19,15 +20,17 @@ interface Segment {
 
 // The red channel holds aeration. Green stores signed displacement relative
 // to still water. Segments keep their original heading as the ship turns.
-export function wash() {
-  const data = new Uint8Array(size * size * 2)
-  const map = new T.DataTexture(data, size, size, T.RGFormat)
+export function wash(field: DebrisField | null) {
+  // On the tsunami, store contact shading and buoy light in the extra channels.
+  const channels = field ? 4 : 2
+  const data = new Uint8Array(size * size * channels)
+  const map = new T.DataTexture(data, size, size, field ? T.RGBAFormat : T.RGFormat)
   map.minFilter = map.magFilter = T.LinearFilter
   const centre = uniform(new T.Vector2())
   const trail: Segment[] = []
   let last = -1
 
-  function stamp(x: number, z: number, r: number, foam: number, lift = 0) {
+  function stamp(x: number, z: number, r: number, foam: number, lift = 0, shadow = 0, light = 0) {
     const cx = (x - centre.value.x) * density + size / 2 - 0.5
     const cz = (z - centre.value.y) * density + size / 2 - 0.5
     r *= density
@@ -36,8 +39,10 @@ export function wash() {
       for (let j = Math.max(0, Math.floor(cx - r)); j < Math.min(size, cx + r); j++) {
         const a = 1 - ((j - cx) ** 2 + q) / (r * r)
         if (a <= 0) continue
-        const index = 2 * (i * size + j)
+        const index = channels * (i * size + j)
         data[index] = Math.max(data[index], Math.min(255, a * foam))
+        if (shadow) data[index + 2] = Math.max(data[index + 2], a * shadow)
+        if (light) data[index + 3] = Math.max(data[index + 3], a * a * light)
         if (lift && a * a * Math.abs(lift) > Math.abs(data[index + 1] - 128))
           data[index + 1] = 128 + Math.round(a * a * lift)
       }
@@ -48,8 +53,8 @@ export function wash() {
     if (b.time - last < 0.042 && b.time >= last) return
     if (b.time < last) trail.length = 0
     last = b.time
-    for (let i = 0; i < data.length; i += 2) {
-      data[i] = 0
+    data.fill(0)
+    for (let i = 0; i < data.length; i += channels) {
       data[i + 1] = 128
     }
     centre.value.set(b.x, b.z)
@@ -105,6 +110,25 @@ export function wash() {
         )
       }
     }
+    if (field)
+      for (const h of field.hazards) {
+        if (Math.abs(h.x - b.x) > 90 || Math.abs(h.z - b.z) > 90) continue
+        const length = h.wreck ? 14 * h.scale : 0
+        const age = h.struck < 0 ? 0 : b.time - h.struck
+        if (age > 1.2) continue
+        const r = (h.wreck ? 7.2 : 4.5) + age * 8
+        if (!age && !h.wreck) stamp(h.x, h.z, 11, 0, 0, 0, 52 + 203 * blink(h, b.time))
+        for (let i = -length; i <= length; i += 3) {
+          stamp(
+            h.x + i * Math.sin(h.heading),
+            h.z - i * Math.cos(h.heading),
+            r,
+            (325 + age * 320) * (1 - age * 0.8),
+            68,
+            age ? 0 : 174,
+          )
+        }
+      }
     map.needsUpdate = true
   }
   const coords = (p: T.Node<'vec2'>) => p.sub(centre).mul(scale).add(0.5)
@@ -122,5 +146,6 @@ export function wash() {
       .g.sub(128 / 255)
       .mul(fade(uv))
   }
-  return { paint, displacement, slope, value: texture(map, uv).r.mul(fade(uv)) }
+  const wash = texture(map, uv).mul(fade(uv))
+  return { paint, displacement, slope, value: wash.r, shadow: wash.b, light: wash.a }
 }
