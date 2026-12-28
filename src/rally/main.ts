@@ -1,4 +1,8 @@
 import './style.css'
+import { session } from '../game/session.ts'
+import { preview, link } from '../game/links.ts'
+import { capture, playback, saveGhost, readGhost, type Tape } from './recording.ts'
+import { timed } from '../game/career.ts'
 import markup from './cockpit.html?raw'
 import { el, setText } from '../shared/dom.ts'
 import { clamp } from '../shared/math.ts'
@@ -7,14 +11,55 @@ import { RallyCar, clock, step } from './drive.ts'
 import { nextNote, finish } from './stage.ts'
 import { engine } from './audio.ts'
 
-document.title = 'Copper Ridge · Downhill Rally'
+document.title = 'Copper Ridge · WILDLINE'
 document.body.innerHTML = markup
 for (const svg of document.querySelectorAll('svg')) svg.setAttribute('viewBox', '0 0 24 24')
+const game = session('rally')
+let lapsTime = 0,
+  drift = 0,
+  laps = 0,
+  previousHits = 0
 const canvas = el<HTMLCanvasElement>('#race')
 const dialog = el<HTMLDialogElement>('dialog')
 const touch = matchMedia('(pointer:coarse)').matches
 const keys = new Set<string>()
 let car = new RallyCar()
+const ghostKey = game.key && timed(game.event) ? game.key : undefined
+let bestLine = ghostKey ? readGhost(ghostKey) : []
+const tape: Tape = []
+const rival = new RallyCar()
+const replayCar = new RallyCar()
+let replayAt = -1
+function showReplay() {
+  const overlay = el('#wl-overlay')
+  const stop = document.createElement('button')
+  stop.id = 'wl-stop'
+  stop.textContent = 'Replay　 /　 Back to results'
+  stop.onclick = () => {
+    replayAt = -1
+    stop.remove()
+    overlay.hidden = false
+  }
+  document.body.append(stop)
+  overlay.hidden = true
+  replayAt = Math.max(tape[0][0], car.time - 5)
+}
+function finishEvent(best: boolean) {
+  capture(tape, car, true)
+  if (best && ghostKey) {
+    saveGhost(ghostKey, tape)
+    bestLine = tape[0]?.[0] === 0 ? tape.slice() : []
+  }
+  if (car.time > 0.25) {
+    const button = document.createElement('button')
+    button.textContent = 'Replay'
+    button.onclick = showReplay
+    el('.wl-options').append(button)
+  }
+  clear()
+  change('finished')
+  soundState()
+}
 let state: 'loading' | 'ready' | 'running' | 'paused' | 'finished' = 'loading'
 let hood = false,
   sound = false,
@@ -57,6 +102,9 @@ function start() {
   dialog.close()
   clear()
   car = new RallyCar()
+  tape.length = 0
+  if (game.event) capture(tape, car)
+  lapsTime = drift = laps = previousHits = 0
   accumulator = until = 0
   change('running')
   soundState()
@@ -112,7 +160,7 @@ function recover() {
   car.recover()
   announce('Back on road  +4 s')
 }
-el('#start').onclick = el('#restart').onclick = start
+el('#start').onclick = el('#restart').onclick = game.restart ?? start
 el('#pause').onclick = () => pause()
 el('#resume').onclick = resume
 el('#recover').onclick = recover
@@ -143,7 +191,8 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'KeyR') {
-    start()
+    if (game.restart) game.restart()
+    else start()
     return
   }
   if (dialog.open) return
@@ -223,10 +272,11 @@ function hud() {
   )
 }
 async function load() {
-  const draw = await rallyView(canvas)
+  const draw = await rallyView(canvas, preview)
   if (Number.isFinite(best)) setText(el('#record'), 'Best  ' + clock(best))
   draw(car, 0, true, false)
   change('ready')
+  game.ready(start)
   function frame(now: number) {
     const dt = clamp((now - previous) / 1000, 0, 0.08)
     previous = now
@@ -249,10 +299,42 @@ async function load() {
             ' s',
         )
       if (sound) audio?.update(car, input.gas)
-      draw(car, dt, false, hood)
+      const show = playback(bestLine, car.total, rival, true) && Math.abs(rival.s - car.s) > 2.5
+      draw(car, dt, false, hood, show ? rival : undefined)
       hud()
-      if (car.finished) pause(true)
+      if (game.update) {
+        capture(tape, car)
+        const sliding = car.speed > 8 && !car.offroad && Math.abs(car.slide) > 1.35
+        drift = sliding ? drift + dt : 0
+        const impact = car.hits > previousHits || car.penalty > game.run.penalty
+        previousHits = car.hits
+        const result = game.update(car.time + lapsTime - game.run.elapsed, {
+          speed: car.speed,
+          distance: laps * finish + car.s,
+          impact,
+          penalty: car.penalty,
+          action: drift >= 0.38 ? 'Drift' : undefined,
+          bonus: 120,
+        })
+        if (drift >= 0.38) drift = 0
+        if (result) {
+          finishEvent(result.best)
+        } else if (car.finished) {
+          tape.length = 0
+          laps++
+          lapsTime += car.time
+          previousHits = 0
+          car = new RallyCar()
+        }
+      } else if (car.finished) pause(true)
     } else if (state === 'ready') draw(car, dt, !hood, hood)
+    else if (replayAt >= 0) {
+      const end = tape[tape.length - 1][0]
+      if (playback(tape, replayAt, replayCar)) {
+        draw(replayCar, dt * 0.55, false, false, undefined, true)
+        replayAt += dt * (end - replayAt < 0.7 ? 0.28 : 0.65)
+      } else el('#wl-stop').click()
+    }
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
@@ -261,5 +343,6 @@ load().catch((error) => {
   console.error(error)
   const tip = el('#loading')
   tip.textContent = 'Tap to retry with WebGL'
-  tip.onclick = () => location.replace('?level=rally&webgl')
+  tip.onclick = () =>
+    location.replace(link({ ...Object.fromEntries(new URLSearchParams(location.search)), webgl: '' }))
 })

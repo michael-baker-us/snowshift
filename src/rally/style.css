@@ -587,3 +587,17 @@ dialog * {
     display: none;
   }
 }
+#wl-stop {
+  position: fixed;
+  left: 50%;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  background: #07111de6;
+  border-left: 3px solid var(--orange);
+  padding: 12px 20px;
+  width: max-content;
+  height: auto;
+  border-radius: 0;
+  color: white;
+  z-index: 51;
+}

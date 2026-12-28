@@ -1,3 +1,4 @@
+import { dye } from '../game/paint.ts'
 import { modelMesh } from '../shared/models.ts'
 import type { Air } from './atmosphere/weather.ts'
 import type { Sled } from './physics.ts'
@@ -134,7 +135,7 @@ export function createRider(
   const weave = texture(detail, p.xy.add(p.z.mul(0.57)).mul(2.55))
   const fibre = weave.gb.sub(0.5)
   const fabric = new T.MeshStandardNodeMaterial({ roughness: 0.84 })
-  const base = attribute('color', 'vec3')
+  const base = dye(attribute('color', 'vec3'))
   const frost = smoothstep(0.69, 0.91, flecks)
     .mul(smoothstep(0.03, 0.76, normalWorld.y))
     .mul(dust)

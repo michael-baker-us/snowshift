@@ -1,0 +1,18 @@
+import type { Course } from './career.ts'
+export const query = new URLSearchParams(location.search)
+export const preview = query.has('preview')
+export function link(params: Record<string, string>) {
+  const q = new URLSearchParams(params)
+  for (const flag of ['webgl', 'lite']) if (query.has(flag)) q.set(flag, '')
+  return '?' + q
+}
+export const homeLink = (course: Course) => link({ home: course })
+export const playLink = (level: Course, event?: string) => link(event ? { level, event } : { level })
+
+// Only the embedding menu can control the garage camera.
+export let orbit: number | undefined
+if (preview)
+  addEventListener('message', (e) => {
+    if (e.source !== parent || e.origin !== location.origin || e.data?.type !== 'wildline-orbit') return
+    orbit = Number.isFinite(e.data.angle) ? e.data.angle : undefined
+  })

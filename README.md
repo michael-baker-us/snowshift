@@ -1,4 +1,24 @@
-# Downhill · Frostline Pass, Summit Park, North Sound, Tsunami & Copper Ridge
+# WILDLINE
+
+*Find your line. Push your limits.*
+
+![WILDLINE home screen with Copper Ridge selected](docs/wildline.jpg)
+
+Swipe across the live home screen, press the arrow keys, or pick a destination from the strip. Start with **Copper Ridge → Career → Play → Shakedown** for a short rally sprint. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
+
+| Mode | Goal |
+| --- | --- |
+| Career | Each destination has a time trial, a 45-second score attack and a longer clean run. Earn bronze or better to open the next event at that location. A crash ends a clean run. |
+| Free Ride | Explore any of the five original sandboxes. Keep the original controls, camera options and local settings. |
+| Survival | Reach checkpoint after checkpoint with shrinking time bonuses. One crash or a missed deadline ends the attempt. Copper Ridge loops at the finish. |
+
+**Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
+
+**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Use **Garage** to rotate a vehicle, choose a snow rider, preview paint or buy and equip a team color across disciplines. Colors are cosmetic.
+
+**Profile** lists the five best results per event on this browser. Progress and Copper Ridge time-trial and clean-run ghosts are saved in local storage. Clearing site data removes them. Copper Ridge event results offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
+
+Direct links such as `?level=pass`, `?level=park`, `?level=sea`, `?level=wave` and `?level=rally` start Free Ride. Add `&event=sprint` or `&event=survival` for a competitive run.
 
 ## Copper Ridge · Dirt Rally
 
@@ -51,7 +71,7 @@ Choose **North Sound** on the course selector or add `?level=sea` to the game UR
 | Sound | Tap the speaker | M |
 | Pause or reset | Tap pause, then Resume or Reset boat | P / R |
 
-Open **Sea conditions** to change swell, rain, time of day and camera distance while sailing. Clear, Fog and Storm each set a starting time. Use **Time of day** to move the sun or moon and **Day cycle** to set the speed. Frozen holds the lighting while the clouds and waves keep moving. Try Clear at 16:30 with a 30-second day to see sunset and moonrise. The pause button opens the same panel with simulation time stopped. The logo returns to the mountain.
+Open **Sea conditions** to change swell, rain, time of day and camera distance while sailing. Clear, Fog and Storm each set a starting time. Use **Time of day** to move the sun or moon and **Day cycle** to set the speed. Frozen holds the lighting while the clouds and waves keep moving. Try Clear at 16:30 with a 30-second day to see sunset and moonrise. The pause button opens the same panel with simulation time stopped. The course name returns to the home screen.
 
 The [Blender cutter and lighthouse](art/Kestrel.blend) and the runtime glTF can be rebuilt with `.venv/bin/python art/cutter.py` using Blender's bpy 4.3 package. With NumPy installed, run `.venv/bin/python art/chop.py` for the ripple and foam texture and `.venv/bin/python art/windsea.py` for the WebGL 2 and Lite wind-wave volume. WebGPU computes wind waves at runtime. The built game uses local assets and requires no server beyond static hosting.
 
@@ -147,14 +167,16 @@ npm ci
 npm run dev -- --host 0.0.0.0
 ```
 
-Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Append `?stats` to display the backend and frame rate. Try `?webgl&stats` to force fallback or `?lite&stats` to skip the WebGPU post-processing pipeline.
+Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Open `?level=pass&stats` to display the backend and frame rate. Try `?level=pass&webgl&stats` to force fallback or `?level=pass&lite&stats` to skip the WebGPU post-processing pipeline.
 
 ## Source layout
 
-[The entry point](src/entry.ts) loads one sandbox based on the `level` URL parameter. Each sandbox owns its markup, styles, input handling, settings and HUD.
+[The entry point](src/entry.ts) loads the home screen or one simulation based on the `level` URL parameter. Each sandbox owns its markup, styles, input handling, settings and HUD.
 
 | Change | Start here |
 | --- | --- |
+| Game | [Home](src/game/home.ts) loads one live preview at a time. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Each simulation feeds its own physics samples into the shared [session](src/game/session.ts). |
+| Rally | [Drive](src/rally/drive.ts) handles vehicle dynamics. [Recording](src/rally/recording.ts) stores and interpolates poses for ghosts and replays. |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. |
 | Snow rendering | [World](src/snow/world.ts) connects the [camera](src/snow/chase.ts), [lighting](src/snow/atmosphere/lighting.ts), [render passes](src/snow/passes.ts), [scenery](src/snow/scenery/) and [particles](src/snow/particles/). |
 | North Sound | [Navigation](src/sea/navigation.ts) advances the cutter. The [chart](src/sea/chart.ts) supplies the shoreline for both collisions and [rendering](src/sea/render.ts). |

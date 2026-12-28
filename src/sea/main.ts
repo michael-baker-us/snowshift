@@ -2,6 +2,9 @@ import { el } from '../shared/dom.ts'
 import { bindSettings, weather } from './settings.ts'
 import { createHud } from './hud.ts'
 import './helm.css'
+import { session } from '../game/session.ts'
+import { preview, link, orbit } from '../game/links.ts'
+import { islands } from './chart.ts'
 import markup from './helm.html?raw'
 import { renderSea, type View } from './render.ts'
 import { DebrisField } from './hazards.ts'
@@ -11,8 +14,11 @@ import { seaAudio } from './audio.ts'
 
 const riding = new URLSearchParams(location.search).get('level') === 'wave'
 const course = riding ? 'Tsunami' : 'North Sound'
-document.title = course + ' · Kestrel'
+document.title = course + ' · WILDLINE'
 document.body.innerHTML = markup.replaceAll('{{course}}', course)
+const game = session(riding ? 'wave' : 'sea')
+let clears = 0
+const grazed = new Set<number>()
 const other = el<HTMLAnchorElement>('#other')
 const next = new URL(location.href)
 next.searchParams.set('level', riding ? 'sea' : 'wave')
@@ -102,7 +108,8 @@ function stop() {
   steering = 0
 }
 function menu(freeze: boolean) {
-  if (!ready) return
+  if (!ready || preview || (game.event && !game.playing)) return
+  if (game.event) freeze = true
   stop()
   advanceClock(0, true)
   paused = freeze
@@ -117,6 +124,13 @@ dialog.onclose = () => {
   last = performance.now()
 }
 function reset() {
+  if (game.restart) return game.restart()
+  resetBoat()
+}
+function resetBoat() {
+  if (game.event?.kind === 'survival') Object.assign(view, storm)
+  clears = 0
+  grazed.clear()
   stop()
   camera('Chase')
   view.angle = riding ? 0 : -0.32
@@ -244,11 +258,18 @@ async function start() {
   document.body.dataset.state = 'ready'
   ready = true
   last = performance.now()
+  paused = !!game.event
+  game.ready(() => {
+    resetBoat()
+    paused = false
+    if (el('#sound').getAttribute('aria-pressed') === 'true') void audio?.ctx.resume()
+    last = performance.now()
+  })
   const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
   function frame(now: number) {
     const dt = clamp((now - last) / 1000, 0, 0.12)
     last = now
-    if (!paused && dt > 0) {
+    if (!paused && !dialog.classList.contains('wl-photo') && dt > 0) {
       const throttle = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
       const steer = steering + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
       if (steer || throttle) touched = true
@@ -258,8 +279,19 @@ async function start() {
       accumulator += dt
       while (accumulator >= step) {
         b.advance(steer, view.swell)
-        field?.update(b)
+        if (preview) {
+          // Hold station while the hull continues responding to the water.
+          b.x = b.z = b.vx = b.vz = b.speed = b.yawRate = b.heading = 0
+        } else field?.update(b)
         accumulator -= step
+      }
+      if (preview) {
+        view.angle = orbit ?? 0.47 * Math.sin(b.time * 0.22) - 0.24
+        view.zoom = orbit === undefined ? 1 : innerWidth < innerHeight ? 1.12 : 0.83
+      }
+      if (game.run?.event.kind === 'survival') {
+        view.swell = Math.min(1.8, storm.swell + 0.09 * (game.run.checkpoint - 1))
+        view.rain = Math.min(1, storm.rain + 0.08 * (game.run.checkpoint - 1))
       }
       if (b.time > nextFlash && view.storm > 0.75) strike()
       const age = b.time - flashStart
@@ -268,6 +300,33 @@ async function start() {
       advanceClock(dt, dialog.open)
       draw(b, view, dt)
       hud(b, view.mode, touched)
+      if (game.update) {
+        let action: string | undefined
+        if (field) {
+          if (field.cleared > clears) action = 'Clean pass'
+          clears = field.cleared
+        } else if (b.speed > 5) {
+          for (const rock of islands) {
+            if (!grazed.has(rock.seed) && Math.hypot(b.x - rock.x, b.z - rock.z) < rock.radius + 19) {
+              action = 'Close call'
+              grazed.add(rock.seed)
+            }
+          }
+        }
+        if (
+          game.update(b.time - game.run.elapsed, {
+            distance: -b.z,
+            speed: b.speed,
+            impact: b.hit > 0,
+            action,
+            bonus: 115,
+          })
+        ) {
+          stop()
+          paused = true
+          void audio?.ctx.suspend()
+        }
+      }
     }
     requestAnimationFrame(frame)
   }
@@ -277,5 +336,6 @@ start().catch((error) => {
   console.error(error)
   el('#loading').textContent = 'Unable to start. Tap to retry with WebGL.'
   el('#loading').style.pointerEvents = 'auto'
-  el('#loading').onclick = () => location.replace('?level=' + (riding ? 'wave' : 'sea') + '&webgl')
+  el('#loading').onclick = () =>
+    location.replace(link({ ...Object.fromEntries(new URLSearchParams(location.search)), webgl: '' }))
 })

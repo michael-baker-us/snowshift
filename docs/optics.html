@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>WILDLINE · Copper Ridge comparison</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0b111a;
+        color: white;
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1216px;
+        margin: 5vh auto;
+        padding: 0 clamp(16px, 3vw, 32px);
+      }
+      header,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      header,
+      b {
+        font-weight: 800;
+        font-size: 12px;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+      header span {
+        color: #ff7140;
+      }
+      h1 {
+        font: italic 900 clamp(35px, 6vw, 74px)/1 system-ui;
+        letter-spacing: -0.05em;
+        margin: 0.25em 0 0.4em;
+        text-transform: uppercase;
+      }
+      figure {
+        --split: 50%;
+        margin: 0;
+        position: relative;
+        aspect-ratio: 16/9;
+        isolation: isolate;
+      }
+      img,
+      .handle,
+      input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      img + img {
+        clip-path: inset(0 0 0 var(--split));
+      }
+      input {
+        margin: 0;
+        opacity: 0;
+        cursor: ew-resize;
+        pointer-events: auto;
+        touch-action: pan-y;
+      }
+      figure:focus-within {
+        outline: 3px solid #ff6526;
+        outline-offset: 4px;
+      }
+      .handle {
+        left: var(--split);
+        width: 2px;
+        transform: translateX(-1px);
+        background: white;
+        box-shadow: 0 0 7px #000b;
+      }
+      .handle:after {
+        content: '↔';
+        display: grid;
+        place-items: center;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: white;
+        color: #131b29;
+        font: bold 24px system-ui;
+      }
+      b {
+        position: absolute;
+        top: 4%;
+        padding: 5px 10px;
+        background: #0b111adc;
+        pointer-events: none;
+      }
+      b:first-of-type {
+        left: 2%;
+      }
+      b:last-of-type {
+        right: 2%;
+        background: #d63c0c;
+      }
+      footer {
+        margin-top: 18px;
+        color: #c6d1df;
+      }
+      a {
+        color: white;
+        text-underline-offset: 4px;
+      }
+      p {
+        max-width: 72ch;
+        color: #bdcad9;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><span>Wildline / WebGPU</span> 1152 × 648　·　Chase camera</header>
+      <h1>Copper Ridge</h1>
+      <figure>
+        <img src="optics-before.jpg" alt="Before, the rally car braking on the first bend" />
+        <img
+          src="optics-after.jpg"
+          alt="After, tire shadows and red brake light reflected on the dust"
+        />
+        <b>Before</b><b>After</b>
+        <div class="handle"></div>
+        <input
+          aria-label="Amount of previous frame visible"
+          type="range"
+          value="50"
+          min="0"
+          max="100"
+        />
+      </figure>
+      <footer>
+        <span>Drag the divider or use the arrow keys.</span>
+        <span
+          ><a href="optics-before.jpg">Original frame</a>　<a href="optics-after.jpg"
+            >Updated frame</a
+          ></span
+        >
+      </footer>
+      <p>
+        Both runs use the same steering, throttle, braking and camera inputs. Look at the white post on
+        the left and the dust behind the tires. The distant signs stay legible as the roadside moves
+        past.
+      </p>
+    </main>
+    <script>
+      const control = document.querySelector('input')
+      function split() {
+        control.parentElement.style.setProperty('--split', control.value + '%')
+      }
+      control.addEventListener('input', split)
+      split()
+    </script>
+  </body>
+</html>

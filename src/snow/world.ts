@@ -1,3 +1,4 @@
+import { preview, orbit } from '../game/links.ts'
 import { loadAssets } from './assets.ts'
 import { createRenderer, pixelRatio } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
@@ -175,6 +176,12 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     drive(s, motion, s.brake)
     pose(s, time, motion, dt, car)
     chase.follow(s, motion, input.zoom, portrait, motionPreference.matches, time, dt)
+    if (preview) {
+      const a = orbit ?? 0.32 + 0.14 * Math.sin(time * 0.32)
+      const radius = (s.motor ? 5.1 : 3.8) + portrait * 0.7
+      camera.position.set(s.x + Math.sin(a) * radius, s.y + 2.05, -s.d + Math.cos(a) * radius)
+      camera.lookAt(s.x, s.y + 0.93 - portrait * (orbit === undefined ? 0.65 : 1.25), -s.d)
+    }
     course.sightLine(s, camera)
     if (inPark) arrange!(s)
     updateLighting(time, s, car, camera, dt)

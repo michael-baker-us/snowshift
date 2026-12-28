@@ -167,7 +167,7 @@ function graphics() {
     c.restore()
   }
   panel(1, navy, orange, 'SUMMIT PARK')
-  panel(2, orange, navy, 'DOWNHILL')
+  panel(2, orange, navy, 'WILDLINE')
   panel(3, '#054268', ice, 'BIG AIR')
   for (let i = 0; i < 5; i++)
     panel(5 + 2 * i, navy, i === 2 || i === 3 ? ice : orange, i === 4 ? 'BIG AIR' : 'SUMMIT', i + 1)

@@ -1,5 +1,7 @@
 import type { GameInput } from './types.ts'
 import type { Stick } from './controls.ts'
+import { session } from '../game/session.ts'
+import { preview, link, query } from '../game/links.ts'
 import markup from './menu.html?raw'
 import { bindSettings } from './settings.ts'
 import { createHud } from './hud.ts'
@@ -14,7 +16,10 @@ import { SnowAudio } from './audio.ts'
 
 document.body.innerHTML = markup
 
-type GameState = 'loading' | 'ready' | 'running' | 'paused'
+const game = session(query.get('level') === 'park' ? 'park' : 'pass')
+let lastAir = 0,
+  carve = 0
+type GameState = 'finished' | 'loading' | 'ready' | 'running' | 'paused'
 const canvas = el<HTMLCanvasElement>('#game')
 const dialog = el<HTMLDialogElement>('dialog')
 const input: GameInput = {
@@ -36,6 +41,7 @@ const input: GameInput = {
   timeSpeed: 0,
 }
 const preferences = bindSettings(input)
+if (preview) input.timeSpeed = 0
 const hud = createHud()
 const sound = new SnowAudio()
 const keys = new Set<string>()
@@ -47,7 +53,7 @@ let world: Awaited<ReturnType<typeof createWorld>>,
   last: number
 let jumpTouch: { id: number; x: number; y: number; inAir: boolean; sent?: boolean } | null = null
 const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
-const levelParam = new URLSearchParams(location.search).get('level')
+const levelParam = query.get('level')
 function chooseLevel(level: string | null) {
   input.level = level === 'park' ? 'park' : 'pass'
   for (const button of levels) {
@@ -55,7 +61,10 @@ function chooseLevel(level: string | null) {
     button.setAttribute('aria-pressed', String(active))
     if (active) el('#levelName').textContent = button.textContent
   }
-  document.title = 'Downhill · ' + el('#levelName').textContent
+  el<HTMLAnchorElement>('header a').href = el<HTMLAnchorElement>('#wl-links a').href = link({
+    home: input.level,
+  })
+  document.title = 'WILDLINE · ' + el('#levelName').textContent
   if (world) restart()
 }
 chooseLevel(levelParam)
@@ -101,7 +110,16 @@ function settings() {
   el('#resume').textContent = state === 'paused' ? 'Resume' : 'Done'
   dialog.showModal()
 }
+function begin() {
+  lastAir = carve = 0
+  input.weather = el<HTMLSelectElement>('#weather').value as GameInput['weather']
+  input.hour = startHours[input.lighting]
+  world.reset(input.level)
+  dialog.close()
+  start()
+}
 function restart() {
+  if (game.restart) return game.restart()
   input.hour = startHours[input.lighting]
   world.reset(input.level)
   change('ready')
@@ -231,7 +249,7 @@ canvas.oncontextmenu = (e) => e.preventDefault()
 function animate(t: number) {
   const dt = clamp((t - last) / 1000, 0, 0.075)
   last = t
-  if (state === 'paused' || (dialog.open && state === 'ready')) {
+  if (state === 'finished' || state === 'paused' || (dialog.open && state === 'ready')) {
     sound.update(null, true)
     requestAnimationFrame(animate)
     return
@@ -239,8 +257,19 @@ function animate(t: number) {
   controls.read(input, keys, preferences.sensitivity)
   if (state === 'running') controls.applyTricks(input, world.airtime, dt, keys.has('Space'))
   if (!dialog.open && !document.hidden) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
+  if (game.run?.event.kind === 'survival' && game.run.checkpoint >= 3) input.weather = 'blizzard'
   const s = world.frame(dt, state === 'running', input)
   hud(s, input, preferences.metric)
+  if (state === 'running' && game.update) {
+    carve = s.ground && Math.abs(s.steer) > 0.48 && s.v > 9 ? carve + dt : 0
+    const landed = lastAir > 0.32 && s.ground && !['Heavy landing', 'Off balance'].includes(s.air.label)
+    const action = landed ? s.air.label || 'Clean landing' : carve > 0.65 ? 'Carve' : undefined
+    const bonus = landed ? (s.air.label ? 320 : 115) + Math.round(65 * lastAir) : 85
+    if (carve > 0.65) carve = 0
+    lastAir = s.air.airtime
+    if (game.update(dt, { distance: s.d, speed: s.v, impact: s.hit > 0 || s.fallen, action, bonus }))
+      change('finished')
+  }
   sound.update(s, false, world.conditions)
   requestAnimationFrame(animate)
 }
@@ -249,6 +278,7 @@ try {
   if (input.level === 'park') world.reset(input.level)
   animate((last = performance.now()))
   change('ready')
+  game.ready(begin)
 } catch (e) {
   console.error(e)
   el('#load').textContent = 'Unable to load the pass. Check WebGL and reload.'

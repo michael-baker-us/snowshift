@@ -1,3 +1,4 @@
+import { projectFlow } from '../shared/optics.ts'
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { approach, clamp, mix } from '../shared/math.ts'
 import { height } from './terrain.ts'
@@ -38,20 +39,7 @@ export class ChaseLens {
   // Project the rider's velocity into screen space. Divide by view depth
   // per pixel so nearby trees sweep by while the skyline stays sharp.
   project(camera: PerspectiveCamera, s: Sled) {
-    const flow = this.flow
-    if (!this.rush) return flow.setScalar(0)
-    const m = camera.matrixWorld.elements
-    const x = s.vx,
-      y = s.vy,
-      z = -s.v
-    const focal = 0.5 / Math.tan((camera.fov * Math.PI) / 360)
-    return flow
-      .set(
-        (-(m[0] * x + m[1] * y + m[2] * z) * focal) / camera.aspect,
-        (m[4] * x + m[5] * y + m[6] * z) * focal,
-        -(m[8] * x + m[9] * y + m[10] * z),
-      )
-      .multiplyScalar(this.rush)
+    return projectFlow(this.flow, camera, s.vx, s.vy, -s.v, this.rush)
   }
 }
 

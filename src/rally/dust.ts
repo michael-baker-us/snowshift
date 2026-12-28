@@ -15,7 +15,7 @@ import { random, unit } from '../shared/math.ts'
 import { ground, position, roadBed } from './stage.ts'
 import type { RallyCar } from './drive.ts'
 
-export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun']) {
+export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], spill: T.Node<'vec3'>) {
   const rand = random(771)
   const n = mobile ? 194 : 352,
     count = mobile ? 170 : 360
@@ -38,7 +38,9 @@ export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun']) {
     vec3(0.27, 0.13, 0.066),
     vec3(1.15, 0.631, 0.29),
     smoothstep(0.51, 1.43, noise.add(p.x.mul(0.12))),
-  ).mul(backlit.mul(0.52).add(0.87))
+  )
+    .mul(backlit.mul(0.52).add(0.87))
+    .add(spill.mul(0.21))
   const smoke = new T.Sprite(mat)
   smoke.count = n
   smoke.frustumCulled = false

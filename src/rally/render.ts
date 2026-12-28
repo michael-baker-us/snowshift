@@ -1,5 +1,7 @@
+import { orbit } from '../game/links.ts'
 import * as T from 'three/webgpu'
 import {
+  pass,
   cameraPosition,
   positionWorld,
   densityFogFactor,
@@ -10,6 +12,7 @@ import {
   float,
 } from 'three/tsl'
 import { createRenderer, pixelRatio } from '../shared/renderer.ts'
+import { optics, projectFlow } from '../shared/optics.ts'
 import { loadClouds } from '../shared/clouds.ts'
 import { atmosphere } from '../sea/sky.ts'
 import { approach, clamp } from '../shared/math.ts'
@@ -22,7 +25,7 @@ import { position, ground, terrain, section } from './stage.ts'
 import type { RallyCar } from './drive.ts'
 import chopURL from '../assets/chop.png'
 
-export async function rallyView(canvas: HTMLCanvasElement) {
+export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
   const [{ renderer, mobile, lite, gpu, stats }, [cloud, thin], chop, land] = await Promise.all([
     createRenderer(canvas, 1.06),
     loadClouds(),
@@ -53,7 +56,7 @@ export async function rallyView(canvas: HTMLCanvasElement) {
   ])
   // Project the moving cloud layers along the same light vector as the shadows.
   land.mat.colorNode = land.mat.colorNode!.mul(air.column.mul(0.52).add(0.48))
-  const debris = dust(chop, mobile || lite, air.sun)
+  const debris = dust(chop, mobile || lite, air.sun, land.spill)
 
   const sun = new T.DirectionalLight(0xffddac, 5.42)
   const ambient = new T.HemisphereLight(0xcfe3ff, 0xcf9464, 1.92)
@@ -81,11 +84,44 @@ export async function rallyView(canvas: HTMLCanvasElement) {
     ...trees,
     ...signs,
   )
+  let ghost: T.Group | undefined
+  function showGhost(b?: RallyCar) {
+    if (!b) {
+      if (ghost) ghost.visible = false
+      return
+    }
+    if (!ghost) {
+      ghost = new T.Group()
+      const material = new T.MeshBasicMaterial({
+        color: 0x75ecff,
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+      })
+      for (const child of car.root.children) {
+        if (child instanceof T.Mesh) ghost.add(new T.Mesh(child.geometry, material))
+      }
+      scene.add(ghost)
+    }
+    ghost.visible = true
+    const p = position(b.s, b.r)
+    ghost.position.set(p.x, b.y, p.z)
+    ghost.rotation.y = -b.heading
+    ghost.children[0].rotation.set(b.pitch, 0, b.roll)
+    for (let i = 1; i < ghost.children.length; i++) {
+      const c = b.contact(i - 1)
+      ghost.children[i].position.set(c.side, 0.37 + c.y - b.y, -c.f)
+      ghost.children[i].rotation.y = i % 2 ? 0 : Math.PI
+    }
+  }
   const view = normalize(positionWorld.sub(cameraPosition))
   const glow = view.dot(air.sun).max(0).pow(7)
   const haze = mix(vec3(0.274, 0.39, 0.51), vec3(0.96, 0.766, 0.575), glow)
   const density = float(0.00305).add(glow.mul(0.0017)).add(view.y.negate().max(0).mul(0.002))
   scene.fogNode = fog(haze, densityFogFactor(density))
+  const flow = new T.Vector3()
+  const post =
+    gpu && !lite ? optics(renderer, camera, pass(scene, camera), 'gravel', mobile, { flow }) : undefined
   let quality = 1,
     frames = 0,
     elapsed = 0
@@ -105,7 +141,15 @@ export async function rallyView(canvas: HTMLCanvasElement) {
   let captured = -Infinity,
     previousHood = false
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  return (b: RallyCar, dt: number, preview: boolean, hood: boolean) => {
+  return (
+    b: RallyCar,
+    dt: number,
+    preview: boolean,
+    hood: boolean,
+    rival?: RallyCar,
+    replay = false,
+  ) => {
+    showGhost(rival)
     age += dt
     elapsed += dt
     frames++
@@ -129,7 +173,10 @@ export async function rallyView(canvas: HTMLCanvasElement) {
     yaw = b.time === 0 ? desired : approach(yaw, desired, 6.1, dt)
     ease = preview ? 1 : approach(ease, 0, 5, dt)
     base = b.time === 0 ? b.y : approach(base, b.y, 15, dt)
-    const a = yaw + ease * (0.32 + 0.064 * Math.cos(age * 0.24) - portrait * 0.37)
+    const a =
+      yaw +
+      (replay ? 0.54 * Math.cos(age * 0.45) : 0) +
+      ease * (orbit ?? 0.32 + 0.064 * Math.cos(age * 0.24) - portrait * 0.37)
     const reach = 7.48 + portrait * 1.55 + b.speed * 0.019 - ease * 0.36 + portrait * ease * 1.67
     const shake = reduced ? 0 : b.impact ** 3 * 0.18 * Math.sin(age * 63)
     const pitch = (ground(b.s + 9, b.r) - ground(b.s - 3, b.r)) / 12
@@ -152,13 +199,19 @@ export async function rallyView(canvas: HTMLCanvasElement) {
         p.z + Math.cos(a) * reach,
       )
       camera.position.y = Math.max(camera.position.y, ground(b.s - reach, b.r) + 1.05)
-      const look = (1 - ease) * (4.5 + b.speed * 0.091) + ease * 0.65
+      const look = orbit !== undefined ? 0 : (1 - ease) * (4.5 + b.speed * 0.091) + ease * 0.65
       target.set(
         p.x + Math.sin(yaw) * look,
         base + 0.48 + look * (0.08 + pitch) + ease * (0.67 - 0.52 * portrait),
         p.z - Math.cos(yaw) * look,
       )
       camera.fov = 51 + portrait * 16 + (reduced ? 0 : Math.min(16, b.speed * 0.42)) - ease * 6
+    }
+    if (showcase) {
+      const offset = Math.max(0, 1 - portrait)
+      target.x -= Math.cos(a) * offset * 1.22
+      target.z -= Math.sin(a) * offset * 1.22
+      target.y -= portrait * (orbit === undefined ? 1.1 : 1.45) + 0.32
     }
     camera.lookAt(target)
     camera.updateProjectionMatrix()
@@ -196,6 +249,20 @@ export async function rallyView(canvas: HTMLCanvasElement) {
       trees[i].visible = gap >= -143 && gap < 410
     }
     sun.shadow.needsUpdate = !lite
-    renderer.render(scene, camera)
+    if (post) {
+      const rush = reduced || preview || replay ? 0 : clamp((b.speed - 10) / 21, 0, 1)
+      const sin = Math.sin(b.heading),
+        cos = Math.cos(b.heading)
+      camera.updateMatrixWorld()
+      projectFlow(
+        flow,
+        camera,
+        sin * b.speed + cos * b.slide,
+        b.vy,
+        -cos * b.speed + sin * b.slide,
+        rush,
+      )
+      post.render()
+    } else renderer.render(scene, camera)
   }
 }

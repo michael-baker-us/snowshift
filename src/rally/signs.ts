@@ -100,7 +100,7 @@ export async function signage(time: Atmosphere['time']) {
       c.rotate(-Math.PI / 2)
       c.fillStyle = 'white'
       c.font = 'italic 1000 86px Arial'
-      c.fillText('DOWNHILL', -722, 95)
+      c.fillText('WILDLINE', -722, 95)
       c.fillStyle = dark
       c.fillRect(-174, 0, 174, 128)
       c.fillStyle = 'white'

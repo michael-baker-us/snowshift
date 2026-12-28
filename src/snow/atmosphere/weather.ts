@@ -149,7 +149,10 @@ export function weather() {
       warmth.value = reset ? target : approach(warmth.value, target, 8, dt)
       camera.updateMatrixWorld()
       sunPoint.copy(sky.sun.value).multiplyScalar(300).add(camera.position).project(camera)
-      sunUV.value.set(0.5 + sunPoint.x * 0.5, 0.5 - sunPoint.y * 0.5)
+      // A sun behind the camera projects onto the same screen coordinates
+      // as its antipode. Move the scattering kernel out of view instead.
+      if (sunPoint.z > 1 || !Number.isFinite(sunPoint.z)) sunUV.value.set(-2, -2)
+      else sunUV.value.set(0.5 + sunPoint.x * 0.5, 0.5 - sunPoint.y * 0.5)
       aspect.value = camera.aspect
     },
   }

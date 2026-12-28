@@ -61,6 +61,9 @@ header {
   align-items: flex-start;
 }
 .logo {
+  text-decoration: none;
+  color: white;
+  pointer-events: auto;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -816,9 +819,14 @@ body[data-state='running'] #airLabel:not(:empty) {
   }
 }
 
-@media(max-width:530px) {
-  #levels button { padding:0 clamp(7px,3vw,15px);font-size:clamp(12px,3.65vw,15px) }
-  #levels svg {display:none}
+@media (max-width: 530px) {
+  #levels button {
+    padding: 0 clamp(7px, 3vw, 15px);
+    font-size: clamp(12px, 3.65vw, 15px);
+  }
+  #levels svg {
+    display: none;
+  }
 }
 
 @media (max-width: 690px) and (min-height: 551px) {
@@ -833,8 +841,12 @@ body[data-state='running'] #airLabel:not(:empty) {
     padding: 0;
     font-size: clamp(12px, 3.3vw, 14px);
   }
-  #levels [data-level] { grid-column: span 3; }
-  #levels svg { display: none; }
+  #levels [data-level] {
+    grid-column: span 3;
+  }
+  #levels svg {
+    display: none;
+  }
 }
 
 @media (min-width: 691px) and (max-width: 800px), (max-width: 690px) and (max-height: 550px) {
@@ -842,5 +854,7 @@ body[data-state='running'] #airLabel:not(:empty) {
     padding: 0 1.25vw;
     font-size: clamp(11px, 2.38vw, 15px);
   }
-  #levels svg { display: none; }
+  #levels svg {
+    display: none;
+  }
 }

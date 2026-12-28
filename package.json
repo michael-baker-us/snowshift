@@ -10,7 +10,7 @@
     "bench": "node --experimental-strip-types scripts/bench.ts",
     "typecheck": "tsc --noEmit"
   },
-  "description": "Frostline Pass — a Three.js snowmobile, skiing and snowboarding sandbox",
+  "description": "WILDLINE — a Three.js mountain, sea and gravel racing game",
   "type": "module",
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",

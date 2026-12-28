@@ -27,7 +27,7 @@ try {
         await page.addInitScript(() => localStorage.setItem('downhill.weather', 'blizzard'))
       }
       const course = new URL(url + path)
-      if (process.argv.includes('--park')) course.searchParams.set('level', 'park')
+      course.searchParams.set('level', process.argv.includes('--park') ? 'park' : 'pass')
       await page.goto(course.href)
       await page.click('#start')
       const result = await page.evaluate(async (carve) => {

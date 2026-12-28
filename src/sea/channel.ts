@@ -1,3 +1,4 @@
+import { dye } from '../game/paint.ts'
 import * as T from 'three/webgpu'
 import {
   attribute,
@@ -31,7 +32,7 @@ export function channel(
   const kind = uv().x
   const lamp = smoothstep(4.9, 5, kind).mul(smoothstep(5, 5.1, kind).oneMinus())
   const glass = smoothstep(3.9, 4, kind).mul(smoothstep(4, 4.1, kind).oneMinus())
-  const base = attribute('color', 'vec3')
+  const base = dye(attribute('color', 'vec3'))
   const local = positionLocal
   const salt = texture(chop, local.xz.add(local.y.mul(0.26)).mul(0.118)).b
   const streaks = texture(chop, local.xz.mul(0.26).add(local.y.mul(0.02))).b

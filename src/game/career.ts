@@ -1,0 +1,344 @@
+export const courses = {
+  rally: {
+    name: 'Copper Ridge',
+    sport: 'Dirt rally',
+    detail: '2.64 km · Gravel · 20 turns',
+    ride: 'Apex 17',
+    speed: 23,
+    sector: 330,
+  },
+  pass: {
+    name: 'Frostline Pass',
+    sport: 'Backcountry',
+    detail: 'Alpine descent · Powder',
+    ride: 'Snow',
+    speed: 18,
+    sector: 260,
+  },
+  park: {
+    name: 'Summit Park',
+    sport: 'Slopestyle',
+    detail: 'Big air · Freestyle',
+    ride: 'Snow',
+    speed: 16,
+    sector: 240,
+  },
+  sea: {
+    name: 'North Sound',
+    sport: 'Offshore',
+    detail: 'Rocky channel · Heavy seas',
+    ride: 'Kestrel 07',
+    speed: 8,
+    sector: 120,
+  },
+  wave: {
+    name: 'Tsunami',
+    sport: 'Wave running',
+    detail: 'Endless drop · Wreck field',
+    ride: 'Kestrel 07',
+    speed: 29,
+    sector: 440,
+  },
+}
+export type Course = keyof typeof courses
+export const order = Object.keys(courses) as Course[]
+export const medals = ['No medal', 'Bronze', 'Silver', 'Gold']
+export const paints = [
+  { name: 'Factory', color: '#ff501b', cost: 0 },
+  { name: 'Glacier', color: '#12c2ff', cost: 150 },
+  { name: 'Volt', color: '#c2fc16', cost: 300 },
+  { name: 'Orchid', color: '#b870ff', cost: 450 },
+  { name: 'Champagne', color: '#ffbc4d', cost: 650 },
+]
+export type EventSpec = {
+  id: string
+  name: string
+  kind: 'trial' | 'score' | 'clean' | 'survival'
+  distance: number
+  marks: number[]
+}
+function series(
+  names: string[],
+  sprint: number,
+  trial: number[],
+  points: number[],
+  distance: number,
+  clean: number[],
+): EventSpec[] {
+  return [
+    { id: 'sprint', name: names[0], kind: 'trial', distance: sprint, marks: trial },
+    { id: 'style', name: names[1], kind: 'score', distance: 0, marks: points },
+    { id: 'final', name: names[2], kind: 'clean', distance, marks: clean },
+  ]
+}
+export const calendar: Record<Course, EventSpec[]> = {
+  rally: series(
+    ['Shakedown', 'Loose gravel', 'Ridge master'],
+    660,
+    [65, 43, 31],
+    [700, 1850, 3300],
+    2640,
+    [240, 160, 118],
+  ),
+  pass: series(
+    ['First tracks', 'Powder rush', 'Whiteout'],
+    480,
+    [55, 36, 28],
+    [650, 1700, 3100],
+    1250,
+    [115, 84, 68],
+  ),
+  park: series(
+    ['Drop zone', 'Big air', 'Perfect line'],
+    360,
+    [46, 32, 26],
+    [800, 2300, 4500],
+    840,
+    [92, 67, 57],
+  ),
+  sea: series(
+    ['Channel dash', 'Storm chase', 'Needle passage'],
+    200,
+    [45, 30, 23],
+    [500, 1250, 2300],
+    530,
+    [94, 65, 56],
+  ),
+  wave: series(
+    ['Over the edge', 'Wreck runner', 'Eye of the storm'],
+    600,
+    [40, 27, 20],
+    [950, 2450, 4400],
+    1520,
+    [74, 60, 49],
+  ),
+}
+export function survival(course: Course): EventSpec {
+  return {
+    id: 'survival',
+    name: 'Survival',
+    kind: 'survival',
+    distance: courses[course].sector,
+    marks: [],
+  }
+}
+export const scoreDuration = 45
+export const timed = (e: EventSpec) => e.kind === 'clean' || e.kind === 'trial'
+export function objective(course: Course, e: EventSpec) {
+  const route = course === 'sea' ? ' north' : course === 'wave' ? ' down the face' : ''
+  if (e.kind === 'survival')
+    return (
+      'Reach each ' +
+      e.distance +
+      ' m checkpoint' +
+      route +
+      ' before time runs out. One crash ends the run.'
+    )
+  if (e.kind === 'score') return 'Bank as much Adrenaline as you can in ' + scoreDuration + ' seconds.'
+  return (
+    'Cover ' +
+    e.distance +
+    ' m' +
+    route +
+    (e.kind === 'clean' ? ' without a crash.' : '. Impacts cost 2 seconds.')
+  )
+}
+export function metric(e: EventSpec, value: number) {
+  if (e.kind === 'survival') return Math.floor(value) + ' m'
+  if (e.kind === 'score') return value.toLocaleString('en-US') + ' pts'
+  return (
+    (value >= 60 ? Math.floor(value / 60) + ':' : '') +
+    (value % 60).toFixed(2).padStart(value >= 60 ? 5 : 0, '0') +
+    (value < 60 ? ' s' : '')
+  )
+}
+export function daily(now = Date.now()) {
+  const day = Math.floor(now / 86400000)
+  return { day, course: order[day % order.length] }
+}
+export type RecordEntry = { medal: number; top: number[] }
+export function newProfile() {
+  return {
+    xp: 0,
+    credits: 0,
+    runs: 0,
+    meters: 0,
+    claimed: -1,
+    owned: [0],
+    paint: 0,
+    records: {} as Record<string, RecordEntry>,
+  }
+}
+export type Profile = ReturnType<typeof newProfile>
+export const eventKey = (course: Course, e: EventSpec) => course + '.' + e.id
+export function unlocked(profile: Profile, course: Course, index: number) {
+  return index === 0 || !!profile.records[eventKey(course, calendar[course][index - 1])]?.medal
+}
+export const level = (p: Profile) => 1 + Math.floor(p.xp / 500)
+export function equip(p: Profile, index: number) {
+  if (!paints[index]) return false
+  if (!p.owned.includes(index)) {
+    if (p.credits < paints[index].cost) return false
+    p.credits -= paints[index].cost
+    p.owned.push(index)
+  }
+  p.paint = index
+  return true
+}
+const key = 'wildline.profile.v1'
+export function loadProfile(): Profile {
+  try {
+    const data: Profile = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (
+      !data ||
+      ![data.xp, data.credits, data.runs, data.meters, data.paint, data.claimed].every(
+        Number.isSafeInteger,
+      ) ||
+      !Array.isArray(data.owned) ||
+      !data.owned.includes(data.paint) ||
+      !paints[data.paint] ||
+      !data.records ||
+      !Object.values(data.records).every(
+        (r) => r && medals[r.medal] && Array.isArray(r.top) && r.top.every(Number.isFinite),
+      )
+    )
+      return newProfile()
+    return data
+  } catch {
+    return newProfile()
+  }
+}
+export function saveProfile(p: Profile) {
+  try {
+    localStorage.setItem(key, JSON.stringify(p))
+    return true
+  } catch {
+    return false
+  }
+}
+export interface Sample {
+  distance: number
+  speed: number
+  impact?: boolean
+  penalty?: number
+  action?: string
+  bonus?: number
+}
+export class Run {
+  course: Course
+  event: EventSpec
+  elapsed = 0
+  penalty = 0
+  distance = 0
+  checkpoint = 1
+  remaining = 25
+  bank = 0
+  combo = 0
+  multiplier = 1
+  chainTime = 0
+  label = ''
+  notice = 0
+  private pace = 0
+  private hitting = false
+  end = ''
+  constructor(course: Course, event: EventSpec) {
+    this.course = course
+    this.event = event
+    if (event.kind === 'score') this.remaining = scoreDuration
+  }
+  get score() {
+    return this.bank + this.combo
+  }
+  get value() {
+    return this.event.kind === 'survival'
+      ? Math.floor(this.distance)
+      : this.event.kind === 'score'
+        ? this.score
+        : Math.round((this.elapsed + this.penalty) * 100) / 100
+  }
+  get medal() {
+    return this.end === 'Finished'
+      ? this.event.marks.filter((mark) => (timed(this.event) ? this.value <= mark : this.value >= mark))
+          .length
+      : 0
+  }
+  private award(name: string, amount: number) {
+    this.multiplier = this.combo ? Math.min(5, this.multiplier + 0.5) : 1
+    this.combo += Math.round(amount * this.multiplier)
+    this.label = name
+    this.chainTime = 3
+    this.notice = 1.6
+  }
+  private settle() {
+    this.bank += this.combo
+    this.combo = 0
+    this.multiplier = 1
+    this.chainTime = 0
+  }
+  update(dt: number, s: Sample) {
+    if (this.end) return
+    const e = this.event
+    const hit = !!s.impact && !this.hitting
+    this.hitting = !!s.impact
+    this.elapsed += dt
+    this.distance = Math.max(this.distance, s.distance)
+    this.notice -= dt
+    this.chainTime -= dt
+    if (this.chainTime <= 0) this.settle()
+    if (hit) {
+      this.combo = this.pace = 0
+      this.settle()
+      this.label = 'Chain lost'
+      this.notice = 1.5
+      if (e.kind === 'clean' || e.kind === 'survival') this.end = 'Crashed'
+      if (e.kind === 'trial') this.penalty += 2
+    } else if (!s.impact) {
+      if (s.action) this.award(s.action, s.bonus ?? 100)
+      this.pace = s.speed >= courses[this.course].speed ? this.pace + dt : 0
+      if (this.pace >= 2) {
+        this.award('High speed', 45)
+        this.pace -= 2
+      }
+    }
+    if (s.penalty !== undefined) this.penalty = s.penalty
+    if (this.end) return
+    if (e.kind === 'survival') {
+      this.remaining -= dt
+      if (this.remaining <= 0) this.end = 'Time up'
+      else if (this.distance >= e.distance * this.checkpoint) {
+        this.remaining = Math.min(35, this.remaining + Math.max(9, 19 - this.checkpoint * 0.8))
+        this.checkpoint++
+        this.award('Checkpoint', 150)
+      }
+    } else if (e.kind === 'score') {
+      this.remaining = Math.max(0, scoreDuration - this.elapsed)
+      if (!this.remaining) this.end = 'Finished'
+    } else if (this.distance >= e.distance) this.end = 'Finished'
+    if (this.end) this.settle()
+  }
+}
+export function record(p: Profile, run: Run, now = Date.now()) {
+  if (!run.end) throw new Error('Incomplete run')
+  const { event: e, course, medal, value } = run
+  const id = eventKey(course, e)
+  const entry = (p.records[id] ??= { medal: 0, top: [] })
+  const ranked = run.end === 'Finished' || e.kind === 'survival'
+  const improved =
+    ranked && (!entry.top.length || (timed(e) ? value < entry.top[0] : value > entry.top[0]))
+  if (ranked) entry.top = [...entry.top, value].sort((a, b) => (timed(e) ? a - b : b - a)).slice(0, 5)
+  const gain = Math.max(0, medal - entry.medal)
+  entry.medal = Math.max(medal, entry.medal)
+  const today = daily(now)
+  const bonus = today.course === course && e.id === 'sprint' && medal > 0 && p.claimed !== today.day
+  if (bonus) p.claimed = today.day
+  const xp = Math.min(150, Math.floor(run.distance / 15) + Math.floor(run.bank / 80)) + gain * 100
+  const credits =
+    gain * 150 +
+    (bonus ? 250 : 0) +
+    (medal ? 25 : e.kind === 'survival' ? Math.min(100, (run.checkpoint - 1) * 10) : 0)
+  p.xp += xp
+  p.credits += credits
+  p.runs++
+  p.meters += Math.floor(run.distance)
+  return { xp, credits, bonus, improved, best: entry.top[0] }
+}

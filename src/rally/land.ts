@@ -18,6 +18,8 @@ import {
   vec3,
 } from 'three/tsl'
 import {
+  axle,
+  track,
   ground,
   position,
   section,
@@ -249,13 +251,28 @@ export async function stageFloor() {
   const car = uniform(new T.Vector2()),
     axis = uniform(new T.Vector2())
   const rel = world.sub(car)
-  const shadow = smoothstep(
-    0.32,
-    1.19,
-    vec2(rel.dot(axis).div(2.83), rel.dot(vec2(axis.y, axis.x.negate())).div(1.52)).length(),
-  )
+  const along = rel.dot(axis)
+  const across = rel.dot(vec2(axis.y, axis.x.negate())).abs()
+  const grounded = uniform(1)
+  const brake = uniform(0)
+  // A rounded chassis footprint, plus four small tyre contact patches.
+  // Fold into one quadrant in car space so all four cost one evaluation.
+  const underbody = vec2(along.abs().sub(1.55), across.sub(0.56)).max(0)
+  const chassis = smoothstep(0.04, 1.19, underbody.dot(underbody)).oneMinus()
+  const tyre = vec2(along.abs().sub(axle).mul(1.64), across.sub(track).mul(2.65))
+  const patch = smoothstep(0.045, 1, tyre.dot(tyre)).oneMinus().mul(grounded)
+  const shade = chassis.mul(grounded.mul(0.37).add(0.49)).oneMinus().mul(patch.mul(0.81).oneMinus())
   const color = mix(lane, shoulder, vergeMix).mul(cut.mul(-0.68).add(1).add(rim.mul(0.51)))
-  mat.colorNode = color.mul(shadow.mul(0.87).add(0.13))
+  mat.colorNode = color.mul(shade)
+  // A pair of soft rear-facing lobes. Use the same light field for dust
+  // suspended behind the car, without adding two scene-wide point lights.
+  const lamp = vec2(along.add(2.21).mul(0.51), across.sub(0.72))
+  const beam = lamp.dot(lamp).mul(1.6).add(1).reciprocal()
+  const spill = vec3(1, 0.032, 0.006)
+    .mul(beam.mul(beam))
+    .mul(smoothstep(1.7, 2.41, along.negate()))
+    .mul(brake)
+  mat.emissiveNode = spill.mul(color).mul(0.42)
   const meshes = terrain.map((t) => {
     const mesh = new T.Mesh(surface(t.start), mat)
     mesh.receiveShadow = true
@@ -264,7 +281,10 @@ export async function stageFloor() {
   return {
     meshes,
     mat,
+    spill,
     update(b: RallyCar) {
+      grounded.value = 1 - b.air
+      brake.value = Number(b.braking)
       marks.update(b)
       const p = position(b.s, b.r)
       car.value.set(p.x, p.z)

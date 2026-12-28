@@ -1,7 +1,8 @@
+import { preview } from '../game/links.ts'
 import { spray } from './spray.ts'
 import * as T from 'three/webgpu'
-import { densityFogFactor, fog, mix, pass, screenUV, smoothstep, vec4 } from 'three/tsl'
-import { bloom } from 'three/addons/tsl/display/BloomNode.js'
+import { densityFogFactor, fog, pass } from 'three/tsl'
+import { optics } from '../shared/optics.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createRenderer, pixelRatio } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
@@ -103,15 +104,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
   const fill = new T.HemisphereLight(0xc1e0ff, 0x456377, 1.3)
   scene.add(oceanView.mesh, sun, sun.target, fill, air.mesh)
   scene.fogNode = fog(air.fogColor, densityFogFactor(air.fog))
-  let post: T.RenderPipeline | undefined
-  if (!lite) {
-    const beauty = pass(scene, camera)
-    const hdr = beauty.getTextureNode('output')
-    const glow = bloom(hdr, 0.18, 0.35, 1.09)
-    glow.setResolutionScale(mobile ? 0.25 : 0.38)
-    const vignette = mix(1, 0.67, smoothstep(0.24, 0.77, screenUV.sub(0.5).length()))
-    post = new T.RenderPipeline(renderer, vec4(hdr.rgb.add(glow.rgb).mul(vignette), 1))
-  }
+  const post = lite ? undefined : optics(renderer, camera, pass(scene, camera), 'ocean', mobile)
   let quality = 1,
     elapsed = 0,
     frames = 0
@@ -200,6 +193,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     const face = riding ? faceHeight(eye.x, eye.z, b) : 0
     if (!bridge) eye.y += face
     eye.y = Math.max(eye.y, face + waveHeight(eye.x, eye.z, b.time, b.swell) + (riding ? 3 : 0.81))
+    if (preview) target.y -= portrait * 6.8
     camera.position.copy(eye)
     camera.fov = bridge
       ? 69

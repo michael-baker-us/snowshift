@@ -1,3 +1,4 @@
+import { teamColor } from '../game/paint.ts'
 import type { Sled } from './physics.ts'
 import type { Air } from './atmosphere/weather.ts'
 import { floodLight } from './scenery/stands.ts'
@@ -79,7 +80,7 @@ export function finish(
       material.positionNode = p.add(vec3(0, dz.mul(weight), 0))
     }
     const color = id === 'Tangerine' ? new T.Color(0xec4409) : base.color
-    const surface = vec3(color.r, color.g, color.b)
+    const surface = (id === 'Tangerine' ? teamColor() : undefined) ?? vec3(color.r, color.g, color.b)
     material.colorNode = mix(surface.mul(grain.sub(0.82).mul(0.53).add(1)), frost, buildup)
     const wear =
       id === 'Steel' || id === 'Graphite'

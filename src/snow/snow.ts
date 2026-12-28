@@ -48,12 +48,19 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
   field.minFilter = field.magFilter = T.LinearFilter
   const origin = uniform(new T.Vector2())
   const contact = uniform(new T.Vector4())
+  const equipment = uniform(new T.Vector4())
   const syncWake = (sled: Sled) => {
     contact.value.set(
       sled.x,
       sled.d,
       1 / (1 + 2 * Math.max(0, sled.y - height(sled.x, sled.d))),
       sled.skiing || sled.board ? 2.25 : 1,
+    )
+    equipment.value.set(
+      Math.cos(sled.contactYaw),
+      Math.sin(sled.contactYaw),
+      sled.board ? 0 : sled.spacing,
+      sled.ride.axle,
     )
     if (!wake.changed) return
     origin.value.set(wake.x, wake.d)
@@ -129,13 +136,21 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
   const tint = mix(vec3(0.81, 0.89, 0.98), vec3(0.62, 0.78, 0.94), pressed)
   // A depression collects less skylight near the foot of the raised rim.
   const cavity = smoothstep(0.04, 0.23, depth).mul(shoulder.oneMinus()).mul(0.14)
-  const offset = point.mul(vec2(1, -1)).sub(contact.xy).mul(vec2(0.56, 0.42)).mul(contact.w)
+  // Follow the actual ski stance and turn with the board. This is transient
+  // sky occlusion only, independent of the persistent powder displacement.
+  const relative = point.mul(vec2(1, -1)).sub(contact.xy)
+  const lateralGap = relative.dot(equipment.xy)
+  const forwardGap = relative.dot(vec2(equipment.y.negate(), equipment.x))
+  const runner = vec2(lateralGap.abs().sub(equipment.z).mul(4.8), forwardGap.sub(equipment.w).mul(1.14))
+  const underSki = smoothstep(0.025, 1, runner.dot(runner)).oneMinus().mul(contact.z.pow(3))
+  const offset = vec2(lateralGap.mul(0.63), forwardGap.mul(0.41)).mul(contact.w)
   const occlusion = smoothstep(0.02, 1, offset.dot(offset)).oneMinus().mul(contact.z)
   material.colorNode = tint
     .mul(value)
     .mul(cavity.oneMinus())
     .mul(attribute('ao', 'float'))
-    .mul(occlusion.mul(-0.56).add(1))
+    .mul(occlusion.mul(-0.49).add(1))
+    .mul(underSki.mul(-0.29).add(1))
   // The red mask is spray dye. Powder softens the edge, old ruts
   // split the colour and freshly carved snow erases the surface layer.
   const dyeUV = vec2(point.x.div(24).add(0.5), point.y.negate().div(parkLength * lines.length))

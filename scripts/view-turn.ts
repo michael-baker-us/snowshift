@@ -8,7 +8,7 @@ const page = await b.newPage({
 })
 page.on('pageerror', (e) => console.log('error', e))
 page.on('console', (e) => console.log(e.text().slice(0, 1400)))
-const url = process.env.URL || 'http://localhost:5175/'
+const url = process.env.URL || 'http://localhost:5175/?level=pass'
 await page.goto(url)
 await page.waitForSelector('#start', { timeout: 15000 })
 await page.waitForTimeout(900)

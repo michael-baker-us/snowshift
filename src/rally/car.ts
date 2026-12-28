@@ -1,3 +1,4 @@
+import { teamColor } from '../game/paint.ts'
 import * as T from 'three/webgpu'
 import {
   attribute,
@@ -37,6 +38,10 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
   const lamp = kind.sub(5).abs().mul(100).clamp(0, 1).oneMinus()
   const colored = kind.sub(6).abs().mul(100).clamp(0, 1).oneMinus()
   const mud = uniform(0)
+  const damage = uniform(0)
+  const crush = smoothstep(1.24, 2.13, local.z.negate()).mul(damage)
+  const fold = local.x.mul(19).add(local.y.mul(13)).sin()
+  paint.positionNode = local.add(vec3(0, fold.mul(0.073), 0.195).mul(crush))
   const coords = local.xz.add(local.y.mul(0.73))
   const grime = texture(chop, coords.mul(0.67))
     .b.mul(0.64)
@@ -56,14 +61,15 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
       .add(mud.mul(0.34)),
   )
   const stripe = local.x.add(local.z.mul(0.48)).add(local.y.mul(0.26))
+  const team = teamColor()
   const livery = mix(
     vec3(0.007, 0.023, 0.052),
-    vec3(0.96, 0.97, 0.96),
+    team ?? vec3(0.96, 0.97, 0.96),
     smoothstep(-0.14, -0.13, stripe),
   )
   const flash = mix(
     livery,
-    vec3(1, 0.081, 0.007),
+    team ? vec3(0.96, 0.97, 0.96) : vec3(1, 0.081, 0.007),
     smoothstep(0.155, 0.163, stripe.sub(0.04).abs()).oneMinus(),
   )
   const body = mix(
@@ -92,7 +98,12 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
   const brake = uniform(0)
   const seal = smoothstep(0.85, 0.98, local.x.abs().add(local.y.mul(0.3)).sub(0.22)).mul(glass)
   const tint = mix(color, vec3(0.008, 0.011, 0.014), seal)
-  paint.colorNode = mix(tint, vec3(0.227, 0.132, 0.069).mul(streaks.add(0.49)), film.mul(0.89))
+  const scrape = smoothstep(0.68, 0.91, grime.add(streaks.mul(0.23)))
+    .mul(damage)
+    .mul(smoothstep(0.67, 0.95, local.x.abs()))
+    .mul(colored)
+  const worn = mix(tint, vec3(0.19, 0.17, 0.14), scrape)
+  paint.colorNode = mix(worn, vec3(0.227, 0.132, 0.069).mul(streaks.add(0.49)), film.mul(0.89))
   const glaze = colored.mul(0.115).add(0.036).add(glass.mul(0.31)).add(fresnel.mul(0.59))
   const heated = smoothstep(0.89, 0.99, local.y.mul(128).cos())
     .mul(glass)
@@ -144,7 +155,7 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
     c.font = 'italic 1000 126px Arial'
     c.fillStyle = 'white'
     c.textAlign = 'center'
-    c.fillText('DOWNHILL', 512, 129)
+    c.fillText('WILDLINE', 512, 129)
   })
   const number = graphic(256, 256, (c) => {
     c.fillStyle = '#101721'
@@ -197,6 +208,7 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
       root.rotation.y = -b.heading
       shell.rotation.set(b.pitch, 0, b.roll)
       brake.value = Number(b.braking)
+      damage.value = Math.min(1, b.hits * 0.48)
       mud.value = Math.min(1, b.s / 1320)
       wheels.forEach((mesh, i) => {
         const { f, side: r, y } = b.contact(i)

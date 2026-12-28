@@ -1,0 +1,236 @@
+@import '@fontsource/barlow-condensed/latin-800-italic.css';
+@import '@fontsource/barlow/latin-700.css';
+html[data-preview] body > *:not(canvas),
+body.wl-photo > *:not(canvas, dialog),
+body.wl-photo dialog > *,
+body[data-event] :is(#intro, #levels, #other, #rides, #timing),
+#wl-overlay[hidden],
+#wl-hud[hidden] {
+  display: none !important;
+}
+body.wl-photo dialog,
+body.wl-photo dialog::backdrop {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  backdrop-filter: none !important;
+}
+body.wl-photo dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  display: block !important;
+  cursor: pointer;
+}
+#wl-links,
+.wl-options,
+.wl-goals {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+}
+#wl-links {
+  grid-column: 1/-1;
+  margin-top: 8px;
+}
+#wl-links a,
+#wl-links button,
+.wl-options a,
+.wl-options button,
+.wl-options span {
+  background: none;
+  padding: 10px 0;
+  color: white;
+  font:
+    700 14px Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  border: 0;
+  text-decoration: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  cursor: pointer;
+  text-transform: none;
+}
+#wl-overlay,
+#wl-hud {
+  position: fixed;
+  color: white;
+  font:
+    700 15px/1.28 Barlow,
+    sans-serif;
+  z-index: 50;
+  text-align: left;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#wl-overlay {
+  inset: 0;
+  background: linear-gradient(90deg, #08121daa, transparent);
+  display: flex;
+  align-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-left))
+    max(16px, env(safe-area-inset-bottom));
+}
+#wl-card {
+  background: #08111deb;
+  backdrop-filter: blur(14px);
+  border-top: 4px solid #ff561c;
+  max-height: 100%;
+  overflow: auto;
+  width: min(400px, 100%);
+  padding: 24px 24px 12px;
+}
+#wl-card,
+#wl-card * {
+  touch-action: pan-y;
+}
+#wl-card strong,
+#wl-go,
+#wl-hud strong {
+  display: block;
+  font:
+    italic 800 50px/0.98 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  margin: 10px 0;
+}
+#wl-card small,
+#wl-hud span {
+  color: #ffc49b;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.105em;
+}
+#wl-card p {
+  margin: 14px 0;
+  line-height: 1.4;
+  color: #d4dde6;
+}
+#wl-card .wl-reward {
+  color: #ffdc8a;
+}
+.wl-goals:not(:empty) {
+  padding: 12px 0;
+  border-block: 1px solid #ffffff36;
+  font-size: 13px;
+}
+.wl-goals b {
+  display: block;
+  font-size: 17px;
+}
+.wl-goals span:first-child {
+  color: #ebad85;
+}
+.wl-goals span:last-child {
+  color: #ffda73;
+}
+#wl-go {
+  background: #ff561c;
+  color: white;
+  border: none;
+  border-radius: 0;
+  width: 100%;
+  height: 54px;
+  font-size: 28px;
+  cursor: pointer;
+  letter-spacing: 0;
+  padding: 0;
+}
+#wl-hud {
+  pointer-events: none;
+  top: calc(max(20px, env(safe-area-inset-top)) + 58px);
+  left: max(4vw, env(safe-area-inset-left));
+  background: #07111dd9;
+  border-left: 3px solid #ff561c;
+  padding: 8px 12px;
+  text-shadow: 0 1px 4px #060f1e;
+  min-width: 130px;
+}
+#wl-hud strong {
+  font-size: 22px;
+  margin: 3px 0;
+}
+#wl-hud div {
+  background: #ffffff42;
+  height: 3px;
+  margin: 5px 0;
+}
+#wl-hud i {
+  display: block;
+  background: #ff561c;
+  height: 100%;
+}
+#wl-hud small {
+  display: block;
+  color: #ffdc8a;
+}
+body[data-event] #message {
+  top: 32%;
+}
+@media (orientation: portrait) {
+  #wl-overlay {
+    align-items: flex-end;
+    justify-content: center;
+    background: linear-gradient(0deg, #06101cbb, transparent);
+  }
+}
+@media (max-height: 550px) {
+  #wl-card {
+    padding: 12px 18px;
+  }
+  #wl-card strong {
+    font-size: 32px;
+  }
+  #wl-card p,
+  #wl-go {
+    margin: 7px 0;
+  }
+  #wl-go {
+    height: 42px;
+  }
+  #wl-hud {
+    top: 62px;
+    font-size: 12px;
+  }
+}
+body[data-event] #trickHint {
+  display: none !important;
+}
+@media (max-width: 740px) and (min-height: 521px) {
+  body[data-event='sea'] #course,
+  body[data-event='wave'] #course {
+    left: auto;
+    right: var(--right);
+    transform: none;
+    max-width: 39%;
+    font-size: 12px;
+  }
+  body[data-event='sea'] #scale {
+    width: 135px;
+  }
+}
+@media (max-width: 380px) {
+  #wl-hud strong {
+    font-size: 18px;
+  }
+  #wl-hud {
+    padding: 6px 8px;
+  }
+  #wl-card {
+    padding: 14px;
+  }
+  #wl-card strong {
+    font-size: 38px;
+  }
+}
+@media (max-width: 740px) {
+  body[data-event] #airLabel {
+    top: calc(max(20px, env(safe-area-inset-top)) + 175px);
+  }
+}
