@@ -153,7 +153,7 @@ test('nothing can give extra lift after takeoff, even in the first tenth of a se
 test('spin and flip overlap on a big jump, accelerating in tuck and slowing on extension', () => {
   const s = takeoff()
   const frames = fly(s, (i) => ({
-    trick: i === 2 ? 'back' : i === 24 ? 'left' : i === 36 ? 'right' : null,
+    trick: i === 2 ? 'back' : i === 24 ? 'left' : null,
   }))
   const rate = (f: number) => {
     const i = Math.floor(frames.length * f)
@@ -246,4 +246,45 @@ test('a late directional push can still land a rotation without braking or yawin
       assert.equal(s.air.label, 'Landed · ' + expected, rider + ' ' + key)
     }
   }
+})
+
+test('checking a spin rides away switch and the next half-turn restores the stance', () => {
+  for (const rider of ['snowboarder', 'skier'] as const) {
+    const s = takeoff(rider)
+    for (const expected of [true, false]) {
+      fly(s, (i) => ({ trick: i === 2 ? 'left' : i === 30 ? 'right' : null }))
+      assert.equal(s.air.label, 'Landed · Left 180')
+      assert.equal(s.air.switchStance, expected)
+      if (expected) for (let i = 0; i < 800 && s.ground; i++) step(s, { tuck: 1 })
+    }
+  }
+})
+
+test('repeating a cue can land a 720, a 540 to switch or a double flip, and risking too much can crash', () => {
+  const perform = (speed: number, trick: 'left' | 'back') => {
+    const s = takeoff('snowboarder', speed)
+    fly(s, (i) => ({ trick: i === 2 || i === 26 ? trick : null }))
+    return s
+  }
+  assert.equal(perform(16, 'left').air.label, 'Landed · Left 720')
+  assert.equal(perform(16, 'back').air.label, 'Landed · Double Backflip')
+  const half = perform(11, 'left')
+  assert.equal(half.air.label, 'Landed · Left 540')
+  assert.ok(half.air.switchStance)
+  const crash = perform(11, 'back')
+  assert.ok(crash.fallen)
+  const d = crash.d
+  for (let i = 0; i < 180; i++) step(crash, { jumpHeld: true, turn: 1, throttle: 1, tuck: 1 })
+  assert.ok(crash.fallen && crash.d > d && crash.ground && crash.air.preload === 0)
+  for (let i = 0; i < 60; i++) step(crash)
+  assert.ok(!crash.fallen && crash.ground)
+})
+
+test('a sideways collision with the safety net catches a fast traverse', () => {
+  selectLevel('park')
+  const s = new Sled()
+  Object.assign(s, { x: 12.88, y: height(12.88, 0), vx: 10, v: 10 })
+  step(s, { turn: 1 })
+  assert.equal(s.crashReason, 'Safety net')
+  assert.ok(s.fallen && s.vx < 0 && s.x < 13.6)
 })

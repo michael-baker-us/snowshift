@@ -10,6 +10,7 @@ const turns = {
 
 export type Trick = keyof typeof turns
 type Move = (typeof turns)[Trick]
+type Rotation = Move & { compact: number; momentum: number; target: number }
 type Trajectory = (x: number, d: number) => number
 
 export const trickKeys: Partial<Record<string, Trick>> = {
@@ -64,6 +65,12 @@ function flight(s: Sled, height: Trajectory, drag: Trajectory, h: number) {
   return 4
 }
 
+function describe(move: Rotation) {
+  if (move.target === 1) return move.name
+  if (move.axis === 'flip') return 'Double ' + move.name
+  return (move.sign > 0 ? 'Left ' : 'Right ') + move.target * 360
+}
+
 export class Aerial {
   airtime = 0
   spin = 0
@@ -75,7 +82,8 @@ export class Aerial {
   queueTime = 0
   resultTime = 0
   result = ''
-  moves: (Move & { compact: number; momentum: number })[] = []
+  moves: Rotation[] = []
+  switchStance = false
   queued?: Move
   heldJump = false
   consumed = false
@@ -90,6 +98,18 @@ export class Aerial {
   remaining = 0
   lead = 0
   look = 0
+
+  cancel() {
+    this.moves.length = 0
+    this.tweak = null
+    this.queueTime = this.preload = this.pop = this.airtime = this.remaining = 0
+    this.tuck = this.lead = this.look = this.extension = this.windup = this.resultTime = 0
+    this.consumed = true
+    this.cooldown = 0.35
+    this.shift = this.tip = 0
+    this.spin = wrap(this.spin)
+    this.flip = wrap(this.flip)
+  }
 
   prepare(s: Sled, input: DriveCommand, h: number, toLip: number) {
     this.cooldown = Math.max(0, this.cooldown - h)
@@ -153,12 +173,28 @@ export class Aerial {
   }
 
   throw(s: Sled, move: Move) {
-    // The throw has to be set at the lip. Two early inputs can combine
-    // pitch and yaw, but can't restart or reverse an existing rotation.
-    if (this.tweak || this.moves.some((m) => m.axis === move.axis)) return
+    if (this.tweak) return
     const spin = move.axis === 'spin'
     const inertia = s.motor ? 1.3 : s.board ? 0.96 : 1
     const minimum = (spin ? 0.93 : 1.06) * inertia
+    const current = this.moves.find((m) => m.axis === move.axis)
+    if (current) {
+      // A second cue spends the remaining range of the tuck. Limit the
+      // rate instead of guaranteeing enough rotation to land the move.
+      if (this.remaining < 0.22 || current.target !== 1) return
+      if (current.sign === move.sign) {
+        const limit = tau / (minimum * 0.88 * (1 + 0.59 * current.compact))
+        const extra = tau / (this.remaining * (1 + 0.64 * current.compact))
+        current.momentum = move.sign * Math.min(limit, Math.abs(current.momentum) + extra)
+        current.target = 2
+      } else if (spin && !s.motor) {
+        // Counter-rotate to check a spin. A late check carries past
+        // switch. It cannot rewind a turn that's already happened.
+        current.momentum *= 0.42
+        current.target = 0.5
+      }
+      return
+    }
     const window = this.moves.length ? comboWindow : trickWindow
     if (
       this.airtime > window ||
@@ -179,7 +215,7 @@ export class Aerial {
     // impulse for the expected flight and the integrated tuck below.
     const wind = spin ? 1 - 0.067 * move.sign * s.edge : 1 - 0.035 * Math.abs(s.steer)
     const momentum = (move.sign * tau * wind) / span
-    this.moves.push({ ...move, compact, momentum })
+    this.moves.push({ ...move, compact, momentum, target: 1 })
     this.tweak = null
   }
 
@@ -215,11 +251,24 @@ export class Aerial {
   }
 
   land(s: Sled, impact: number) {
+    const spin = this.moves.find((move) => move.axis === 'spin')
     const yaw = wrap(this.spin + this.shift)
+    // Skis and boards can run backwards. Carry the stance through the
+    // next turn and jump, keeping the physical travel direction unchanged.
+    const switched = !s.motor && spin && Math.abs(yaw) > Math.PI - 0.84
+    const residual = switched ? wrap(yaw + Math.PI) : yaw
     const pitch = wrap(this.flip + this.tip)
     const across = Math.abs(Math.sin(s.contactYaw + Math.atan2(s.vx, s.v)))
-    const error = Math.hypot(yaw, pitch * 1.55)
-    const missed = this.moves.some((move) => Math.abs(this[move.axis]) < tau - 0.51)
+    const error = Math.hypot(residual, pitch * 1.55)
+    if (switched && spin) spin.target = Math.abs(this.spin) > tau ? 1.5 : 0.5
+    const missed = this.moves.some(
+      (move) => Math.abs(Math.abs(this[move.axis]) - tau * move.target) > 0.51,
+    )
+    const crossed = Math.abs(Math.sin(s.contactYaw + Math.atan2(s.vx, s.v) + residual))
+    const caught =
+      (crossed > 0.83 && Math.hypot(s.v, s.vx) > 6) ||
+      Math.abs(pitch) > 0.91 ||
+      (s.motor && Math.abs(yaw) > 1.32)
     const skid = unit((error - 0.12) * 0.85 + across * 0.46)
     const heavy = unit((impact - 6.5) / 6)
     this.recovery = Math.max(skid, heavy * 0.7)
@@ -230,10 +279,16 @@ export class Aerial {
     s.compression = Math.max(s.compression, skid)
     s.skid = Math.max(s.skid, skid)
     // Preserve residual misalignment as the edge bites and slides out.
-    this.spin = Math.max(-1, Math.min(1, yaw))
+    if (switched && !caught && impact <= 14) this.switchStance = !this.switchStance
+    this.spin = Math.max(-1, Math.min(1, residual))
     this.flip = Math.max(-0.28, Math.min(0.28, pitch))
+    if (caught || impact > 14) {
+      const reason = Math.abs(pitch) > 0.91 ? 'Missed flip' : caught ? 'Caught edge' : 'Hard landing'
+      s.crash(reason, residual || pitch || s.vx)
+      return
+    }
     if (missed || error > 0.56 || across > 0.74) this.result = 'Off balance'
-    else if (this.moves.length) this.result = 'Landed · ' + this.moves.map((m) => m.name).join(' + ')
+    else if (this.moves.length) this.result = 'Landed · ' + this.activeTrick
     else if (this.tweak?.axis === 'spin' && !s.motor) this.result = 'Shifty'
     else this.result = heavy > 0.55 ? 'Heavy landing' : ''
     this.resultTime = this.result ? 1.25 : 0
@@ -251,7 +306,7 @@ export class Aerial {
 
   get activeTrick() {
     const [first, second] = this.moves
-    if (first) return second ? first.name + ' + ' + second.name : first.name
+    if (first) return second ? describe(first) + ' + ' + describe(second) : describe(first)
     if (this.tweak?.axis === 'spin') return 'Shifty'
     if (this.tweak) return this.tweak.sign < 0 ? 'Nose dip' : 'Tail dip'
     return ''
@@ -269,7 +324,9 @@ export function rotateTrick(object: T.Object3D, s: Sled) {
   const air = s.air
   if (
     !air ||
-    Math.abs(air.spin) + Math.abs(air.flip) + Math.abs(air.shift) + Math.abs(air.tip) < 0.0001
+    (!s.fallen &&
+      !air.switchStance &&
+      Math.abs(air.spin) + Math.abs(air.flip) + Math.abs(air.shift) + Math.abs(air.tip) < 0.0001)
   )
     return
   const pivot = s.motor ? 0.64 : 0.82 - 0.17 * air.tuck
@@ -279,4 +336,11 @@ export function rotateTrick(object: T.Object3D, s: Sled) {
   object.rotateY(air.spin + air.shift)
   object.rotateX(air.flip + air.tip)
   object.translateY(-pivot)
+  if (air.switchStance && !s.motor) object.rotateY(Math.PI)
+  if (s.fallen) {
+    const side = s.fallSide * (air.switchStance && !s.motor ? -1 : 1)
+    const roll = s.fall * (s.motor ? 1.06 : 1.43)
+    object.translateY(Math.sin(roll) * (s.motor ? 0.52 : s.skiing ? 0.265 : 0.15))
+    object.rotateZ(side * roll)
+  }
 }

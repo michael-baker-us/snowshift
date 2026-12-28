@@ -2,7 +2,7 @@ import type { Sled } from './pass.ts'
 import type { Air } from './weather.ts'
 import * as T from 'three/webgpu'
 import { uniform, attribute, positionLocal, texture, uv, vec3, sin, normalFlat, vec2 } from 'three/tsl'
-import { lines, parkHeight, parkLength } from './park.ts'
+import { lines, parkHeight, parkFence, parkLength } from './park.ts'
 import { random } from './pass.ts'
 import { venueMaterial, stands } from './stands.ts'
 
@@ -238,7 +238,7 @@ function textileGeometry() {
       }
   }
   function fences(side: number) {
-    const x = side * 13.6
+    const x = side * parkFence
     for (let i = 0; i < 12; i++) {
       const d = i * 6,
         y = parkHeight(x, d)

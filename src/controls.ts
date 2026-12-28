@@ -37,13 +37,14 @@ export class RideControls {
   private flying = false
   private spinning = false
   private backHeld = false
+  private backflip = false
 
   stick: Stick | null = null
   speed: Stick | null = null
   reset() {
     this.stick = this.speed = null
     this.spin = this.flip = null
-    this.flying = this.spinning = this.backHeld = false
+    this.flying = this.spinning = this.backHeld = this.backflip = false
   }
 
   keyDown(code: string) {
@@ -117,7 +118,7 @@ export class RideControls {
 
     if (!airtime) {
       if (this.flying) this.spin = this.flip = null
-      this.flying = this.spinning = this.backHeld = false
+      this.flying = this.spinning = this.backHeld = this.backflip = false
       // Accelerating into a ramp or slowing on the approach is not a flip.
       if (!input.jumpHeld && !input.jump) this.flip = null
       return
@@ -126,7 +127,9 @@ export class RideControls {
     this.flying = true
 
     // Send one gesture at a time. An explicit Trick swipe or key wins.
-    if (input.trick || airtime > comboWindow) {
+    // A late pull opens the stance unless it repeats a backflip.
+    if (airtime > comboWindow && !this.backflip && this.flip === 'back') this.flip = null
+    if (input.trick) {
       this.spin = this.flip = null
     } else if (this.spin) {
       input.trick = this.spin
@@ -138,6 +141,7 @@ export class RideControls {
       this.flip = null
     }
 
+    if (input.trick === 'back') this.backflip = true
     // Don't yaw across the landing or open out of a backflip just because
     // the player kept the direction held. Space always opens the tuck.
     if (this.spinning) input.turn = 0

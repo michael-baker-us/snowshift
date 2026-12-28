@@ -6,6 +6,7 @@ export function selectLevel(level: Level) {
   inPark = level === 'park'
 }
 
+export const parkFence = 13.6
 export const parkLength = 72
 export const towers = [
   { x: -14.9, d: 45 },

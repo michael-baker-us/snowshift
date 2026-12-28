@@ -264,6 +264,7 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     shake = 0,
     anchorX: number,
     lead: number,
+    orbit: number,
     anchorY: number,
     look: number,
     camRoll: number,
@@ -280,7 +281,7 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     fx.reset()
     wake.clear()
     course.reset(old !== inPark)
-    time = accum = runTime = shake = anchorX = lead = camRoll = 0
+    time = accum = runTime = shake = anchorX = lead = orbit = camRoll = 0
     anchorY = player.y
     look = 0.297
   }
@@ -376,6 +377,9 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     // Look a little into the actual path, even when the board is sideways.
     const anticipation = clamp(s.vx * 0.011, -0.085, 0.085) * motion
     lead = approach(lead, reduced ? 0 : anticipation, 8, dt)
+    // Swing behind a traverse, independent of any spin or switch stance.
+    const bearing = Math.atan2(s.vx, Math.max(4, s.v))
+    orbit = approach(orbit, bearing * motion * (reduced ? 0.32 : 0.64), 5, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
     const flight = clamp(rise * 0.78, 0, 1)
@@ -387,11 +391,12 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     )
     lens.update(s, portrait, flight, reduced, dt)
     const framing = (inPark ? 1.14 : 1) * input.zoom
-    const back = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
+    const reach = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
+    const back = reach * Math.cos(orbit)
     const up = framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion)
     // A small over-the-shoulder offset keeps both bindings visible on a glide.
     const shoulder = s.board ? -0.84 * motion * input.zoom : 0
-    const camX = mix(anchorX, s.x, 0.29) + shoulder
+    const camX = mix(anchorX, s.x, 0.57) + shoulder - reach * Math.sin(orbit)
     const camY = Math.max(anchorY + up, height(camX, s.d - back) + 1.1 - 0.35 * lens.rush)
     shake = reduced ? 0 : shake * Math.exp(-dt * 6)
     camera.position.set(
@@ -401,7 +406,7 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     )
     // In flight follow the arc gently. Avoid pitching down at the
     // knuckle when the terrain rolls away underneath the rider.
-    const ahead = height(s.x, s.d + 13)
+    const ahead = height(s.x + Math.sin(orbit) * 13, s.d + Math.cos(orbit) * 13)
     const gradeLook = 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
     look = approach(
       look,

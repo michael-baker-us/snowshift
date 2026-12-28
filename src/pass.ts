@@ -1,6 +1,6 @@
 import type { Prop, PropKind, DriveCommand, Runner, Rider, Impact } from './types.ts'
 import { Aerial } from './aerial.ts'
-import { galleries, inPark, parkHeight, parkLength, pastLip, towers } from './park.ts'
+import { galleries, inPark, parkHeight, parkFence, parkLength, pastLip, towers } from './park.ts'
 import { growForest } from './woodland.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
@@ -37,6 +37,9 @@ export function height(x: number, d: number) {
   const u = x - center(d)
   const edge = Math.max(0, Math.abs(u) - 7.8)
   const bank = ((edge * edge) / (20 + edge)) * 0.54 * (1 + 0.37 * Math.sin(0.07 * d + 0.11 * x))
+  // Beyond the glades the valley rises into a steep shoulder. Fade
+  // the rolling bank into a consistent uphill grade near the tree line.
+  const ridge = Math.max(0, Math.abs(u) - 19)
   const swell =
     0.96 * Math.sin(d * 0.071) +
     0.5 * Math.cos(d * 0.143 + 0.095 * x) +
@@ -51,7 +54,7 @@ export function height(x: number, d: number) {
   return (
     -0.315 * d +
     swell +
-    bank +
+    mix(bank, 2.3 + ridge * 0.9, clamp(ridge / 8, 0, 1)) +
     lip +
     0.045 * Math.sin(0.8 * x + 0.4 * d) * Math.sin(0.39 * x - 0.43 * d)
   )
@@ -75,6 +78,11 @@ export function rockShape(x: number, d: number, scale: number, bank: number) {
   const rise = scale * (0.91 + Math.sin(x * 5.8 + d) * 0.12)
   const top = Math.min(rise * rockTops[variant], bank > 9.5 && bank < 14 ? 1.45 : Infinity)
   return { variant, width, rise: top / rockTops[variant], top }
+}
+
+function solidRadius(p: Prop) {
+  if (p.type === 'Rock') return 0.93 * (p.rock?.width ?? p.scale)
+  return (p.type === 'Lodge' ? 3.9 : p.type === 'Birch' ? 0.21 : 0.34) * p.scale
 }
 
 export const length = parkLength
@@ -161,7 +169,26 @@ export function section(index: number) {
       if (p.type === 'Spruce' && Math.abs(p.d - base - liftOffset) < 5.5) p.scale *= 0.25
     }
   }
-  return growForest(props, center, random(71291 + index * 1777))
+  // Leave a snowmobile-width gap between large forest obstacles.
+  // A pair of overlapping collision circles can otherwise trap a rider.
+  const trees = growForest(props, center, random(71291 + index * 1777))
+  const spaced: Prop[] = []
+  for (const p of trees) {
+    if (
+      Math.abs(p.x - center(p.d)) > 9.5 &&
+      p.type !== 'Lodge' &&
+      spaced.some(
+        (q) =>
+          q.type !== 'Fence' &&
+          q.type !== 'Flag' &&
+          Math.abs(p.d - q.d) < 10 &&
+          sq(p.d - q.d) + sq(p.x - q.x) < sq(solidRadius(p) + solidRadius(q) + 1.55),
+      )
+    )
+      continue
+    spaced.push(p)
+  }
+  return spaced
 }
 
 export const tick = 1 / 120
@@ -202,7 +229,7 @@ const rides = {
     width: 0.155,
     reach: 0.79,
     radius: 0.32,
-    response: 11,
+    response: 12,
     turn: 1.04,
     grip: 4.6,
     cap: 18,
@@ -238,6 +265,29 @@ export class Sled {
   slope: number[] | null = null
   unload = 0
   hit = 0
+  fallTime = 0
+  fallSide = 1
+  crashReason = ''
+  get fallen() {
+    return this.fallTime > 0
+  }
+  get canRise() {
+    return this.ground && this.fallTime > 0.52 && this.fallTime < 1.25
+  }
+  get fall() {
+    // Tip over quickly, slide on the hip and get up over the last half second.
+    const t = clamp(Math.min((1.75 - this.fallTime) / 0.24, this.fallTime / 0.52), 0, 1)
+    return t * t * (3 - 2 * t)
+  }
+  crash(reason: string, side: number) {
+    if (this.fallen) return
+    this.fallTime = 1.75
+    this.fallSide = Math.sign(side) || 1
+    this.crashReason = reason
+    this.compression = this.skid = 1
+    this.unload = 0
+    this.air.cancel()
+  }
   wind = 0
   brush = 0
   coating = [0, 0]
@@ -248,6 +298,7 @@ export class Sled {
     const ride = rides[name] ?? rides.snowmobile
     if (ride === this.ride) return
     this.ride = ride
+    if (this.motor) this.air.switchStance = false
     this.throttle = this.tuck = 0
     this.contactYaw = this.yaw
     this.track.plow = 0
@@ -274,6 +325,13 @@ export class Sled {
   step(input: DriveCommand, props: Prop[], impact: Impact) {
     const ride = this.ride
     const h = tick
+    if (this.fallen) {
+      if (this.ground) {
+        this.fallTime = Math.max(0, this.fallTime - h)
+        if (input.jump && this.canRise) this.fallTime = 0.52
+      }
+      input = {}
+    }
     const slope = grade(this.x, this.d)
     const [gx, gd] = slope
     const g = 9.81
@@ -301,7 +359,7 @@ export class Sled {
       const previousUnload = this.unload
       this.unload = Math.max(0, previousUnload + drop - g * h)
       const runIn = lipDistance > 0 && lipDistance <= 1
-      if (this.unload > 1.45 && !runIn) {
+      if (this.unload > 1.45 && !runIn && !this.fallen) {
         this.ground = false
         this.vy = gx * this.vx + gd * this.v + this.unload
         this.unload = 0
@@ -316,17 +374,17 @@ export class Sled {
     this.slope = slope
     const turn = clamp(input.turn ?? 0, -1, 1)
     const changingEdge = this.steer * turn < 0 || Math.abs(turn) < Math.abs(this.steer)
-    const response = ride.response * (changingEdge ? 1.48 : 1)
+    const response = ride.response * (changingEdge ? 2 : 1)
     this.steer = approach(this.steer, turn, response, h)
     this.brush *= Math.exp(-h * 6)
     this.hit = Math.max(0, this.hit - h)
     this.compression *= Math.exp(-h * 9)
     const speed = Math.hypot(this.v, this.vx)
     const engaged = clamp(speed / 3, 0, 1)
-    // Keep the approach speed matched to the landing length. Once
-    // launched only aerodynamic resistance acts along the flight path.
+    // Tucking into a park lip carries more speed over the table.
+    // Once launched only aerodynamic resistance acts along the flight path.
     const highSpeedDrag = inPark
-      ? 0.16 * sq(Math.max(0, speed - 11.8))
+      ? (0.16 - 0.044 * this.tuck - 0.021 * this.throttle) * sq(Math.max(0, speed - 11.8))
       : 0.017 * sq(Math.max(0, speed - 19))
     const retained = Math.exp(
       -h * (0.065 + speed * 0.026 + Math.abs(this.wind) * 0.04 + this.compression * 1.4),
@@ -346,18 +404,18 @@ export class Sled {
     // The runners point into the turn before the mass of the sled follows.
     // With no steering, let the tail settle back into line progressively.
     const bearing = Math.atan2(this.vx, Math.max(0.1, this.v))
-    const previousCenter = center(this.d)
-    const intoBank = clamp((Math.abs(this.x - previousCenter) - 8.2) / 2.4, 0, 1)
-    const outward = this.steer * (this.x - previousCenter) > 0
-    // Preserve full lock but make small corrections gentler at speed.
-    const precision = 1 - 0.3 * clamp((speed - 10) / 16, 0, 1) * (1 - Math.abs(this.steer))
-    const desired = Math.atan(this.steer * ride.turn * precision * (outward ? 1 - 0.68 * intoBank : 1))
-    this.yaw = approach(
-      this.yaw,
-      -mix(bearing, desired, 0.82) * engaged,
-      this.ground ? response + 6 : 1.6,
-      h,
+    // Carve relative to the current line. Flat runners carry their heading
+    // across the hill, while a deliberate edge change cuts back through it.
+    const precision = 1 - (0.31 + 0.15 * clamp((speed - 9) / 14, 0, 1)) * (1 - Math.abs(this.steer))
+    const reversing = this.steer * bearing < 0
+    const cut = Math.atan(this.steer * ride.turn * (reversing ? 0.94 : precision * 0.68))
+    const desired = clamp(
+      bearing * (0.78 + 0.13 * Math.abs(this.steer) - 0.26 * this.brake) + cut,
+      -1.34,
+      1.34,
     )
+    const facing = this.ground ? desired : bearing + this.steer * 0.46
+    this.yaw = approach(this.yaw, -facing * engaged, this.ground ? response + 6 : 2.1, h)
     // A heel stop swings the board across the direction of travel.
     // The brake force scrubs speed along the path while steering controls the arc.
     this.contactYaw = this.board && this.ground ? mix(this.yaw, 1.1 - bearing, this.brake) : this.yaw
@@ -373,17 +431,19 @@ export class Sled {
     if (this.ground) {
       const gravity = g / (1 + gx * gx + gd * gd)
       const load = 1 - 0.25 * Math.min(1.45, this.unload) + 0.12 * this.compression
-      const cap = (ride.cap - 6 * this.powder) * (1 - 0.26 * this.brake) * load
-      const grip = clamp(-slip * ride.grip, -cap, cap)
+      // Loose snow on a steep cross-slope cannot hold a full edge.
+      const support = inPark ? 1 : 1 - 0.91 * clamp((Math.abs(this.x - center(this.d)) - 18) / 8, 0, 1)
+      const cap = (ride.cap - 6 * this.powder) * (1 - 0.26 * this.brake) * load * support
+      const grip = this.fallen ? 0 : clamp(-slip * ride.grip, -cap, cap)
       this.edge = approach(this.edge, grip / cap, 14, h)
-      this.skid = approach(this.skid, clamp(Math.abs(sideSlip) / 5, 0, 1), 16, h)
+      this.skid = approach(this.skid, this.fallen ? 1 : clamp(Math.abs(sideSlip) / 5, 0, 1), 16, h)
       // Rotate momentum with a bounded edge force. Scrubbing across the
       // runner and pushing loose snow both dissipate energy.
       // Freshly displaced volume per metre from the preceding contact step.
       const plow = (this.runners[0].plow + this.runners[1].plow) * 0.5 + this.track.plow * 0.4
       const tuck = pressure ? 0 : this.tuck
       const drag =
-        0.047 +
+        (this.fallen ? 5.6 + speed * 0.38 : 0.047) +
         highSpeedDrag +
         0.00215 * speed * speed * (1 - 0.58 * tuck) +
         this.powder * (0.22 + 0.009 * speed * speed) +
@@ -409,9 +469,13 @@ export class Sled {
       const along = Math.max(0, speed + (push + drive - drag) * h)
       const heading = bearing + (grip * h) / Math.max(speed, 1)
       const glide = along * Math.cos(heading) - gd * gravity * h
-      this.v = Math.max(0, pressure || this.v >= 2 ? glide : Math.max(glide, this.v + h * (2 - this.v)))
+      this.v = Math.max(
+        0,
+        pressure || this.fallen || speed >= 2 ? glide : Math.max(glide, this.v + h * (2 - this.v)),
+      )
       this.vx = along * Math.sin(heading) - gx * gravity * h * engaged
-      if (pressure > 0 && pressure * ride.brake > -gd * gravity && speed < 0.12) this.v = this.vx = 0
+      if ((this.fallen || (pressure > 0 && pressure * ride.brake > -gd * gravity)) && speed < 0.12)
+        this.v = this.vx = 0
       this.vy = gx * this.vx + gd * this.v
     } else {
       const coast = airCoast(speed, h)
@@ -424,28 +488,25 @@ export class Sled {
     // Edge grip resists the crosswind. Airborne the entire sled can drift.
     const cross = this.wind - this.vx
     this.vx += h * engaged * cross * Math.abs(cross) * (this.ground ? 0.0021 : 0.009)
-    const previousX = this.x
     this.d += h * this.v
     this.x += h * this.vx
     this.y += h * this.vy
-    // Deep powder beyond the piste pushes the sled back down the bank.
-    const trail = center(this.d)
-    const offset = this.x - trail
-    if (Math.abs(offset) > 10) {
-      const s = Math.sign(offset)
-      const depth = Math.abs(offset) - 10
-      const bankSpeed = (trail - previousCenter) / h
-      const into = Math.max(0, s * (this.vx - bankSpeed))
-      if (this.ground) this.vx -= s * h * depth * (26 + 5 * into)
-      if (Math.abs(offset) > 12.4) {
-        this.x = trail + s * 12.4
-        this.vx = bankSpeed - s * into * 0.12
+    // Only the park is fenced. The pass continues through the trees.
+    if (inPark && Math.abs(this.x) > parkFence - ride.radius) {
+      const side = Math.sign(this.x)
+      const closing = Math.max(0, this.vx * side)
+      this.x = side * (parkFence - ride.radius)
+      if (closing > 6) {
+        this.crash('Safety net', side)
+        this.v *= 0.56
+        impact(null, clamp(closing / 10, 0, 1))
       }
+      this.vx -= side * closing * 1.24
     }
     const floor = height(this.x, this.d)
     // A cut park lip ends contact at the edge. Sample the last length
     // of the takeoff only, excluding the drop behind the deck.
-    if (inPark && this.ground && this.v > 3) {
+    if (inPark && this.ground && !this.fallen && this.v > 3) {
       const past = pastLip(this.d)
       if (past >= 0 && past < h * this.v) {
         const k = this.vx / this.v
@@ -488,7 +549,7 @@ export class Sled {
       this.ground = true
       this.y = floor
     }
-    if (!this.ground) {
+    if (!this.ground && !this.fallen) {
       if (!this.air.airtime) this.air.start(this, height, airCoast, h)
       this.air.fly(this, h)
     }
@@ -533,7 +594,7 @@ export class Sled {
       }
       const stone = p.type === 'Rock',
         lodge = p.type === 'Lodge'
-      const r = (stone ? 0.93 : lodge ? 3.9 : p.type === 'Birch' ? 0.21 : 0.34) * p.scale + ride.radius
+      const r = solidRadius(p) + ride.radius
       const distance2 = sq(dx) + sq(dd)
       if (
         p.type === 'Spruce' &&
@@ -553,25 +614,38 @@ export class Sled {
         impact(p, force, 'brush')
       }
       if (distance2 > r * r || (stone && this.y > p.y + (p.rock?.top ?? 1.06 * p.scale))) continue
-      // Resolve lateral overlap even during the impact cooldown. Route around
-      // the inner edge of obstacles near the banks to avoid trapping a runner.
-      const local = p.x - center(p.d)
-      const sign = Math.abs(local) + r > 11.3 ? -Math.sign(local) : dx >= 0 ? 1 : -1
-      const separation = Math.sqrt(Math.max(0, r * r - dd * dd))
-      this.x = clamp(p.x + sign * separation, previousX - 21 * h, previousX + 21 * h)
+      // Resolve against the actual contact normal. Preserve tangential
+      // motion, even if the chosen route passes outside the obstacle.
+      const distance = Math.sqrt(distance2)
+      const nx = distance ? dx / distance : 0
+      const nd = distance ? -dd / distance : -1
+      const overlap = Math.min(0.16, r - distance)
+      this.x += nx * overlap
+      this.d += nd * overlap
       this.y = Math.max(this.y, height(this.x, this.d))
-      if (dd < 0 || this.hit > 0 || p.struck) continue
+      const closing = -(nx * this.vx + nd * this.v)
+      // At walking pace step sideways or walk the track around the
+      // obstruction. Holding the other edge chooses the exit side.
+      if (nd < 0 && !this.fallen && speed < 1.6 && !pressure) {
+        const side =
+          Math.abs(nx) < 0.35 && Math.abs(this.steer) > 0.1 ? Math.sign(this.steer) : Math.sign(nx) || 1
+        const push = Math.max(0, 1.25 - this.vx * side) * (1 - Math.exp(-6 * h))
+        this.vx -= nd * side * push
+        this.v = Math.max(0, this.v + nx * side * push)
+      }
+      if (closing <= 0) continue
+      this.vx += nx * closing
+      this.v = Math.max(0, this.v + nd * closing)
+      // A glancing strike can be ridden out. A square hit buckles the
+      // rider and leaves a small rebound, without moving them to a new line.
+      if (this.hit > 0 || p.struck) continue
       p.struck = true
-      // A grazing contact redirects the rider. A direct hit absorbs more
-      // speed. Never give a slow rider a fixed sideways kick.
-      const incoming = Math.hypot(this.v, this.vx)
-      const closing = (dd * this.v - dx * this.vx) / Math.max(0.001, Math.sqrt(distance2))
-      const direct = clamp(closing / Math.max(0.01, incoming), 0, 1)
-      const remaining = incoming * (0.98 - 0.41 * direct)
-      this.vx =
-        sign *
-        Math.min(remaining * 0.8, Math.abs(this.vx) * 0.75 + Math.min(6, incoming * direct * 0.3))
-      this.v = Math.sqrt(Math.max(0, remaining ** 2 - this.vx ** 2))
+      const side = Math.sign(nx) || Math.sign(this.steer) || 1
+      this.vx += side * Math.min(2.1, closing * 0.18)
+      if (closing > (this.motor ? 9 : 7.8)) {
+        this.crash(stone ? 'Rock' : lodge ? 'Lodge' : 'Tree', -side)
+      }
+      if (this.ground) this.vy = gx * this.vx + gd * this.v
       this.hit = 0.48
       impact(p, clamp(closing / 14, 0.12, 0.97))
     }

@@ -14,7 +14,7 @@ Earlier builds · [Watch a branch brush](docs/wind-run.mp4) · [Watch a powder r
 
 In Summit Park, aim between the blue lines and hold forward to build speed. The ramps launch you automatically. Each 288 m stretch has an opening tabletop, a ramp with a lower right side, two quick jumps and a big-air finale. Use the outside lanes to bypass a jump. Restart to choose a different course, or add `?level=park` to the game URL to open Summit Park directly.
 
-[Watch the updated jump physics](docs/jump-physics.mp4)
+[Watch the same jump with three different inputs](docs/freeride.mp4) · [Watch the updated jump physics](docs/jump-physics.mp4)
 
 Tap **Jump** for a short hop on either course. For more height, hold **Jump** to bend your knees or load the suspension, then release near the blue lip. The ring fills in about 0.4 seconds. If you ride off the lip while holding, the jump uses that stored energy automatically. You can steer with your other thumb.
 
@@ -26,17 +26,26 @@ Use the same steering controls in the air. Hold a turn through takeoff or flick 
 | Spin left or right | Steer left or right | ← / → or A / D |
 | Frontflip | Push up | ↑ or W |
 | Backflip | Pull down | ↓ or S |
-| Open up to slow rotation | Pull down after the trick window | Space |
+| Try a 180 on skis or a board | Start a spin, then swipe the other way early | Tap ← then →, or → then ← |
+| Try a 720 or double flip | Center your thumb, then repeat the first direction | Tap the same direction twice |
+| Open up to slow rotation | Pull down late unless repeating a backflip | Space |
+| Recover from a fall | Tap **Get up** | Tap J when **Get up** appears |
 
 You can still swipe from Jump, tap Trick for a backflip, or use Q / E to spin and F / B to flip.
 
 Set the rotation at takeoff or in the first 0.4 seconds of flight. On a big jump you can combine a spin and a flip by entering both directions early. The rider tucks to rotate faster and extends to meet the landing slope. Opening up too soon can leave you short of a full turn. A hard or sideways landing costs speed.
 
-Small jumps and late inputs only allow smaller movements. For example, a sideways swipe during a short hop makes the skier or snowboarder turn their feet across the slope and back, a trick called a shifty. The snowmobile needs more airtime to rotate.
+Once a rotation is underway, a second input can change it until the last 0.22 seconds of flight. On skis or a board you can land a half turn or a 540 and ride away **switch**. Another half turn puts you back in your original stance. The snowmobile needs more airtime and must land facing forward.
+
+On a short hop, a sideways swipe turns your feet across the slope and back for a shifty. Try a double on a bigger jump. Landing sideways can catch an edge and an unfinished flip can send you sliding.
 
 ## Ride
 
 Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To switch during a run, pause and change **Ride**. You keep your momentum and distance. The browser remembers your choice when local storage is available.
+
+Hold a turn to traverse the slope. Release to glide, then steer the other way to cut back. On Frostline Pass you can go past the gates and weave through the trees. On Summit Park the safety nets mark the boundary.
+
+Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. Tap **Get up** to recover early or wait for the rider to stand up. You resume where you fell.
 
 The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, and brakes by pushing the ski tails apart. The [snowboarder](docs/snowboarder.jpg) leans into longer turns, presses one track, and swings the board across the slope to brake on the heel edge.
 

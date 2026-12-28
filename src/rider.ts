@@ -239,7 +239,7 @@ export function createRider(
     const edge = (s.edge * 0.58 + s.steer * 0.42) * (1 - 0.78 * airborne)
     const coil = s.coil ?? 0
     const counter = air.windup * 0.35 + air.lead * 0.28 - air.shift * 0.85
-    const spread = air.extension + air.recovery
+    const spread = air.extension + air.recovery + 0.55 * s.fall
     // Different response times for the feet, hips and shoulders. Let the
     // poles and trailing arm finish a swing after an edge change.
     if (!motion) airborne = load = follow = landing = 0
@@ -256,7 +256,8 @@ export function createRider(
       stance * (1 - airborne) +
         airborne * (0.23 + 0.78 * air.tuck - 0.13 * air.extension) +
         0.78 * landing +
-        0.56 * coil,
+        0.56 * coil +
+        0.85 * s.fall,
       0,
       1,
     )
@@ -333,7 +334,11 @@ export function createRider(
     helmet.position.set(0, 0.535, -0.067).applyQuaternion(chest).add(hips)
     helmet.rotation.set(
       0.036 - 0.1 * flex + 0.14 * tuck + 0.37 * air.look,
-      -0.32 * s.steer - (board ? 0.19 + 0.76 * s.brake : 0) + counter + air.lead * 0.38,
+      -0.32 * s.steer -
+        (board ? 0.19 + 0.76 * s.brake : 0) +
+        counter +
+        air.lead * 0.38 +
+        (air.switchStance ? 1.16 : 0),
       -0.09 * follow,
       'YXZ',
     )

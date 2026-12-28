@@ -307,18 +307,32 @@ function show(id: string, value: string | number) {
   if (el.textContent !== String(value)) el.textContent = String(value)
 }
 function hud(s: Sled) {
-  const flying = !s.ground
+  const flying = !s.ground && !s.fallen
   if (jumpButton.dataset.airborne !== String(flying)) {
     jumpButton.dataset.airborne = String(flying)
   }
   const loading = s.air.preload
-  show('jumpText', flying ? 'Trick' : loading > 0.12 ? 'Pop' : 'Jump')
+  const action = s.fallen
+    ? s.canRise
+      ? 'Get up'
+      : s.fallTime <= 0.52
+        ? 'Rising'
+        : 'Down'
+    : flying
+      ? 'Trick'
+      : loading > 0.12
+        ? 'Pop'
+        : 'Jump'
+  if ($('jumpText').textContent !== action) {
+    show('jumpText', action)
+    jumpButton.setAttribute('aria-label', action)
+  }
   const charge = Math.round(loading * 360)
   if (charge !== shownCharge) {
     jumpButton.style.setProperty('--charge', charge + 'deg')
     shownCharge = charge
   }
-  show('airLabel', flying ? s.air.activeTrick : s.air.label)
+  show('airLabel', s.fallen ? 'Wipeout · ' + s.crashReason : flying ? s.air.activeTrick : s.air.label)
   const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
   show('speed', Math.round(v * (metric ? 1 : 0.621371)))
   const value = s.travel * (metric ? 1 : 3.28084)
@@ -331,7 +345,17 @@ function hud(s: Sled) {
     shownPower = power
   }
   const status = $('status')
-  const label = input.brake ? 'Braking' : input.throttle ? 'Throttle' : input.tuck ? 'Tuck' : ''
+  const label = s.fallen
+    ? ''
+    : s.air.switchStance
+      ? 'Switch'
+      : input.brake
+        ? 'Braking'
+        : input.throttle
+          ? 'Throttle'
+          : input.tuck
+            ? 'Tuck'
+            : ''
   if (status.textContent !== label) status.textContent = label
   status.style.display = label ? 'block' : 'none'
 }

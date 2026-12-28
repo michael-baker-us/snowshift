@@ -48,7 +48,8 @@ export function surface(material?: T.Material) {
   mesh.receiveShadow = true
   // Resample the curved grid onto world-aligned cells for GPU particle
   // collisions. Local heights preserve centimetres over a long descent.
-  const w = 81,
+  const halfSpan = 42,
+    w = 4 * halfSpan + 1,
     h = span * 2 + 1
   const heights = new Uint16Array(w * h)
   const bed = new T.DataTexture(heights, w, h, T.RedFormat, T.HalfFloatType)
@@ -56,7 +57,7 @@ export function surface(material?: T.Material) {
   const bounds = uniform(new T.Vector3())
   function updateBed(start: number) {
     const mid = Math.floor(columns / 2) * stride
-    const left = Math.floor(data[mid]) - 20
+    const left = Math.floor(data[mid]) - halfSpan
     const base = data[mid + 1]
     bounds.value.set(left, start, base)
     for (let j = 0; j < h; j++) {

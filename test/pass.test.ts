@@ -65,7 +65,8 @@ test('a breakable barrier triggers a single impact', () => {
 test('sustained steering and repeated collisions stay continuous', () => {
   for (const turn of [0, -1, 1, null]) {
     const s = new Sled()
-    let index = -1,
+    let widest = 0,
+      index = -1,
       obstacles: Prop[] = [],
       hits = 0
     for (let i = 0; i < 180 / tick; i++) {
@@ -80,15 +81,19 @@ test('sustained steering and repeated collisions stay continuous', () => {
         if (p) hits++
       })
       assert.ok(Math.abs(x - s.x) < 0.2, 'excessive lateral correction')
-      assert.ok(Math.abs(s.x - center(s.d)) < 12.7)
+      widest = Math.max(widest, Math.abs(s.x - center(s.d)))
+      assert.ok(widest < 40, 'stays on the rendered mountain')
       assert.ok(s.y >= height(s.x, s.d) - 1e-5)
     }
     assert.ok(hits > 5)
-    assert.ok(s.d > 1000)
+    // Repeated full lock now traverses the forest instead of following
+    // the boundary downhill. The straight run still covers a kilometre.
+    if (turn) assert.ok(widest > 18)
+    assert.ok(s.d > (turn === 0 ? 1000 : 400))
   }
 })
 
-test('all rides change edges promptly and settle on release', () => {
+test('all rides change edges promptly and carry some momentum on release', () => {
   for (const ride of ['snowmobile', 'skier', 'snowboarder'] as const) {
     const s = new Sled()
     s.setRider(ride)
@@ -99,7 +104,7 @@ test('all rides change edges promptly and settle on release', () => {
     run(s, 0.4, { turn: -1 })
     assert.ok(s.vx < 0, ride)
     run(s, 0.5)
-    assert.ok(Math.abs(s.vx) < 1 && Math.abs(s.steer) < 0.01)
+    assert.ok(s.vx < -0.5 && s.vx > -2 && Math.abs(s.steer) < 0.01)
   }
 })
 
@@ -157,4 +162,51 @@ test('landing removes only the velocity into the surface', () => {
   const [gx, gd] = grade(s.x, s.d)
   assert.ok(Math.abs(s.vy - gx * s.vx - gd * s.v) < 1e-8)
   assert.ok(Math.hypot(s.vx, s.vy, s.v) < Math.hypot(11, 9))
+})
+
+test('a traverse can leave the piste and cut back across the fall line', () => {
+  for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
+    const s = new Sled()
+    s.setRider(rider)
+    s.v = 15
+    run(s, 1.2, { turn: 1 })
+    assert.ok(s.vx > s.v, rider)
+    run(s, 1.1, { turn: 1 })
+    assert.ok(s.x - center(s.d) > 12.7, rider)
+    const before = s.x
+    run(s, 2, { turn: -1 })
+    assert.ok(s.vx < 0 && s.x < before, rider)
+  }
+})
+
+test('a square tree hit drops the rider, a glance stays upright and recovery continues on the same line', () => {
+  for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
+    const hit = (offset: number) => {
+      const s = new Sled()
+      s.setRider(rider)
+      s.v = 15
+      const tree: Prop = {
+        type: 'Spruce',
+        scale: 1,
+        x: offset * (0.34 + s.ride.radius),
+        y: height(0, 2),
+        d: 2,
+        yaw: 0,
+      }
+      run(s, 0.2, {}, [tree])
+      assert.ok(tree.struck)
+      return { s, tree }
+    }
+    const { s, tree } = hit(0)
+    assert.equal(s.crashReason, 'Tree')
+    assert.ok(s.fallen && !hit(0.94).s.fallen)
+    run(s, tick, { jump: true }, [tree])
+    run(s, 0.55, { turn: 1, throttle: 1, tuck: 1, jumpHeld: true, trick: 'back' }, [tree])
+    assert.ok(s.canRise && s.ground && !s.air.activeTrick)
+    run(s, tick, { jump: true }, [tree])
+    run(s, 0.6, {}, [tree])
+    assert.ok(!s.fallen && s.ground)
+    run(s, 3, { turn: -0.1 }, [tree])
+    assert.ok(s.d > tree.d + 2)
+  }
 })

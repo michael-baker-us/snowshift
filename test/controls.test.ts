@@ -162,3 +162,35 @@ test('brief steering before the lip is buffered, but stale, reset and late taps 
   controls.reset()
   assert.equal(frame(0.04).trick, null)
 })
+
+test('a fresh second swipe can tighten or check an ongoing turn after the initial trick window', () => {
+  for (const dir of [-1, 1]) {
+    const { controls, frame } = flightControls()
+    controls.press(1, 180, 300, 402, 780, 1)
+    controls.move(1, 255, 300)
+    assert.equal(frame(0.06).trick, 'right')
+    assert.equal(frame(0.35).trick, null)
+    controls.move(1, 180, 300)
+    controls.move(1, 180 + dir * 75, 300)
+    const cue = frame(0.6)
+    assert.equal(cue.trick, dir < 0 ? 'left' : 'right')
+    assert.equal(cue.turn, 0)
+    assert.equal(frame(0.62).trick, null)
+  }
+})
+
+test('repeating down during a backflip is a second cue and space can still open the tuck', () => {
+  const { controls, keys, frame } = flightControls()
+  keys.add('ArrowDown')
+  controls.keyDown('ArrowDown')
+  assert.equal(frame(0.05).trick, 'back')
+  keys.clear()
+  frame(0.15)
+  keys.add('ArrowDown')
+  controls.keyDown('ArrowDown')
+  const cue = frame(0.6)
+  assert.equal(cue.trick, 'back')
+  assert.equal(cue.brake, 0)
+  keys.add('Space')
+  assert.equal(frame(0.65).brake, 1)
+})
