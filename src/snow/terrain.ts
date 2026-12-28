@@ -1,6 +1,6 @@
 import { clamp, mix, sq } from '../shared/math.ts'
 import { road, roadHeight, lake } from './glacier.ts'
-import { inPipe, inGlacier, inPark, parkHeight } from './park.ts'
+import { inAvalanche, inPipe, inGlacier, inPark, parkHeight } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
 export const center = (d: number) =>
@@ -8,7 +8,9 @@ export const center = (d: number) =>
     ? road(d)
     : inPark
       ? 0
-      : 6 * Math.sin(d * 0.019) - 3 * Math.sin(d * 0.034) + 8 * Math.sin(d * 0.008)
+      : inAvalanche
+        ? 6.15 * Math.sin(d * 0.015) - 3.5 * Math.sin(d * 0.025) + 2 * Math.sin(d * 0.008)
+        : 6 * Math.sin(d * 0.019) - 3 * Math.sin(d * 0.034) + 8 * Math.sin(d * 0.008)
 // Two winding runs on either side of the fall line.
 export function trailDistance(u: number, d: number) {
   const a = Math.abs(u)
@@ -69,7 +71,7 @@ export function height(x: number, d: number) {
     -0.315 * d +
     swell +
     mix(bank, outer, clamp((a - 11) / 15, 0, 1)) +
-    lip +
+    lip * (inAvalanche ? 0.71 : 1) +
     0.045 * Math.sin(0.8 * x + 0.4 * d) * Math.sin(0.39 * x - 0.43 * d)
   )
 }

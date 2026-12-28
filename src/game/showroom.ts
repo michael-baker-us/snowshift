@@ -2,7 +2,7 @@ import type { Model } from './vehicles.ts'
 import { posterURL, readCamera, readStyle, type CameraChoice, type ArtStyle } from '../shared/art.ts'
 import { query } from './links.ts'
 import { el } from '../shared/dom.ts'
-import type { Course } from './career.ts'
+import type { Poster } from './career.ts'
 import type { decode, turntable } from './turntable.ts'
 import apex from '../assets/garage/apex.bin?url'
 import kestrel from '../assets/garage/kestrel.bin?url'
@@ -45,7 +45,7 @@ function prepare(model: Model, module: Promise<typeof import('./turntable.ts')>)
 // Only the latest poster or ride selection can replace the current view.
 export function showroom(stage: HTMLElement, panel: HTMLElement) {
   const tall = matchMedia('(orientation: portrait)')
-  let artwork: Course,
+  let artwork: Poster,
     look: ArtStyle,
     camera: CameraChoice,
     paint = 0,
@@ -209,7 +209,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   addEventListener('pagehide', stop)
   return {
     stop,
-    showPoster(next: Course, style = readStyle(query)) {
+    showPoster(next: Poster, style = readStyle(query)) {
       const view = readCamera(query)
       if (next === artwork && style === look && view === camera) return
       camera = view

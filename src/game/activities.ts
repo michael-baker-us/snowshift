@@ -7,6 +7,7 @@ import type { Model } from './vehicles.ts'
 const primary = {
   races: 'Races',
   downhill: 'Downhill Rush',
+  escape: 'Escape',
   free: 'Free Roam',
   survival: 'Survival',
 }

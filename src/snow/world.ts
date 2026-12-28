@@ -1,5 +1,7 @@
+import { escapeView } from '../game/escapeView.ts'
+import type { Escape } from '../game/escape.ts'
 import { PhysicsClock } from '../shared/physicsClock.ts'
-import { center } from './terrain.ts'
+import { center, height } from './terrain.ts'
 import { fixtures } from './scenery/competition.ts'
 import { contest } from './contest.ts'
 import { preview, orbit } from '../game/links.ts'
@@ -34,6 +36,7 @@ export async function createWorld(
   key?: string,
   event = false,
   sampleDrive?: (player: Sled, dt: number) => void,
+  readEscape?: () => Escape,
 ) {
   // Only free ride can switch between the pass and park without navigating.
   const includePark = initial === 'park' || (!event && initial === 'pass')
@@ -45,6 +48,7 @@ export async function createWorld(
   const { renderer, gpu, mobile: phone, lite, stats } = display
   const { gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels } = assets
   const scene = new T.Scene()
+  const slide = readEscape && escapeView(scene, readEscape, center, height, phone || lite)
   const camera = new T.PerspectiveCamera(54, 1, 0.1, 410)
   const detail = detailMap()
   const air = weather()
@@ -116,12 +120,13 @@ export async function createWorld(
   function reset(level: Level = 'pass') {
     const old = inPark,
       wasGlacier = inGlacier
-    selectLevel(level, inPipe)
+    selectLevel(level, inPipe, !!slide)
     air.park.value = inPark ? 1 : 0
     stadium.visible = inPark
     if (inPark && parkModels && !arrange)
       arrange = venue(stadium, air, parkModels.scene, environment, detail)
     player = new Sled()
+    if (slide) player.v = 10
     view = rideView(player)
     competition.reset()
     chase.reset(player)
@@ -247,6 +252,7 @@ export async function createWorld(
       if (style === 'miniature' && !preview && !inPark && s.skiing)
         camera.rotation.x += portrait * 0.014 * (1 - lens.lift)
     }
+    slide?.(camera, s.x, s.y, s.d, time, !playing, input.isometric)
     if (art)
       focusDistance = Math.hypot(
         camera.position.x - s.x,

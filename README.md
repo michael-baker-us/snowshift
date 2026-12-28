@@ -13,6 +13,7 @@ On **Play**, choose a mode, then swipe or use the arrows to change course. Tap t
 | [All](https://michael-baker-us.github.io/wildline/) | All nine courses with a featured event for your ride. Try Copper Ridge → Shakedown for a short rally sprint. |
 | [Races](https://michael-baker-us.github.io/wildline/?mode=races) | Race three rivals on Glacier Run by snowmobile, Timberline by car or Breaker Strait by boat. |
 | [Downhill Rush](https://michael-baker-us.github.io/wildline/?mode=downhill) | Beat the clock on Frostline Pass (480 m), Tsunami (600 m) or Granite Plunge (880 m). Choose Free Roam on the same course to keep descending past the finish. |
+| [Escape](https://michael-baker-us.github.io/wildline/?mode=escape) | Outrun an avalanche on Frostline Pass or a rockslide on Granite Plunge. Dodge the debris and reach the green flares. |
 | [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore any of the nine courses without a career objective. |
 | [Survival](https://michael-baker-us.github.io/wildline/?mode=survival) | Chase checkpoints on all nine courses with shrinking time bonuses. One crash or a missed deadline ends the run. Copper Ridge loops at the finish. |
 
@@ -42,13 +43,13 @@ Use `?level=pass&event=slalom&style=painterly` to try a look without changing th
 
 **Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable lets you inspect all nine models. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
 
-**Profile** lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Car courses offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
+**Profile** lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Car courses offer a slow-motion replay of the last five seconds. Escape runs have no ghosts or replay. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
 Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave`, `?level=rally`, `?level=timber`, `?level=strait` and `?level=plunge` start Free Roam. Add `&event=sprint` or `&event=survival` for a competitive run.
 
 ## Discipline events
 
-Open [Events](https://michael-baker-us.github.io/wildline/?tab=events) for the activity list. Use the selector to browse by activity or course. The list includes ski racing, freestyle, fishing, time trials, score attack and clean runs alongside the four modes on Play. The following events are available from the start. The game equips the right ride for the event and preserves your Garage selection for Free Roam.
+Open [Events](https://michael-baker-us.github.io/wildline/?tab=events) for the activity list. Use the selector to browse by activity or course. The list includes ski racing, freestyle, fishing, time trials, score attack and clean runs alongside the five modes on Play. The following events are available from the start. The game equips the right ride for the event and preserves your Garage selection for Free Roam.
 
 | Destination | Event links | How to play |
 | --- | --- | --- |
@@ -59,6 +60,11 @@ Open [Events](https://michael-baker-us.github.io/wildline/?tab=events) for the a
 | Timberline | [Timberline Grand Prix](https://michael-baker-us.github.io/wildline/?level=timber&event=race) | Race three cars through 40 gates over 4.4 km of gravel. Brake before each bend and follow the orange flags. Touch uses auto throttle. On a keyboard use W, A, S and D. |
 | Breaker Strait | [Breaker Grand Prix](https://michael-baker-us.github.io/wildline/?level=strait&event=race) | Race three boats over 3 km. Start at full power, then steer between 25 buoy pairs. The yellow pair and the bearing arrow indicate the next gate. |
 | North Sound | `?level=sea&event=pots` | Haul eight pots and get back to port in five minutes. The plot points bow-up. Follow the yellow target, come within 14 m and slow to about 7 knots. Tap Winch or press E. Let the line pull for three seconds. Heavy throttle, drifting away or hitting rocks interrupts the haul. Return to the cyan marker at low speed. |
+
+Choose **Escape** on Play for two downhill chases. The slide accelerates even when you brake. The HUD shows your lead in metres and warns which side debris is coming from. Hold **Look back** or **V** to glance uphill. Impacts cost momentum without adding time penalties. If your lead reaches zero, you're caught. Only escapes count toward your best times.
+
+- [Avalanche](https://michael-baker-us.github.io/wildline/?level=pass&event=avalanche&mode=escape) starts 34 m ahead of the snow. Ski, snowboard or take the snowmobile down a 960 m chute. Steer around the falling ice or jump it. Beat 44, 42 and 40 seconds for bronze, silver and gold.
+- [Rockslide](https://michael-baker-us.github.io/wildline/?level=plunge&event=rockslide&mode=escape) gives you a 52 m head start on a 1.44 km quarry descent. Pick any rally car and time your turns between bouncing boulders. The medal times are 44, 40 and 36 seconds.
 
 Choose **Races** on Play to enter a Grand Prix. The field runs without contact, as on Glacier Run. Position tracks crossing order. Missed gates add five seconds to your medal time and impacts add two. Choose a car or boat in the Garage. Breaker Strait defaults to the Marlin 24 if you have no boat selected.
 

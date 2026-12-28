@@ -31,6 +31,7 @@ test('browsing by activity and by course reaches every event exactly once', () =
     [
       ['Races', 3],
       ['Downhill Rush', 3],
+      ['Escape', 2],
       ['Free Roam', 9],
       ['Survival', 9],
       ['Ski racing', 5],
@@ -46,6 +47,10 @@ test('browsing by activity and by course reaches every event exactly once', () =
 test('Play launches the right run for each course in the selected mode', () => {
   assert.deepEqual(coursesFor('races'), ['glacier', 'timber', 'strait'])
   assert.deepEqual(coursesFor('downhill'), ['pass', 'wave', 'plunge'])
+  assert.deepEqual(coursesFor('escape'), ['pass', 'plunge'])
+  assert.equal(startEvent('escape', 'pass', 'snowmobile')?.id, 'avalanche')
+  assert.equal(startEvent('escape', 'plunge', 'apex')?.id, 'rockslide')
+  assert.equal(startEvent('all', 'plunge', 'apex')?.id, 'sprint')
   for (const id of coursesFor('races')) assert.equal(startEvent('races', id, 'apex')?.id, 'race')
   for (const id of coursesFor('downhill'))
     assert.equal(startEvent('downhill', id, 'skier'), calendar[id][0])
@@ -72,7 +77,8 @@ test('changing mode keeps compatible courses and switches between matching ride 
       assert.ok(available.includes(next))
       if (available.includes(course)) assert.equal(next, course)
       assert.equal(carCourse(next), carCourse(course))
-      assert.equal(boatCourse(next), boatCourse(course))
+      if (mode === 'escape' && boatCourse(course)) assert.equal(next, 'pass')
+      else assert.equal(boatCourse(next), boatCourse(course))
     }
   }
   for (const invalid of [null, '', 'constructor', 'unknown', '__proto__']) {

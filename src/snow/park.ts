@@ -5,7 +5,9 @@ import type { Level } from './types.ts'
 export let inPipe = false
 export let inGlacier = false
 export let inPark = false
-export function selectLevel(level: Level, pipe = false) {
+export let inAvalanche = false
+export function selectLevel(level: Level, pipe = false, avalanche = false) {
+  inAvalanche = avalanche && level === 'pass'
   inPipe = pipe && level === 'park'
   inGlacier = level === 'glacier'
   inPark = level === 'park'

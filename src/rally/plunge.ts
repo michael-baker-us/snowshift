@@ -4,7 +4,15 @@ import type { Obstacle } from './stage.ts'
 // Metres north and metres east. The trails bend across the face while the
 // car stays in world space, so leaving a rut never steers it back onto a path.
 const { sin, cos, abs } = Math
-export const fallLine = (s: number) => 9.5 * sin(s * 0.013) + 5 * sin(s * 0.022) - 3 * sin(s * 0.041)
+let quarry = false
+export function selectQuarry(enabled: boolean) {
+  quarry = enabled
+  row = NaN
+}
+export const fallLine = (s: number) =>
+  quarry
+    ? 7 * sin(s * 0.013) - 3.5 * sin(s * 0.022) + 2 * sin(s * 0.033)
+    : 9.5 * sin(s * 0.013) + 5 * sin(s * 0.022) - 3 * sin(s * 0.041)
 export const trailWidth = (s: number) => 5.6 + 0.9 * cos(s * 0.037) + 0.4 * sin(s * 0.07)
 export const limit = 40
 export const dropSpacing = 220
@@ -18,6 +26,7 @@ export function crest(s: number) {
 function profile(s: number) {
   const d = s - crest(s)
   const rise = 2.45 * smooth((d + 27) / 27) * (1 - smooth(d / 22))
+  if (quarry) return -0.43 * s + 2.1 * (cos(s * 0.032) - 1) + 0.63 * sin(s * 0.055) + rise * 0.83
   return -0.39 * s + 3.1 * (cos(s * 0.024) - 1) + 0.54 * sin(s * 0.064) + rise
 }
 
@@ -75,6 +84,7 @@ export function plungeHeight(s: number, r: number) {
     (0.42 + 0.49 * flank + 0.27 * sin(s * 0.024 + r * 0.044) + 0.12 * cos(s * 0.082 - r * 0.16))
   return (
     base +
+    (quarry ? 11 * smooth((abs(r - line) - 19) / 21) * (1 + 0.28 * sin(s * 0.08)) : 0) +
     face +
     off * (0.33 + rough) +
     (edge < 2 ? (1 - smooth(edge / 2)) * plungeBed(s, r).relief : 0)
@@ -82,13 +92,13 @@ export function plungeHeight(s: number, r: number) {
 }
 
 export function plungeSection(start: number, length: number) {
-  const rand = random(735231 + start * 127)
+  const rand = random((quarry ? 908212 : 735231) + start * 127)
   const objects: Obstacle[] = []
   for (let j = 0; j < 96; j++) {
     const s = start + rand() * length
     const side = rand() > 0.5 ? 1 : -1
     const r = side * (j < 28 ? rand() * 33 : 24 + rand() * 36)
-    const kind = rand() < (j < 28 ? 0.65 : 0.27) ? 'rock' : 'pine'
+    const kind = rand() < (quarry ? 0.85 : j < 28 ? 0.65 : 0.27) ? 'rock' : 'pine'
     const radius = kind === 'pine' ? 0.36 : 0.8 + rand() ** 2 * (j < 28 ? 1.65 : 4.7)
     if (trailEdge(s, r) < radius + 1.3 || (s < 52 && abs(r) < 14)) continue
     if (objects.some((o) => (s - o.s) ** 2 + (r - o.r) ** 2 < (o.radius + radius + 1.4) ** 2)) continue

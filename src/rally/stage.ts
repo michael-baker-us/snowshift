@@ -1,6 +1,6 @@
 import { timber } from '../game/grandPrix.ts'
 import { timberTurns, ridgeHeight } from './timber.ts'
-import { plungeHeight, plungeBed, plungeSection, trailEdge } from './plunge.ts'
+import { selectQuarry, plungeHeight, plungeBed, plungeSection, trailEdge } from './plunge.ts'
 import { clamp, mix, random, smooth } from '../shared/math.ts'
 
 // Only one course is active per page. Rendering, tyre contacts, replays
@@ -10,8 +10,10 @@ export let racing = false
 export let finish = 2640
 export let sectors = [660, 1320, 1980, finish]
 export let gates = [13, ...sectors]
-export function selectStage(course: 'rally' | 'plunge' | 'timber') {
+export function selectStage(course: 'rally' | 'plunge' | 'timber', rockslide = false) {
   downhill = course === 'plunge'
+  selectQuarry(downhill && rockslide)
+  sections.clear()
   if (racing === (course === 'timber')) return
   racing = course === 'timber'
   finish = racing ? timber.distance : 2640

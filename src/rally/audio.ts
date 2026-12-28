@@ -27,12 +27,18 @@ export function engine() {
   noise.buffer = buf
   noise.loop = true
   noise.connect(air).connect(gain).connect(mix)
+  const rumble = ctx.createBiquadFilter()
+  rumble.frequency.value = 130
+  const slide = ctx.createGain()
+  slide.gain.value = 0
+  noise.connect(rumble).connect(slide).connect(mix)
   noise.start()
   gain.gain.value = 0
   return {
     ctx,
-    update(b: RallyCar, power: number) {
+    update(b: RallyCar, power: number, danger = 0) {
       const now = ctx.currentTime
+      slide.gain.setTargetAtTime(danger * 4.5, now, 0.12)
       for (const { osc, ratio } of rpm) osc.frequency.setTargetAtTime((ratio * b.rpm) / 30, now, 0.044)
       filter.frequency.setTargetAtTime(210 + power * 710 + b.rpm * 0.083, now, 0.08)
       air.frequency.setTargetAtTime(690 + 38 * b.speed + 1600 * b.slip, now, 0.08)

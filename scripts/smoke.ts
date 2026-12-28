@@ -123,6 +123,15 @@ try {
         assert.equal(await page.getAttribute('#hero', 'data-course'), course)
         assert.equal(await page.textContent('#play strong'), title)
       }
+      await chooseMode('escape', 'plunge', 'Start escape')
+      await page.waitForSelector('#scene img[src*="/rockslide"]')
+      await press('next-course')
+      await page.waitForSelector('#scene img[src*="/avalanche"]')
+      assert.equal(await page.textContent('h1'), 'Avalanche')
+      await press('course-list')
+      assert.equal(await page.locator('#grid button').count(), 2)
+      await page.click('#grid [data-course=plunge]')
+      assert.equal(await page.textContent('h1'), 'Rockslide')
       await chooseMode('races', 'timber', 'Timberline Grand Prix')
       await press('next-course')
       assert.equal(await page.getAttribute('#hero', 'data-course'), 'strait')
@@ -150,14 +159,14 @@ try {
       await page.waitForFunction(() => {
         const photos = Array.from(document.querySelectorAll<HTMLImageElement>('.schedule img'))
         return (
-          new Set(photos.map((img) => img.src)).size === 9 &&
+          new Set(photos.map((img) => img.src)).size === 11 &&
           photos.every((img) => img.naturalWidth > 0)
         )
       })
-      assert.equal(await page.locator('[data-activity]').count(), 57)
-      assert.equal(await page.locator('[data-event]:not([data-event=survival])').count(), 39)
+      assert.equal(await page.locator('[data-activity]').count(), 59)
+      assert.equal(await page.locator('[data-event]:not([data-event=survival])').count(), 41)
       await page.selectOption('#picker', 'plunge')
-      assert.equal(await page.locator('[data-activity][data-preview=plunge]').count(), 5)
+      assert.equal(await page.locator('[data-activity][data-preview=plunge]').count(), 6)
       await press('next-option')
       assert.equal(await page.inputValue('#picker'), 'all')
       await press('next-option')
@@ -716,6 +725,28 @@ try {
         assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), 'pixel')
         await press('wl-go')
         await page.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 5)
+      }
+      for (const [course, event] of [
+        ['pass', 'avalanche'],
+        ['plunge', 'rockslide'],
+      ]) {
+        await page.goto(url + '?home=' + course + '&mode=escape')
+        await press('play')
+        await page.waitForURL('**/wildline/?level=' + course + '&event=' + event + '&mode=escape')
+        await press('wl-go')
+        await page.waitForSelector('#rear-view')
+        await page.keyboard.down('ArrowDown')
+        await page.waitForSelector('#wl-hud[data-danger=high]')
+        await page.waitForSelector('#wl-go')
+        await page.keyboard.up('ArrowDown')
+        assert.equal(await page.textContent('#wl-card strong'), 'Caught')
+        await press('wl-go')
+        await page.waitForSelector('#rear-view')
+        await press(course === 'pass' ? 'hold' : 'pause')
+        const lead = await page.innerText('#wl-hud strong')
+        await page.waitForTimeout(180)
+        assert.equal(await page.innerText('#wl-hud strong'), lead)
+        await press('resume')
       }
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')

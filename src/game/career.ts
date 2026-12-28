@@ -1,3 +1,4 @@
+import { Escape, escapes } from './escape.ts'
 import { strait, timber } from './grandPrix.ts'
 export const courses = {
   rally: {
@@ -74,6 +75,10 @@ export const courses = {
   },
 }
 export type Course = keyof typeof courses
+export type Poster = Course | (typeof escapes)[keyof typeof escapes]['id']
+export function posterFor(course: Course, escape: boolean): Poster {
+  return escape && (course === 'pass' || course === 'plunge') ? escapes[course].id : course
+}
 export const order = Object.keys(courses) as Course[]
 export const medals = ['No medal', 'Bronze', 'Silver', 'Gold']
 export const paints = [
@@ -86,11 +91,11 @@ export const paints = [
 export type EventSpec = {
   id: string
   name: string
-  kind: 'trial' | 'score' | 'clean' | 'survival' | 'haul'
+  kind: 'trial' | 'score' | 'clean' | 'survival' | 'haul' | 'escape'
   brief?: string
   ride?: 'skier' | 'snowboarder' | 'snowmobile'
   distance: number
-  marks: number[]
+  marks: readonly number[]
 }
 function series(
   names: string[],
@@ -274,7 +279,14 @@ export const disciplines: Partial<Record<Course, EventSpec[]>> = {
     },
   ],
 }
-export const eventsFor = (course: Course) => [...(disciplines[course] ?? []), ...calendar[course]]
+export const escapeFor = (course: Course): EventSpec | undefined =>
+  course === 'pass' || course === 'plunge' ? escapes[course] : undefined
+export function eventsFor(course: Course) {
+  const events = [...(disciplines[course] ?? []), ...calendar[course]]
+  const escape = escapeFor(course)
+  if (escape) events.push(escape)
+  return events
+}
 // The original six championship rounds keep earned tiers across course additions.
 const cupEvents: Partial<Record<Course, string>> = {
   rally: 'sprint',
@@ -305,7 +317,8 @@ export function survival(course: Course): EventSpec {
   }
 }
 export const scoreDuration = 45
-export const timed = (e: EventSpec) => e.kind === 'clean' || e.kind === 'trial' || e.kind === 'haul'
+export const timed = (e: EventSpec) =>
+  e.kind === 'clean' || e.kind === 'trial' || e.kind === 'haul' || e.kind === 'escape'
 export function objective(course: Course, e: EventSpec) {
   if (e.brief) return e.brief
   const route =
@@ -416,8 +429,11 @@ export interface Sample {
   missed?: boolean
   complete?: boolean
   progress?: number
+  offset?: number
+  clearance?: number
 }
 export class Run {
+  readonly escape?: Escape
   course: Course
   event: EventSpec
   elapsed = 0
@@ -440,6 +456,7 @@ export class Run {
   constructor(course: Course, event: EventSpec) {
     this.course = course
     this.event = event
+    if (event.kind === 'escape') this.escape = new Escape(course === 'pass')
     if (event.kind === 'haul') this.remaining = haulLimit
     if (event.kind === 'score') this.remaining = scoreDuration
   }
@@ -455,8 +472,9 @@ export class Run {
   }
   get medal() {
     return this.end === 'Finished'
-      ? this.event.marks.filter((mark) => (timed(this.event) ? this.value <= mark : this.value >= mark))
-          .length
+      ? this.event.marks.filter((mark) =>
+          timed(this.event) ? this.value <= mark : this.value >= mark,
+        ).length
       : 0
   }
   private award(name: string, amount: number) {
@@ -475,6 +493,20 @@ export class Run {
   update(dt: number, s: Sample) {
     if (this.end) return
     const e = this.event
+    // Escape times are physical. Crashes slow the vehicle, never the slide.
+    if (this.escape) {
+      const slide = this.escape
+      slide.advance(dt, s.distance, s.offset ?? 0, s.clearance ?? 0)
+      this.elapsed = slide.time
+      this.distance = slide.distance
+      this.end = slide.end
+      this.detail =
+        this.end === 'Caught'
+          ? Math.floor(slide.distance) + ' m reached'
+          : Math.ceil(slide.gap) + ' m lead'
+      this.split = slide.closing ? 'Closing in' : 'Pulling away'
+      return
+    }
     const hit = !!s.impact && !this.hitting
     this.hitting = !!s.impact
     this.detail = s.detail ?? ''

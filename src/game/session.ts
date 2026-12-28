@@ -6,6 +6,7 @@ import {
   scoreDuration,
   calendar,
   disciplines,
+  escapeFor,
   cup,
   courses,
   eventKey,
@@ -52,6 +53,7 @@ export function session(course: Course) {
   const touch = new TouchControls(course)
   const events = calendar[course]
   const id = query.get('event')
+  const escape = escapeFor(course)
   const index = events.findIndex((e) => e.id === id)
   const profile = loadProfile()
   const event =
@@ -59,7 +61,9 @@ export function session(course: Course) {
       ? survival(course)
       : index >= 0 && unlocked(profile, course, index)
         ? events[index]
-        : disciplines[course]?.find((e) => e.id === id)
+        : escape?.id === id
+          ? escape
+          : disciplines[course]?.find((e) => e.id === id)
   const home = homeLink(course)
   const dialog = el<HTMLDialogElement>('dialog')
   const back = el<HTMLAnchorElement>('header a')
@@ -84,6 +88,7 @@ export function session(course: Course) {
   if (!event || preview)
     return {
       touch,
+      escape: undefined,
       event: undefined,
       run: undefined,
       playing: undefined,
@@ -97,6 +102,7 @@ export function session(course: Course) {
   const e = event
   const key = eventKey(course, e)
   document.body.dataset.event = course
+  if (e.kind === 'escape') document.body.dataset.escape = e.id
   const touring = query.has('cup')
   const hub = touring
     ? link({ home: course, tab: 'cup' })
@@ -129,6 +135,32 @@ export function session(course: Course) {
   const goals = e.marks
     .map((v, i) => `<span>${medals[i + 1]} <b>${metric(e, v)}</b></span>`)
     .join('')
+  if (run.escape) {
+    hud.insertAdjacentHTML(
+      'beforeend',
+      '<button id="rear-view" title="Hold to look back · V" aria-label="Hold to look back">Look back <span>↓</span></button>',
+    )
+    const back = el('#rear-view')
+    const release = () => {
+      run.escape!.lookingBack = false
+    }
+    back.onpointerdown = (ev) => {
+      ev.preventDefault()
+      back.setPointerCapture(ev.pointerId)
+      run.escape!.lookingBack = true
+    }
+    back.onpointerup = back.onpointercancel = back.onlostpointercapture = release
+    back.oncontextmenu = () => false
+    addEventListener('keydown', (ev) => {
+      if (ev.code === 'KeyV' && !dialog.open && !ev.metaKey && !ev.ctrlKey)
+        run.escape!.lookingBack = true
+    })
+    addEventListener('keyup', (ev) => {
+      if (ev.code === 'KeyV') release()
+    })
+    addEventListener('blur', release)
+    dialog.addEventListener('close', release)
+  }
   function start() {
     phase = 'play'
     run = new Run(course, e)
@@ -141,6 +173,19 @@ export function session(course: Course) {
   function paint() {
     const target = e.kind === 'survival' ? e.distance * run.checkpoint : e.distance
     const goal = e.kind === 'score' ? e.marks.find((mark) => run.score < mark) : undefined
+    if (run.escape) {
+      const slide = run.escape
+      const danger = slide.pressure
+      const warning = slide.warning
+      setText(line, e.name)
+      setText(readout, Math.max(1, Math.ceil(slide.gap)) + ' m lead')
+      setText(score, Math.max(0, Math.ceil(e.distance - slide.distance)) + ' m to safety')
+      setText(chain, warning || (slide.time < 1 ? 'Go!' : run.split))
+      bar.style.width = 100 * Math.min(1, slide.distance / e.distance) + '%'
+      hud.dataset.danger = danger > 0.76 ? 'high' : danger > 0.34 ? 'mid' : 'low'
+      hud.classList.toggle('falling', !!warning)
+      return
+    }
     setText(
       line,
       e.kind === 'survival' ? 'Checkpoint ' + run.checkpoint : goal ? 'Target ' + goal : e.name,
@@ -191,7 +236,7 @@ export function session(course: Course) {
         ? playLink(course, next.id)
         : undefined
     const success = run.end === 'Finished'
-    const result = success ? medals[run.medal] : run.end
+    const result = success ? (run.escape ? 'Escaped · ' : '') + medals[run.medal] : run.end
     card.innerHTML =
       resultsLabel +
       `<strong>${result}</strong>
@@ -227,6 +272,7 @@ export function session(course: Course) {
   )
   const game = {
     touch,
+    escape: run.escape ? () => run.escape! : undefined,
     key,
     event: e,
     get run() {
@@ -239,7 +285,11 @@ export function session(course: Course) {
       begin = onStart
       const best = profile.records[key]?.top[0]
       let instructions = touch.mobile ? '' : tips[course]
-      if (touch.mobile && (course === 'park' || course === 'pass'))
+      if (run.escape)
+        instructions += touch.mobile
+          ? 'Hold Look back to check your lead.'
+          : ' · Hold V to look back'
+      else if (touch.mobile && (course === 'park' || course === 'pass'))
         instructions = 'Release Jump, then swipe in the air to spin or flip.'
       if (e.kind === 'haul')
         instructions = touch.mobile
@@ -252,7 +302,7 @@ export function session(course: Course) {
    <div class="wl-goals">${goals}</div>
    ${e.kind === 'score' && !e.ride ? `<p>${skills[course]} and chain high speeds for up to 5×. Crash before banking and the chain is lost.</p>` : ''}
    ${instructions ? '<p>' + instructions + '</p>' : ''}
-   ${best !== undefined && ((carCourse(course) && e.id !== 'race') || (course === 'pass' && e.ride)) && timed(e) ? '<p>Chase your best run’s blue ghost.</p>' : ''}
+   ${best !== undefined && !run.escape && ((carCourse(course) && e.id !== 'race') || (course === 'pass' && e.ride)) && timed(e) ? '<p>Chase your best run’s blue ghost.</p>' : ''}
    </div><div class="wl-start">
    <button id="wl-go">Start run　›</button>
    <div class="wl-options">${goHome}${best !== undefined ? '<span>Best ' + metric(e, best) + '</span>' : ''}<a href="${hub}">${touring ? 'Cup' : 'Events'}</a></div></div>`

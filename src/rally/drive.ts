@@ -135,6 +135,12 @@ export class RallyCar {
     this.airTime = 0
     this.penalty += 4
   }
+  hitDebris(side: number) {
+    this.speed *= 0.58
+    this.slide += side * 3.1
+    this.yawRate += side * 0.19
+    this.impact = 0.72
+  }
   private collision(side: number) {
     if (this.impact > 0) return
     this.impact = 0.86

@@ -11,7 +11,7 @@ import {
   type ArtStyle,
 } from '../shared/art.ts'
 import { el } from '../shared/dom.ts'
-import type { Course } from './career.ts'
+import type { Poster } from './career.ts'
 import { query } from './links.ts'
 
 const looks = Object.keys(artStyles).filter(isStyle)
@@ -33,7 +33,7 @@ const viewIcons = [
 
 // Keep the small course shots on Play. Only load a second full-size
 // poster when the player previews a style or opens a comparison.
-export function stylePicker(root: HTMLElement, show: (course: Course, style: ArtStyle) => void) {
+export function stylePicker(root: HTMLElement, show: (course: Poster, style: ArtStyle) => void) {
   root.innerHTML = `
     <div class="art-heading">
       <h2 id="art-title">Art style</h2>
@@ -55,7 +55,7 @@ export function stylePicker(root: HTMLElement, show: (course: Course, style: Art
         .join('')}
     </div>`
   const list = el('#style-list')
-  let course: Course
+  let course: Poster
   let camera = readCamera(query)
   const cameras = cameraOptions.map((mode) => {
     const button = el<HTMLButtonElement>(`[data-camera="${mode.toLowerCase()}"]`)
@@ -82,7 +82,7 @@ export function stylePicker(root: HTMLElement, show: (course: Course, style: Art
   })
   list.onpointerleave = () => show(course, active)
 
-  function update(next: Course) {
+  function update(next: Poster) {
     const previous = camera
     camera = readCamera(query)
     for (const { mode, button } of cameras) button.setAttribute('aria-pressed', String(mode === camera))

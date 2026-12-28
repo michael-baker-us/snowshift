@@ -1,3 +1,5 @@
+import { escapeView } from '../game/escapeView.ts'
+import type { Escape } from '../game/escape.ts'
 import { raceCars } from './pack.ts'
 import type { GrandPrix } from '../game/grandPrix.ts'
 import { type Car } from '../game/vehicles.ts'
@@ -31,6 +33,7 @@ import { signage } from './signs.ts'
 import { chassis, poseCar, type Chassis } from './chassis.ts'
 import { vehicle } from './car.ts'
 import { dust } from './dust.ts'
+import { fallLine } from './plunge.ts'
 import { center, position, ground, downhill, racing } from './stage.ts'
 import type { RallyCar } from './drive.ts'
 import chopURL from '../assets/chop.png'
@@ -40,6 +43,7 @@ export async function rallyView(
   showcase = false,
   model: Car = 'apex',
   pack?: GrandPrix,
+  readEscape?: () => Escape,
 ) {
   const seat = model === 'bison' ? 0.39 : model === 'strada' ? -0.05 : 0
   const [{ renderer, artQuality, mobile, lite, gpu, stats }, [cloud, thin], chop, land, deck] =
@@ -52,6 +56,8 @@ export async function rallyView(
     ])
   chop.wrapS = chop.wrapT = T.RepeatWrapping
   const scene = new T.Scene()
+  const slide =
+    readEscape && escapeView(scene, readEscape, fallLine, (x, d) => ground(d, x), mobile || lite)
   const camera = new T.PerspectiveCamera(58, 1, 0.085, 2360)
   const air = atmosphere(cloud, thin, mobile || lite, deck, 'rally')
   // Capture the hemisphere seen in the hood or rear glass. Layers omit the
@@ -286,6 +292,7 @@ export async function rallyView(
       camera.lookAt(target)
       camera.updateProjectionMatrix()
     }
+    slide?.(camera, b.r, b.y, b.s, age, preview, overhead)
     air.mesh.position.copy(camera.position)
     hills.position.copy(camera.position)
     sun.target.position.set(p.x + Math.sin(p.a) * 14, b.y, p.z - Math.cos(p.a) * 14)

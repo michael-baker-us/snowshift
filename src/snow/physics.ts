@@ -139,6 +139,13 @@ export class Sled {
     // Tip over quickly, slide on the hip and get up over the last half second.
     return smooth(Math.min((1.75 - this.fallTime) / 0.24, this.fallTime / 0.52))
   }
+  hitIce(side: number) {
+    if (this.fallen) return
+    this.v *= 0.63
+    this.vx += side * 2.8
+    this.compression = this.skid = 1
+    this.hit = 0.56
+  }
   crash(reason: string, side: number) {
     if (this.fallen) return
     this.fallTime = 1.75

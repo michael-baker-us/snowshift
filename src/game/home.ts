@@ -9,6 +9,9 @@ import { el, setText } from '../shared/dom.ts'
 import {
   calendar,
   eventsFor,
+  escapeFor,
+  posterFor,
+  type Poster,
   cup,
   courses,
   daily,
@@ -49,6 +52,7 @@ const paths = {
   all: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   races: 'M4 21V3h16v12H4M4 9h16M9.3 3v12M14.7 3v12M6.6 4v4m5.4 2v4m5.4-10v4',
   downhill: 'm2 6 10 7 10-7M2 12l10 7 10-7',
+  escape: 'm2 19 7-14 4 8 3-5 6 11H2Zm4-8 3 2 2-3m5 5 2-1',
   free: 'M2 19 10 4l8 15H2m12-8 2-3 6 11h-4m-12-7 3-1 2 2 3-2',
   list: 'M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12',
   survival: 'M2 12h5l3-8 4 16 3-8h5',
@@ -167,6 +171,7 @@ function balance() {
   setText(el('#balance'), p.credits.toLocaleString('en-US') + ' CR')
 }
 function summary(event: EventSpec) {
+  if (event.kind === 'escape') return event.distance + ' m to safety'
   if (event.kind === 'survival') return event.distance + ' m checkpoints'
   if (event.kind === 'haul') return 'Kestrel 07 · 8 pots · 5 min'
   if (event.kind === 'score') return '45 s · ' + (event.ride ?? 'Score attack')
@@ -185,7 +190,7 @@ function summary(event: EventSpec) {
 function thumbnails() {
   const style = readStyle(query)
   const camera = readCamera(query)
-  return (id: Course) =>
+  return (id: Poster) =>
     `<img src="${posterURL(id, 'tile', style, camera)}" alt="" decoding="async">`
 }
 function entry(
@@ -225,7 +230,9 @@ function eventList(filter: string) {
   const tile = thumbnails()
   function schedule(title: string, entries: CourseEntry[], id?: Course) {
     const rows = entries
-      .map((item, i) => eventRow(item, i, id ? undefined : tile(item.course)))
+      .map((item, i) =>
+        eventRow(item, i, id ? undefined : tile(posterFor(item.course, item.activity === 'escape'))),
+      )
       .join('')
     return `<section class="schedule" aria-label="${title}">
       <h3>${id ? tile(id) : ''}${title}<small>${two(entries.length)}</small></h3>${rows}</section>`
@@ -361,17 +368,18 @@ function stepOption(delta: number) {
 }
 el('#prev-option').onclick = () => stepOption(-1)
 el('#next-option').onclick = () => stepOption(1)
-function background(): Course {
+function background(): Poster {
   if (page === 'Events' || page === 'Profile') {
     const id = order.find((key) => key === picker.value)
     if (id) return id
     const activity = activityKeys.find((key) => key === picker.value)
     if (activity) {
       const group = activityEntries(activity)
-      if (!group.some((item) => item.course === course)) return group[0].course
+      const id = group.some((item) => item.course === course) ? course : group[0].course
+      return posterFor(id, activity === 'escape')
     }
   }
-  return course
+  return posterFor(course, page === 'Home' && mode === 'escape')
 }
 function garageCourse(model: string) {
   const type = category(model)
@@ -392,11 +400,12 @@ function openPage(next: Page, group?: string) {
       const id = garageCourse(picker.value)
       // Glacier Run only supports snowmobiles.
       if (mode === 'races' && (id === 'pass' || id === 'park')) mode = 'all'
+      if (mode === 'escape' && boatCourse(id)) mode = 'all'
       select(modeCourse(mode, id))
     } else showVehicle()
   }
   page = next
-  stage.showPoster(course)
+  stage.showPoster(background())
   document.body.dataset.page = page
   pressed('page', page)
   panel.hidden = page === 'Home'
@@ -446,7 +455,7 @@ function openPage(next: Page, group?: string) {
 function showVehicle() {
   const model = garageVehicle()
   const event = startEvent(mode, course, model)
-  setText(el('#play strong'), event?.name ?? modes.free)
+  setText(el('#play strong'), mode === 'escape' ? 'Start escape' : (event?.name ?? modes.free))
   setText(
     el('#play small'),
     !event
@@ -470,13 +479,17 @@ function select(id: Course) {
     'Choose course, ' + (choices.indexOf(id) + 1) + ' of ' + choices.length,
   )
   sound?.tune(course)
-  styles.update(course)
+  styles.update(posterFor(course, mode === 'escape'))
   hero.dataset.course = course
   const data = courses[course]
   setText(el('#position'), two(choices.indexOf(course) + 1) + ' / ' + two(choices.length))
   showVehicle()
-  setText(el('h1'), data.name)
-  el('#spec').innerHTML = data.detail
+  const escape = mode === 'escape' ? escapeFor(id) : undefined
+  setText(el('h1'), escape?.name ?? data.name)
+  const detail = escape
+    ? data.name + ' · ' + (id === 'pass' ? 'Icefall' : 'Falling boulders')
+    : data.detail
+  el('#spec').innerHTML = detail
     .split(' · ')
     .map((t) => `<span>${t}</span>`)
     .join('')
@@ -492,7 +505,7 @@ el('#course-list').onclick = () => {
     .map(
       (id) =>
         `<button data-course="${id}" data-preview="${id}" aria-pressed="${id === course}">
-     ${tile(id)}<span><strong>${courses[id].name}</strong><small>${courses[id].sport}</small></span>${icon(id === course ? 'check' : 'next')}</button>`,
+     ${tile(posterFor(id, mode === 'escape'))}<span><strong>${mode === 'escape' ? escapeFor(id)!.name : courses[id].name}</strong><small>${mode === 'escape' ? courses[id].name : courses[id].sport}</small></span>${icon(id === course ? 'check' : 'next')}</button>`,
     )
     .join('')
   chooser.showModal()
@@ -502,7 +515,7 @@ el('#dismiss').onclick = () => chooser.close()
 chooser.onclick = (e) => {
   if (e.target === chooser) chooser.close()
 }
-chooser.onclose = () => stage.showPoster(course)
+chooser.onclose = () => stage.showPoster(background())
 chooser.onkeydown = (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || !e.key.startsWith('Arrow')) return
   const grid = el('#grid')
@@ -537,7 +550,11 @@ el('#daily').onclick = () => location.assign(playLink(daily().course, 'sprint'))
 // changing the selected course, play action, ambience or Garage model.
 function previewFor(target: EventTarget | null) {
   if (!(target instanceof Element)) return
-  return target.closest<HTMLElement>('[data-preview]')?.dataset.preview as Course | undefined
+  const node = target.closest<HTMLElement>('[data-preview]')
+  if (!node) return
+  const escape =
+    node.dataset.activity === 'escape' || (mode === 'escape' && node.hasAttribute('data-course'))
+  return posterFor(node.dataset.preview as Course, escape)
 }
 document.addEventListener('pointerover', (e) => {
   if (e.pointerType === 'touch' || page === 'Garage') return
@@ -635,7 +652,7 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('pageshow', (e) => {
   if (!e.persisted) return
-  styles.update(course)
+  styles.update(posterFor(course, mode === 'escape'))
   p = loadProfile()
   swatch = p.paint
   showVehicle()

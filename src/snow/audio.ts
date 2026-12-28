@@ -64,10 +64,10 @@ export class SnowAudio {
     else this.ctx.suspend()
     return this.enabled
   }
-  update(...[s, paused, conditions]: [Sled, false, Conditions] | [null, true]) {
+  update(...[s, paused, conditions, slide]: [Sled, false, Conditions, number?] | [null, true]) {
     if (!this.enabled) return
     const t = this.ctx.currentTime
-    const rumble = paused ? 0 : conditions.rumble
+    const rumble = paused ? 0 : Math.max(conditions.rumble, (slide ?? 0) * 0.86)
     const crack = paused ? 0 : conditions.crack
     this.rumble.gain.setTargetAtTime(1.45 * rumble, t, 0.043)
     this.rumble.cut.setTargetAtTime(82 + 86 * rumble, t, 0.084)

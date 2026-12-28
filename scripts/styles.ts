@@ -16,6 +16,8 @@ const shots = [
   ['timber', -0.38, -0.2, ''],
   ['strait', -0.4, -0.22, ''],
   ['plunge', -0.41, -0.18, ''],
+  ['avalanche', 0, 0, 'snowmobile'],
+  ['rockslide', 0, 0, ''],
 ] as const
 try {
   const [course, look, view] = process.argv.slice(2)
@@ -27,8 +29,11 @@ try {
       const folder = 'public/scenes/' + posterFolder(style, option)
       await mkdir(folder, { recursive: true })
       for (const [level, wide, tall, rider] of shots) {
-        if (course && course !== 'all' && course !== level) continue
+        const escape = level === 'avalanche' || level === 'rockslide'
+        if (course && course !== 'all' && course !== level && !(escape && course === 'escape'))
+          continue
         if (
+          !escape &&
           camera === 'chase' &&
           style === 'original' &&
           !['pass', 'plunge', 'timber', 'strait'].includes(level)
@@ -41,9 +46,20 @@ try {
         try {
           const client = await p.context().newCDPSession(p)
           if (rider) await p.addInitScript((r) => localStorage.setItem('downhill.rider', r), rider)
+          const terrain = level === 'avalanche' ? 'pass' : level === 'rockslide' ? 'plunge' : level
           const base =
-            server.resolvedUrls!.local[0] + '?level=' + level + '&style=' + style + '&camera=' + camera
-          if (slalom) await p.clock.install()
+            server.resolvedUrls!.local[0] +
+            '?level=' +
+            terrain +
+            '&style=' +
+            style +
+            '&camera=' +
+            camera
+          if (escape) {
+            await p.goto(base + '&event=' + level)
+            await p.waitForSelector('#wl-go')
+            await p.evaluate(() => document.body.classList.add('wl-photo'))
+          } else if (slalom) await p.clock.install()
           else {
             await p.goto(base + '&preview')
             await p.waitForSelector('body[data-state=ready] canvas[data-style=' + style + ']')
@@ -53,7 +69,9 @@ try {
               await p.setViewportSize(
                 slalom ? { width: 840, height: 1584 } : { width: 630, height: 1188 },
               )
-            if (slalom) {
+            if (escape) {
+              await p.waitForTimeout(650)
+            } else if (slalom) {
               // Freeze all styles at the same point on the first approach.
               await p.goto(base + '&event=slalom')
               await p.waitForSelector('#wl-go')

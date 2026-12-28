@@ -2,7 +2,7 @@ import { random, sq } from '../shared/math.ts'
 import type { Prop, PropKind } from './types.ts'
 import { gates, slalom } from './race.ts'
 import { lake } from './glacier.ts'
-import { inGlacier, galleries, inPark, parkLength, towers } from './park.ts'
+import { inAvalanche, inGlacier, galleries, inPark, parkLength, towers } from './park.ts'
 import { center, height, trailDistance } from './terrain.ts'
 import { growForest } from './scenery/woodland.ts'
 
@@ -167,6 +167,15 @@ export function section(index: number) {
     )
       continue
     spaced.push(p)
+  }
+  if (inAvalanche) {
+    // Leave room to slalom between the moving ice and the alternating spurs.
+    return spaced.filter((p) => {
+      if (p.type === 'Flag') return true
+      const side = p.x - center(p.d)
+      const bank = 9.6 + Math.sign(side) * 1.9 * Math.sin(p.d * 0.045)
+      return Math.abs(side) > bank + solidRadius(p)
+    })
   }
   if (!gates.length) return spaced
   // A race crew clears the entire route between markers, including

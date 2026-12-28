@@ -1,4 +1,5 @@
 import { Judge } from './judging.ts'
+import { center, height } from './terrain.ts'
 import { GateRun, setGates, gates } from './race.ts'
 import { selectLevel } from './park.ts'
 import type { Sled } from './physics.ts'
@@ -26,7 +27,7 @@ const level = levelParam === 'park' || levelParam === 'glacier' ? levelParam : '
 const game = session(level)
 if (game.event) el('header').append(el('#wl-hud'))
 const forced = level === 'glacier' ? 'snowmobile' : game.event?.ride
-selectLevel(level, game.event?.id === 'pipe')
+selectLevel(level, game.event?.id === 'pipe', !!game.escape)
 setGates(game.event)
 let race = new GateRun()
 let judge = new Judge()
@@ -338,17 +339,21 @@ function animate(t: number) {
       event.detail = 'P' + world.competition.place + '/4 · ' + event.detail
     const result = game.update(dt, {
       distance: s.d,
+      offset: game.escape ? s.x - center(s.d) : undefined,
+      clearance: game.escape ? s.y - height(s.x, s.d) : undefined,
       speed: s.v,
       impact: s.hit > 0 || s.fallen,
       ...points,
       ...event,
     })
+    const strike = game.run.escape?.strike
+    if (strike && !result) s.hitIce(strike)
     if (result) {
       if (result.best) world.competition.save()
       change('finished')
     }
   }
-  sound.update(s, false, world.conditions)
+  sound.update(s, false, world.conditions, state === 'running' ? game.run?.escape?.pressure : 0)
   requestAnimationFrame(animate)
 }
 el('#load').textContent = 'Loading ' + el('#levelName').textContent + '…'
@@ -358,6 +363,7 @@ world = await createWorld(
   gates.length ? game.key : undefined,
   !!game.event,
   sampleDrive,
+  game.escape,
 )
 await world.prepare(input)
 animate((last = performance.now()))

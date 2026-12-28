@@ -14,13 +14,13 @@ import { savedSlider } from '../shared/preferences.ts'
 import { clamp } from '../shared/math.ts'
 import { rallyView } from './render.ts'
 import { RallyCar, clock, step } from './drive.ts'
-import { crest, dropSpacing } from './plunge.ts'
+import { crest, dropSpacing, fallLine } from './plunge.ts'
 import { nextNote, finish, selectStage, downhill, ground, center, racing } from './stage.ts'
 import { engine } from './audio.ts'
 
 const level = query.get('level')
 const course = level === 'plunge' || level === 'timber' ? level : 'rally'
-selectStage(course)
+selectStage(course, query.get('event') === 'rockslide')
 const stage = racing ? 'GP 01' : downhill ? 'SS 02' : 'SS 01'
 document.title = courses[course].name + ' · WILDLINE'
 document.body.innerHTML = markup
@@ -56,7 +56,8 @@ savedSlider('rally-sensitivity', (percent) => {
   setText(el('#response'), percent + '%')
 })
 let car = new RallyCar(model)
-const ghostKey = !pack && game.key && timed(game.event) ? game.key : undefined
+if (game.escape) setText(el('#recover'), 'Return to road')
+const ghostKey = !game.escape && !pack && game.key && timed(game.event) ? game.key : undefined
 let bestLine = ghostKey ? readGhost(ghostKey) : []
 const tape: Tape = []
 const rival = new RallyCar(model)
@@ -77,12 +78,12 @@ function showReplay() {
   replayAt = Math.max(tape[0][0], car.time - 5)
 }
 function finishEvent(best: boolean) {
-  capture(tape, car, true)
+  if (!game.escape) capture(tape, car, true)
   if (best && ghostKey) {
     saveGhost(ghostKey, tape)
     bestLine = tape[0]?.[0] === 0 ? tape.slice() : []
   }
-  if (car.time > 0.25) {
+  if (!game.escape && car.time > 0.25) {
     const button = document.createElement('button')
     button.textContent = 'Replay'
     button.onclick = showReplay
@@ -140,7 +141,7 @@ function start() {
   }
   tape.length = 0
   pack?.reset()
-  if (game.event) capture(tape, car)
+  if (game.event && !game.escape) capture(tape, car)
   lapsTime = drift = laps = previousPenalty = 0
   physics.reset()
   until = 0
@@ -196,7 +197,7 @@ function recover() {
   if (state !== 'running') return
   clear()
   car.recover()
-  announce('Back on road  +4 s')
+  announce(game.escape ? 'Back on road' : 'Back on road  +4 s')
 }
 el('#start').onclick = el('#restart').onclick = game.restart ?? start
 el('#pause').onclick = () => pause()
@@ -315,7 +316,7 @@ function hud() {
   setText(el('#message'), car.time < until ? notice : hint)
 }
 async function load() {
-  const draw = await rallyView(canvas, preview, model, pack)
+  const draw = await rallyView(canvas, preview, model, pack, game.escape)
   if (Number.isFinite(best)) setText(el('#record'), 'Best  ' + clock(best))
   draw(car, 0, cameras.current !== 'Hood', cameras.current)
   change('ready')
@@ -340,21 +341,23 @@ async function load() {
       if (landed) announce('Landed  ·  ' + car.lastJump.toFixed(1) + ' s', 1.2)
       if (split !== car.splits.length)
         announce('Split ' + (split + 1) + '  ·  ' + clock(car.total), 2.25)
-      if (penalty !== car.penalty)
+      if (game.escape && penalty !== car.penalty)
+        announce(car.penalty - penalty === 2 ? 'Impact' : 'Recovery')
+      else if (penalty !== car.penalty)
         announce(
           (car.penalty - penalty === 2 ? 'Impact' : 'Recovery') +
             '  +' +
             (car.penalty - penalty) +
             ' s',
         )
-      if (sound) audio?.update(car, car.throttle)
+      if (sound) audio?.update(car, car.throttle, game.run?.escape?.pressure)
       const show = playback(bestLine, car.total, rival, true) && Math.abs(rival.s - car.s) > 2.5
       draw(car, dt, false, cameras.current, show ? rival : undefined)
       hud()
       if (game.update) {
         const race = pack?.sample(car.r, car.s, car.time)
         const impact = car.penalty > previousPenalty
-        capture(tape, car)
+        if (!game.escape) capture(tape, car)
         const sliding = car.speed > 8 && car.air < 0.35 && !car.offroad && Math.abs(car.slide) > 1.35
         drift = sliding ? drift + dt : 0
         previousPenalty = car.penalty
@@ -363,6 +366,8 @@ async function load() {
           split: race?.split,
           speed: car.speed,
           distance: laps * finish + car.s,
+          offset: game.escape ? car.r - fallLine(car.s) : undefined,
+          clearance: game.escape ? car.y - ground(car.s, car.r) : undefined,
           impact,
           // A missed flag costs time without resetting the camera, suspension
           // or dust trail as a roadside recovery would.
@@ -370,6 +375,8 @@ async function load() {
           action: landed ? 'Air time' : drift >= 0.38 ? 'Drift' : undefined,
           bonus: landed ? Math.round(190 * car.lastJump) : 120,
         })
+        const strike = game.run.escape?.strike
+        if (strike && !result) car.hitDebris(strike)
         if (drift >= 0.38) drift = 0
         if (result) {
           finishEvent(result.best)
