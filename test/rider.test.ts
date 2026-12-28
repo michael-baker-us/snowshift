@@ -148,3 +148,20 @@ test('snowmobile front skis steer together ahead of the chassis and the belt tra
   assert.equal(s.track.yaw, s.yaw)
   assert.ok(s.track.d < s.d && s.track.plow > 0)
 })
+
+test('a snowboard speed check stays on the active edge and unwinds without snapping', () => {
+  for (const turn of [-1, 1]) {
+    const s = ride('snowboarder', turn).s
+    const check = (brake: boolean) => {
+      for (let i = 0; i < 42; i++) {
+        s.step({ turn: brake ? turn : 0, brake }, [], () => {})
+        assert.ok(Math.abs(s.turnRate) < 5.6)
+        for (const edge of s.runners) assert.equal(edge.yaw, s.contactYaw)
+      }
+    }
+    check(true)
+    assert.ok(s.contactYaw * turn < -1 && s.heel * turn < -0.5)
+    check(false)
+    assert.ok(Math.abs(s.heel) < 0.01)
+  }
+})

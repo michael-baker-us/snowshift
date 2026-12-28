@@ -79,11 +79,21 @@ export function chaseCamera(camera: PerspectiveCamera, styled = false) {
     const balance = clamp(s.vx * 0.031, -0.42, 0.42)
     lag = approach(lag, reduced || inGlacier ? 0 : balance, 9, dt)
     const intent = s.ground && !s.grind && !inGlacier ? s.steer * clamp(s.v / 12, 0, 1) : 0
-    const anticipation = clamp(s.vx * 0.006 + intent * 0.036, -0.087, 0.087) * motion
+    // On Glacier Run world X can be along the trail. Measure the skid
+    // across the skis so a straight run on a diagonal is framed straight.
+    const slip = s.vx * Math.cos(s.yaw) + s.v * Math.sin(s.yaw)
+    const forward = s.v * Math.cos(s.yaw) - s.vx * Math.sin(s.yaw)
+    const anticipation =
+      clamp(
+        inGlacier ? s.steer * clamp(forward / 14, -1, 1) * 0.065 : s.vx * 0.006 + intent * 0.036,
+        -0.087,
+        0.087,
+      ) * motion
     lead = approach(lead, reduced ? 0 : anticipation, 9, dt)
     // Swing behind a traverse, independent of any spin or switch stance.
     const bearing = Math.atan2(s.vx, Math.max(4, s.v))
-    orbit = approach(orbit, inGlacier ? -s.yaw : bearing * motion * (reduced ? 0.3 : 0.57), 6.2, dt)
+    const trail = -s.yaw + (reduced ? 0 : 0.34 * Math.atan2(slip, Math.max(6, Math.abs(forward))))
+    orbit = approach(orbit, inGlacier ? trail : bearing * motion * (reduced ? 0.3 : 0.57), 6.2, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
     const flight = clamp(rise * 0.78, 0, 1)

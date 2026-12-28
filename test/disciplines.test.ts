@@ -246,3 +246,17 @@ test('a steering controller can complete the entire Glacier Grand Prix with obst
   assert.ok(race.hits >= 55)
   assert.ok(run.medal > 0)
 })
+
+test('on lake ice, steering at rest moves the skis, then reversing drives the belt and turns the chassis', () => {
+  selectLevel('glacier')
+  const s = new Sled()
+  s.d = 1010
+  s.x = center(s.d)
+  s.y = height(s.x, s.d)
+  for (let i = 0; i < 120; i++) s.step({ turn: 1 }, [], () => {})
+  assert.ok(s.steering < -0.25)
+  assert.equal(s.yaw, 0)
+  assert.equal(s.trackDistance, 0)
+  for (let i = 0; i < 200; i++) s.step({ turn: 1, brake: 1 }, [], () => {})
+  assert.ok(s.v < -1 && s.yaw > 0 && s.trackDistance < -1)
+})

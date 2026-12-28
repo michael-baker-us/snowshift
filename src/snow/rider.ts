@@ -370,7 +370,10 @@ export function createRider(
     const air = s.air
     // Legs tip the skis first. The pelvis rolls through the turn and
     // the pole hands trail behind it as the new outside foot loads.
-    const edge = (s.edge * 0.48 + s.steer * 0.52) * (1 - 0.78 * airborne)
+    // After a 180 the rig faces the other way. Keep the loaded edge on
+    // the same side of the trail as the snow contact and spray.
+    const stanceSign = board && air.switchStance ? -1 : 1
+    const edge = stanceSign * (s.edge * 0.48 + s.steer * 0.52) * (1 - 0.78 * airborne)
     const coil = s.coil ?? 0
     const counter = air.windup * 0.35 + air.lead * 0.28 - air.shift * 0.85
 
@@ -439,7 +442,8 @@ export function createRider(
     pack.visible = !board
     helmetTint.value = board || motor || style !== 'original' ? 1 : 0
     deck.visible = board
-    deck.rotation.z = -0.51 * edge * (1 - s.brake) + s.brake * 0.46
+    const heel = stanceSign * s.heel
+    deck.rotation.z = -0.51 * edge * (1 - Math.abs(heel)) + heel * 0.46
     deck.position.y = 0.128 * Math.abs(Math.sin(deck.rotation.z))
 
     const twist = motor
@@ -453,10 +457,10 @@ export function createRider(
     const incline = motor
       ? -0.24 * load
       : board
-        ? -0.44 * load + 0.12 * s.brake
+        ? -0.44 * load + 0.12 * heel
         : -0.19 * load + 0.055 * swing
     hips.set(
-      (board ? -0.087 - 0.114 * s.brake : 0) + load * (board ? 0.351 : 0.366) - 0.024 * s.brush,
+      (board ? -0.087 - 0.114 * heel : 0) + load * (board ? 0.351 : 0.366) - 0.024 * s.brush,
       (board ? 0.912 : 0.935) - flex * 0.285 + breathe,
       board ? -0.02 + 0.091 * s.brake : 0.124 + 0.12 * flex,
     )

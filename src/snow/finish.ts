@@ -57,7 +57,8 @@ export function finish(
     const base = m.material as T.MeshStandardMaterial
     const id = base.name
     if (id === 'Tail') {
-      brake = base.emissive
+      m.material = base.clone()
+      brake = m.material.emissive
       return
     }
     const suspended = m.parent === car && !(m instanceof T.InstancedMesh)

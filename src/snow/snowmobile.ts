@@ -34,8 +34,10 @@ function belt(model: T.Mesh) {
     update(distance: number) {
       // The bottom run travels aft. Wrap around the idler and return over
       // the top. Only the pitch of one paddle needs to advance per frame.
+      const phase = (distance * links) / length
+      const offset = phase - Math.floor(phase)
       for (let i = 0; i < links; i++) {
-        const t = (length / links) * (i + (((distance * links) / length) % 1))
+        const t = (length / links) * (i + offset)
         const upper = t >= length / 2
         const u = t % (length / 2)
         const angle = (upper ? 0 : Math.PI) - Math.max(0, u - straight) / radius
@@ -83,9 +85,11 @@ export function snowmobile(
   peaks: T.Texture,
   air?: Air,
 ) {
-  const body = modelPart(assets, 'Snowmobile')
-  const bar = modelPart(assets, 'Handlebar')
-  const ski = modelPart(assets, 'SteeringSki')
+  // Keep the source intact. Each visible racer shares its mesh geometry
+  // but needs its own steering pivots, suspension uniforms and tread matrices.
+  const body = modelPart(assets, 'Snowmobile').clone()
+  const bar = modelPart(assets, 'Handlebar').clone()
+  const ski = modelPart(assets, 'SteeringSki').clone()
   const track = belt(modelMesh(assets, 'TrackLug'))
   const wheels = bogies(modelMesh(assets, 'Spokes'))
   const skis = [ski, ski.clone()]

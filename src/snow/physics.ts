@@ -105,7 +105,8 @@ export class Sled {
   turnRate = 0
   private brakeRate = 0
   private tuckRate = 0
-  private heel = 0
+  private stopSide = 1
+  heel = 0
   tuck = 0
   throttle = 0
   trackDistance = 0
@@ -330,6 +331,12 @@ export class Sled {
     )
     this.coating[0] *= retained
     this.coating[1] *= retained
+    // Set the stop on the current edge and hold it through the skid.
+    // A switch rider uses the opposite heel on a straight approach.
+    if (this.board && pressure && this.brake < 0.035) {
+      const intent = Math.abs(this.steer) > 0.12 ? this.steer : turn
+      this.stopSide = Math.abs(intent) > 0.12 ? -Math.sign(intent) : this.air.switchStance ? -1 : 1
+    }
     this.brakeRate = springRate(this.brake, pressure, this.brakeRate, 27)
     this.brake = clamp(this.brake + tick * this.brakeRate, 0, 1)
     // A tight carve opens the stance for balance. Drive both the pose and
@@ -339,16 +346,16 @@ export class Sled {
     this.tuckRate = springRate(this.tuck, target, this.tuckRate, pressure ? 23 : 15)
     this.tuck = clamp(this.tuck + tick * this.tuckRate, 0, 1)
     const gas = this.motor && !pressure ? clamp(input.throttle ?? 0, 0, 1) : 0
-    this.throttle = approach(this.throttle, gas, gas > this.throttle ? 6 : 13, tick)
+    this.throttle = approach(this.throttle, gas, gas > this.throttle ? 10 : 19, tick)
     const previousYaw = this.contactYaw
     const bearing = Math.atan2(this.vx, inPark ? Math.max(0.1, this.v) : this.v)
     if (inGlacier) {
       const forward = this.v * Math.cos(this.yaw) - this.vx * Math.sin(this.yaw)
       this.reverseTime = pressure > 0.5 && forward < 0.35 ? this.reverseTime + tick : 0
-      if (this.ground)
-        this.yaw -=
-          (tick * this.steer * (forward < -0.1 ? -1 : 1) * (0.55 + engaged * 0.99)) /
-          (1 + 0.031 * speed)
+      // The bars can move at rest. The skis need longitudinal motion
+      // to rotate the chassis, with reversed steering when backing up.
+      const bite = clamp(forward / 4, -1, 1) * (1 - 0.24 * lake(this.d))
+      if (this.ground) this.yaw -= (tick * this.steer * bite * 1.58) / (1 + 0.032 * speed)
       this.contactYaw = this.yaw
     } else {
       // The sidecut bends the path. The tips lead it slightly, with the
@@ -360,8 +367,15 @@ export class Sled {
       const rate = clamp((desired - this.yaw) * (this.ground ? 26 : 6), -4.3, 4.3)
       this.pivotRate = approach(this.pivotRate, rate, 45, tick)
       this.yaw += tick * this.pivotRate
-      this.heel = approach(this.heel, this.board && this.ground ? this.brake : 0, 18, tick)
-      this.contactYaw = this.board ? mix(this.yaw, 1.1 - bearing * engaged, this.heel) : this.yaw
+      if (this.board) {
+        // A speed check sweeps the tail through the snow. Limit the
+        // rotation on entry and release so the boots and tracks agree.
+        const weight = this.ground ? this.brake : 0
+        const stop = this.stopSide * 1.1 - bearing * engaged
+        const target = mix(this.yaw, stop, weight)
+        this.contactYaw += clamp(target - this.contactYaw, -5.55 * tick, 5.55 * tick)
+        this.heel = clamp((this.contactYaw - this.yaw) / 1.1, -1, 1)
+      } else this.contactYaw = this.yaw
     }
     this.turnRate = (this.contactYaw - previousYaw) / tick
     const cosine = Math.cos(this.contactYaw),
@@ -393,13 +407,14 @@ export class Sled {
       const ice = lake(this.d)
       const longitudinal = this.v * c - this.vx * s
       const reverse = this.reverseTime > 0.36
-      const drive = this.fallen ? 0 : reverse ? -5 * pressure : this.throttle * 12
+      const drive =
+        this.fallen || (pressure && !reverse) ? 0 : reverse ? -5 * pressure : this.throttle * 12
       const traction = 1 - 0.48 * ice - 0.45 * this.powder
       const thrust = drive * traction - 9.81 * (gd * c - gx * s)
       const drag =
         0.62 +
         speed * speed * (0.009 + 0.024 * this.powder) +
-        (reverse ? 0 : pressure * 15) +
+        (reverse ? 0 : this.brake * 15) +
         (this.fallen ? 9 : 0)
       const free = longitudinal + tick * thrust
       const along = Math.max(-6, Math.sign(free) * Math.max(0, Math.abs(free) - drag * tick))
@@ -593,10 +608,11 @@ export class Sled {
 
   private alignToTerrain({ cosine, sine }: Contact) {
     this.travel += tick * Math.hypot(this.v, this.vx, this.vy)
-    if (this.motor)
-      this.trackDistance +=
-        tick *
-        (Math.max(0, this.v * cosine - this.vx * sine) * (1 - 0.83 * this.brake) + this.throttle * 2.1)
+    if (this.motor) {
+      const forward = this.v * cosine - this.vx * sine
+      const rolling = this.reverseTime > 0.36 ? forward : forward * (1 - 0.83 * this.brake)
+      this.trackDistance += tick * (rolling + this.throttle * (this.ground ? 2.1 : 3.6))
+    }
     const yaw = this.yaw
     // Spot the landing. During flight, the base follows the trajectory
     // and then lines up with the approaching snow before it touches.

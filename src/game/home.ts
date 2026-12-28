@@ -1,9 +1,8 @@
 import './home.css'
-import { readCamera, readStyle, posterURL, saveChoice } from '../shared/art.ts'
+import { readCamera, readStyle, posterURL } from '../shared/art.ts'
 import { stylePicker } from './stylePicker.ts'
 import { ambience } from './ambience.ts'
-import type { Rider } from '../snow/types.ts'
-import { boats, cars, machines, category, selected, type Machine } from './vehicles.ts'
+import { machines, category, selected, saveVehicle } from './vehicles.ts'
 import { showroom, type Model } from './showroom.ts'
 import { el, setText } from '../shared/dom.ts'
 import {
@@ -48,31 +47,12 @@ function icon(name: keyof typeof paths) {
 const two = (n: number) => String(n).padStart(2, '0')
 const pages = ['Home', 'Events', 'Cup', 'Garage', 'Profile'] as const
 type Page = (typeof pages)[number]
-const rides: Rider[] = ['snowmobile', 'skier', 'snowboarder']
-const vehicles: Record<Model, string> = {
-  apex: cars.apex.name,
-  strada: cars.strada.name,
-  bison: cars.bison.name,
-  snowmobile: 'Snowmobile',
-  skier: 'Skier',
-  snowboarder: 'Snowboarder',
-  kestrel: boats.kestrel.name,
-  marlin: boats.marlin.name,
-  orca: boats.orca.name,
-}
+const vehicles = Object.entries(machines).map(([id, profile]) => [id, profile.name])
 let p = loadProfile()
 let course = order.find((id) => id === query.get('home')) ?? 'rally'
 let page: Page = 'Home'
 let swatch = p.paint
 let today = daily()
-let rider = readRider()
-function readRider(): Rider {
-  try {
-    const saved = localStorage.getItem('downhill.rider')
-    return rides.find((r) => r === saved) ?? rides[0]
-  } catch {}
-  return rides[0]
-}
 document.body.innerHTML = `
 <div id="scene" aria-hidden="true"></div><div id="veil"></div>
 <header>
@@ -95,8 +75,7 @@ document.body.innerHTML = `
         <span id="position"></span>
         <button id="next-course" aria-label="Next course">${icon('next')}</button>
        </div>
-       <div id="sport" class="kicker"></div>
-       <button id="machine" hidden><span></span>${icon('next')}</button>
+       <button id="machine"><span></span>${icon('next')}</button>
       </div>
       <h1 aria-live="polite"></h1><div id="spec"></div>
     </div>
@@ -267,14 +246,13 @@ function configure() {
           : 'Buy & equip · ' + paint.cost + ' CR',
   )
   const model = picker.value as Model
-  const machine = category(model) && machines[model as Machine]
-  setText(el('#context'), machine ? machine.role : 'Ride setup')
+  setText(el('#context'), machines[model].role)
   stage.configure(model, swatch)
 }
 function garageVehicle(): Model {
   if (course === 'rally') return selected('car', query)
   if (course === 'wave' || course === 'sea') return selected('boat', query)
-  return course === 'glacier' ? 'snowmobile' : rider
+  return course === 'glacier' ? 'snowmobile' : selected('rider', query, course === 'park')
 }
 const courseOptions = order.map((id) => [id, courses[id].name])
 function options(label: string, items: string[][], value: string) {
@@ -298,17 +276,7 @@ function updatePanel() {
   content.scrollTop = 0
 }
 function applyFilter() {
-  const type = category(picker.value)
-  if (page === 'Garage' && type) {
-    saveChoice(query, type, 'wildline.' + type, picker.value)
-  }
-  const ride = rides.find((r) => r === picker.value)
-  if (page === 'Garage' && ride) {
-    rider = ride
-    try {
-      localStorage.setItem('downhill.rider', rider)
-    } catch {}
-  }
+  if (page === 'Garage') saveVehicle(query, picker.value)
   updatePanel()
 }
 picker.onchange = applyFilter
@@ -331,6 +299,11 @@ function openPage(next: Page) {
       const type = category(picker.value)
       if (type === 'boat' && course !== 'sea' && course !== 'wave') select('sea')
       else if (type === 'car' && course !== 'rally') select('rally')
+      else if (type === 'rider' && course !== 'pass' && course !== 'park') {
+        if (picker.value === 'snowboarder') select('park')
+        else if (picker.value === 'skier') select('pass')
+        else if (course !== 'glacier') select('glacier')
+      }
     }
     showVehicle()
   }
@@ -350,7 +323,7 @@ function openPage(next: Page) {
     case 'Garage':
       title = 'Garage'
       context = 'Ride setup'
-      options('vehicle', Object.entries(vehicles), garageVehicle())
+      options('vehicle', vehicles, garageVehicle())
       break
     case 'Cup':
       title = 'Wildline Cup'
@@ -374,14 +347,10 @@ function openPage(next: Page) {
 }
 function showVehicle() {
   const model = garageVehicle()
-  setText(el('#play strong'), featuredEvent().name)
-  const enabled = !!category(model)
-  el('#machine').hidden = !enabled
-  el('#sport').hidden = enabled
-  if (enabled) {
-    setText(el('#machine span'), vehicles[model])
-    el('#machine').setAttribute('aria-label', vehicles[model] + ' · Change vehicle in Garage')
-  }
+  setText(el('#play strong'), featuredEvent(model).name)
+  const name = machines[model].name
+  setText(el('#machine span'), name)
+  el('#machine').setAttribute('aria-label', name + ' · Change vehicle in Garage')
 }
 el('#machine').onclick = () => openPage('Garage')
 function select(id: Course) {
@@ -391,7 +360,6 @@ function select(id: Course) {
   hero.dataset.course = course
   const data = courses[course]
   setText(el('#position'), two(order.indexOf(course) + 1) + ' / ' + two(order.length))
-  setText(el('#sport'), data.sport)
   showVehicle()
   setText(el('h1'), data.name)
   el('#spec').innerHTML = data.detail
@@ -399,10 +367,15 @@ function select(id: Course) {
     .map((t) => `<span>${t}</span>`)
     .join('')
 }
-// The winch event needs the rescue cutter. Start racers on the open time trial.
-function featuredEvent() {
-  if (course === 'sea' && selected('boat', query) !== 'kestrel') return calendar.sea[0]
-  return eventsFor(course)[0]
+// Keep Quick Start compatible with the chosen ride. The first open
+// time trial accepts any rider when a specialist event requires other gear.
+function featuredEvent(ride = garageVehicle()) {
+  if (course === 'sea' && ride !== 'kestrel') return calendar.sea[0]
+  const events = eventsFor(course)
+  if (course === 'pass' || course === 'park') {
+    return events.find((event) => event.ride === ride) ?? calendar[course][0]
+  }
+  return events[0]
 }
 function play() {
   location.assign(playLink(course, featuredEvent().id))
@@ -517,7 +490,6 @@ addEventListener('pageshow', (e) => {
   styles.update(course)
   p = loadProfile()
   swatch = p.paint
-  rider = readRider()
   showVehicle()
   balance()
   setDaily()

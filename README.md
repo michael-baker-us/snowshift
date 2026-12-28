@@ -48,9 +48,11 @@ Open **Events** to browse every race, grouped by course with your current course
 
 **Wildline Cup** combines Shakedown, Giant Slalom, Board Slopestyle, Deadliest Waters, Over the Edge and Glacier Grand Prix. Open **Cup** to choose a round. Your best medal in each round counts, including runs started through Career. The lowest of the six medals sets your cup tier. Each new tier pays 500 CR once.
 
-## Boats and rally cars
+## Garage and ride selection
 
-Tap the vehicle name above **Copper Ridge**, **North Sound** or **Tsunami** on Play to open Garage. Choosing a model saves it immediately. Your boat and car are remembered separately. Return to Play and choose Free Ride to try it.
+Tap the ride name above any course on Play to open Garage. Choosing a model saves it immediately. The game remembers your boat, car and snow rider separately. Return to Play and choose Free Ride to try it.
+
+On snow, Quick Start matches your rider. Try [Board slopestyle](https://michael-baker-us.github.io/wildline/?level=park&event=slopestyle), [Glacier Grand Prix](https://michael-baker-us.github.io/wildline/?level=glacier&event=race) or [a snowboard descent on Frostline Pass](https://michael-baker-us.github.io/wildline/?level=pass&rider=snowboarder). On Frostline Pass and Summit Park, use `rider=skier`, `rider=snowboarder` or `rider=snowmobile` in a Free Ride link to try a different ride without changing your preference. Glacier Run always supplies a snowmobile.
 
 | Boat | Handling | Calm water at full throttle |
 | --- | --- | --- |

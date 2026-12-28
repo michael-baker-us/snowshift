@@ -6,7 +6,7 @@ export const preview = query.has('preview')
 export function link(params: Record<string, string>) {
   const q = new URLSearchParams(params)
   for (const flag of ['webgl', 'lite']) if (query.has(flag)) q.set(flag, '')
-  for (const key of ['boat', 'car'] as const) {
+  for (const key of ['boat', 'car', 'rider'] as const) {
     const id = query.get(key)
     if (id && category(id) === key) q.set(key, id)
   }

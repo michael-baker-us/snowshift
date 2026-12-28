@@ -175,3 +175,45 @@ test('miniature tuck keeps the grips in the mittens and the pole shafts clear of
     }
   }
 })
+
+test('two snowmobiles using one asset have independent handlebars, suspension and tread', async () => {
+  const assets = await loadModel('alpine'),
+    tex = new T.Texture()
+  const build = () => snowmobile(assets, tex, tex, tex, tex, tex)
+  const a = build(),
+    b = build()
+  const s = new Sled()
+  a.update(s, 1, 0)
+  s.steer = 1
+  s.trackDistance = -0.032
+  s.ground = false
+  b.update(s, 1, 1)
+  assert.equal(Math.abs(a.body.getObjectByName('Handlebar')!.rotation.y), 0)
+  assert.ok(b.body.getObjectByName('Handlebar')!.rotation.y < 0)
+  const skis = b.body.children.filter((m) => m.name === 'SteeringSki')
+  assert.equal(skis.length, 2)
+  for (const ski of skis) assert.ok(Math.abs(ski.position.x) > 0.5 && ski.position.y < 0)
+  const tread = (m: typeof a) =>
+    m.body.children.find((c) => c instanceof T.InstancedMesh && c.count === 36) as T.InstancedMesh
+  assert.equal(tread(a).geometry, tread(b).geometry)
+  const matrix = new T.Matrix4()
+  tread(b).getMatrixAt(0, matrix)
+  assert.ok(matrix.elements[14] > -0.075 && matrix.elements[14] < 0.04)
+  assert.notDeepEqual(tread(a).instanceMatrix.array, tread(b).instanceMatrix.array)
+})
+
+test('riding switch keeps the loaded snowboard edge on the same side of the trail', async () => {
+  const scene = new T.Scene(),
+    tex = new T.Texture()
+  const pose = createRider(scene, await loadModel('rider'), tex, tex)
+  const s = new Sled()
+  s.setRider('snowboarder')
+  s.edge = s.steer = 1
+  const board = scene.getObjectByName('Board')!
+  for (const switched of [false, true]) {
+    s.air.switchStance = switched
+    pose(s, 1, 1, 1 / 60)
+    const up = new T.Vector3(0, 1, 0).applyQuaternion(board.getWorldQuaternion(new T.Quaternion()))
+    assert.ok(up.x > 0.38)
+  }
+})

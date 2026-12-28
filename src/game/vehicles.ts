@@ -1,3 +1,6 @@
+import type { Rider } from '../snow/types.ts'
+import { saveChoice } from '../shared/art.ts'
+
 // Length and beam scale the waterplane probes, wake and collision footprint
 // relative to the 22 m Kestrel. Deck offsets are measured on the Blender models.
 export const boats = {
@@ -69,27 +72,41 @@ export const cars = {
 }
 export type Boat = keyof typeof boats
 export type Car = keyof typeof cars
-export const machines = { ...cars, ...boats }
-export type Machine = keyof typeof machines
+export const riders = {
+  snowmobile: { name: 'Snowmobile', role: 'Powered track · Throttle' },
+  skier: { name: 'Skier', role: 'Parallel skis · Quick turns' },
+  snowboarder: { name: 'Snowboarder', role: 'Single board · Carves and tricks' },
+} satisfies Record<Rider, { name: string; role: string }>
+
+export const machines = { ...cars, ...riders, ...boats }
+const groups = { boat: boats, car: cars, rider: riders }
+const keys = { boat: 'wildline.boat', car: 'wildline.car', rider: 'downhill.rider' }
 export function category(id: string) {
   if (Object.hasOwn(boats, id)) return 'boat'
   if (Object.hasOwn(cars, id)) return 'car'
+  if (Object.hasOwn(riders, id)) return 'rider'
 }
 
+export function saveVehicle(query: URLSearchParams, id: string) {
+  const type = category(id)
+  if (type) saveChoice(query, type, keys[type], id)
+}
+
+export function selected(kind: 'rider', query: URLSearchParams, park?: boolean): Rider
 export function selected(kind: 'boat', query: URLSearchParams): Boat
 export function selected(kind: 'car', query: URLSearchParams): Car
-export function selected(kind: 'boat' | 'car', query: URLSearchParams) {
-  const fallback = kind === 'boat' ? 'kestrel' : 'apex'
-  const catalog = kind === 'boat' ? boats : cars
+export function selected(kind: keyof typeof groups, query: URLSearchParams, park = false) {
+  const catalog = groups[kind]
   const value = query.get(kind)
   if (value && Object.hasOwn(catalog, value)) return value
-  if (!query.has('preview')) {
+  if (kind === 'rider' || !query.has('preview')) {
     try {
-      const saved = localStorage.getItem('wildline.' + kind)
+      const saved = localStorage.getItem(keys[kind])
       if (saved && Object.hasOwn(catalog, saved)) return saved
     } catch {
       // A link can carry the choice even when storage is blocked.
     }
   }
-  return fallback
+  if (kind === 'rider') return park ? 'snowboarder' : 'snowmobile'
+  return kind === 'boat' ? 'kestrel' : 'apex'
 }

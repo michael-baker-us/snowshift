@@ -32,6 +32,7 @@ export async function createWorld(
   initial: Level = 'pass',
   key?: string,
   event = false,
+  sampleDrive?: (player: Sled, dt: number) => void,
 ) {
   // Only free ride can switch between the pass and park without navigating.
   const includePark = initial === 'park' || (!event && initial === 'pass')
@@ -60,15 +61,8 @@ export async function createWorld(
   environment.mapping = T.EquirectangularReflectionMapping
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
-  const { body: car, update: drive } = snowmobile(
-    gltf.scene,
-    environment,
-    powder,
-    atlas,
-    detail,
-    peaks,
-    air,
-  )
+  const createMachine = () => snowmobile(gltf.scene, environment, powder, atlas, detail, peaks, air)
+  const { body: car, update: drive } = createMachine()
   scene.add(car)
   // Ghosts and opponents use the same joint layout as the player.
   // Only the foreground rider needs individually modelled coat fibres.
@@ -76,7 +70,7 @@ export async function createWorld(
     style === 'miniature'
       ? createRider(group, kit.scene, powder, environment, detail, air, style, 'rival')
       : createRider(group, kit.scene, powder, environment)
-  const competition = contest(scene, car, createRival, key)
+  const competition = contest(scene, createMachine, createRival, key)
   const pose = createRider(scene, kit.scene, powder, environment, detail, air, style)
   const wake = style === 'miniature' ? new SnowWake(1.34, 28) : new SnowWake()
   const isoTarget = new T.Vector3()
@@ -206,6 +200,8 @@ export async function createWorld(
     if (playing) {
       accum += dt
       while (accum >= tick) {
+        // Apply short taps for the same interval on 30, 60 and 120 Hz displays.
+        sampleDrive?.(player, tick)
         player.step(input, course.props, hit)
         input.jump = false
         input.trick = null
@@ -246,8 +242,7 @@ export async function createWorld(
         camera.position.set(s.x + Math.sin(a) * radius, s.y + 2.05, -s.d + Math.cos(a) * radius)
         camera.lookAt(s.x, s.y + 0.93 - portrait * (orbit === undefined ? 0.65 : 1.25), -s.d)
       }
-      if (style !== 'original' && !preview && (inPark || s.motor))
-        camera.rotation.x -= portrait * 0.082
+      if (style !== 'original' && !preview && (inPark || s.motor)) camera.rotation.x -= portrait * 0.082
       if (style === 'miniature' && !preview && !inPark && s.skiing)
         camera.rotation.x += portrait * 0.014 * (1 - lens.lift)
     }
@@ -284,11 +279,5 @@ export async function createWorld(
     },
     reset,
     conditions: air.conditions,
-    get timeToStep() {
-      return tick - accum
-    },
-    get airtime() {
-      return player.air.jumping ? player.air.airtime : 0
-    },
   }
 }

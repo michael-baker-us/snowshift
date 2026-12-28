@@ -1,3 +1,4 @@
+import { tick } from '../src/snow/physics.ts'
 import type { Drive } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -243,4 +244,27 @@ test('keyboard nudges survive a missed frame, held keys reach full pressure, and
   keys.clear()
   controls.reset()
   assert.equal(frame(0).turn, 0)
+})
+
+test('a quick nudge lasts two physics ticks and a fast run has finer steering until full lock', () => {
+  for (const rider of ['snowmobile', 'snowboarder', 'skier'] as const) {
+    const controls = new RideControls()
+    const input = { rider, turn: 0, tuck: 0, brake: 0, throttle: 0 }
+    const keys = new Set<string>()
+    const read = () => {
+      controls.read(input, keys, 1, tick, 26)
+      return input.turn
+    }
+    controls.keyDown('KeyA')
+    const tap = read()
+    assert.ok(tap < 0 && tap > -0.6)
+    assert.equal(read(), tap)
+    assert.equal(read(), 0)
+    keys.add('KeyD')
+    assert.ok(read() > 0 && input.turn < 0.6)
+    for (let i = 0; i < 24; i++) read()
+    assert.equal(input.turn, 1)
+    keys.clear()
+    assert.equal(read(), 0)
+  }
 })

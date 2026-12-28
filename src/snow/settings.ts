@@ -1,3 +1,5 @@
+import { query } from '../game/links.ts'
+import { selected, saveVehicle } from '../game/vehicles.ts'
 import { el } from '../shared/dom.ts'
 import { remember, savedSlider } from '../shared/preferences.ts'
 import { startHours, rateLabel } from './atmosphere/day.ts'
@@ -12,11 +14,15 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
       select.value = forced
       select.disabled = true
       for (const button of rides) button.disabled = true
+    } else if (name === 'rider') {
+      select.value = selected('rider', query, input.level === 'park')
+      select.addEventListener('change', () => saveVehicle(query, select.value))
     } else remember(select)
     function sync() {
       input[name] = select.value as GameInput[K]
       if (name === 'lighting') input.hour = startHours[input.lighting]
       if (name === 'rider') {
+        document.body.dataset.vehicle = input.rider
         for (const hint of document.querySelectorAll('.forward')) {
           const keys = hint.parentElement!.querySelector('kbd')
           hint.textContent =

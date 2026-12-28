@@ -1,6 +1,7 @@
 import { Judge } from './judging.ts'
 import { GateRun, setGates, gates } from './race.ts'
 import { selectLevel } from './park.ts'
+import type { Sled } from './physics.ts'
 import type { GameInput } from './types.ts'
 import type { Stick } from './controls.ts'
 import { bindCamera } from '../game/camera.ts'
@@ -45,7 +46,7 @@ const input: GameInput = {
   jump: false,
   jumpHeld: false,
   trick: null,
-  level: 'pass',
+  level,
   rider: 'snowmobile',
   weather: 'flurry',
   wind: 'variable',
@@ -88,6 +89,12 @@ if (level === 'glacier') {
   for (const id of ['#rides', '#levels']) el(id).style.display = 'none'
   el('#start').firstChild!.textContent = 'Ride out '
 }
+function updateHomeLinks() {
+  el<HTMLAnchorElement>('header a').href = el<HTMLAnchorElement>('#wl-links a').href = link({
+    home: input.level,
+  })
+}
+el('#rider').addEventListener('change', updateHomeLinks)
 function chooseLevel(level: string | null) {
   input.level = level === 'glacier' ? 'glacier' : level === 'park' ? 'park' : 'pass'
   for (const button of levels) {
@@ -95,9 +102,7 @@ function chooseLevel(level: string | null) {
     button.setAttribute('aria-pressed', String(active))
     if (active) el('#levelName').textContent = button.textContent
   }
-  el<HTMLAnchorElement>('header a').href = el<HTMLAnchorElement>('#wl-links a').href = link({
-    home: input.level,
-  })
+  updateHomeLinks()
   document.title = 'WILDLINE · ' + el('#levelName').textContent
   if (world) restart()
 }
@@ -113,9 +118,8 @@ for (const button of levels)
     if (state !== 'ready') return
     const level = button.dataset.level!
     if (level !== input.level) {
-      const url = new URL(location.href)
-      url.searchParams.set('level', level)
-      history.replaceState(null, '', url)
+      query.set('level', level)
+      history.replaceState(null, '', '?' + query + location.hash)
       chooseLevel(level)
     }
     button.blur()
@@ -295,6 +299,12 @@ canvas.onlostpointercapture =
     }
 canvas.oncontextmenu = (e) => e.preventDefault()
 
+function sampleDrive(s: Sled, dt: number) {
+  controls.read(input, keys, preferences.sensitivity, dt, Math.hypot(s.v, s.vx))
+  if (level !== 'glacier')
+    controls.applyTricks(input, s.air.jumping ? s.air.airtime : 0, dt, keys.has('Space'))
+}
+
 function animate(t: number) {
   if (state === 'ready' && t - last < 31) {
     requestAnimationFrame(animate)
@@ -306,12 +316,6 @@ function animate(t: number) {
     sound.update(null, true)
     requestAnimationFrame(animate)
     return
-  }
-  // A high refresh display may draw twice between physics steps.
-  // Don't consume a quick tap or swipe until a tick can act on it.
-  if (state === 'running' && dt >= world.timeToStep) {
-    controls.read(input, keys, preferences.sensitivity, dt)
-    if (level !== 'glacier') controls.applyTricks(input, world.airtime, dt, keys.has('Space'))
   }
   if (!dialog.open && !document.hidden) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
   if (game.run?.event.kind === 'survival' && game.run.checkpoint >= 3) input.weather = 'blizzard'
@@ -338,7 +342,13 @@ function animate(t: number) {
   requestAnimationFrame(animate)
 }
 el('#load').textContent = 'Loading ' + el('#levelName').textContent + '…'
-world = await createWorld(canvas, input.level, gates.length ? game.key : undefined, !!game.event)
+world = await createWorld(
+  canvas,
+  input.level,
+  gates.length ? game.key : undefined,
+  !!game.event,
+  sampleDrive,
+)
 await world.prepare(input)
 animate((last = performance.now()))
 change('ready')

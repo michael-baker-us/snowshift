@@ -1010,12 +1010,6 @@ body[data-page='Garage'] #panel {
   }
 }
 @media (max-width: 360px), (orientation: landscape) and (max-height: 600px) {
-  #sport:before {
-    display: none;
-  }
-  #sport {
-    letter-spacing: 0.09em;
-  }
   #browse {
     margin-bottom: 0;
     gap: 6px;
@@ -1097,7 +1091,7 @@ body[data-page='Garage'] #panel {
   }
 }
 
-#machine:not([hidden]) {
+#machine {
   display: flex;
   align-items: center;
   gap: 8px;

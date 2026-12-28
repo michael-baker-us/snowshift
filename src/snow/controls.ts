@@ -23,9 +23,11 @@ export interface Stick {
 // Keep short taps and swipes even when they start and finish between frames.
 // Store each axis independently so a diagonal can set a spin and a flip.
 const bufferTime = 0.24
+const nudgeTime = 1 / 60
 
 export class RideControls {
   private tap = 0
+  private tapTime = 0
   private heldDirection = 0
   private heldTime = 0
   private spin: 'left' | 'right' | null = null
@@ -41,7 +43,7 @@ export class RideControls {
   speed: Stick | null = null
   reset() {
     this.stick = this.speed = null
-    this.tap = this.heldDirection = this.heldTime = 0
+    this.tap = this.tapTime = this.heldDirection = this.heldTime = 0
     this.spin = this.flip = null
     this.flying = this.spinning = this.backHeld = this.backflip = false
   }
@@ -50,6 +52,7 @@ export class RideControls {
     const left = code === 'ArrowLeft' || code === 'KeyA'
     if (left || code === 'ArrowRight' || code === 'KeyD') {
       this.tap = left ? -1 : 1
+      this.tapTime = nudgeTime
       this.queueSpin(this.tap)
     }
     if (code === 'ArrowUp' || code === 'KeyW') this.queueFlip(1)
@@ -110,6 +113,7 @@ export class RideControls {
       const dead = 4 + (split ? 0 : 4 * smooth(Math.abs(dy) / p.rangeY))
       p.turn = axis(dx, reach, dead)
       this.tap = p.turn
+      this.tapTime = nudgeTime
     } else p.x = x
     if (split) p.y = y
     else {
@@ -172,6 +176,7 @@ export class RideControls {
     keys: ReadonlySet<string>,
     sensitivity: number,
     dt = 0,
+    speed = 0,
   ) {
     const right = keys.has('ArrowRight') || keys.has('KeyD')
     const left = keys.has('ArrowLeft') || keys.has('KeyA')
@@ -181,11 +186,15 @@ export class RideControls {
     if (direction !== this.heldDirection) this.heldTime = 0
     this.heldDirection = direction
     this.heldTime += dt
-    const scale = 1 - Math.max(0, 1 - sensitivity) * (1 - smooth(this.heldTime / 0.38))
+    const fast = smooth((speed - 10) / 16)
+    const scale =
+      (1 - Math.max(0, 1 - sensitivity) * (1 - smooth(this.heldTime / 0.38))) *
+      (1 - 0.52 * fast * (1 - smooth(this.heldTime / 0.18)))
     input.turnResponse = !this.stick && direction ? Math.max(1, sensitivity) : 1
     // Keep a brief nudge that started and ended between two frames.
-    input.turn = this.stick?.turn ?? (right || left ? direction * scale : this.tap)
-    this.tap = 0
+    input.turn = this.stick?.turn ?? (right || left ? direction * scale : this.tap * (1 - 0.52 * fast))
+    this.tapTime -= dt
+    if (!dt || this.stick || left || right || this.tapTime <= 0) this.tap = 0
     const drive = (this.speed ?? this.stick)?.drive ?? 0
     const stop = keys.has('Space') || keys.has('ArrowDown') || keys.has('KeyS')
     input.brake = stop ? 1 : Math.max(0, -drive)
