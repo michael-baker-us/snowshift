@@ -34,6 +34,12 @@ The distant peaks and base environment for glossy materials still use a photogra
 
 [Two-thumb run](handling.mp4) · [Controls](../src/controls.ts) · [Contact physics](../src/pass.ts)
 
+[Compare the chase cameras on the same Summit Park run](speed-comparison.mp4). Both views use the same forward input and fixed 30 Hz playback. Watch the blue markers near the edges as the rider picks up speed.
+
+The [chase camera](../src/chase.ts) moves lower and closer as ground speed rises. The field of view widens with speed and opens a little farther under throttle or in a tuck. The camera pulls back in flight so the rider has room to rotate. The full WebGPU renderer uses scene depth and travel direction to blur the edges of the frame while keeping the center sharp. Reduce Motion disables the speed-dependent camera changes, peripheral blur and extra stretching of snowflakes.
+
+In a [projection test](../test/chase.test.ts) at 16 m/s on a 31.5% grade, a patch of snow starting 90% down a 402 × 780 screen moved about 65 pixels in 1/60 second with the updated ski camera, up from 41 pixels with the previous camera. The snowmobile went from 25 to 40 pixels. These measurements use a steady tuck or full throttle, default camera distance and a flat, constant slope.
+
 At 120 Hz the simulation compares the old and new slopes along the current velocity. When gravity cannot keep up with a falling slope, the remaining difference in vertical speed accumulates. Up to 1.45 m/s the rider or suspension absorbs it, with progressively lighter edge grip. Beyond that threshold the rider leaves the ground. On landing, the normal impulse removes motion into the slope and preserves motion along it. The camera follows the resulting travel direction, including during a heel stop.
 
 The near snow mesh changes once per three metres. Its 3.91 MB vertex buffer now uploads only on those changes. Scenery and snowfall update only active entries in pooled instance buffers. Wind above the trees and sheltered wind near the ground share a sampled grid. In dense fog, scenery fades after light transmission falls below 0.1%. Terrain streaming continues to the normal horizon.

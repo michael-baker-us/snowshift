@@ -46,6 +46,8 @@ The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, a
 
 Pause to adjust steering sensitivity, camera distance, wind, and units. The browser remembers steering sensitivity. Sound starts off.
 
+[Compare the chase cameras](docs/speed-comparison.mp4) on the same run. The camera moves closer to the snow as you accelerate and eases back for jumps. Enable Reduce Motion on your device to keep the field of view steady.
+
 On the snowmobile, try coasting to the lift, then accelerate and turn. The front skis cut two thin grooves. The rear track presses a wider tread between them and throws a plume of powder as you add power. Pull down to brake and watch the tail light reflect on the snow.
 
 Choose **Ride settings → Weather** at the launch or while paused. Flurries is the default. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. Tap the speaker for audio. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.

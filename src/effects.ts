@@ -176,12 +176,12 @@ export function effects(
         fragments.release(x, y, d, energy, velocity, dir)
       }
     },
-    update(s: Sled, dt: number, time: number, playing: boolean) {
+    update(s: Sled, dt: number, time: number, playing: boolean, eye: T.Vector3, rush: number) {
       if (!playing) dust.advance(s, dt, weather.flow, wake)
       grains.update(s, s.wind * 0.49)
       dust.update()
       fragments.update(s, dt, weather.flow)
-      snow.update(s, dt, time)
+      snow.update(s, dt, time, eye, rush)
       debris.count = 0
       for (let j = chunks.length - 1; j >= 0; j--) {
         const p = chunks[j]

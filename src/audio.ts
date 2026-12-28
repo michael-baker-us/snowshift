@@ -81,10 +81,16 @@ export class SnowAudio {
     this.motor.volume.setTargetAtTime(running ? 0.027 + 0.037 * pace + 0.064 * throttle : 0, t, 0.062)
     this.track.gain.setTargetAtTime(running && s.ground ? pace * 0.083 + throttle * 0.04 : 0, t, 0.09)
     this.track.cut.setTargetAtTime(410 + pace * 760, t, 0.1)
+    // Air rush builds with relative airspeed, including crosswind on a carve.
+    const rush = paused ? 0 : Math.min(1, Math.hypot(s.v, s.vx - s.wind, s.vy) / 23)
     const gust = paused ? 0 : Math.abs(s.wind) / 10
-    this.wind.cut.setTargetAtTime(235 + pace * 490 + gust * 570, t, 0.16)
+    this.wind.cut.setTargetAtTime(235 + rush * 860 + rush * rush * 680 + gust * 360, t, 0.16)
     this.rustle.gain.setTargetAtTime(paused ? 0 : s.brush * 0.32, t, 0.045)
-    this.wind.gain.setTargetAtTime(paused ? 0 : 0.018 + 0.39 * pace + 0.108 * gust * gust, t, 0.13)
+    this.wind.gain.setTargetAtTime(
+      paused ? 0 : 0.018 + 0.45 * rush * rush + 0.09 * gust * gust,
+      t,
+      0.13,
+    )
     const resistance = paused ? 0 : (s.runners[0].plow + s.runners[1].plow) / 2
     this.ski.cut.setTargetAtTime(
       paused ? 1400 : 2100 - 970 * s.powder + 580 * s.skid - 265 * resistance,

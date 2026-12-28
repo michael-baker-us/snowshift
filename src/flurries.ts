@@ -92,7 +92,7 @@ export function flurries(
       for (const f of seeds) f.offset = f.vx = f.descent = 0
       for (const g of trails) g.offset = g.velocity = 0
     },
-    update(s: Sled, dt: number, time: number) {
+    update(s: Sled, dt: number, time: number, eye: T.Vector3, rush: number) {
       const amount = Math.min(count, Math.round(baseCount * front.snow))
       fall.visible = amount > 0
       fall.count = amount
@@ -147,16 +147,19 @@ export function flurries(
             (0.07 + lift * 0.37) * Math.abs(Math.sin(f.phase + time * 4.4))
           : s.y + drop
         const radius = f.size * (f.low ? 0.71 : 1 + heavy * 0.68 - squall * 0.24)
-        const tail = radius * (1.18 + 0.014 * s.v) + Math.abs(f.vx) * (0.003 + 0.008 * squall)
+        // Relative motion across the lens. Flakes close to the path stay
+        // round while those passing the camera stretch out to the sides.
+        const expansion = (rush * s.v) / Math.max(1, d + eye.z)
+        const across = f.vx - rush * s.vx + (x - eye.x) * expansion
+        const fall = downward + rush * s.vy - (y - eye.y) * expansion
+        const blur = Math.min(
+          0.135,
+          Math.sqrt(across * across + fall * fall) * (0.003 + 0.008 * squall + 0.008 * rush),
+        )
+        const tail = radius * 1.18 + blur
         const alpha = (0.65 + 0.25 * Math.sin(f.phase + time * 4.6)) * (f.low ? lift : 1)
         pos.setXYZ(i, x, y, -d)
-        style.setXYZW(
-          i,
-          radius,
-          alpha,
-          tail,
-          Math.atan2(f.vx, downward) + 0.14 * Math.sin(f.phase + time),
-        )
+        style.setXYZW(i, radius, alpha * (1 - (0.45 * blur) / tail), tail, Math.atan2(across, fall))
       }
       uploadActive(pos, amount)
       uploadActive(style, amount)

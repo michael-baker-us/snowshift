@@ -1,4 +1,4 @@
-import { float } from 'three/tsl'
+import { ChaseLens } from './chase.ts'
 import { modelMesh, usesWebGPU } from './render.ts'
 import type { Prop, GameInput, Level } from './types.ts'
 import { venue, courseDye } from './venue.ts'
@@ -16,6 +16,8 @@ import densityAtlas from './spindrift.png'
 import aggregate from './aggregate.glb?url'
 import {
   texture,
+  float,
+  uniform,
   Fn,
   lightShadowMatrix,
   step,
@@ -209,6 +211,7 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     depth: beauty?.getTexture('depth'),
     ice: modelMesh(lump.scene, 'SnowAggregate').geometry,
   })
+  const lens = new ChaseLens()
   let pipeline: T.RenderPipeline | undefined
   if (beauty) {
     renderer.setClearColor(0, 0)
@@ -218,7 +221,17 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     const hdr = beauty.getTextureNode('output')
     const halo = bloom(hdr, 0.18, 0.49, 1.08)
     halo.setResolutionScale(phone ? 0.28 : 0.46)
-    let lit = hdr.rgb
+    // Short directional exposure in the existing composite. Leave the
+    // central rider, jump lip and HUD crisp. No velocity pass or history.
+    const flow = uniform(lens.flow)
+    const offset = screenUV.sub(0.5)
+    const edge = offset.length()
+    const depth = beauty.getTextureNode('depth').r
+    const inverseDepth = blend(1 / camera.near, 1 / camera.far, depth)
+    const shutter = smoothstep(0.23, 0.51, edge).mul(inverseDepth.min(0.8)).mul(0.0045)
+    const smear = offset.mul(flow.z).add(flow.xy).mul(shutter).clamp(-0.014, 0.014)
+    const sides = hdr.sample(screenUV.sub(smear)).rgb.add(hdr.sample(screenUV.add(smear)).rgb)
+    let lit = hdr.rgb.mul(0.5).add(sides.mul(0.25))
     if (!phone) {
       // Reconstruct normals from the existing depth target, without a second
       // geometry pass. Limit AO to local contact points.
@@ -230,7 +243,6 @@ export async function createWorld(canvas: HTMLCanvasElement) {
       contact.thickness.value = 0.48
       lit = lit.mul(contact.getTextureNode().r.mul(0.72).add(0.28))
     }
-    const edge = screenUV.sub(0.5).length()
     const falloff = smoothstep(0.14, 0.78, edge).mul(0.28).oneMinus()
     pipeline = new T.RenderPipeline(
       renderer,
@@ -263,6 +275,7 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     stadium.visible = inPark
     if (inPark && !arrange) arrange = venue(stadium, air, parkModels.scene, environment, detail)
     player = new Sled()
+    lens.reset()
     air.conditions.reset()
     fx.reset()
     wake.clear()
@@ -355,7 +368,6 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     wake.drift(air.flow, dt)
     course.syncWake(s)
     const motion = 1 - Math.exp(-runTime * 1.32)
-    const pace = s.v / 32
     const human = !s.motor
     drive(s, motion, s.brake)
     pose(s, time, motion, dt, car)
@@ -373,23 +385,14 @@ export async function createWorld(canvas: HTMLCanvasElement) {
       11 - 3 * flight,
       dt,
     )
-    const framing = inPark ? 1.14 : 1
-    const back =
-      framing *
-      input.zoom *
-      (human
-        ? mix(4.25, 4.85 + pace * 0.67, motion)
-        : mix(5.45 + portrait * 0.93, 6.22 + pace * 1.05 + portrait * 0.68, motion))
-    const up =
-      framing *
-      input.zoom *
-      (human
-        ? mix(2.45 + portrait * 0.16, 3.31 + pace * 0.13 - s.tuck * 0.32, motion)
-        : mix(3.23 + portrait * 0.37, 3.94 + pace * 0.31 + portrait * 0.37, motion))
+    lens.update(s, portrait, flight, reduced, dt)
+    const framing = (inPark ? 1.14 : 1) * input.zoom
+    const back = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
+    const up = framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion)
     // A small over-the-shoulder offset keeps both bindings visible on a glide.
     const shoulder = s.board ? -0.84 * motion * input.zoom : 0
     const camX = mix(anchorX, s.x, 0.29) + shoulder
-    const camY = Math.max(anchorY + up, height(camX, s.d - back) + 1.1)
+    const camY = Math.max(anchorY + up, height(camX, s.d - back) + 1.1 - 0.35 * lens.rush)
     shake = reduced ? 0 : shake * Math.exp(-dt * 6)
     camera.position.set(
       camX + shake * 0.1 * Math.sin(102 * time),
@@ -406,14 +409,14 @@ export async function createWorld(canvas: HTMLCanvasElement) {
       4,
       dt,
     )
-    camRoll = approach(camRoll, reduced ? 0 : -s.edge * 0.044, 6, dt)
+    camRoll = approach(camRoll, reduced ? 0 : -s.edge * (0.044 + lens.rush * 0.027), 6, dt)
     camera.rotation.set(
       -look,
       -Math.atan2(s.x - camX + shoulder, back) - lead + Math.atan2(shoulder, back) * 0.81,
       camRoll,
       'YXZ',
     )
-    camera.fov = 56 + portrait * 10 + (reduced ? 0 : motion * (pace * 5 + s.tuck * 2))
+    camera.fov = lens.fov
     camera.updateProjectionMatrix()
     course.sightLine(s, camera)
     if (inPark) arrange!(s)
@@ -424,7 +427,8 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     fill.color.multiplyScalar(1 - 0.41 * air.conditions.storm).addScalar(air.conditions.flash * 0.92)
     fill.groundColor.copy(fill.color).multiplyScalar(0.46)
     fill.intensity = 1.12 - 0.13 * air.warmth.value
-    fx.update(s, dt, time, playing)
+    if (pipeline) lens.project(camera, s)
+    fx.update(s, dt, time, playing, camera.position, lens.rush)
     if (pipeline) pipeline.render()
     else renderer.render(scene, camera)
     return s
