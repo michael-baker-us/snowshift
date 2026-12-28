@@ -17,6 +17,7 @@ const fields = [
   'hits',
   'penalty',
   'slide',
+  'rearSpin',
 ] as const
 export type Tape = number[][]
 export function capture(tape: Tape, b: RallyCar, force = false) {
@@ -40,7 +41,9 @@ export function playback(tape: Tape, t: number, car: RallyCar, penalties = false
   const a = tape[lo],
     b = tape[hi]
   const f = Math.min(1, (t - at(lo)) / Math.max(0.0001, b[0] - a[0]))
-  for (let i = 0; i < fields.length; i++) car[fields[i]] = a[i] + (b[i] - a[i]) * f
+  for (let i = 0; i < a.length; i++) car[fields[i]] = a[i] + (b[i] - a[i]) * f
+  // Earlier recordings used one angle for both axles.
+  if (a.length < fields.length) car.rearSpin = car.spin
   return true
 }
 export function readGhost(key: string): Tape {
@@ -49,7 +52,8 @@ export function readGhost(key: string): Tape {
     if (
       Array.isArray(data) &&
       data.length <= 3600 &&
-      data.every((a) => Array.isArray(a) && a.length === fields.length && a.every(Number.isFinite))
+      [fields.length, fields.length - 1].includes(data[0]?.length) &&
+      data.every((a) => Array.isArray(a) && a.length === data[0].length && a.every(Number.isFinite))
     )
       return data
   } catch {

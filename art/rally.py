@@ -146,8 +146,14 @@ bar((0.32, -1.1, 1.59), (0.32, -1.14, 1.805), 0.008)
 for s in [-1, 1]:
     box(0.98 * s, 0.01, 0.231, 0.119, 1.696, 0.116, ink)
     box(1.045 * s, 0.012, 0.264, 0.01, 1.66, 0.032, ember)
-    for y in [-1.29, 1.32]:
-        bar((0.7 * s, y, 0.382), (0.814 * s, y, 0.382), 0.447, ink, n=24)
+    for y in [-1.305, 1.305]:
+        # The liner ends at the sill. A full disc here poked out below the
+        # tyre whenever the suspension compressed.
+        bar((0.67 * s, y, 0.37), (0.856 * s, y, 0.37), 0.092, carbon, n=16)
+        for end in [-1, 1]:
+            bar((0.49 * s, y + end * 0.27, 0.21), (0.81 * s, y, 0.309), 0.04, ink)
+        bar((0.725 * s, y, 0.369), (0.695 * s, y, 0.795), 0.048, alloy)
+        bar((0.71 * s, y, 0.532), (0.695 * s, y, 0.791), 0.071, ember)
         # Wide, folded fenders, shadowed inner liner and mud flaps.
         arch = (
             [(-0.46, 0.29)]
@@ -158,6 +164,7 @@ for s in [-1, 1]:
         def arc(x, a):
             return [(x * s, y + d * a, 0.37 + (h - 0.37) * a) for d, h in arch]
 
+        plate(arc(0.747, 0.98)[::s], ink)
         skin([arc(0.747, 0.98), arc(1.024, 1), arc(1.039, 1.085)], ink, METAL, False)
         skin([arc(1.041, 1.085), arc(1.045, 1.16), arc(0.951, 1.28)], white, PAINT, False)
         box(s * 0.899, y - 0.479, 0.272, 0.338, 0.029, 0.348, carbon, FABRIC)

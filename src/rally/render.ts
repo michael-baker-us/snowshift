@@ -23,9 +23,10 @@ import { approach, clamp } from '../shared/math.ts'
 import { stageFloor, highlands } from './land.ts'
 import { forest } from './forest.ts'
 import { signage } from './signs.ts'
+import { poseCar } from './chassis.ts'
 import { vehicle } from './car.ts'
 import { dust } from './dust.ts'
-import { position, ground, terrain, section } from './stage.ts'
+import { center, position, ground, terrain, section } from './stage.ts'
 import type { RallyCar } from './drive.ts'
 import chopURL from '../assets/chop.png'
 
@@ -113,15 +114,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
       scene.add(ghost)
     }
     ghost.visible = true
-    const p = position(b.s, b.r)
-    ghost.position.set(p.x, b.y, p.z)
-    ghost.rotation.y = -b.heading
-    ghost.children[0].rotation.set(b.pitch, 0, b.roll)
-    for (let i = 1; i < ghost.children.length; i++) {
-      const c = b.contact(i - 1)
-      ghost.children[i].position.set(c.side, 0.37 + c.y - b.y, -c.f)
-      ghost.children[i].rotation.y = i % 2 ? 0 : Math.PI
-    }
+    poseCar(ghost, b)
   }
   const view = normalize(positionWorld.sub(cameraPosition))
   const glow = view.dot(air.sun).max(0).pow(7)
@@ -147,6 +140,9 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
   resize()
   let yaw = 0,
     base = ground(0, 0),
+    pitch = 0,
+    lastTime = 0,
+    lastPenalty = 0,
     age = 0,
     ease = 0
   const target = new T.Vector3()
@@ -182,17 +178,28 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     const p = position(b.s, b.r)
     slipstream.value.set(p.x, p.z, b.heading, Math.min(1, Math.abs(b.speed) / 18) * (1 - b.air))
     const portrait = clamp(1.35 - camera.aspect, 0, 1)
-    const desired = p.a + b.yaw * 0.73 + Math.atan2(b.slide, Math.max(5, b.speed)) * 0.39
-    yaw = b.time === 0 ? desired : approach(yaw, desired, 6.1, dt)
+    // Follow the direction of travel through slides. Look a little into
+    // the upcoming bend without steering the car towards the racing line.
+    const reset = !b.time || b.time < lastTime || b.penalty - lastPenalty >= 4
+    lastTime = b.time
+    lastPenalty = b.penalty
+    const drift = Math.atan2(b.slide, Math.max(5, b.speed))
+    const desired = p.a + b.yaw * 0.83 + drift * 0.57
+    yaw = reset ? desired : approach(yaw, desired, 7.9, dt)
     ease = preview ? 1 : approach(ease, 0, 5, dt)
-    base = b.time === 0 ? b.y : approach(base, b.y, 15, dt)
+    const lead = center(b.s + Math.min(22, b.speed * 0.57)).a - p.a
+    const aim = yaw + clamp(lead * 0.27 + b.yawRate * 0.082, -0.16, 0.16) * (1 - ease)
+    const lane = clamp(b.r, -4, 4)
+    const grade = (ground(b.s + 9, lane) - ground(b.s - 3, lane)) / 12
+    pitch = reset ? grade : approach(pitch, grade, 11, dt)
+    const projected = b.y + clamp(b.vy * 0.042, -0.31, 0.31)
+    base = reset ? b.y : approach(base, projected, 17, dt)
     const a =
       yaw +
       (replay ? 0.54 * Math.cos(age * 0.45) : 0) +
       ease * (orbit ?? 0.32 + 0.064 * Math.cos(age * 0.24) - portrait * 0.37)
     const reach = 7.48 + portrait * 1.55 + b.speed * 0.019 - ease * 0.36 + portrait * ease * 1.67
     const shake = reduced ? 0 : b.impact ** 3 * 0.18 * Math.sin(age * 63)
-    const pitch = (ground(b.s + 9, b.r) - ground(b.s - 3, b.r)) / 12
     const hood = mode === 'Hood'
     const overhead = mode === 'Isometric'
     overheadCar.value.set(p.x, b.y + 0.8, p.z, Number(overhead))
@@ -226,12 +233,18 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
         base + 2.87 + portrait * 0.51 - pitch * reach - ease * 1.13 + shake,
         p.z + Math.cos(a) * reach,
       )
-      camera.position.y = Math.max(camera.position.y, ground(b.s - reach, b.r) + 1.05)
-      const look = orbit !== undefined ? 0 : (1 - ease) * (4.5 + b.speed * 0.091) + ease * 0.65
+      // Once sideways, the ground below the camera can be several metres
+      // above the wheels. Raise the eye but keep the car in the frame.
+      const rear = b.s - Math.cos(a - p.a) * reach
+      const side = b.r - Math.sin(a - p.a) * reach
+      const lift = Math.max(0, ground(rear, side) + 1.05 - camera.position.y)
+      camera.position.y += lift
+      const look =
+        orbit !== undefined ? 0 : ((1 - ease) * (4.5 + b.speed * 0.091) + ease * 0.65) / (1 + lift)
       target.set(
-        p.x + Math.sin(yaw) * look,
+        p.x + Math.sin(aim) * look,
         base + 0.48 + look * (0.08 + pitch) + ease * (0.67 - 0.52 * portrait),
-        p.z - Math.cos(yaw) * look,
+        p.z - Math.cos(aim) * look,
       )
       camera.fov = 51 + portrait * 16 + (reduced ? 0 : Math.min(16, b.speed * 0.42)) - ease * 6
     }

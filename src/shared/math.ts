@@ -14,3 +14,10 @@ export function smooth(x: number) {
 export function random(seed: number) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
 }
+
+// Distances are CSS pixels. Keep the centre quiet even with a gloved
+// thumb, then ease into the turn without sacrificing full lock.
+export function axis(distance: number, range: number, dead: number) {
+  const amount = clamp((Math.abs(distance) - dead) / (range - dead), 0, 1)
+  return Math.sign(distance) * amount * (0.81 + 0.19 * amount) || 0
+}

@@ -1,4 +1,4 @@
-import { approach, clamp, unit } from '../shared/math.ts'
+import { approach, clamp, mix, smooth, unit } from '../shared/math.ts'
 import {
   axle,
   center,
@@ -11,10 +11,12 @@ import {
   sectors,
   terrain,
   track,
+  tyreRadius,
   width,
 } from './stage.ts'
 
 export const step = 1 / 120
+const up = [0, 13, 21, 29, 37, 45, 55]
 export interface Input {
   steer: number
   gas: number
@@ -39,7 +41,9 @@ export class RallyCar {
   yaw = 0
   yawRate = 0
   wheel = 0
+  steering = 0
   spin = 0
+  rearSpin = 0
   pitch = 0
   roll = 0
   y = ground(0, 0)
@@ -56,14 +60,23 @@ export class RallyCar {
   braking = false
   gravel = 0
   driveSlip = 0
+  throttle = 0
+  brake = 0
+  handbrake = 0
   // One tyre sample in road coordinates for suspension, tracks and particles.
   contact(i: number) {
     const f = i < 2 ? axle : -axle,
       r = i % 2 ? track : -track
     const sin = Math.sin(this.yaw),
       cos = Math.cos(this.yaw)
-    const s = this.s + f * cos - r * sin,
-      x = this.r + r * cos + f * sin
+    // Project the banked chassis footprint onto the curving road. On a
+    // steep shoulder the horizontal separation is less than the track.
+    const across = r * Math.cos(this.roll)
+    const along = f * Math.cos(this.pitch) - r * Math.sin(this.roll) * Math.sin(this.pitch)
+    const distance = along * cos - across * sin
+    const curve = center(this.s).curve
+    const s = this.s + distance / Math.max(0.56, 1 - curve * this.r)
+    const x = this.r + across * cos + along * sin - 0.5 * curve * distance * (s - this.s)
     return { s, r: x, y: ground(s, x), f, side: r }
   }
   splits: number[] = []
@@ -86,6 +99,7 @@ export class RallyCar {
       this.yawRate =
       this.speed =
       this.slide =
+      this.steering =
       this.wheel =
       this.vy =
       this.air =
@@ -94,6 +108,9 @@ export class RallyCar {
     this.pitch = this.roll = this.slip = this.spin = this.shift = this.driveSlip = this.gravel = 0
     this.y = ground(this.s, 0)
     this.gear = 1
+    this.rearSpin = this.throttle = this.brake = this.handbrake = 0
+    this.rpm = 1300
+    this.braking = false
     this.penalty += 4
   }
   private collision(side: number) {
@@ -116,12 +133,15 @@ export class RallyCar {
       left = (fl + rl) * 0.5,
       right = (fr + rr) * 0.5
     const h = (front + rear) * 0.5
-    const target = Math.atan2(front - rear, 2 * axle) + accel * 0.004
-    this.pitch = approach(this.pitch, target, 13, step)
-    this.roll = approach(this.roll, Math.atan2(right - left, 2 * track) + 0.008 * lateral, 11, step)
+    const grade = (front - rear) / (2 * axle * Math.cos(this.pitch))
+    const bank = (right - left) / (2 * track * Math.cos(this.roll))
+    const load = 1 - this.air
+    const pitch = Math.atan(grade) + clamp(accel * 0.0036, -0.054, 0.036) * load
+    const roll = Math.atan(bank * Math.cos(this.pitch)) + lateral * 0.0062 * load
+    this.pitch = approach(this.pitch, clamp(pitch, -0.83, 0.83), 7 + 7 * load, step)
+    this.roll = approach(this.roll, clamp(roll, -1.18, 1.18), 6 + 8 * load, step)
     const travel = h - this.y
-    const roadRate =
-      (this.speed * (front - rear)) / (2 * axle) + (this.slide * (right - left)) / (2 * track)
+    const roadRate = clamp(this.speed * grade + this.slide * bank, -14, 14)
     const force = clamp(560 * travel + 31 * (roadRate - this.vy), -12, 64)
     this.vy += step * force
     this.y += step * this.vy
@@ -131,6 +151,43 @@ export class RallyCar {
     }
     this.air = unit((this.y - h - 0.11) * 5)
   }
+  private steer(demand: number, grip: number) {
+    const v = this.speed
+    const hand = this.handbrake
+    // A short rack at walking speed and finer lock at speed. Unwind the
+    // wheel faster than turn-in, especially when catching a slide.
+    const limit = 0.54 / (1 + 0.074 * v + 0.0012 * v * v)
+    const target = clamp(demand, -1, 1) * limit
+    const unwind = target * this.wheel <= 0 || Math.abs(target) < Math.abs(this.wheel)
+    this.wheel = approach(this.wheel, target, unwind ? 26 : 15, step)
+    this.steering = clamp(this.wheel / limit, -1, 1)
+
+    // Tyres saturate progressively. Braking moves load forward, while
+    // the hydraulic handbrake breaks traction only at the rear.
+    const speed = Math.max(5, v)
+    const slipF = this.wheel - Math.atan2(this.slide + axle * this.yawRate, speed)
+    const slipR = -Math.atan2(this.slide - axle * this.yawRate, speed)
+    const load = this.brake * 0.14 + (1 - this.throttle) * 0.035
+    const front = 6.25 * grip * Math.tanh(12 * slipF) * (1 + load) * (1 - 0.15 * this.brake)
+    const rear = 6.85 * grip * Math.tanh(13 * slipR) * (1 - load) * (1 - 0.8 * hand)
+    const lateral = front + rear
+    const returning = 1 - smooth(Math.abs(this.steering))
+    const damping = 2.53 + 2.6 * returning * (1 - hand) + hand * (0.6 + 0.025 * v)
+    const torque = (front - rear) * 0.93 - this.yawRate * damping
+    const drag = 1.35 + 2.25 * returning * (1 - hand) - hand * 0.79
+    // Blend to rolling without slip near zero. Turning the wheel while
+    // stopped must never move the car sideways or pivot it in place.
+    const dynamic = smooth((v - 2) / 4)
+    const rolling = (v * Math.tan(this.wheel)) / (2 * axle)
+    this.yawRate = mix(rolling, this.yawRate + step * torque, dynamic)
+    const side = lateral - this.yawRate * v - this.slide * drag
+    this.slide = mix(rolling * axle, this.slide + step * side, dynamic)
+    this.slip =
+      unit(Math.abs(slipR) * 2.8 + Math.abs(slipF) * 1.5 + this.brake * 0.36 + hand * 0.69) *
+      smooth(v / 5)
+    return mix(rolling * v, lateral, dynamic)
+  }
+
   advance(input: Input) {
     if (this.finished) return
     this.time += step
@@ -143,24 +200,16 @@ export class RallyCar {
       r = this.contact(1)
     const loose = 0.5 * (roadBed(l.s, l.r).loose + roadBed(r.s, r.r).loose)
     this.gravel = Math.max(shoulder, loose)
-    this.driveSlip = input.gas * unit(1 - v / 21) * (0.46 + loose * 0.54)
-    const grip = (1.029 - 0.099 * loose - 0.53 * shoulder) * (1 - 0.87 * this.air)
-    const brake = input.brake
-    this.braking = !!brake || input.hand
-    // A two-axle slip model. Lift and braking transfer load to the front.
-    // Lateral force saturates well before full lock on loose gravel.
-    const steerLimit = 0.51 / (1 + v * 0.074)
-    this.wheel = approach(this.wheel, clamp(input.steer, -1, 1) * steerLimit, 11, step)
-    const slipF = this.wheel - Math.atan2(this.slide + axle * this.yawRate, Math.max(5, v))
-    const slipR = -Math.atan2(this.slide - axle * this.yawRate, Math.max(5, v))
-    const front = 5.69 * grip * Math.tanh(10 * slipF) * (1 + 0.1 * brake)
-    const rear = 6.4 * grip * Math.tanh(10 * slipR) * (input.hand ? 0.22 : 1 - 0.22 * brake)
-    const lateral = front + rear
-    this.yawRate += step * ((front - rear) * 0.84 - this.yawRate * (input.hand ? 1.85 : 2.35))
-    this.yawRate *= Math.min(1, v / 2)
-    this.slide += step * (lateral - v * this.yawRate - this.slide * (input.hand ? 0.8 : 1.52))
+    this.brake = approach(this.brake, unit(input.brake), input.brake ? 22 : 31, step)
+    this.handbrake = approach(this.handbrake, Number(input.hand), input.hand ? 29 : 17, step)
+    const gas = input.brake ? 0 : unit(input.gas)
+    this.throttle = approach(this.throttle, gas, gas > this.throttle ? 16 : 32, step)
+    this.braking = this.brake > 0.045 || input.hand
+    const contact = 1 - this.air
+    const grip = (1.065 - 0.14 * loose - 0.54 * shoulder) * contact
+    this.driveSlip = this.throttle * unit(1 - v / 21) * (0.46 + loose * 0.54) * contact
+    const lateral = this.steer(input.steer, grip)
     const slope = (ground(this.s + 1, this.r) - ground(this.s - 1, this.r)) * 0.5
-    const up = [0, 13, 21, 29, 37, 45, 55]
     if (this.shift <= 0) {
       if (v > up[this.gear] && this.gear < 6) {
         this.gear++
@@ -172,25 +221,28 @@ export class RallyCar {
     }
     this.rpm = approach(
       this.rpm,
-      clamp((v / up[this.gear]) * 7800 + input.gas * 390, 1200, 8100),
+      clamp((v / up[this.gear]) * 7800 + this.throttle * 390, 1200, 8100),
       15,
       step,
     )
-    const power = input.gas * (this.shift > 0 ? 1 : Math.min(8.7, 184 / Math.max(v, 1))) * grip
+    const power = this.throttle * (this.shift > 0 ? 1 : Math.min(9.15, 188 / Math.max(v, 1)))
     const resistance =
-      0.62 + 0.00134 * v * v + 0.13 * Math.abs(this.slide) + shoulder * (1.5 + 0.16 * v)
-    const accel = power - brake * 11.7 * grip - (input.hand ? 6 : 0) - resistance - slope * 9.81
+      0.62 +
+      0.00134 * v * v +
+      0.18 * Math.abs(this.slide) +
+      (1 - this.throttle) * Math.min(1.1, 0.12 * v) +
+      shoulder * (1.5 + 0.16 * v)
+    const drive = power * (1 - 0.67 * this.handbrake) - this.brake * 12.6 - this.handbrake * 5.1
+    const accel = drive * grip - (resistance + slope * 9.81) * contact
     this.speed = clamp(v + step * accel, 0, 54)
-    if (this.speed < 1) this.slide *= 0.9
     const forward = this.speed * Math.cos(this.yaw) - this.slide * Math.sin(this.yaw)
     const ds = (step * forward) / Math.max(0.56, 1 - bank * this.r)
     this.s = clamp(this.s + ds, 0, finish)
     this.r += step * (this.speed * Math.sin(this.yaw) + this.slide * Math.cos(this.yaw))
     this.yaw += this.yawRate * step - bank * ds
-    this.spin += step * ((this.speed * (1 + 0.24 * this.driveSlip)) / 0.37) * (input.hand ? 0.63 : 1)
-    this.slip = unit(
-      Math.abs(slipR) * 2.6 + Math.abs(slipF) * 1.7 + brake * 0.4 + (input.hand ? 0.6 : 0),
-    )
+    const turn = (step * this.speed * (1 + 0.24 * this.driveSlip)) / tyreRadius
+    this.spin += turn
+    this.rearSpin += turn * (1 - this.handbrake)
     if (
       Math.abs(this.r) > 4.05 &&
       (onBridge(this.s) || gates.some((s) => Math.abs(this.s - s) < 1.9))
@@ -214,7 +266,8 @@ export class RallyCar {
       }
     }
     if (Math.abs(this.r) > 9.7 || Math.abs(this.yaw) > 1.65) this.recover()
-    this.suspension(accel, lateral)
+    // Holding the brakes after stopping shouldn't keep the nose pitched down.
+    this.suspension((this.speed - v) / step, lateral)
     if (this.s >= sectors[this.splits.length]) this.splits.push(this.total)
   }
 }

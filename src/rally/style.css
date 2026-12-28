@@ -334,6 +334,7 @@ h2 {
   background: white;
 }
 #steer {
+  pointer-events: auto;
   left: var(--l);
   bottom: calc(var(--bottom) + 12px);
   width: 114px;
@@ -341,12 +342,16 @@ h2 {
   background: #0b1a247d;
   border-radius: 30px;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  padding-inline: 6px;
+  border: 1px solid #ffffff47;
+  box-sizing: border-box;
 }
 #steer svg {
-  width: 105px;
+  stroke-width: 3;
 }
 #steer i {
+  left: calc(50% - 13px);
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -372,7 +377,7 @@ h2 {
   font-size: 11px;
 }
 #brake {
-  background: #a23115c9;
+  background: linear-gradient(to top, var(--orange) var(--pressure, 0%), #a23115c9 0%);
 }
 #brake.held {
   background: var(--orange);
@@ -409,6 +414,20 @@ dialog a {
   color: #c7d6dd;
   font-size: 14px;
   line-height: 1.44;
+}
+#help label {
+  display: flex;
+  justify-content: space-between;
+}
+#response {
+  font-variant-numeric: tabular-nums;
+}
+#rally-sensitivity {
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  accent-color: var(--orange);
+  touch-action: none;
 }
 dialog a {
   padding-top: 8px;

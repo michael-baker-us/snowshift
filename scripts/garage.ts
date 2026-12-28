@@ -6,7 +6,7 @@ import { MeshoptEncoder } from 'meshoptimizer/encoder'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelMesh } from '../src/shared/models.ts'
-import { axle, track } from '../src/rally/stage.ts'
+import { axle, track, tyreRadius } from '../src/rally/stage.ts'
 import { createRider } from '../src/snow/rider.ts'
 import { snowmobile } from '../src/snow/snowmobile.ts'
 import { Sled } from '../src/snow/physics.ts'
@@ -23,7 +23,7 @@ async function car() {
   for (const side of [-1, 1])
     for (const z of [-axle, axle]) {
       const wheel = original.clone()
-      wheel.position.set(side * track, 0.37, z)
+      wheel.position.set(side * track, tyreRadius, z)
       wheel.rotation.set(0, side < 0 ? Math.PI : 0, 0)
       shell.add(wheel)
     }

@@ -1,13 +1,6 @@
 import type { Drive, GameInput } from './types.ts'
 import { comboWindow } from './aerial.ts'
-import { clamp, smooth } from '../shared/math.ts'
-
-// Distances are CSS pixels. Keep the centre quiet even with a gloved
-// thumb, then ease into the turn without sacrificing full lock.
-function axis(distance: number, range: number, dead: number) {
-  const amount = clamp((Math.abs(distance) - dead) / (range - dead), 0, 1)
-  return Math.sign(distance) * amount * (0.81 + 0.19 * amount) || 0
-}
+import { axis, clamp, smooth } from '../shared/math.ts'
 
 const push = 0.32
 function crossed(previous: number, current: number) {

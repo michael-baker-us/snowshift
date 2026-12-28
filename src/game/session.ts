@@ -29,7 +29,7 @@ const tips: Record<Course, string> = {
     ? 'Drag up for power · Down to brake and reverse'
     : 'W power · A / D steer · Hold S to reverse',
   rally: touch
-    ? 'Auto throttle · Drag to steer · Hold Drift to slide'
+    ? 'Auto throttle · Drag to steer · Pull down to brake'
     : 'W accelerate · A / D steer · S brake · Space drift',
   pass: touch ? 'Drag sideways to steer and up for speed' : 'W for speed · A / D steer · Space brake',
   park: touch

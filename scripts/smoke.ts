@@ -407,7 +407,21 @@ try {
       await press('start')
       if (!mobile) await page.keyboard.down('ArrowUp')
       await page.waitForFunction(() => Number(document.querySelector('#speed')!.textContent) > 25)
-      if (!mobile) await page.keyboard.up('ArrowUp')
+      if (mobile) {
+        const { height } = page.viewportSize()!
+        await page.mouse.move(135, height * 0.42)
+        await page.mouse.down()
+        await page.mouse.move(164, height * 0.67, { steps: 4 })
+        await page.waitForFunction(() => {
+          const turn = document.querySelector<HTMLElement>('#steer i')!.style.transform
+          const brake = document.querySelector<HTMLElement>('#brake')!.style.getPropertyValue('--pressure')
+          return /^translateX\([1-9]/.test(turn) && parseFloat(brake) > 80
+        })
+        await page.mouse.up()
+        await page.waitForFunction(() =>
+          document.querySelector<HTMLElement>('#steer i')!.style.transform === 'translateX(0px)',
+        )
+      } else await page.keyboard.up('ArrowUp')
       await press('camera')
       assert.equal(await cameraMode(), 'Hood')
       await press('camera')
@@ -416,7 +430,9 @@ try {
       assert.equal(await cameraMode(), 'Chase')
       await press('pause')
       const frozen = await page.textContent('#time')
-      await page.waitForTimeout(160)
+      await page.locator('#rally-sensitivity').focus()
+      await page.keyboard.press('ArrowRight')
+      assert.equal(await page.textContent('#response'), '105%')
       assert.equal(await page.textContent('#time'), frozen)
       await press('recover')
       await page.waitForFunction(() =>

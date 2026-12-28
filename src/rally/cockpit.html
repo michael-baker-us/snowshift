@@ -35,7 +35,7 @@
       Start stage<svg><path d="m4 4 8 8-8 8m9-16 8 8-8 8" stroke-width="3.5" /></svg>
     </button>
     <div class="keys">WASD or arrows to drive · Space to drift</div>
-    <div class="touch">Drag to steer · Auto throttle</div>
+    <div class="touch">Drag to steer · Pull down to brake</div>
   </div>
 </div>
 <div id="driving">
@@ -54,7 +54,9 @@
     <div id="numbers"><b id="speed"></b><span>km/h</span><em id="gear"></em></div>
   </div>
   <div id="steer" class="touch">
-    <svg><path d="m9 5-7 7 7 7m6-14 7 7-7 7" /></svg><i></i>
+    <svg aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+    <i></i>
+    <svg aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
   </div>
   <div class="pedals touch"><button id="slide">Drift</button><button id="brake">Brake</button></div>
 </div>
@@ -65,13 +67,16 @@
   <div id="results"></div>
   <div id="help">
     <p class="keys">
-      Use W to accelerate, S to brake, and A and D to steer. Hold Space to slide through a tight turn.
+      W accelerates and S brakes. Tap A or D for small corrections, hold to turn harder.
+      Tap Space to slide, then steer into the skid.
     </p>
     <p class="touch">
-      Drag left or right to steer. The car accelerates until you press Brake. Hold Drift to slide
-      through a tight turn.
+      Drag sideways to steer or use the arrows. Pull down to ease off the gas, then farther to brake.
+      Release for auto throttle. Tap Drift to slide.
     </p>
     <p>Watch the turn calls. A 2 is tight and a 6 is fast.</p>
+    <label for="rally-sensitivity">Steering sensitivity <output id="response">100%</output></label>
+    <input id="rally-sensitivity" type="range" min="60" max="150" step="5" value="100" />
   </div>
   <button id="resume" class="cta">Resume</button>
   <button id="recover">Return to road &nbsp; +4 s</button>

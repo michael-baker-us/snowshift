@@ -21,8 +21,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelMesh } from '../shared/models.ts'
 import { type Atmosphere } from '../sea/sky.ts'
-import { position } from './stage.ts'
-import { clamp } from '../shared/math.ts'
+import { poseCar } from './chassis.ts'
 import type { RallyCar } from './drive.ts'
 import { graphic } from './signs.ts'
 import url from '../assets/rally/apex.glb?url'
@@ -40,9 +39,9 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
   const colored = kind.sub(6).abs().mul(100).clamp(0, 1).oneMinus()
   const mud = uniform(0)
   const damage = uniform(0)
-  const crush = smoothstep(1.24, 2.13, local.z.negate()).mul(damage)
+  const crush = smoothstep(1.76, 2.22, local.z.negate()).mul(damage)
   const fold = local.x.mul(19).add(local.y.mul(13)).sin()
-  paint.positionNode = local.add(vec3(0, fold.mul(0.073), 0.195).mul(crush))
+  paint.positionNode = local.add(vec3(0, fold.mul(0.042), 0.095).mul(crush))
   const coords = local.xz.add(local.y.mul(0.73))
   const grime = texture(chop, coords.mul(0.67))
     .b.mul(0.64)
@@ -130,14 +129,12 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
   shell.material = paint
   shell.castShadow = shell.receiveShadow = true
   root.add(shell)
-  const wheels: T.Mesh[] = []
   const wheel = modelMesh(scene, 'Wheel')
   const wheelMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 })
   for (let i = 0; i < 4; i++) {
     const mesh = new T.Mesh(wheel.geometry, wheelMat)
     mesh.castShadow = mesh.receiveShadow = true
     root.add(mesh)
-    wheels.push(mesh)
   }
   const plate = graphic(512, 128, (c) => {
     c.fillStyle = '#ffcc28'
@@ -208,25 +205,10 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
     root,
     mirror,
     update(b: RallyCar) {
-      const p = position(b.s, b.r)
-      root.position.set(p.x, b.y, p.z)
-      root.rotation.y = -b.heading
-      shell.rotation.set(b.pitch, 0, b.roll)
+      poseCar(root, b)
       brake.value = Number(b.braking)
       damage.value = Math.min(1, b.hits * 0.48)
       mud.value = Math.min(1, b.s / 1320)
-      wheels.forEach((mesh, i) => {
-        const { f, side: r, y } = b.contact(i)
-        const planar = f * Math.sin(b.pitch) + r * Math.sin(b.roll)
-        const contact = y - b.y
-        mesh.position.set(r, 0.37 + clamp(contact, planar - 0.103, planar + 0.099), -f)
-        mesh.rotation.set(
-          -b.spin * (i % 2 ? 1 : -1),
-          (i < 2 ? -b.wheel : 0) + (i % 2 ? 0 : Math.PI),
-          0,
-          'YXZ',
-        )
-      })
     },
   }
 }

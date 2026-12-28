@@ -1,36 +1,7 @@
 import { el } from '../shared/dom.ts'
+import { remember, savedSlider } from '../shared/preferences.ts'
 import { startHours, rateLabel } from './atmosphere/day.ts'
 import type { GameInput } from './types.ts'
-
-// The controls remain usable when browser storage is disabled.
-function remember(control: HTMLInputElement | HTMLSelectElement) {
-  const key = 'downhill.' + control.id
-  try {
-    const saved = localStorage.getItem(key)
-    if (
-      saved !== null &&
-      (!(control instanceof HTMLSelectElement) ||
-        Array.from(control.options).some((option) => option.value === saved))
-    )
-      control.value = saved
-  } catch {
-    // Keep the HTML default.
-  }
-  control.addEventListener('change', () => {
-    try {
-      localStorage.setItem(key, control.value)
-    } catch {
-      // Keep the selection for this session.
-    }
-  })
-}
-
-function savedSlider(id: string, update: (value: number) => void) {
-  const slider = el<HTMLInputElement>('#' + id)
-  remember(slider)
-  slider.oninput = () => update(slider.valueAsNumber)
-  update(slider.valueAsNumber)
-}
 
 export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
   const preferences = { sensitivity: 1, metric: true }

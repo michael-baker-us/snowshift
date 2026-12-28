@@ -56,14 +56,16 @@ Choose **Dirt Rally** or open `?level=rally`. Race the number 17 hatch down a 2.
 
 | Control | iPhone | Keyboard |
 | --- | --- | --- |
-| Accelerate | Automatic | W or ↑ |
-| Steer | Drag sideways and release to center | A / D or ← / → |
-| Brake | Hold Brake | S or ↓ |
+| Accelerate | Automatic, easing off in hard turns | W or ↑ |
+| Steer | Drag sideways or press either end of the steering pad | Tap A / D or ← / → to correct, hold to turn harder |
+| Brake | Pull down to coast, then farther to brake, or hold Brake | S or ↓ |
 | Handbrake | Hold Drift | Space |
 | Chase, Hood or Isometric | Camera button | C |
 | Sound | Speaker button | M |
 | Pause or resume | Pause or Resume | Esc or P |
 | Recover or restart | Pause menu | F or R |
+
+Adjust **Steering sensitivity** in Pause. This setting is saved separately from the snow controls. The front wheels steer more gradually at speed. The handbrake locks the rear wheels, so release it and countersteer as the car rotates.
 
 Impacts add two seconds. Returning to the road adds four. The finish panel shows four sector times and the total including penalties. Your best time is saved in this browser when local storage is available.
 

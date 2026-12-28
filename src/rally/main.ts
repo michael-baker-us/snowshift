@@ -6,6 +6,8 @@ import { capture, playback, saveGhost, readGhost, type Tape } from './recording.
 import { timed } from '../game/career.ts'
 import markup from './cockpit.html?raw'
 import { el, setText } from '../shared/dom.ts'
+import { RallyControls } from './controls.ts'
+import { savedSlider } from '../shared/preferences.ts'
 import { clamp } from '../shared/math.ts'
 import { rallyView } from './render.ts'
 import { RallyCar, clock, step } from './drive.ts'
@@ -23,7 +25,12 @@ let lapsTime = 0,
 const canvas = el<HTMLCanvasElement>('#race')
 const dialog = el<HTMLDialogElement>('dialog')
 const touch = matchMedia('(pointer:coarse)').matches
-const keys = new Set<string>()
+const controls = new RallyControls()
+const steerPad = el('#steer')
+savedSlider('rally-sensitivity', (percent) => {
+  controls.sensitivity = percent / 100
+  setText(el('#response'), percent + '%')
+})
 let car = new RallyCar()
 const ghostKey = game.key && timed(game.event) ? game.key : undefined
 let bestLine = ghostKey ? readGhost(ghostKey) : []
@@ -69,9 +76,6 @@ let previous = 0,
   accumulator = 0,
   notice = '',
   until = 0
-let pointer: number | undefined,
-  anchor = 0,
-  steer = 0
 const key = 'downhill.copper-ridge.v1'
 let best = Infinity
 try {
@@ -84,9 +88,7 @@ const change = (next: typeof state) => {
   document.body.dataset.state = next
 }
 function clear() {
-  pointer = undefined
-  steer = 0
-  keys.clear()
+  controls.reset()
   for (const button of document.querySelectorAll('.held')) button.classList.remove('held')
 }
 function soundState() {
@@ -201,42 +203,44 @@ addEventListener('keydown', (e) => {
     start()
   }
   if (e.code === 'Space') e.preventDefault()
-  keys.add(e.code)
+  if (state === 'running') controls.keyDown(e.code)
 })
-addEventListener('keyup', (e) => keys.delete(e.code))
-canvas.onpointerdown = (e) => {
-  if (pointer !== undefined || state !== 'running') return
-  canvas.setPointerCapture(e.pointerId)
-  pointer = e.pointerId
-  anchor = e.clientX
-}
-canvas.onpointermove = (e) => {
-  if (pointer !== e.pointerId) return
-  const range = Math.min(96, innerWidth * 0.19)
-  steer = clamp((e.clientX - anchor) / range, -1, 1)
-  anchor = e.clientX - steer * range
-}
-canvas.onlostpointercapture = (e) => {
-  if (pointer === e.pointerId) {
-    steer = 0
-    pointer = undefined
+addEventListener('keyup', (e) => controls.keyUp(e.code))
+for (const surface of [canvas, steerPad]) {
+  surface.onpointerdown = (e) => {
+    if (state !== 'running') return
+    const pad = surface === steerPad ? steerPad.getBoundingClientRect() : undefined
+    if (controls.press(e.pointerId, e.clientX, e.clientY, innerWidth, innerHeight, pad))
+      surface.setPointerCapture(e.pointerId)
   }
+  surface.onpointermove = (e) => controls.move(e.pointerId, e.clientX, e.clientY)
+  surface.onlostpointercapture =
+    surface.onpointercancel =
+    surface.onpointerup =
+      (e) => controls.release(e.pointerId)
 }
-for (const id of ['brake', 'slide']) {
+for (const [id, pedal] of [
+  ['brake', 'brake'],
+  ['slide', 'hand'],
+] as const) {
   const button = el('#' + id)
+  let owner: number | undefined
   button.onpointerdown = (e) => {
-    button.setPointerCapture(e.pointerId)
+    if (state !== 'running' || controls[pedal]) return
+    owner = e.pointerId
+    button.setPointerCapture(owner)
     button.classList.add('held')
+    controls[pedal] = true
   }
-  button.onlostpointercapture = () => button.classList.remove('held')
-}
-const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
-const input = { gas: 0, brake: 0, hand: false, steer: 0 }
-function controls() {
-  input.brake = el('#brake').classList.contains('held') ? 1 : held('KeyS', 'ArrowDown')
-  input.gas = input.brake ? 0 : touch || pointer !== undefined ? 1 : held('KeyW', 'ArrowUp')
-  input.hand = keys.has('Space') || el('#slide').classList.contains('held')
-  input.steer = clamp(steer + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), -1, 1)
+  button.onlostpointercapture =
+    button.onpointercancel =
+    button.onpointerup =
+      (e) => {
+        if (e.pointerId !== owner) return
+        owner = undefined
+        controls[pedal] = false
+        button.classList.remove('held')
+      }
 }
 function hud() {
   const note = nextNote(car.s)
@@ -244,7 +248,10 @@ function hud() {
   setText(el('#gear'), car.gear)
   el('#revs i').style.width = car.rpm / 81 + '%'
   el('#revs i').style.background = car.rpm > 7060 ? '#ff561c' : 'white'
-  el('#steer i').style.transform = 'translateX(' + steer * 29 + 'px)'
+  if (touch) {
+    el('#steer i').style.transform = 'translateX(' + Math.round(car.steering * 29) + 'px)'
+    el('#brake').style.setProperty('--pressure', Math.round(car.brake * 100) + '%')
+  }
   setText(el('#time'), clock(car.total))
   setText(el('#left'), ((finish - car.s) / 1000).toFixed(2) + ' km')
   el('#progress i').style.width = (100 * car.s) / finish + '%'
@@ -282,12 +289,11 @@ async function load() {
     const dt = clamp((now - previous) / 1000, 0, 0.08)
     previous = now
     if (state === 'running') {
-      controls()
       const penalty = car.penalty,
         split = car.splits.length
       accumulator += dt
       while (accumulator >= step && !car.finished) {
-        car.advance(input)
+        car.advance(controls.read(car.speed, car.yawRate, touch))
         accumulator -= step
       }
       if (split !== car.splits.length)
@@ -299,7 +305,7 @@ async function load() {
             (car.penalty - penalty) +
             ' s',
         )
-      if (sound) audio?.update(car, input.gas)
+      if (sound) audio?.update(car, car.throttle)
       const show = playback(bestLine, car.total, rival, true) && Math.abs(rival.s - car.s) > 2.5
       draw(car, dt, false, cameras.current, show ? rival : undefined)
       hud()

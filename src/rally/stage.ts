@@ -8,6 +8,7 @@ export const onBridge = (s: number) =>
   s >= bridge.start && s <= bridge.start + bridge.bays * bridge.span
 export const axle = 1.305
 export const track = 0.879
+export const tyreRadius = 0.37
 // Metres along the centreline, bend length and exit bearing (degrees).
 // Each transition eases the curvature in and out, keeping the wheel
 // pointed through a bend before the driver unwinds for the next straight.
