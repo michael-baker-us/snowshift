@@ -33,10 +33,33 @@ import { snowmobile } from './snowmobile.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Sled, height, tick, approach, mix, clamp } from './pass.js'
-import { panorama } from './snow.js'
+import { atmosphere } from './sky.js'
+import cirrusURL from './cirrus.bin?url'
+import cloudURL from './clouds.bin?url'
 import { effects } from './effects.js'
 import { detailMap } from './materials.js'
 import { forest } from './forest.js'
+
+import rockURL from './surfaces/rock.jpg'
+import normalURL from './surfaces/rock-normal.jpg'
+import timberURL from './surfaces/timber.jpg'
+import barkURL from './surfaces/bark.jpg'
+import furrowURL from './surfaces/bark-normal.jpg'
+
+// Scanned rock UVs use glTF orientation. Repeating bark and wood grain are
+// projected in object coordinates, so the grain follows each moving branch.
+async function loadSurfaces(loader) {
+  const [rock, rockNormal, timber, bark, barkNormal] = await Promise.all(
+    [rockURL, normalURL, timberURL, barkURL, furrowURL].map((url) => loader.loadAsync(url)),
+  )
+  for (const map of [rock, rockNormal, timber, bark, barkNormal]) {
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.anisotropy = 4
+  }
+  rock.flipY = rockNormal.flipY = false
+  for (const map of [rock, timber, bark]) map.colorSpace = T.SRGBColorSpace
+  return { rock, rockNormal, timber, bark, barkNormal }
+}
 
 export async function createWorld(canvas) {
   const phone = matchMedia('(pointer:coarse)').matches
@@ -51,28 +74,35 @@ export async function createWorld(canvas) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(54, 1, 0.1, 410)
   const loader = new T.TextureLoader()
-  const [gltf, peaks, powder, atlas, spindrift, lump, kit] = await Promise.all([
-    new GLTFLoader().loadAsync(models),
-    loader.loadAsync(vista),
-    loader.loadAsync(grain),
-    loader.loadAsync(trees),
-    loader.loadAsync(densityAtlas),
-    new GLTFLoader().loadAsync(aggregate),
-    new GLTFLoader().loadAsync(riderKit),
-    renderer.init(),
-  ])
+  const [gltf, peaks, powder, atlas, spindrift, lump, kit, maps, cloudData, highData] =
+    await Promise.all([
+      new GLTFLoader().loadAsync(models),
+      loader.loadAsync(vista),
+      loader.loadAsync(grain),
+      loader.loadAsync(trees),
+      loader.loadAsync(densityAtlas),
+      new GLTFLoader().loadAsync(aggregate),
+      new GLTFLoader().loadAsync(riderKit),
+      loadSurfaces(loader),
+      new T.FileLoader().setResponseType('arraybuffer').loadAsync(cloudURL),
+      new T.FileLoader().setResponseType('arraybuffer').loadAsync(cirrusURL),
+      renderer.init(),
+    ])
   const gpu = renderer.backend.isWebGPUBackend === true
   canvas.dataset.renderer = gpu ? 'WebGPU' : 'WebGL2'
   const stats = params.has('stats')
   const detail = detailMap()
   const air = weather()
-  const sky = panorama(peaks, air)
+  const sky = atmosphere(peaks, air, new Uint8Array(cloudData), new Uint8Array(highData), detail, {
+    gpu,
+    mobile: phone || params.has('lite'),
+  })
   scene.add(sky)
-  const facing = normalize(positionWorld.sub(cameraPosition)).dot(normalize(vec3(-0.29, 0.03, -1)))
+  const facing = normalize(positionWorld.sub(cameraPosition)).dot(sky.sun)
   const haze = smoothstep(0.81, 1, facing).pow(3)
   scene.fogNode = fog(
     blend(vec3(0.166, 0.24, 0.33), vec3(0.84, 0.65, 0.49), haze.mul(air.warmth)),
-    densityFogFactor(0.0114),
+    densityFogFactor(0.00665),
   )
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.04
@@ -111,6 +141,13 @@ export async function createWorld(canvas) {
       )
     }
   }
+  // Taper shadows inside the moving light frustum. Otherwise an entire
+  // tree shadow can appear as the edge of the shadow map crosses the run.
+  air.shadowFade = (shadow) => {
+    const coord = lightShadowMatrix(light).mul(vec4(positionWorld, 1))
+    const edge = coord.xy.sub(0.5).abs()
+    return blend(shadow, 1, smoothstep(0.37, 0.49, edge.x.max(edge.y)))
+  }
   // Sample the existing sun shadow when the spray first enters the scene.
   // The fallback on mobile uses manual comparison, like the opaque pass.
   air.direct = Fn(() => {
@@ -135,7 +172,7 @@ export async function createWorld(canvas) {
   const full = gpu && !params.has('lite')
   const beauty = full ? pass(scene, camera) : null
   const mistScene = full ? new T.Scene() : scene
-  const course = forest(scene, gltf.scene, powder, atlas, wake, air, detail, peaks, spindrift)
+  const course = forest(scene, gltf.scene, powder, atlas, wake, air, detail, peaks, spindrift, maps)
   const fx = effects(scene, powder, air, wake, {
     snowHeight: course.snowHeight,
     renderer,
@@ -208,7 +245,7 @@ export async function createWorld(canvas) {
       h = innerHeight
     camera.aspect = w / h
     portrait = clamp((1.2 - camera.aspect) * 1.33, 0, 1)
-    sky.narrow.value = portrait
+    sky.resize(portrait)
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(
       density * Math.min(devicePixelRatio, phone ? 1.75 : 2, Math.sqrt(2800000 / (w * h))),
@@ -260,7 +297,7 @@ export async function createWorld(canvas) {
     const s = player
     s.setRider(input.rider)
     air.flow.condition = input.wind
-    course.update(s, time, camera.aspect, dt, fx.release)
+    course.update(s, time, dt, fx.release)
     if (playing) {
       accum += dt
       while (accum >= tick) {
@@ -318,10 +355,10 @@ export async function createWorld(canvas) {
     )
     camera.fov = 51 + portrait * 11 + motion * (3 + pace * 6 + s.tuck * 2)
     camera.updateProjectionMatrix()
-    sky.position.copy(camera.position)
+    course.sightLine(s, camera)
     light.target.position.set(s.x, s.y - 4, -s.d - 13)
     light.position.set(-23, 24, -53).add(light.target.position)
-    air.update(time, s, car, camera, portrait, dt)
+    air.update(time, s, car, camera, sky, dt)
     fx.update(s, dt, time, playing)
     if (pipeline) pipeline.render()
     else renderer.render(scene, camera)

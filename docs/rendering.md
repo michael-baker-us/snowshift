@@ -8,6 +8,16 @@ The [Thunder Passage showcase](https://www.reddit.com/r/vibecoding/comments/1yq3
 
 The most visible gains came from getting snow, forest silhouettes, glass, and distant terrain to agree on the direction and colour of the light. A red brake lamp against a cold sky, footprints of the runners, and powder that changes with grip also help communicate mass. WebGPU makes the extra image processing available in this build.
 
+## Sky and moving weather
+
+[Watch the clouds cross the pass](sky-run.mp4) · [Portrait frame on WebGPU](sky-portrait.jpg) · [WebGL 2 opening](pass-portrait.jpg)
+
+The clip opens with a fixed camera in gusty wind, then follows the skier under the lift. It was captured in Chrome on WebGPU at 24 fixed simulation frames per second. The playback speed is independent of capture time.
+
+The [Blender script](../art/clouds.py) bakes periodic noise into a 72³ density field and a separate 768² high cloud map. Both ship with the game. The [sky shader](../src/sky.js) traces 15 samples through the lower cloud layer on desktop WebGPU and nine in touch or lite mode on WebGPU. WebGL 2 projects five horizontal slices of the same volume at different heights, which avoids repeated 3D texture filtering. Each step estimates the light reaching the cloud from the sun and accumulates scattered light from front to back. The higher clouds drift at a different speed. Mist passes in front of the lower slopes. Calm stops the wind drift while camera motion still changes the viewing angle.
+
+The [lighting system](../src/weather.js) samples both layers along the sun direction once per frame. Cloud cover dims the directional light and softens the shafts. Small patches of shade across the piste still use a separate wind-driven noise field. The cloud layers follow the mean downhill grade so the endless descent stays within view of the weather. The distant peaks and the environment used for reflections still come from the original image. A traced skyline blends the image into the simulated sky.
+
 ## Snowmobile
 
 [The snowmobile](snowmobile.jpg) replaces the [earlier racing pod](chalet.jpg). The [Blender model](../art/model.py) exports the chassis, steering yoke, ski, track lug and wheel spokes separately. The [vehicle rig](../src/snowmobile.js) moves both hand targets with the handlebar pivot. Belt travel drives the repeating paddles, wheel spokes and paired tread marks. The chassis follows a single ground constraint, with independent height sampling at each front ski.
@@ -16,13 +26,39 @@ Throttle applies power during ground contact. Powder and slip reduce traction. T
 
 ## Scenery and surface detail
 
-[Under the lift on WebGPU](lift.jpg) · [Snowmobile in WebKit on WebGL 2](snowmobile-mobile.jpg) · [Snowboard spray on WebGPU](board-turn.jpg)
+[Opening view](pass-launch.jpg) · [First gate in portrait](pass-portrait.jpg) · [Under the lift](pass-lift.jpg)
 
-The lift runs on two cables with a 38 m span and 52 cm of sag at midspan. Each moving hanger follows the same curve used to build the cable. The cabins pivot in the wind. On the lodge, the windows emit light and chimney smoke follows the wind field that drives the flags and drifting powder.
+The [lift](../src/lift.js) runs on two cables with a 38 m span and 52 cm of sag at midspan. Each hanger follows the cable curve and samples the wind at its own position. The gondolas have seats, door rails and ski baskets. A separate transparent pass draws the tinted windows. The mountain panorama and tree atlas supply approximate reflections.
 
-[Blender scenery](../art/scenery.py) bakes short-range occlusion into vertex colors. Surface IDs select timber, packed snow, metal, glazing, lights, paint, granite, and fabric. This keeps a multi-material cabin in a single instanced draw. The [material shaders](../src/materials.js) reuse one seeded 256 × 256 detail texture for fine relief, grain, and weathering. The canopy and lift glazing approximate reflections with the mountain panorama and tree atlas. The nearby branches combine solid wood with layered, curved needle textures. Distant trees use a single curved sheet.
+At the lodge, log ends, braces, stacked firewood and a snow-covered bench give the porch depth. The lamp casts warm light on nearby snow. [Chimney smoke and windblown powder](../src/hearth.js) from roofs and trees share a pool of 144 sprites. Each puff retains some momentum when a gust changes direction. The [gate flags](../src/gates.js) swivel on their poles and take time to tighten in a gust. In calm air the cloth hangs in folds. The first pair sits 9.6 m down the run to frame the opening in portrait.
+
+[Birches and spruces beyond the first lift](mixed-woods.jpg)
+
+[Forest placement](../src/woodland.js) uses the same growing conditions on either side of each section boundary. A second random sequence varies the trees without changing the order of the course obstacles. Gaps open in the outer forest. Forked birches grow in groups, broken conifers stand among the spruces and clusters of young trees line the banks. Bare birches shelter less snow from the wind than dense spruces. Their thin branches flex while the broken trunks stay rigid.
+
+[Nearby spruces](../src/forest.js) have solid trunks, overlapping crowns and layers of curved branches with drooping tips. The branches lift as they shed snow. The renderer combines three evergreen images with per-tree changes to crown width, taper, branch height, lean, tip direction, needle colour and frost. The same profile shapes the distant curved sheet and the nearby branches that fade in over a 21 m approach. When the chase camera swings to the side, a narrow fade follows the sight line to the rider through branches, trunks and boulders.
+
+The [Blender generator](../art/scenery.py) bakes contact shading and material IDs into most props. For rocks it welds vertices along texture seams, shapes three variants and displaces the snow cap according to slope and exposure. The [Three.js materials](../src/materials.js) combine these masks with surface textures and fine procedural grain. Rock and bark normal maps add relief under changing light.
+
+The local mesh and texture files come from Poly Haven’s [Boulder 01](https://polyhaven.com/a/boulder_01) by Rico Cilliers, [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) by Rob Tuytel and [Wood Table 001](https://polyhaven.com/a/wood_table_001) by Dimitrios Savva and Rico Cilliers. All three are [CC0](https://polyhaven.com/license). The game loads the simplified geometry and resized maps from the same site as the code.
 
 The piste accumulates snow at the feet of trees and boulders. Packed tracks reduce the fine relief and sparkle. Filtering the distant ripple normals helps avoid shimmer during turns. Short splinters, broken planks and snow clumps settle against the tracked snow surface.
+
+## Draw distance and streaming
+
+[Watch the downhill run](draw-distance.mp4) at 24 frames per second. The clip uses two fixed simulation updates per recorded frame and a short right turn beyond the first lift.
+
+The [course streamer](../src/visibility.js) starts building 72 m sections 360 m ahead and keeps 24 m behind the rider for camera clearance. A normal frame builds ten rows of the next mesh. A restart or a large jump completes any sections inside the visible range immediately. Adjacent sections use the same obstacle placements to compute snow heights and contact shading along their common edge.
+
+| Scenery | Fade begins | Fade ends |
+| --- | ---: | ---: |
+| Terrain | 234 m | 300 m |
+| Mature spruces, lift, lodges and course markers | 221 m | 280 m |
+| Birches and broken trunks | 132 m | 205 m |
+| Main rocks | 106 m | 178 m |
+| Low spruces beneath the lift | 85 m | 152 m |
+
+Distances are measured along the course. Bends, intervening slopes, trees and haze limit what the camera can see. The near and distant spruce meshes use the same crown vertices and texture coordinates. Extra boughs emerge along the needle texture between 48 and 27 m on a direct approach. Side passes also account for lateral separation. Shadows fade near the boundary of the moving shadow map.
 
 ## Renderer decisions and implementation
 
@@ -76,21 +112,21 @@ A glancing pass gives a short rustle, shakes the lower crown and brushes powder 
 
 ## Measured browser runs
 
-Built with Three.js 0.188.0. Run `npm run build` and `CHROME_CHANNEL=chrome npm run bench -- --carve` on a Mac with Chrome and Playwright WebKit. This sample ran on an Apple M3. Each browser ran for 10 seconds with seven alternating steering inputs and a brake application. The script excludes the first 1.5 seconds and measures requestAnimationFrame intervals.
+Built with Three.js 0.188.0. Run `npm run build` and `CHROME_CHANNEL=chrome npm run bench -- --carve` on a Mac with Chrome and Playwright WebKit. This sample ran on an Apple M3 with both cloud layers enabled. Each browser ran for 10 seconds with seven alternating steering inputs and a brake application. The script excludes the first 1.5 seconds and measures requestAnimationFrame intervals.
 
 | Browser on Mac | Backend | Drawing buffer | Median | 95th percentile |
 | --- | --- | --- | --- | --- |
-| Chrome | WebGPU | 1440 × 900 | 16.7 ms | 16.7 ms |
-| WebKit, touch viewport | WebGPU | 703 × 1365 | 17 ms | 17 ms |
-| WebKit, touch viewport | Forced WebGL 2 | 703 × 1365 | 17 ms | 18 ms |
+| Chrome | WebGPU | 1440 × 900 | 16.7 ms | 16.8 ms |
+| WebKit, touch viewport | WebGPU | 703 × 1365 | 17 ms | 23 ms |
+| WebKit, touch viewport | Forced WebGL 2 | 703 × 1365 → 619 × 1201 | 18 ms | 40 ms |
 
-The internal resolution did not drop on these runs. These are short browser frame intervals, with no direct measurement of GPU execution time, sustained heat, battery consumption, or physical iPhone frame rate. Safari in the iPhone 17 simulator selected WebGL 2. Both automated browser interaction tests passed under a project subpath. Thirty-eight tests cover snowmobile power and steering, scenery exports, cable alignment, texture generation, rider poses, handling, landings, breakage, continuous collision response, load transfer, drag, snow displacement, spray asymmetry, wind drift, particle lifetime, wind shelter, branch contact, loose snow transport, reset and wake continuity.
+Both WebGPU runs held resolution. The WebGL 2 fallback reduced its drawing buffer during this test and showed more uneven frame pacing. A separate trial with extra shadow culling gave inconsistent results across browsers, so this build retains the simpler shadow pass. These are short browser frame intervals, with no direct measurement of GPU execution time, sustained heat, battery consumption, or physical iPhone frame rate. Safari in the iPhone 17 simulator selected WebGL 2. Both automated browser interaction tests passed under a project subpath. Forty-nine tests cover snowmobile power and steering, scenery exports, cable alignment, flag response, forest variation, lift clearance, distance transitions, streaming, cloud transport and lighting, texture generation, rider poses, handling, landings, breakage, continuous collision response, load transfer, drag, snow displacement, spray asymmetry, wind drift, particle lifetime, wind shelter, branch contact, loose snow transport, reset and wake continuity.
 
-The production folder is about 6.8 MB before HTTP compression. The generated JS bundle is about 1,014 kB minified and 286 kB gzipped. It triggers Vite's chunk-size warning. The application opens directly into the 3D scene, so splitting code should be evaluated against first visible frame time.
+The production folder is about 10.1 MB before HTTP compression. The generated JS bundle is about 1,030 kB minified and 292 kB gzipped. It triggers Vite's chunk-size warning. The application opens directly into the 3D scene, so splitting code should be evaluated against first visible frame time.
 
 ## Next decisions for the iPhone app
 
 - **Establish a physical baseline first.** On a recent and an older supported iPhone, test HTTPS Safari in portrait and landscape. Compare the default, lite, and forced fallback URLs over the same ten-minute sequence. Log cold start, 95th percentile frame intervals, drops in drawing-buffer size, and temperature changes. Repeat after screen lock, backgrounding, and audio interruption. Use 16.7 ms as a 60 fps target and 33.3 ms for a steady 30 fps tier.
 - **Evaluate a native shell with the same build.** Start a separate [WKWebView](https://developer.apple.com/documentation/webkit/wkwebview) experiment. Check the actual adapter, secure origin, texture loading, safe areas, input, audio resumption, and device loss for each intended distribution model. Safari results alone cannot guarantee embedded behavior. Profile an actual device with [Apple's Metal performance tools](https://developer.apple.com/documentation/xcode/analyzing-the-performance-of-your-metal-app) before committing to a renderer rewrite.
-- **Increase realism where the camera exposes shortcuts.** The skyline is a static panorama. Close branches can reveal the cutout technique, reflections use an approximate environment, and the snowmobile uses a single ground constraint with articulated visual suspension. The next high-value experiments are near-field branch clusters, a separate parallax ridge, and independent contact forces at the four runner probes with measured spring and damper rates. Compare the same corners, stops, and jumps before adding game modes.
+- **Increase realism where the camera exposes shortcuts.** The distant peaks still use a panorama. Close branches can reveal the cutout technique, reflections use an approximate environment, and the snowmobile uses a single ground constraint with articulated visual suspension. The next high-value experiments are a separate parallax ridge and independent contact forces at the four runner probes with measured spring and damper rates. Compare the same corners, stops, and jumps before adding game modes.
 - **Measure memory before enlarging the forest.** Compressed download size understates decoded texture memory. If profiling shows texture pressure, test [KTX2Loader](https://threejs.org/docs/pages/KTX2Loader.html) with an alpha-preserving texture and compare needle detail, transcode cost, and resident memory. If performance degrades with fill rate, reduce bloom and internal resolution before reducing steering or physics frequency.

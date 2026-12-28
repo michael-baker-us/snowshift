@@ -1,3 +1,5 @@
+import { growForest } from './woodland.js'
+
 // Horizontal metres downhill are d = -world.z. Heights in metres.
 export const clamp = (a, lo, hi) => Math.max(lo, Math.min(hi, a))
 export const mix = (a, b, t) => a + (b - a) * t
@@ -53,6 +55,17 @@ export function random(seed) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
 }
 
+// Heights measured from the buried origins of the three Blender variants.
+// Flatten large outcrops beside the trail and share the cap with collision.
+const rockTops = [1.13, 1.73, 0.93]
+function rockShape(x, d, scale, bank) {
+  const variant = Math.abs(Math.floor(x * 93 + d * 31)) % 3
+  const width = scale * (bank < 14 ? [0.83, 0.81, 0.88][variant] : 1)
+  const rise = scale * (0.91 + Math.sin(x * 5.8 + d) * 0.12)
+  const top = Math.min(rise * rockTops[variant], bank > 9.5 && bank < 14 ? 1.45 : Infinity)
+  return { variant, width, rise: top / rockTops[variant], top }
+}
+
 export const length = 72
 export function section(index) {
   const rand = random(92573 + index * 829)
@@ -62,6 +75,7 @@ export function section(index) {
     const d = base + t,
       x = center(d) + u
     const p = { type, x, d, y: height(x, d), scale, yaw }
+    if (type === 'Rock') p.rock = rockShape(x, d, scale, Math.abs(u))
     props.push(p)
     return p
   }
@@ -96,8 +110,12 @@ export function section(index) {
   }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
-      const t = i * 24 + (index === 0 ? 7 : 5)
-      add('Flag', side * (index === 0 && i === 0 ? 5.7 : 8.25), t, 1, side === 1 ? Math.PI : 0)
+      // Frame the launch line on a narrow phone display. Further down the
+      // mountain the gates mark the outer banks of the full-width route.
+      const entry = index === 0 && i === 0
+      const t = entry ? 9.6 : i * 24 + (index === 0 ? 7 : 5)
+      const u = entry ? side * 3.31 - center(t) : side * 8.25
+      add('Flag', u, t, 1, side === 1 ? Math.PI : 0)
     }
     for (let i = 0; i < 47; i++) {
       const t = rand() * length,
@@ -110,7 +128,7 @@ export function section(index) {
       if (index % 3 === 0 && Math.abs(t - 49) < 5.5 && prop.type === 'Spruce') prop.scale *= 0.25
     }
   }
-  return props
+  return growForest(props, center, random(71291 + index * 1777))
 }
 
 export const tick = 1 / 120
@@ -374,7 +392,7 @@ export class Sled {
       }
       const stone = p.type === 'Rock',
         lodge = p.type === 'Lodge'
-      const r = (stone ? 0.93 : lodge ? 3.9 : 0.34) * p.scale + ride.radius
+      const r = (stone ? 0.93 : lodge ? 3.9 : p.type === 'Birch' ? 0.21 : 0.34) * p.scale + ride.radius
       const distance2 = sq(dx) + sq(dd)
       if (
         p.type === 'Spruce' &&
@@ -393,7 +411,7 @@ export class Sled {
         this.v *= 1 - 0.064 * force
         impact(p, force, 'brush')
       }
-      if (distance2 > r * r || (stone && this.y > p.y + 1.06 * p.scale)) continue
+      if (distance2 > r * r || (stone && this.y > p.y + (p.rock?.top ?? 1.06 * p.scale))) continue
       // Resolve lateral overlap even during the impact cooldown. Route around
       // the inner edge of obstacles near the banks to avoid trapping a runner.
       const local = p.x - center(p.d)

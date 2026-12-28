@@ -6,6 +6,10 @@ import {
   float,
   mix,
   normalView,
+  normalMap,
+  normalGeometry,
+  cameraViewMatrix,
+  vec4,
   normalWorld,
   normalize,
   positionGeometry,
@@ -91,14 +95,13 @@ export function reflection(peaks, atlas, shift) {
 
 // IDs are baked per part by art/scenery.py. Keeping them on the same mesh
 // means a cabin with metal, paint, glass and snow is still a single draw.
-export function surfaces(detail, peaks, atlas, air) {
+export function surfaces(detail, peaks, atlas, air, maps) {
   const p = positionGeometry,
     c = attribute('color', 'vec3')
   const is = (id) => float(uv().x.sub(id).abs().lessThan(0.25))
   const wood = is(1),
     snow = is(2),
     metal = is(3),
-    glass = is(4),
     lamp = is(5),
     paint = is(6)
   const coord = vec2(p.x.add(p.z.mul(0.73)), p.y.add(p.z.mul(0.28)).sub(p.x.mul(0.17)))
@@ -108,6 +111,8 @@ export function surfaces(detail, peaks, atlas, air) {
     stain = patch.r.sub(0.5)
   const timberUV = vec2(p.x.add(p.z).mul(0.53), p.y.mul(6.3).add(stain.mul(0.13)).add(uv().y))
   const annual = texture(detail, timberUV).r.sub(0.5)
+  const boards = texture(maps.timber, vec2(p.y.mul(0.86).add(uv().y), p.x.add(p.z).mul(0.27))).rgb
+  const grain = boards.r.mul(6.2).add(0.63).clamp(0.6, 1.77)
   const tone = wood
     .mul(annual.mul(1.13).add(stain.mul(0.79)))
     .add(fleck.mul(0.31))
@@ -116,7 +121,24 @@ export function surfaces(detail, peaks, atlas, air) {
   const relief = (amount) => normalize(normalView.add(vec3(pits.x, pits.y, 0).mul(amount)))
   const prop = new T.MeshStandardNodeMaterial({ side: T.DoubleSide })
   const flaked = smoothstep(0.77, 0.94, grit.r).mul(paint).mul(patch.r)
-  prop.colorNode = mix(c.mul(tone), vec3(0.28, 0.226, 0.167), flaked)
+  const windows = reflection(peaks, atlas, positionWorld.x.mul(0.011))
+  // Interior light falls off toward the sill and behind the curtains.
+  const curtain = sin(p.x.add(p.z).mul(39)).mul(0.16).add(0.74)
+  const dusk = smoothstep(1.24, 2.57, p.y).mul(0.77).add(0.25)
+  const brass = vec3(0.23, 0.102, 0.032)
+    .mul(smoothstep(1.11, 1.45, p.y))
+    .mul(smoothstep(2.7, 3.22, p.y).oneMinus())
+    .mul(p.x.abs().mul(-0.67).add(1).max(0))
+    .mul(wood)
+  prop.colorNode = mix(
+    c
+      .mul(tone)
+      .mul(mix(1, grain, wood))
+      .mul(lamp.mul(-0.78).add(1)),
+    vec3(0.28, 0.226, 0.167),
+    flaked,
+  )
+  prop.colorNode = prop.colorNode.mul(wood.mul(0.32).add(1))
   prop.normalNode = relief(wood.mul(0.37).add(0.105))
   prop.roughnessNode = wood.mul(0.33).add(snow.mul(0.38)).add(0.47).add(fleck.mul(0.22))
   prop.metalnessNode = metal.mul(0.38)
@@ -126,11 +148,25 @@ export function surfaces(detail, peaks, atlas, air) {
     .add(stain.mul(1.18))
     .add(0.83)
   prop.emissiveNode = c
-    .mul(lamp)
     .mul(warmth)
-    .mul(vec3(1.28, 0.84, 0.33))
+    .mul(vec3(1.67, 1.12, 0.54))
+    .mul(curtain)
+    .mul(dusk)
+    .add(windows.mul(0.19))
+    .mul(lamp)
+    .add(brass.mul(0.32))
 
   const coach = new T.MeshStandardNodeMaterial()
+  const glazing = new T.MeshStandardNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    roughness: 0.125,
+    metalness: 0.54,
+  })
+  const grazing = normalView.z.abs().oneMinus().pow(2)
+  const ice = smoothstep(0.12, 0.25, p.y.add(3.292).abs().add(stain.mul(0.11))).oneMinus()
+  glazing.opacityNode = ice.mul(0.22).add(0.68).add(grazing.mul(0.31)).clamp()
+  glazing.colorNode = vec3(0.009, 0.032, 0.049).add(ice.mul(0.089))
   const view = reflection(peaks, atlas, positionWorld.x.mul(0.012))
   const pane = p.y.add(4)
   const tint = smoothstep(0.63, 1.9, pane).mul(0.67).add(0.38)
@@ -138,27 +174,48 @@ export function surfaces(detail, peaks, atlas, air) {
     .mul(tint)
     .mul(vec3(0.156, 0.206, 0.257))
     .add(vec3(0.004, 0.012, 0.024))
-  coach.colorNode = c.mul(fleck.mul(0.15).add(1))
-  coach.metalnessNode = metal.mul(0.49).add(glass.mul(0.59)).add(paint.mul(0.23))
-  coach.roughnessNode = float(0.41)
-    .sub(glass.mul(0.295))
-    .sub(paint.mul(0.14))
-    .add(snow.mul(0.39))
-    .add(fleck.mul(0.05))
-  coach.emissiveNode = reflected.mul(glass.add(metal.mul(0.21)).add(paint.mul(0.11))).mul(air.warmth)
+  glazing.emissiveNode = reflected.mul(grazing.mul(1.5).add(1.52)).mul(air.warmth)
+  coach.colorNode = c.mul(fleck.mul(0.15).add(1)).mul(paint.mul(0.72).add(1))
+  coach.metalnessNode = metal.mul(0.49).add(paint.mul(0.23))
+  coach.roughnessNode = float(0.41).sub(paint.mul(0.14)).add(snow.mul(0.39)).add(fleck.mul(0.05))
+  coach.emissiveNode = reflected.mul(metal.mul(0.21).add(paint.mul(0.11))).mul(air.warmth)
 
-  const stone = new T.MeshStandardNodeMaterial()
-  const bare = smoothstep(0.18, 0.58, c.b).oneMinus()
-  const cracks = smoothstep(0.018, 0.099, patch.r.sub(0.49).add(fleck.mul(0.16)).abs()).oneMinus()
-  const stratum = sin(p.y.add(p.z.mul(0.15)).add(p.x.mul(0.27)).add(stain.mul(0.21)).mul(58))
-  const mineral = stain.mul(0.85).add(fleck.mul(0.92)).add(stratum.mul(0.139)).sub(cracks.mul(0.51))
-  stone.colorNode = c.mul(mineral.mul(bare).add(1).add(fleck.mul(0.24)).max(0.16))
-  stone.roughnessNode = bare.mul(-0.19).add(0.88).add(fleck.mul(0.17))
-  stone.normalNode = relief(bare.mul(0.79).add(0.22))
+  const stone = new T.MeshStandardNodeMaterial({ alphaTest: 0.4 })
+  const granite = texture(maps.rock, uv())
+  const outcrop = texture(detail, positionWorld.xz.mul(0.046)).r
+  const cold = granite.rgb.mul(mix(vec3(0.56, 0.79, 1.2), vec3(0.99, 1.06, 1.27), outcrop))
+  const exposure = c.r.add(fleck.mul(0.53)).add(stain.mul(0.27)).add(outcrop.sub(0.5).mul(0.47))
+  const cap = smoothstep(0.46, 0.72, exposure)
+  const seam = smoothstep(0.15, 0.43, exposure).mul(cap.oneMinus())
+  const hoar = vec3(0.77, 0.862, 0.974).mul(fleck.mul(0.21).add(0.97))
+  const shade = smoothstep(0.31, 0.64, c.g).mul(0.59).add(0.42)
+  stone.colorNode = mix(cold.mul(shade).mul(seam.mul(-0.42).add(1)), hoar, cap)
+  stone.roughnessNode = cap.mul(0.19).add(0.68).add(fleck.mul(0.17))
+  stone.normalNode = normalMap(texture(maps.rockNormal, uv()), vec2(cap.mul(-0.91).add(0.96)))
 
   const bark = new T.MeshStandardNodeMaterial({ alphaTest: 0.4, roughness: 0.95 })
-  const furrow = texture(detail, vec2(p.x.add(p.z.mul(0.84)).mul(6.1), p.y.mul(0.62)))
-  bark.colorNode = c.mul(mix(furrow.r.mul(1.52).add(0.25), fleck.mul(0.3).add(1), snow))
-  bark.normalNode = relief(0.53)
-  return { prop, coach, stone, bark, clothColor: c.mul(fleck.mul(0.52).add(0.96)) }
+  const around = atan(p.x, p.z).div(Math.PI * 2)
+  const barkUV = vec2(around, p.y.mul(0.53))
+  const trunk = texture(maps.bark, barkUV)
+  const reliefBark = texture(maps.barkNormal, barkUV).xy.mul(2).sub(1)
+  const radial = normalize(normalGeometry.xz.add(0.0001))
+  const offset = vec3(radial.y.mul(reliefBark.x), reliefBark.y, radial.x.negate().mul(reliefBark.x))
+  const frost = smoothstep(
+    0.47,
+    0.72,
+    stain.add(normalGeometry.y.mul(0.54)).sub(normalGeometry.x.mul(0.17)),
+  )
+  const load = frost.max(snow)
+  bark.colorNode = mix(trunk.rgb.mul(vec3(0.74, 0.63, 0.68)).mul(annual.mul(0.58).add(0.84)), hoar, load)
+  bark.normalNode = normalize(
+    normalView.add(cameraViewMatrix.mul(vec4(offset, 0)).xyz.mul(load.oneMinus()).mul(0.65)),
+  )
+  // Horizontal lenticels and darker scars on the pale birch bark.
+  const winterWood = new T.MeshStandardNodeMaterial({ roughness: 0.89, alphaTest: 0.4 })
+  const scar = texture(detail, vec2(p.x.add(p.z).mul(1.42), p.y.mul(9.7))).r
+  const pale = smoothstep(0.24, 0.48, c.r).mul(wood)
+  const streak = smoothstep(0.59, 0.83, scar).mul(pale).mul(0.88)
+  winterWood.colorNode = c.mul(streak.oneMinus()).mul(fleck.mul(0.48).add(1))
+  winterWood.normalNode = relief(wood.mul(0.19))
+  return { prop, coach, glazing, stone, bark, winterWood }
 }

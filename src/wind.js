@@ -37,6 +37,8 @@ export class WindField {
       }
     }
     for (const tree of trees) {
+      // Bare birches let most of a gust pass between the branches.
+      const density = tree.type === 'Birch' ? 0.18 : 0.61
       const r = tree.scale
       const cx = (tree.x - this.x) / cell,
         cy = (tree.d - this.d) / cell
@@ -48,7 +50,11 @@ export class WindField {
           const downwind = (Math.sign(this.flow[k]) * (i - cx)) / r
           if (downwind < -0.95) continue
           const shelter =
-            0.61 * side * side * Math.min(1, 1.05 + downwind * 1.1) * (1 - Math.max(0, downwind) * 0.2)
+            density *
+            side *
+            side *
+            Math.min(1, 1.05 + downwind * 1.1) *
+            (1 - Math.max(0, downwind) * 0.2)
           this.flow[k] *= 1 - shelter
         }
       }

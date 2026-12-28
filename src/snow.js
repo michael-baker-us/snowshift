@@ -13,8 +13,6 @@ import {
   cameraPosition,
   sin,
   uniform,
-  asin,
-  atan,
   smoothstep,
   mix,
   normalize,
@@ -159,6 +157,8 @@ export function snow(map, wake, air, detail) {
     .mul(smoothstep(0.62, 0.98, flicker))
     .mul(air.sun)
     .mul(pressed.mul(-0.71).add(1))
+  const clear = positionWorld.sub(air.porch)
+  const amber = vec3(0.42, 0.164, 0.033).mul(smoothstep(0.42, 13.1, clear.dot(clear)).oneMinus().pow(2))
   material.emissiveNode = vec3(0.58, 0.73, 0.91)
     .mul(
       smoothstep(0.114, 0.172, fine)
@@ -169,9 +169,11 @@ export function snow(map, wake, air, detail) {
     )
     .add(vec3(1.61, 1.37, 0.97).mul(glint))
     .add(air.spill)
+    .add(amber)
   return material
 }
-export function piste(material, start, end, items) {
+// Build a full-resolution tile incrementally while it is outside the view.
+export function* buildPiste(material, start, end, items) {
   const points = [],
     indices = [],
     lateral = [],
@@ -181,8 +183,9 @@ export function piste(material, start, end, items) {
   for (let i = -50; i <= 50; i++)
     cols.push(i * 0.36 + Math.sign(i) * Math.pow(Math.max(0, Math.abs(i) - 31), 2) * 0.108)
   const w = cols.length
-  const shaded = items.filter((p) => ['Lodge', 'Rock', 'Spruce'].includes(p.type))
+  const shaded = items.filter((p) => ['Lodge', 'Rock', 'Spruce', 'Snag', 'Birch'].includes(p.type))
   for (let j = 0; j <= (end - start) * 2; j++) {
+    if (j && j % 10 === 0) yield
     const d = start + j / 2
     const row = shaded.filter((p) => Math.abs(p.d - d) < 7)
     for (let i = 0; i < w; i++) {
@@ -200,7 +203,7 @@ export function piste(material, start, end, items) {
           drifts = Math.max(drifts, 0.26 * p.scale * Math.exp(-t * 0.68))
           if (p.type !== 'Lodge') {
             const lee = 0.5 + 0.5 * Math.cos(2.2 * (x - p.x) + 0.73 * (d - p.d))
-            const depth = p.type === 'Spruce' ? 0.15 : 0.27
+            const depth = p.type === 'Rock' ? 0.27 : 0.15
             pillow = Math.max(pillow, depth * (0.72 + lee * 0.56) * Math.exp(-t * 1.39))
           }
         }
@@ -232,26 +235,11 @@ export function piste(material, start, end, items) {
   obj.receiveShadow = true
   return obj
 }
-export function panorama(map, air) {
-  map.colorSpace = T.SRGBColorSpace
-  map.wrapS = T.MirroredRepeatWrapping
-  const material = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
-  const dir = normalize(positionLocal)
-  const narrow = uniform(0)
-  const y = asin(dir.y).mul(1.42).add(0.61)
-  const x = atan(dir.x, dir.z.negate()).mul(0.47).add(0.415).sub(narrow.mul(0.094))
-  // Slowly moving cloud veil above the ridge, leaving the mountain fixed.
-  const clouds = smoothstep(0.56, 0.84, y)
-  const pixel = texture(map, vec2(x.add(sin(air.wind.mul(0.004)).mul(0.013).mul(clouds)), y)).rgb
-  const sun = vec2(x.sub(0.261).mul(3), y.sub(0.556)).length()
-  const glow = smoothstep(0.005, 0.21, sun).oneMinus()
-  material.colorNode = pixel.mul(air.warmth.mul(0.51).add(0.67)).add(
-    vec3(3.5, 2.36, 1.21)
-      .mul(glow.pow(3).mul(air.warmth.pow(4)))
-      .mul(pixel.r),
-  )
-  const sky = new T.Mesh(new T.SphereGeometry(340, 48, 24), material)
-  sky.narrow = narrow
-  sky.renderOrder = -1
-  return sky
+
+export function piste(...args) {
+  const builder = buildPiste(...args)
+  let step
+  do step = builder.next()
+  while (!step.done)
+  return step.value
 }

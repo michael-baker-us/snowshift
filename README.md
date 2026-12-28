@@ -2,11 +2,11 @@
 
 A single, continuous mountain pass for skiing, snowboarding, and snowmobiling. Take the clean line through the trees or break through flags and fences. There are no scores, timers, or unlocks.
 
-![Snowmobile at the top of Frostline Pass on WebGPU](docs/snowmobile.jpg)
+![Snowmobile at the top of Frostline Pass on WebGPU](docs/pass-launch.jpg)
 
-[Skier approaching the lift](docs/lift.jpg) · [Snowboard turn in mobile WebKit](docs/board-turn.jpg) · [Snowmobile on WebGL 2](docs/snowmobile-mobile.jpg)
+[Watch the longer view downhill](docs/draw-distance.mp4) · [Watch the clouds cross the pass](docs/sky-run.mp4) · [Portrait view](docs/sky-portrait.jpg) · [Under the lift](docs/pass-lift.jpg) · [Birches and spruces](docs/mixed-woods.jpg) · [Rendering research and measurements](docs/rendering.md)
 
-Earlier builds · [Watch a branch brush](docs/wind-run.mp4) · [Watch a powder run](docs/powder-run.mp4) · [See the iPhone simulator](docs/iphone-simulator.jpg) · [Rendering research and measurements](docs/rendering.md) · [First visual pass](docs/first-pass.jpg)
+Earlier builds · [Watch a branch brush](docs/wind-run.mp4) · [Watch a powder run](docs/powder-run.mp4) · [See the iPhone simulator](docs/iphone-simulator.jpg) · [First visual pass](docs/first-pass.jpg)
 
 ## Ride
 
@@ -76,6 +76,7 @@ python3.11 -m venv .venv
 .venv/bin/python art/model.py
 .venv/bin/python art/rider.py
 .venv/bin/python art/spindrift.py
+.venv/bin/python art/clouds.py
 ```
 
-The model script replaces the scene and export. It loads [art/scenery.py](art/scenery.py) to build the lodge, lift, trees, rocks, and course markers. The export carries baked occlusion in the vertex colors and a surface ID in the first UV coordinate. Preserve both when editing the scenery. The rider script builds both outfits and their equipment in `src/rider.glb`, baking occlusion into vertex colors. At runtime, `src/rider.js` bends the clothing around the hips, knees, and elbows and keeps the boots aligned with the bindings. The spindrift script separately rebuilds the snow clump and powder atlas in `src/aggregate.glb` and `src/spindrift.png`. Keep hand-edited variants in separate files. The skyline, powder surface, and three-tree atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party font and Three.js notices ship in [licenses.txt](public/licenses.txt).
+The model script replaces the scene and export. It loads [art/scenery.py](art/scenery.py) to build the lodge, lift, trees, rocks, and course markers. Most scenery carries baked occlusion in the vertex colors and a surface ID in the first UV coordinate. Rocks use the original UVs from the simplified [boulder mesh](art/boulder.glb). The generator stores snow cover, height and ridge variation in the red, green and blue channels. Keep these attributes when editing the scenery. The bark, timber and stone maps in `src/surfaces/` ship with the build. The rider script builds both outfits and their equipment in `src/rider.glb`, baking occlusion into vertex colors. At runtime, `src/rider.js` bends the clothing around the hips, knees, and elbows and keeps the boots aligned with the bindings. The spindrift script separately rebuilds the snow clump and powder atlas in `src/aggregate.glb` and `src/spindrift.png`. Keep hand-edited variants in separate files. The [cloud generator](art/clouds.py) bakes the local density maps `src/clouds.bin` and `src/cirrus.bin`. The sky renderer projects the moving layers above a distant mountain panorama. The snow texture and evergreen atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party asset, font and Three.js notices ship in [licenses.txt](public/licenses.txt).

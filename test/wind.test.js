@@ -147,3 +147,17 @@ test('switching crosswind direction moves shelter to the opposite side', () => {
     assert.ok(Math.abs(field.at(2 * dir, 0)) < Math.abs(field.at(-2 * dir, 0)))
   }
 })
+
+test('a bare birch admits more crosswind than a spruce of the same height', () => {
+  const wind = new WindField()
+  wind.condition = 'right'
+  const player = new Sled()
+  const tree = spruce(0, 0)
+  wind.update(0, player, [tree])
+  const dense = wind.at(2, 0)
+  tree.type = 'Birch'
+  wind.update(0, player, [tree])
+  const bare = wind.at(2, 0)
+  wind.update(0, player, [])
+  assert.ok(dense < bare && bare < wind.at(2, 0))
+})
