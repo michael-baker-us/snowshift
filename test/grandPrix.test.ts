@@ -7,7 +7,7 @@ import { RallyCar, step } from '../src/rally/drive.ts'
 import { center, ground, selectStage, onBridge, finish, sectors } from '../src/rally/stage.ts'
 import { rallycross } from '../src/rally/timber.ts'
 import { Cutter, step as tick } from '../src/sea/navigation.ts'
-import { marks, raceIslands, regatta, sailingLine } from '../src/sea/strait.ts'
+import { buoyShift, marks, raceIslands, regatta, sailingLine } from '../src/sea/strait.ts'
 import { islands, selectChart, shore, beacon, rangeLight } from '../src/sea/chart.ts'
 
 test('the race routes keep their own terrain, shoreline and finish line', () => {
@@ -126,5 +126,18 @@ test('every hull can win on the marked route without hitting the coast', () => {
     }
     assert.equal(race.gates.hits, 25)
     verifyWin(run)
+  }
+})
+
+test('a brush displaces an inflatable mark until the stern clears its anchor', () => {
+  for (const side of [-1, 1]) {
+    let shift = 0
+    for (let f = 14; f >= -14; f -= 0.32) {
+      shift = buoyShift(f, side, 1, 1, shift, 0.016)
+      assert.ok(shift * side >= 0)
+      if (Math.abs(f) < 6.5) assert.ok(Math.abs(side + shift) > 6)
+    }
+    for (let i = 0; i < 150; i++) shift = buoyShift(-25, side, 1, 1, shift, 0.016)
+    assert.ok(Math.abs(shift) < 0.01)
   }
 })

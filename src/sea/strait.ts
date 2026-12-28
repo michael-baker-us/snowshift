@@ -70,3 +70,22 @@ export function raceIslands() {
   }
   return coast
 }
+
+// Inflatable marks yield sideways at the bow and drift back to their
+// anchors. Their original moorings remain the two ends of the timing line.
+export function buoyShift(
+  along: number,
+  across: number,
+  length: number,
+  beam: number,
+  previous: number,
+  dt: number,
+) {
+  const drift = previous * Math.exp(-3.3 * dt)
+  const radius = 2.52 + 3.62 * beam
+  const end = Math.max(0, Math.abs(along) - 6.55 * length)
+  if (end >= radius) return drift
+  const clearance = Math.sqrt(radius * radius - end * end)
+  if (Math.abs(across + drift) >= clearance) return drift
+  return (across + drift < 0 ? -clearance : clearance) - across
+}

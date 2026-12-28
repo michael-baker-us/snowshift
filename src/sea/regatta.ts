@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import type { GrandPrix } from '../game/grandPrix.ts'
 import { racePaint } from '../game/racePaint.ts'
-import { marks } from './strait.ts'
+import { marks, buoyShift } from './strait.ts'
 import { waveHeight } from './swell.ts'
 import type { Cutter } from './navigation.ts'
 import { approach } from '../shared/math.ts'
@@ -64,7 +64,7 @@ export function regattaView(scene: T.Scene, fleet?: GrandPrix, hull?: T.BufferGe
       const buoy = new T.Mesh(shell, skins[i === marks.length - 1 ? 2 : 0])
       buoy.position.set(g.x + g.width * side, 0, -g.d)
       scene.add(buoy)
-      return buoy
+      return { buoy, anchor: buoy.position.x, shift: 0 }
     }),
   )
   const boats =
@@ -77,16 +77,39 @@ export function regattaView(scene: T.Scene, fleet?: GrandPrix, hull?: T.BufferGe
         })
       : []
   return (b: Cutter, dt: number) => {
-    const target = fleet?.gates.index ?? marks.findIndex((g) => g.d > -b.z)
+    const target = marks.findIndex((g, i) => i >= (fleet?.gates.index ?? 0) && g.d > -b.z)
+    const sx = Math.sin(b.heading),
+      cz = Math.cos(b.heading)
     for (const [i, pair] of poles.entries())
-      for (const buoy of pair) {
-        const { x, z } = buoy.position
-        buoy.visible = Math.abs(b.z - z) < 510
-        if (!buoy.visible) continue
+      for (const mark of pair) {
+        const { buoy, anchor } = mark
+        const dx = anchor - b.x,
+          dz = -marks[i].d - b.z
+        buoy.visible = Math.abs(dz) < 510
+        if (!buoy.visible) {
+          mark.shift = 0
+          continue
+        }
+        if (!dt || b.time < dt * 2) mark.shift = 0
+        mark.shift = buoyShift(
+          dx * sx - dz * cz,
+          dx * cz + dz * sx,
+          b.hull.length,
+          b.hull.beam,
+          mark.shift,
+          dt,
+        )
+        const x = anchor + mark.shift * cz,
+          z = -marks[i].d + mark.shift * sx
         buoy.material = skins[i === marks.length - 1 ? 2 : i === target ? 1 : 0]
-        buoy.position.y = waveHeight(x, z, b.time, b.swell)
-        buoy.rotation.z = 0.057 * Math.sin(x + b.time * 1.43)
-        buoy.rotation.y = Math.PI * 0.5
+        buoy.position.set(x, waveHeight(x, z, b.time, b.swell), z)
+        const lean = Math.max(-0.72, Math.min(0.72, mark.shift * 0.107))
+        buoy.rotation.set(
+          lean * sx,
+          Math.PI * 0.5,
+          0.057 * Math.sin(x + b.time * 1.43) - lean * cz,
+          'ZXY',
+        )
       }
     for (const [i, boat] of boats.entries()) {
       const r = fleet!.rivals[i]
