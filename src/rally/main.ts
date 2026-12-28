@@ -5,7 +5,7 @@ import { session } from '../game/session.ts'
 import { cars, selected } from '../game/vehicles.ts'
 import { preview, query } from '../game/links.ts'
 import { capture, playback, saveGhost, readGhost, type Tape } from './recording.ts'
-import { timed } from '../game/career.ts'
+import { timed, courses } from '../game/career.ts'
 import markup from './cockpit.html?raw'
 import { el, setText, onInterrupt } from '../shared/dom.ts'
 import { RallyControls } from './controls.ts'
@@ -13,16 +13,31 @@ import { savedSlider } from '../shared/preferences.ts'
 import { clamp } from '../shared/math.ts'
 import { rallyView } from './render.ts'
 import { RallyCar, clock, step } from './drive.ts'
-import { nextNote, finish } from './stage.ts'
+import { crest, dropSpacing } from './plunge.ts'
+import { nextNote, finish, selectStage, downhill, ground } from './stage.ts'
 import { engine } from './audio.ts'
 
-document.title = 'Copper Ridge · WILDLINE'
+const course = query.get('level') === 'plunge' ? 'plunge' : 'rally'
+selectStage(course)
+const stage = downhill ? 'SS 02' : 'SS 01'
+document.title = courses[course].name + ' · WILDLINE'
 document.body.innerHTML = markup
+  .replaceAll('{{course}}', courses[course].name)
+  .replaceAll('{{stage}}', stage)
+  .replace('{{detail}}', courses[course].detail.replaceAll(' · ', ' <i></i> '))
+  .replace('{{action}}', downhill ? 'Drop in' : 'Start stage')
+  .replace(
+    '{{tip}}',
+    downhill
+      ? 'Follow the orange posts or cut across the slope. Tall flags mark a jump. Straighten the car before takeoff.'
+      : 'Watch the turn calls. A 2 is tight and a 6 is fast.',
+  )
+if (downhill) el('#arrow svg path').setAttribute('d', 'M3 4l9 8 9-8M3 12l9 8 9-8')
 for (const svg of document.querySelectorAll('svg')) svg.setAttribute('viewBox', '0 0 24 24')
-const game = session('rally')
+const game = session(course)
 const model = selected('car', query)
 document.body.dataset.vehicle = model
-setText(el('#intro .eyebrow'), 'SS 01　/　' + cars[model].name)
+setText(el('#intro .eyebrow'), stage + '　/　' + cars[model].name)
 let lapsTime = 0,
   drift = 0,
   laps = 0,
@@ -81,7 +96,7 @@ const physics = new PhysicsClock(step)
 let previous = 0,
   notice = '',
   until = 0
-const key = 'downhill.copper-ridge.v1'
+const key = downhill ? 'downhill.granite-plunge.v1' : 'downhill.copper-ridge.v1'
 let best = Infinity
 try {
   best = Number(localStorage.getItem(key)) || Infinity
@@ -110,6 +125,10 @@ function start() {
   dialog.close()
   clear()
   car = new RallyCar(model)
+  if (downhill) {
+    car.speed = 10
+    car.vy = car.speed * Math.sin(car.pitch)
+  }
   tape.length = 0
   if (game.event) capture(tape, car)
   lapsTime = drift = laps = previousHits = 0
@@ -247,7 +266,6 @@ for (const [id, pedal] of [
       }
 }
 function hud() {
-  const note = nextNote(car.s)
   setText(el('#speed'), Math.round(car.speed * 3.6))
   setText(el('#gear'), car.gear)
   el('#revs i').style.width = car.rpm / 81 + '%'
@@ -257,27 +275,33 @@ function hud() {
     el('#brake').style.setProperty('--pressure', Math.round(car.brake * 100) + '%')
   }
   setText(el('#time'), clock(car.total))
-  setText(el('#left'), ((finish - car.s) / 1000).toFixed(2) + ' km')
-  el('#progress i').style.width = (100 * car.s) / finish + '%'
-  setText(el('#pace b'), note?.grade ?? 'END')
-  el('#arrow').style.transform = note?.delta && note.delta < 0 ? 'scaleX(-1)' : ''
-  el('#arrow').style.color =
-    note && note.grade < 4 ? '#ff6228' : note && note.grade < 5 ? '#ffca37' : '#66e7ae'
-  el('#arrow').hidden = !note
-  setText(
-    el('#pace small'),
-    note && car.s >= note.start ? 'Now' : Math.ceil(((note?.start ?? finish) - car.s) / 5) * 5 + ' m',
-  )
-  setText(
-    el('#message'),
-    car.time < until
-      ? notice
-      : car.offroad
-        ? 'Off road'
-        : car.time < 3 && !touch
-          ? 'W / ↑  Accelerate  ·  A / D  Steer'
-          : '',
-  )
+  let hint = ''
+  if (downhill) {
+    let lip = crest(car.s)
+    if (lip < car.s) lip = crest(car.s + dropSpacing)
+    setText(el('#left'), (car.s / 1000).toFixed(2) + ' km')
+    el('#progress i').style.width = Math.max(0, 100 * (1 - (lip - car.s) / dropSpacing)) + '%'
+    setText(el('#pace b'), Math.max(0, Math.round(ground(0, 0) - car.y)) + ' m')
+    setText(el('#pace small'), 'Vertical drop')
+    if (car.airTime > 0.18) hint = 'Air ' + car.airTime.toFixed(1) + ' s'
+    else if (lip - car.s < 60) hint = 'Jump  ·  ' + Math.ceil(lip - car.s) + ' m'
+  } else {
+    const note = nextNote(car.s)
+    if (car.offroad) hint = 'Off road'
+    setText(el('#left'), ((finish - car.s) / 1000).toFixed(2) + ' km')
+    el('#progress i').style.width = (100 * car.s) / finish + '%'
+    setText(el('#pace b'), note?.grade ?? 'END')
+    el('#arrow').style.transform = note?.delta && note.delta < 0 ? 'scaleX(-1)' : ''
+    el('#arrow').style.color =
+      note && note.grade < 4 ? '#ff6228' : note && note.grade < 5 ? '#ffca37' : '#66e7ae'
+    el('#arrow').hidden = !note
+    setText(
+      el('#pace small'),
+      note && car.s >= note.start ? 'Now' : Math.ceil(((note?.start ?? finish) - car.s) / 5) * 5 + ' m',
+    )
+  }
+  if (!hint && car.time < 3 && !touch) hint = 'W / ↑  Accelerate  ·  A / D  Steer'
+  setText(el('#message'), car.time < until ? notice : hint)
 }
 async function load() {
   const draw = await rallyView(canvas, preview, model)
@@ -293,12 +317,15 @@ async function load() {
     const dt = clamp((now - previous) / 1000, 0, 0.08)
     previous = now
     if (state === 'running') {
+      const jumps = car.jumps
       const penalty = car.penalty,
         split = car.splits.length
       physics.add(dt)
       while (!car.finished && physics.take()) {
         car.advance(controls.read(car.speed, car.yawRate, touch))
       }
+      const landed = car.jumps > jumps
+      if (landed) announce('Landed  ·  ' + car.lastJump.toFixed(1) + ' s', 1.2)
       if (split !== car.splits.length)
         announce('Split ' + (split + 1) + '  ·  ' + clock(car.total), 2.25)
       if (penalty !== car.penalty)
@@ -314,7 +341,7 @@ async function load() {
       hud()
       if (game.update) {
         capture(tape, car)
-        const sliding = car.speed > 8 && !car.offroad && Math.abs(car.slide) > 1.35
+        const sliding = car.speed > 8 && car.air < 0.35 && !car.offroad && Math.abs(car.slide) > 1.35
         drift = sliding ? drift + dt : 0
         const impact = car.hits > previousHits || car.penalty > game.run.penalty
         previousHits = car.hits
@@ -323,8 +350,8 @@ async function load() {
           distance: laps * finish + car.s,
           impact,
           penalty: car.penalty,
-          action: drift >= 0.38 ? 'Drift' : undefined,
-          bonus: 120,
+          action: landed ? 'Air time' : drift >= 0.38 ? 'Drift' : undefined,
+          bonus: landed ? Math.round(190 * car.lastJump) : 120,
         })
         if (drift >= 0.38) drift = 0
         if (result) {

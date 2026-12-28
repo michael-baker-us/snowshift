@@ -6,7 +6,16 @@ import { polyPine } from '../shared/polyPine.ts'
 import { artTree } from '../shared/artTrees.ts'
 import { modelMesh } from '../shared/models.ts'
 import { random } from '../shared/math.ts'
-import { ground, position, terrain, section, width, onBridge, roadBed } from './stage.ts'
+import {
+  ground,
+  position,
+  section,
+  width,
+  onBridge,
+  roadBed,
+  downhill,
+  type Obstacle,
+} from './stage.ts'
 import {
   cameraPosition,
   interleavedGradientNoise,
@@ -16,10 +25,12 @@ import {
   screenCoordinate,
   smoothstep,
   varying,
+  texture,
   vec2,
   vec3,
   vec4,
 } from 'three/tsl'
+import { fallLine, trailEdge, trailWidth } from './plunge.ts'
 import type { Atmosphere } from '../sea/sky.ts'
 import barkN from '../assets/surfaces/bark-normal.jpg'
 import ridgeURL from '../assets/rally/conifers.webp'
@@ -112,6 +123,7 @@ function tuft() {
 
 // Keep the roadside silhouettes on the same coordinates as the stage's
 // collision objects. A single batch of each shape covers a whole section.
+type Tile = { start: number; objects: Obstacle[] }
 function polyForest(time: Atmosphere['time'], visible: T.Node<'float'>) {
   const crown = polyPine(false)
   const rock = new T.DodecahedronGeometry(1)
@@ -120,7 +132,7 @@ function polyForest(time: Atmosphere['time'], visible: T.Node<'float'>) {
   const stone = new T.MeshLambertNodeMaterial({ color: 0x71829e })
   const gust = positionLocal.x.mul(0.39).add(time.mul(2.5)).sin().mul(positionGeometry.y).mul(0.013)
   foliage.positionNode = positionLocal.add(vec3(gust, 0, 0))
-  return terrain.map(({ objects }) => {
+  return ({ objects }: Tile) => {
     const root = new T.Group()
     const trees = new T.InstancedMesh(crown, foliage, objects.length * 3)
     const rocks = new T.InstancedMesh(rock, stone, objects.length)
@@ -145,7 +157,7 @@ function polyForest(time: Atmosphere['time'], visible: T.Node<'float'>) {
         new T.Color(seed < 0.36 ? 0xaad6ea : seed < 0.75 ? 0xe5ffce : 0xffffff),
       )
       // Small outlying saplings break up the rows outside the driving line.
-      if (Math.abs(r) < width(s) + 5 || seed < 0.32) continue
+      if ((downhill ? Math.abs(r) < 34 : Math.abs(r) < width(s) + 5) || seed < 0.32) continue
       for (const side of [-1, 1]) {
         const back = s + side * (1.3 + seed * 1.42)
         const offset = r + Math.sign(r) * (1.18 + 1.2 * Math.sin(s + side))
@@ -158,7 +170,7 @@ function polyForest(time: Atmosphere['time'], visible: T.Node<'float'>) {
       }
     }
     return root
-  })
+  }
 }
 
 export async function forest(
@@ -178,7 +190,7 @@ export async function forest(
     .mul(overheadCar.w)
   const visible = fade.lessThanEqual(interleavedGradientNoise(screenCoordinate)).select(1, 0)
   if (style === 'poly') return polyForest(time, visible)
-  const rand = random(39242)
+  const copperRandom = random(39242)
   const [
     [bark, needles, rock, field, tufts, barkNormal, moss, mossNormal, alpha, groveMap],
     stone,
@@ -216,7 +228,8 @@ export async function forest(
     vertexColors: style === 'original',
     side: T.DoubleSide,
   })
-  boughMat.opacityNode = visible
+  // An explicit opacity node replaces alphaMap in Three's node material.
+  boughMat.opacityNode = downhill && alpha ? visible.mul(texture(alpha).g) : visible
   const rockMat = new T.MeshStandardMaterial({ map: rock })
   const grassMat = new T.MeshLambertNodeMaterial({
     map: field,
@@ -287,7 +300,8 @@ export async function forest(
   const gravel = new T.IcosahedronGeometry(1)
   const gravelMat = new T.MeshLambertMaterial()
   const boulder = modelMesh(stone.scene, 'SnowAggregate').geometry
-  return terrain.map((t) => {
+  return (t: Tile) => {
+    const rand = downhill ? random(t.start + 43512) : copperRandom
     const root = new T.Group()
     const batch = (geo: T.BufferGeometry, mat: T.Material, n: number, shadow = true) => {
       const mesh = new T.InstancedMesh(geo, mat, n)
@@ -359,19 +373,26 @@ export async function forest(
     }
     for (let i = 0; i < clumps.instanceMatrix.count; i++) {
       const s = t.start + rand() * section
-      const r = (width(s) + 0.52 + rand() ** 1.62 * 9) * (rand() > 0.5 ? 1 : -1)
+      const r = downhill
+        ? (rand() - 0.5) * 82
+        : (width(s) + 0.52 + rand() ** 1.62 * 9) * (rand() > 0.5 ? 1 : -1)
+      if (downhill && trailEdge(s, r) < 0.1) continue
       const d = 0.49 + rand() ** 2 * 1.74
       place(clumps, s, r, d, d * (0.4 + rand() * 0.61), rand() * 6, rand() > 0.44 ? 0xe3ce9f : 0xabbd8c)
     }
     for (let i = 0; i < 420; i++) {
       const s = t.start + rand() * section
-      const r = (width(s) - rand() ** 2 * 1.9 + rand() ** 2 * 3) * (rand() > 0.5 ? 1 : -1)
-      const size = 0.028 + rand() ** 3 * (Math.abs(r) > width(s) ? 0.31 : 0.068)
+      const r =
+        (downhill ? fallLine(s) : 0) +
+        ((downhill ? trailWidth(s) : width(s)) - rand() ** 2 * 1.9 + rand() ** 2 * 3) *
+          (rand() > 0.5 ? 1 : -1)
+      const size =
+        0.028 + rand() ** 3 * ((downhill ? trailEdge(s, r) > 0 : Math.abs(r) > width(s)) ? 0.31 : 0.068)
       place(rubble, s, r, size, size * 0.73, rand() * 6, 0xb29a85, -size * 0.25 - 0.018)
     }
     for (let i = 0; i < 1410; i++) {
       const s = t.start + rand() * section,
-        r = (24 + rand() ** 1.4 * 193) * (rand() > 0.5 ? 1 : -1)
+        r = ((downhill ? 44 : 24) + rand() ** 1.4 * 193) * (rand() > 0.5 ? 1 : -1)
       const { x, z } = position(s, r)
       const shade = Math.sin(0.085 * x + 0.044 * z) + Math.sin(0.046 * x - 0.106 * z)
       if (rand() < 0.28 * shade + 0.12) continue
@@ -383,7 +404,7 @@ export async function forest(
     const pebbles = random(t.start + 3511)
     for (let i = 0; i < aggregate.instanceMatrix.count; i++) {
       const s = t.start + pebbles() * section,
-        r = (pebbles() - 0.5) * 10
+        r = (downhill ? fallLine(s) : 0) + (pebbles() - 0.5) * 10
       const { loose } = roadBed(s, r)
       if (pebbles() > loose + 0.16) continue
       const size = 0.014 + pebbles() ** 2 * (0.014 + loose * 0.051)
@@ -391,5 +412,5 @@ export async function forest(
       place(aggregate, s, r, size, size * 0.65, pebbles() * 6, color, -size * 0.17)
     }
     return root
-  })
+  }
 }

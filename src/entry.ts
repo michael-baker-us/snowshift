@@ -4,16 +4,19 @@ import { launch } from './shared/launch.ts'
 const params = new URLSearchParams(location.search)
 const level = params.get('level')
 if (params.has('preview')) document.documentElement.dataset.preview = 'true'
-else if (level && ['pass', 'glacier', 'park', 'sea', 'wave', 'rally'].includes(level)) {
+else if (level && ['pass', 'glacier', 'park', 'sea', 'wave', 'rally', 'plunge'].includes(level)) {
   const html = document.documentElement
   html.dataset.trip = level
   const portrait = matchMedia('(orientation: portrait)').matches
-  const poster = new URL(posterURL(level, portrait, readStyle(params), readCamera(params)), document.baseURI)
+  const poster = new URL(
+    posterURL(level, portrait, readStyle(params), readCamera(params)),
+    document.baseURI,
+  )
   html.style.setProperty('--poster', 'url("' + poster.href + '")')
 }
 if (!level) {
   void import('./game/home.ts')
-} else if (level === 'rally') {
+} else if (level === 'rally' || level === 'plunge') {
   void launch(() => import('./rally/main.ts'))
 } else if (level === 'sea' || level === 'wave') {
   void launch(() => import('./sea/main.ts'))

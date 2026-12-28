@@ -486,6 +486,22 @@ dialog a {
     top: calc(var(--top) + 121px);
   }
 }
+@media (max-width: 420px) and (min-height: 501px) {
+  html[data-trip='plunge'] #pace {
+    grid-template-columns: auto;
+    text-align: center;
+    padding: 6px 9px;
+  }
+  html[data-trip='plunge'] #arrow {
+    display: none;
+  }
+  html[data-trip='plunge'] #pace b {
+    font-size: 23px;
+  }
+  html[data-trip='plunge'] #pace small {
+    font-size: 10px;
+  }
+}
 @media (max-width: 730px) and (min-height: 501px) {
   #intro {
     align-items: center;

@@ -18,7 +18,7 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
-import { axle, track, position } from './stage.ts'
+import { axle, track, position, downhill, ground } from './stage.ts'
 import { roadWindow } from './road.ts'
 import { tracks } from './tracks.ts'
 import { style } from '../shared/renderer.ts'
@@ -79,19 +79,18 @@ async function roadFinish(mat: T.MeshStandardNodeMaterial, marks: ReturnType<typ
     return { color, surface: color, gleam: vec3(0) }
   }
 
-  const [dirt, relief, verge, rock, clods, clodNormal, stones, stoneNormal, bank, bankN] =
-    await maps([
-      gravel,
-      normal,
-      grass,
-      soil,
-      clay,
-      clayN,
-      gravelStones,
-      stoneN,
-      bankURL,
-      bankNormal,
-    ])
+  const [dirt, relief, verge, rock, clods, clodNormal, stones, stoneNormal, bank, bankN] = await maps([
+    gravel,
+    normal,
+    grass,
+    soil,
+    clay,
+    clayN,
+    gravelStones,
+    stoneN,
+    bankURL,
+    bankNormal,
+  ])
   for (const t of [relief, clods, clodNormal, stoneNormal, bankN]) t.colorSpace = T.NoColorSpace
   const broad = texture(rock, world.mul(0.041)).r.mul(0.81).add(0.041)
   const grain = texture(dirt, road.mul(0.36))
@@ -113,13 +112,7 @@ async function roadFinish(mat: T.MeshStandardNodeMaterial, marks: ReturnType<typ
   const clump = texture(clods, trail).r.sub(0.21)
   const gritUV = road.mul(0.286).add(broad.mul(0.036))
   const grit = texture(stones, gritUV)
-  const damp = road.y
-    .mul(0.061)
-    .sin()
-    .mul(0.075)
-    .add(broad)
-    .add(hard.mul(0.117))
-    .sub(clump.mul(0.27))
+  const damp = road.y.mul(0.061).sin().mul(0.075).add(broad).add(hard.mul(0.117)).sub(clump.mul(0.27))
   const wet = smoothstep(0.28, 0.49, damp).mul(vergeMix.oneMinus())
   // Damp compacted clay reflects the sky most strongly at grazing angles.
   const sheen = smoothstep(0.394, 0.55, damp).mul(hard).mul(vergeMix.oneMinus())
@@ -164,7 +157,16 @@ async function roadFinish(mat: T.MeshStandardNodeMaterial, marks: ReturnType<typ
     ),
     vec2(hard.mul(-0.38).add(1.17).sub(sheen.mul(0.58))),
   )
-  const color = mix(lane, shoulder, vergeMix).mul(cut.mul(-0.68).add(1).add(rim.mul(0.51)))
+  const hillside = downhill
+    ? mix(
+        shoulder.mul(vec3(1.25, 1.13, 0.88)),
+        vec3(0.77, 0.84, 0.93),
+        smoothstep(43, 91, road.x.abs().add(broad.mul(45))).mul(
+          smoothstep(0.14, 0.42, slope).oneMinus(),
+        ),
+      )
+    : shoulder
+  const color = mix(lane, hillside, vergeMix).mul(cut.mul(-0.68).add(1).add(rim.mul(0.51)))
   let surface = color
   if (style !== 'original') {
     const scratch = texture(clods, road.mul(vec2(1.09, 0.172))).r
@@ -181,6 +183,7 @@ export async function stageFloor() {
   const world = positionWorld.xz
   const car = uniform(new T.Vector2()),
     axis = uniform(new T.Vector2())
+  const clearance = uniform(0)
   const rel = world.sub(car)
   const along = rel.dot(axis)
   const across = rel.dot(vec2(axis.y, axis.x.negate())).abs()
@@ -192,7 +195,10 @@ export async function stageFloor() {
   const chassis = smoothstep(0.04, 1.19, underbody.dot(underbody)).oneMinus()
   const tyre = vec2(along.abs().sub(axle).mul(1.64), across.sub(track).mul(2.65))
   const patch = smoothstep(0.045, 1, tyre.dot(tyre)).oneMinus().mul(grounded)
-  const shade = chassis.mul(grounded.mul(0.37).add(0.49)).oneMinus().mul(patch.mul(0.81).oneMinus())
+  const cast = downhill
+    ? chassis.mul(grounded.mul(0.085).add(0.83)).mul(clearance.mul(-0.5).add(1))
+    : chassis.mul(grounded.mul(0.37).add(0.49))
+  const shade = cast.oneMinus().mul(patch.mul(0.81).oneMinus())
   mat.colorNode = surface.mul(shade)
   // A pair of soft rear-facing lobes. Use the same light field for dust
   // suspended behind the car, without adding two scene-wide point lights.
@@ -215,7 +221,11 @@ export async function stageFloor() {
       brake.value = Number(b.braking)
       marks.update(b)
       const p = position(b.s, b.r)
-      car.value.set(p.x, p.z)
+      // Offset the soft underbody shadow during flight, including on
+      // mobile devices without the directional shadow map.
+      const gap = downhill ? Math.max(0, Math.min(5, b.y - ground(b.s, b.r))) : 0
+      clearance.value = gap / 5
+      car.value.set(p.x - gap * 0.38, p.z + gap * 0.82)
       axis.value.set(Math.sin(b.heading), -Math.cos(b.heading))
     },
   }
@@ -239,6 +249,7 @@ export async function highlands() {
     .mul(painted ? -0.372 : -0.398)
     .add(painted ? 0.714 : 0.73)
   const y = asin(dir.y)
+    .add(downhill ? 0.235 : 0)
     .mul(painted ? 1.29 : 1.23)
     .add(painted ? 0.387 : 0.322)
   const ridge = texture(skyline(), vec2(x, 0.5)).r

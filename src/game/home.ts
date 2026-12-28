@@ -250,7 +250,7 @@ function configure() {
   stage.configure(model, swatch)
 }
 function garageVehicle(): Model {
-  if (course === 'rally') return selected('car', query)
+  if (course === 'rally' || course === 'plunge') return selected('car', query)
   if (course === 'wave' || course === 'sea') return selected('boat', query)
   return course === 'glacier' ? 'snowmobile' : selected('rider', query, course === 'park')
 }
@@ -298,7 +298,7 @@ function openPage(next: Page) {
     if (next === 'Home') {
       const type = category(picker.value)
       if (type === 'boat' && course !== 'sea' && course !== 'wave') select('sea')
-      else if (type === 'car' && course !== 'rally') select('rally')
+      else if (type === 'car' && course !== 'rally' && course !== 'plunge') select('rally')
       else if (type === 'rider' && course !== 'pass' && course !== 'park') {
         if (picker.value === 'snowboarder') select('park')
         else if (picker.value === 'skier') select('pass')
@@ -327,7 +327,7 @@ function openPage(next: Page) {
       break
     case 'Cup':
       title = 'Wildline Cup'
-      context = cup(p).completed + ' of ' + order.length + ' rounds complete'
+      context = cup(p).completed + ' of ' + cup(p).rounds.length + ' rounds complete'
       content.innerHTML = championship()
       break
     case 'Events':

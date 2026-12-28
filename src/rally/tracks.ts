@@ -1,25 +1,30 @@
+import { downhill } from './stage.ts'
 import * as T from 'three/webgpu'
 import { uniform, float, texture, uv, vec2, smoothstep } from 'three/tsl'
 import { smooth } from '../shared/math.ts'
 import type { RallyCar } from './drive.ts'
 
-// A rolling 16 x 32 m height field. Mid-grey is untouched soil. A tyre
+// A rolling 16 m or 80 m wide height field. Mid-grey is untouched soil. A tyre
 // compresses the centre and piles some of the displaced soil on either side.
-const w = 256,
-  h = 512,
+const h = 512,
   density = 16,
   neutral = 128
 export class Impressions {
-  data = new Uint8Array(w * h).fill(neutral)
+  readonly width = downhill ? 1280 : 256
+  data = new Uint8Array(this.width * h).fill(neutral)
   private last = Array.from({ length: 4 }, () => ({ x: 0, y: 0 }))
   private time = -1
   private penalty = 0
   private head = 0
   update(b: RallyCar) {
+    const w = this.width
     if (b.time === this.time && this.penalty === b.penalty) return false
     const start = b.time < this.time || !b.time
-    if (start) this.data.fill(neutral)
     const next = Math.floor(b.s * density)
+    if (start || Math.abs(this.head - next) > h) {
+      this.data.fill(neutral)
+      this.head = next
+    }
     // Erase rows four metres ahead, well outside the contact patch.
     for (let j = this.head + 1; j <= next; j++) {
       const i = ((j + 4 * density) % h) * w
@@ -65,6 +70,7 @@ export class Impressions {
 
 export function tracks() {
   const field = new Impressions()
+  const w = field.width
   const map = new T.DataTexture(field.data, w, h, T.RedFormat)
   map.minFilter = map.magFilter = T.LinearFilter
   map.wrapT = T.RepeatWrapping
@@ -75,7 +81,7 @@ export function tracks() {
   const behind = progress.sub(uv().y)
   const mask = smoothstep(-3, -1.5, behind)
     .mul(smoothstep(19, 26, behind).oneMinus())
-    .mul(smoothstep(6, 7.9, uv().x.abs()).oneMinus())
+    .mul(smoothstep(downhill ? 38 : 6, downhill ? 39.9 : 7.9, uv().x.abs()).oneMinus())
   const read = (x: number, y: number) =>
     texture(map, coord.add(vec2(x / w, y / h)))
       .level(float(0))

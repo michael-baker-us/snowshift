@@ -47,6 +47,14 @@ export const courses = {
     speed: 25,
     sector: 330,
   },
+  plunge: {
+    name: 'Granite Plunge',
+    sport: 'Mountain descent',
+    detail: 'Endless · Split tracks · Big air',
+    ride: 'Apex 17',
+    speed: 29,
+    sector: 440,
+  },
 }
 export type Course = keyof typeof courses
 export const order = Object.keys(courses) as Course[]
@@ -130,6 +138,14 @@ export const calendar: Record<Course, EventSpec[]> = {
     5400,
     [450, 310, 235],
   ),
+  plunge: series(
+    ['Fall line', 'Air time', 'Rock garden'],
+    880,
+    [56, 38, 28],
+    [900, 2350, 4300],
+    2200,
+    [155, 103, 77],
+  ),
 }
 export const haulLimit = 300
 function ski(id: string, name: string, distance: number, marks: number[]): EventSpec {
@@ -204,7 +220,8 @@ export const disciplines: Partial<Record<Course, EventSpec[]>> = {
   ],
 }
 export const eventsFor = (course: Course) => [...(disciplines[course] ?? []), ...calendar[course]]
-const cupEvents: Record<Course, string> = {
+// The original six championship rounds keep earned tiers across course additions.
+const cupEvents: Partial<Record<Course, string>> = {
   rally: 'sprint',
   pass: 'giant',
   park: 'slopestyle',
@@ -213,11 +230,13 @@ const cupEvents: Record<Course, string> = {
   glacier: 'race',
 }
 export function cup(p: Profile) {
-  const rounds = order.map((course) => {
-    const event = eventsFor(course).find((e) => e.id === cupEvents[course])!
-    const medal = p.records[eventKey(course, event)]?.medal ?? 0
-    return { course, event, medal }
-  })
+  const rounds = order
+    .filter((course) => cupEvents[course])
+    .map((course) => {
+      const event = eventsFor(course).find((e) => e.id === cupEvents[course])!
+      const medal = p.records[eventKey(course, event)]?.medal ?? 0
+      return { course, event, medal }
+    })
   const tier = Math.min(...rounds.map((round) => round.medal))
   return { rounds, tier, completed: rounds.filter((r) => r.medal).length }
 }
@@ -234,7 +253,8 @@ export const scoreDuration = 45
 export const timed = (e: EventSpec) => e.kind === 'clean' || e.kind === 'trial' || e.kind === 'haul'
 export function objective(course: Course, e: EventSpec) {
   if (e.brief) return e.brief
-  const route = course === 'sea' ? ' north' : course === 'wave' ? ' down the face' : ''
+  const route =
+    course === 'sea' ? ' north' : course === 'wave' || course === 'plunge' ? ' down the face' : ''
   if (e.kind === 'survival')
     return (
       'Reach each ' +

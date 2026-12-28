@@ -7,8 +7,9 @@ import {
   position,
   roadBed,
   section,
-  terrain,
-  width,
+  edgeDistance,
+  sectionAt,
+  downhill,
 } from './stage.ts'
 
 const offsets = [
@@ -37,7 +38,7 @@ const offsets = [
   198,
   280,
 ]
-const across = [
+const copper = [
   ...offsets
     .slice(1)
     .reverse()
@@ -45,13 +46,41 @@ const across = [
   ...offsets,
 ]
 
+const slopeOffsets = [
+  ...Array.from({ length: 85 }, (_, i) => i * 0.375),
+  33,
+  35,
+  38,
+  42,
+  47,
+  52,
+  58,
+  66,
+  76,
+  90,
+  112,
+  143,
+  198,
+  280,
+  410,
+  635,
+]
+const slope = [
+  ...slopeOffsets
+    .slice(1)
+    .reverse()
+    .map((x) => -x),
+  ...slopeOffsets,
+]
+
 function* surface(from: number) {
+  const across = downhill ? slope : copper
   // Bake the local contact shadows once, including objects either side of
   // each mesh seam. The moving sun shadow is rendered separately.
-  const anchors = terrain
-    .flatMap((t) => t.objects)
+  const anchors = [-1, 0, 1]
+    .flatMap((offset) => sectionAt(from / section + offset)?.objects ?? [])
     .filter((o) => o.s > from - 8 && o.s < from + section + 8 && Math.abs(o.r) < 38)
-  const streamStart = Math.max(from, bridge.start)
+  const streamStart = downhill ? Infinity : Math.max(from, bridge.start)
   const streamEnd = Math.min(from + section, bridge.start + bridge.span * bridge.bays)
   const streamRows = Math.max(0, 1 + (streamEnd - streamStart) * 2)
   const rows = section * 2 + 1
@@ -82,7 +111,7 @@ function* surface(from: number) {
       const y = outside ? channelHeight(s, r) : ground(s, r)
       points.setXYZ(j, x, y, z)
       let ambient = 1
-      if (Math.abs(r) > 3 && Math.abs(r) < 45) {
+      if ((downhill || Math.abs(r) > 3) && Math.abs(r) < 45) {
         for (const o of near) {
           const radius = o.kind === 'pine' ? 2.3 : o.radius * 1.52
           const t = Math.max(0, 1 - ((r - o.r) ** 2 + (s - o.s) ** 2) / (radius * radius))
@@ -92,9 +121,9 @@ function* surface(from: number) {
       cover.setX(j, Math.max(0.17, ambient))
       tex.setXY(j, r, s)
       const { wear, loose } = roadBed(s, r)
-      edge.setXYZ(j, Math.abs(r) - width(s), wear, loose)
+      edge.setXYZ(j, edgeDistance(s, r), wear, loose)
       const slot = onBridge(s + 0.25) && (r === 5.375 || r === -5.5)
-      if (!slot && i < section && r < 280) quad(j, across.length)
+      if (!slot && i < section && r < across[across.length - 1]) quad(j, across.length)
     }
     if (i % 6 === 0) yield
   }
@@ -128,38 +157,43 @@ function* surface(from: number) {
 // boundary, starting over or seeking in a replay must never expose a hole.
 export function roadWindow(material: T.Material) {
   const root = new T.Group()
-  const tiles = terrain.map(({ start }) => {
-    let mesh: T.Mesh | undefined
-    let build: ReturnType<typeof surface> | undefined
-    return (s: number) => {
-      const gap = start - s
-      const visible = gap >= -235 && gap < 610
-      if (gap < -235 - section || gap >= 610 + section) {
-        if (mesh) {
-          root.remove(mesh)
-          mesh.geometry.dispose()
-          mesh = undefined
-        }
-        build = undefined
-        return
-      }
-      if (!mesh) {
-        build ??= surface(start)
-        let result = build.next()
-        while (visible && !result.done) result = build.next()
-        if (!result.done) return
-        mesh = new T.Mesh(result.value, material)
-        mesh.receiveShadow = true
-        root.add(mesh)
-        build = undefined
-      }
-      mesh.visible = visible
-    }
-  })
+  type Tile = { mesh?: T.Mesh; build?: ReturnType<typeof surface> }
+  const tiles = new Map<number, Tile>()
   return {
     root,
     update(s: number) {
-      for (const tile of tiles) tile(s)
+      const first = Math.ceil((s - 235 - section) / section)
+      const end = Math.ceil((s + 610 + section) / section)
+      for (const [index, tile] of tiles) {
+        if (index >= first && index < end) continue
+        if (tile.mesh) {
+          root.remove(tile.mesh)
+          tile.mesh.geometry.dispose()
+        }
+        tiles.delete(index)
+      }
+      for (let index = first; index < end; index++) {
+        const data = sectionAt(index)
+        if (!data) continue
+        let tile = tiles.get(index)
+        if (!tile) {
+          tile = {}
+          tiles.set(index, tile)
+        }
+        const gap = data.start - s
+        const visible = gap >= -235 && gap < 610
+        if (!tile.mesh) {
+          tile.build ??= surface(data.start)
+          let result = tile.build.next()
+          while (visible && !result.done) result = tile.build.next()
+          if (!result.done) continue
+          tile.mesh = new T.Mesh(result.value, material)
+          tile.mesh.receiveShadow = true
+          root.add(tile.mesh)
+          tile.build = undefined
+        }
+        tile.mesh.visible = visible
+      }
     },
   }
 }

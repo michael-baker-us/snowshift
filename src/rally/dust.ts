@@ -13,7 +13,7 @@ import {
 } from 'three/tsl'
 import type { Atmosphere } from '../sea/sky.ts'
 import { random, unit } from '../shared/math.ts'
-import { ground, position, roadBed } from './stage.ts'
+import { ground, position, roadBed, downhill } from './stage.ts'
 import type { RallyCar } from './drive.ts'
 
 export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], spill: T.Node<'vec3'>) {
@@ -133,7 +133,7 @@ export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], s
           const kick = rand() * 5
           const trail = 0.21 + rand() * dt * b.speed
           v.x = pos.x - sin * trail + cos * side * 0.1
-          v.y = tyre.y + 0.12
+          v.y = (downhill ? ground(-v.z, v.x) : tyre.y) + 0.12
           v.z = pos.z + cos * trail + sin * side * 0.1
           v.dx = cos * force - sin * kick + 0.89
           v.dy = rand() * (1.54 + churn * 2.73) + 0.29
@@ -151,10 +151,10 @@ export function dust(chop: T.Texture, mobile: boolean, sun: Atmosphere['sun'], s
           const fling = side * (0.64 + rand() * 5 * churn) + sweep * 0.53
           v.s = tyre.s - 0.14 - b.speed * dt * rand()
           v.r = tyre.r + (rand() - 0.5) * 0.23
-          v.y = tyre.y + 0.099
+          v.y = (downhill ? ground(v.s, v.r) : tyre.y) + 0.099
           v.ds = -kick * Math.cos(b.yaw) - fling * Math.sin(b.yaw)
           v.dr = fling * Math.cos(b.yaw) - kick * Math.sin(b.yaw)
-          v.dy = 0.61 + rand() * (2.76 + churn * 3.4)
+          v.dy = (downhill ? kick * 0.36 : 0) + 0.61 + rand() * (2.76 + churn * 3.4)
           v.size = (0.009 + rand() ** 2 * 0.039) * (0.72 + churn * 0.78)
           v.t = 0
           v.bounced = false

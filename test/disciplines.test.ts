@@ -26,9 +26,10 @@ afterEach(() => {
   setGates()
 })
 
-test('all six destinations have unique event keys and the cup pays for each tier once', () => {
+test('all destinations have unique event keys and the cup pays for each tier once', () => {
   const profile = newProfile()
-  assert.equal(order.length, 6)
+  assert.ok(order.includes('plunge'))
+  assert.equal(cup(profile).rounds.length, 6)
   for (const id of order) {
     const events = eventsFor(id)
     assert.equal(new Set(events.map((e) => e.id)).size, events.length)

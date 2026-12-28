@@ -28,6 +28,9 @@ const tips: Record<Course, string> = {
   glacier: touch
     ? 'Drag up for power · Down to brake and reverse'
     : 'W power · A / D steer · Hold S to reverse',
+  plunge: touch
+    ? 'Drag to steer · Pull down to brake before a drop'
+    : 'W power · A / D steer · S brake before a drop',
   rally: touch
     ? 'Auto throttle · Drag to steer · Pull down to brake'
     : 'W accelerate · A / D steer · S brake · Space drift',
@@ -42,6 +45,7 @@ const tips: Record<Course, string> = {
 }
 const skills: Record<Course, string> = {
   glacier: 'Carve through the bends',
+  plunge: 'Land jumps and drift on gravel',
   rally: 'Drift through turns',
   pass: 'Carve at speed',
   park: 'Land jumps and tricks',
@@ -240,7 +244,7 @@ export function session(course: Course) {
    <div class="wl-goals">${goals}</div>
    ${e.kind === 'score' && !e.ride ? `<p>${skills[course]} and chain high speeds for up to 5×. Crash before banking and the chain is lost.</p>` : ''}
    <p>${instructions}</p>
-   ${best !== undefined && (course === 'rally' || (course === 'pass' && e.ride)) && timed(e) ? '<p>Chase your best run’s blue ghost.</p>' : ''}
+   ${best !== undefined && (course === 'rally' || course === 'plunge' || (course === 'pass' && e.ride)) && timed(e) ? '<p>Chase your best run’s blue ghost.</p>' : ''}
    <button id="wl-go">Start run　›</button>
    <div class="wl-options">${goHome}${best !== undefined ? '<span>Best ' + metric(e, best) + '</span>' : ''}<a href="${hub}">${touring ? 'Cup' : 'Events'}</a></div>`
       el('#wl-go').onclick = start

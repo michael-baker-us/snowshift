@@ -10,12 +10,14 @@ import {
   ground,
   section,
   sectors,
-  terrain,
+  downhill,
+  sectionAt,
+  edgeDistance,
   track,
   tyreRadius,
   wheelMounts,
-  width,
 } from './stage.ts'
+import { fallLine, limit } from './plunge.ts'
 
 export const step = 1 / 120
 const up = [0, 13, 21, 29, 37, 45, 55]
@@ -39,7 +41,16 @@ export class RallyCar {
   readonly setup: (typeof cars)[Car]
   constructor(model: Car = 'apex') {
     this.setup = cars[model]
+    if (downhill) this.alignOnSlope()
   }
+  private alignOnSlope() {
+    this.r = fallLine(this.s)
+    this.y = ground(this.s, this.r)
+    this.pitch = Math.atan((ground(this.s + axle, this.r) - ground(this.s - axle, this.r)) / (2 * axle))
+    this.yaw = Math.atan((fallLine(this.s + 8) - this.r) / 8)
+    this.roadHeight = undefined
+  }
+  private roadHeight?: number
   s = 0
   r = 0
   speed = 0
@@ -55,6 +66,9 @@ export class RallyCar {
   y = ground(0, 0)
   vy = 0
   air = 0
+  airTime = 0
+  lastJump = 0
+  jumps = 0
   impact = 0
   hits = 0
   time = 0
@@ -89,13 +103,13 @@ export class RallyCar {
     return this.time + this.penalty
   }
   get finished() {
-    return this.s >= finish
+    return !downhill && this.s >= finish
   }
   get heading() {
     return center(this.s).a + this.yaw
   }
   get offroad() {
-    return Math.abs(this.r) > width(this.s)
+    return edgeDistance(this.s, this.r) > 0
   }
   recover() {
     this.s = Math.max(0, this.s)
@@ -116,6 +130,8 @@ export class RallyCar {
     this.rearSpin = this.throttle = this.brake = this.handbrake = 0
     this.rpm = 1300
     this.braking = false
+    if (downhill) this.alignOnSlope()
+    this.airTime = 0
     this.penalty += 4
   }
   private collision(side: number) {
@@ -147,13 +163,18 @@ export class RallyCar {
     this.pitch = approach(this.pitch, clamp(pitch, -0.83, 0.83), 7 + 7 * load, step)
     this.roll = approach(this.roll, clamp(roll, -1.18, 1.18), 6 + 8 * load, step)
     const travel = h - this.y
-    const roadRate = clamp(this.speed * grade + this.slide * bank, -14, 14)
+    // A steep face can fall faster than the suspension extends. Follow
+    // the actual change in wheel height until a crest unloads the car.
+    const roadRate = downhill
+      ? (h - (this.roadHeight ?? h)) / step
+      : clamp(this.speed * grade + this.slide * bank, -14, 14)
+    this.roadHeight = h
     const force = clamp(
       (560 * travel) / this.setup.travel + (31 * (roadRate - this.vy)) / compliance,
       -12,
       64,
     )
-    this.vy += step * force
+    this.vy += step * (downhill && this.y > h + 0.19 * this.setup.travel ? -9.81 : force)
     this.y += step * this.vy
     const bumpStop = h - 0.093 * this.setup.travel
     if (this.y < bumpStop) {
@@ -206,7 +227,7 @@ export class RallyCar {
     this.shift = Math.max(0, this.shift - step)
     const v = this.speed
     const bank = center(this.s).curve
-    const shoulder = unit((Math.abs(this.r) - width(this.s) + 0.5) / 1.85)
+    const shoulder = unit((edgeDistance(this.s, this.r) + 0.5) / 1.85)
     const l = this.contact(0),
       r = this.contact(1)
     const loose = 0.5 * (roadBed(l.s, l.r).loose + roadBed(r.s, r.r).loose)
@@ -218,7 +239,9 @@ export class RallyCar {
     this.braking = this.brake > 0.045 || input.hand
     const contact = 1 - this.air
     const grip =
-      (1.065 - 0.14 * loose - 0.54 * shoulder * this.setup.shoulder) * contact * this.setup.grip
+      (1.065 - 0.14 * loose - (downhill ? 0.23 : 0.54) * shoulder * this.setup.shoulder) *
+      contact *
+      this.setup.grip
     this.driveSlip = this.throttle * unit(1 - v / 21) * (0.46 + loose * 0.54) * contact
     const lateral = this.steer(input.steer, grip)
     const slope = (ground(this.s + 1, this.r) - ground(this.s - 1, this.r)) * 0.5
@@ -239,24 +262,26 @@ export class RallyCar {
     )
     const power =
       this.setup.power * this.throttle * (this.shift > 0 ? 1 : Math.min(9.15, 188 / Math.max(v, 1)))
+    const descent = downhill ? 1 / Math.hypot(1, slope) : 1
     const resistance =
       0.62 +
       0.00134 * v * v +
       0.18 * Math.abs(this.slide) +
       (1 - this.throttle) * Math.min(1.1, 0.12 * v) +
-      shoulder * this.setup.shoulder * (1.5 + 0.16 * v)
+      shoulder * this.setup.shoulder * (downhill ? 0.95 + 0.071 * v : 1.5 + 0.16 * v)
     const drive = power * (1 - 0.67 * this.handbrake) - this.brake * 12.6 - this.handbrake * 5.1
-    const accel = drive * grip - (resistance + slope * 9.81) * contact
+    const accel = drive * grip - (resistance + slope * descent * 9.81) * contact
     this.speed = clamp(v + step * accel, 0, 54)
     const forward = this.speed * Math.cos(this.yaw) - this.slide * Math.sin(this.yaw)
-    const ds = (step * forward) / Math.max(0.56, 1 - bank * this.r)
-    this.s = clamp(this.s + ds, 0, finish)
+    const ds = (step * forward * descent) / Math.max(0.56, 1 - bank * this.r)
+    this.s = Math.max(0, downhill ? this.s + ds : Math.min(this.s + ds, finish))
     this.r += step * (this.speed * Math.sin(this.yaw) + this.slide * Math.cos(this.yaw))
     this.yaw += this.yawRate * step - bank * ds
     const turn = (step * this.speed * (1 + 0.24 * this.driveSlip)) / (tyreRadius * this.setup.tyre)
     this.spin += turn
     this.rearSpin += turn * (1 - this.handbrake)
     if (
+      !downhill &&
       Math.abs(this.r) > 4.05 &&
       (onBridge(this.s) || gates.some((s) => Math.abs(this.s - s) < 1.9))
     ) {
@@ -264,23 +289,43 @@ export class RallyCar {
       this.r = side * 4.05
       this.collision(side)
     }
-    if (Math.abs(this.r) > 5) {
-      const index = Math.floor(this.s / section) + 1
-      for (let i = index - 1; i <= Math.min(index + 1, terrain.length - 1); i++) {
-        for (const obj of terrain[i].objects) {
+    if (downhill || Math.abs(this.r) > 5) {
+      const index = Math.floor(this.s / section)
+      for (let i = index - 1; i <= index + 1; i++) {
+        const tile = sectionAt(i)
+        if (!tile) continue
+        for (const obj of tile.objects) {
           if (Math.abs(obj.s - this.s) > obj.radius + 2) continue
           if (
             Math.hypot(Math.max(0, Math.abs(obj.s - this.s) - 1), obj.r - this.r) <
             obj.radius + 0.96
           ) {
-            this.collision(Math.sign(this.r))
+            if (
+              downhill &&
+              this.y > ground(obj.s, obj.r) + (obj.kind === 'rock' ? obj.radius * 1.4 : 10)
+            )
+              continue
+            this.collision(downhill ? Math.sign(obj.r - this.r) : Math.sign(this.r))
           }
         }
       }
     }
-    if (Math.abs(this.r) > 9.7 || Math.abs(this.yaw) > 1.65) this.recover()
+    if (Math.abs(this.r) > (downhill ? limit : 9.7) || Math.abs(this.yaw) > 1.65) {
+      this.recover()
+      if (downhill) return
+    }
     // Holding the brakes after stopping shouldn't keep the nose pitched down.
     this.suspension((this.speed - v) / step, lateral)
-    if (this.s >= sectors[this.splits.length]) this.splits.push(this.total)
+    if (downhill) {
+      if (this.air > 0.35) this.airTime += step
+      else {
+        if (this.airTime > 0.28 && !this.impact) {
+          this.jumps++
+          this.lastJump = this.airTime
+        }
+        this.airTime = 0
+      }
+    }
+    if (!downhill && this.s >= sectors[this.splits.length]) this.splits.push(this.total)
   }
 }

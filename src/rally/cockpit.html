@@ -1,4 +1,4 @@
-<canvas id="race" aria-label="Copper Ridge dirt rally stage"></canvas>
+<canvas id="race" aria-label="{{course}} rally course"></canvas>
 <div class="shade"></div>
 <header>
   <a href="?level=pass" title="All courses" aria-label="All courses"
@@ -25,14 +25,14 @@
 </header>
 <div id="intro">
   <div>
-    <span class="eyebrow">SS 01 &nbsp; / &nbsp; Dirt Rally</span>
-    <h1>Copper Ridge</h1>
-    <div class="meta">2.64 km <i></i> Gravel <i></i> 20 turns</div>
+    <span class="eyebrow">{{stage}} &nbsp; / &nbsp; Dirt Rally</span>
+    <h1>{{course}}</h1>
+    <div class="meta">{{detail}}</div>
     <div id="record"></div>
   </div>
   <div class="launch">
     <button id="start" class="cta">
-      Start stage<svg><path d="m4 4 8 8-8 8m9-16 8 8-8 8" stroke-width="3.5" /></svg>
+      {{action}}<svg><path d="m4 4 8 8-8 8m9-16 8 8-8 8" stroke-width="3.5" /></svg>
     </button>
     <div class="keys">WASD or arrows to drive · Space to drift</div>
     <div class="touch">Drag to steer · Pull down to brake</div>
@@ -60,9 +60,9 @@
   </div>
   <div class="pedals touch"><button id="slide">Drift</button><button id="brake">Brake</button></div>
 </div>
-<div id="loading" role="status">Loading Copper Ridge…</div>
+<div id="loading" role="status">Loading {{course}}…</div>
 <dialog>
-  <span class="eyebrow">SS 01 &nbsp; / &nbsp; Copper Ridge</span>
+  <span class="eyebrow">{{stage}} &nbsp; / &nbsp; {{course}}</span>
   <h2>Paused</h2>
   <div id="results"></div>
   <div id="help">
@@ -74,7 +74,7 @@
       Drag sideways to steer or use the arrows. Pull down to ease off the gas, then farther to brake.
       Release for auto throttle. Tap Drift to slide.
     </p>
-    <p>Watch the turn calls. A 2 is tight and a 6 is fast.</p>
+    <p>{{tip}}</p>
     <label for="rally-sensitivity">Steering sensitivity <output id="response">100%</output></label>
     <input id="rally-sensitivity" type="range" min="60" max="150" step="5" value="100" />
   </div>

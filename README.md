@@ -8,7 +8,7 @@
 
 On **Play**, swipe or use the arrows to change course. **Quick start** opens the featured event for that course. Start with **Copper Ridge → Shakedown** for a short rally sprint. **Free ride** and **Survival** are one tap away on the same screen. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
 
-**Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all six courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all seven courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
@@ -23,16 +23,16 @@ Use `?level=pass&event=slalom&style=painterly` to try a look without changing th
 | Mode | Goal |
 | --- | --- |
 | Career | Each destination has a time trial, a 45-second score attack and a longer clean run. Earn bronze or better to open the next event at that location. A crash ends a clean run. |
-| Free Ride | Explore any of the six destinations. Keep the original controls, camera options and local settings. |
+| Free Ride | Explore any of the seven destinations. Keep the original controls, camera options and local settings. |
 | Survival | Reach checkpoint after checkpoint with shrinking time bonuses. One crash or a missed deadline ends the attempt. Copper Ridge loops at the finish. |
 
 **Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
 
 **Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable lets you inspect all nine models. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
 
-**Profile** lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and Copper Ridge time-trial and clean-run ghosts are saved in local storage. Clearing site data removes them. Copper Ridge event results offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
+**Profile** lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Both car courses offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
-Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave` and `?level=rally` start Free Ride. Add `&event=sprint` or `&event=survival` for a competitive run.
+Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave`, `?level=rally` and `?level=plunge` start Free Ride. Add `&event=sprint` or `&event=survival` for a competitive run.
 
 ## Discipline events
 
@@ -63,6 +63,12 @@ On snow, Quick Start matches your rider. Try [Board slopestyle](https://michael-
 These are approximate speeds in the simulation. Tsunami adds gravity down the face. On North Sound, Quick Start opens Channel Dash with a racer and Deadliest Waters with Kestrel. The fishing event always supplies the winch boat and preserves your selection.
 
 On gravel, **Apex 17** is the balanced hatchback. The [Strada 05 coupe](https://michael-baker-us.github.io/wildline/?level=rally&car=strada) has faster turn-in and more grip on the racing line. The [Bison 64 trophy truck](https://michael-baker-us.github.io/wildline/?level=rally&car=bison) has larger tyres, more suspension travel and less drag on the shoulder.
+
+## Granite Plunge · Mountain descent
+
+[Drop into Free Ride](https://michael-baker-us.github.io/wildline/?level=plunge) or [choose a car and art style](https://michael-baker-us.github.io/wildline/?home=plunge). The mountain continues past each crest. Orange posts follow the main trail. Take a narrower fork or cut across the open slope to avoid rocks and trees. Tall pennants mark the jump crests. Straighten before takeoff and brake early for a shorter landing.
+
+The car rolls downhill under gravity. Hold W or ↑ to accelerate. On touch, drag to steer and pull down to brake. The drop meter shows how far you have descended. Race the 880 m **Fall line** sprint, bank jumps and drifts in **Air time**, or drive 2.2 km clean in **Rock garden**. [Survival](https://michael-baker-us.github.io/wildline/?level=plunge&event=survival) gives you a new checkpoint every 440 m.
 
 ## Copper Ridge · Dirt Rally
 
@@ -242,7 +248,7 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 
 The [workflow](.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, garage, all six courses and a Miniature slalom start.
+After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, garage, all seven courses and a Miniature slalom start.
 
 ## Verify
 
@@ -267,7 +273,7 @@ npm run bench -- --carve --blizzard
 npm run bench -- --park
 ```
 
-Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens all six event briefings at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
+Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens all seven event briefings at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
 
 ## Rebuild the models
 

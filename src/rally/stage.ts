@@ -1,11 +1,18 @@
+import { plungeHeight, plungeBed, plungeSection, trailEdge } from './plunge.ts'
 import { clamp, mix, random, smooth } from '../shared/math.ts'
 
+// Only one course is active per page. Rendering, tyre contacts, replays
+// and collision queries all use the same coordinate system.
+export let downhill = false
+export function selectStage(course: 'rally' | 'plunge') {
+  downhill = course === 'plunge'
+}
 export const finish = 2640
 export const sectors = [660, 1320, 1980, finish]
 export const gates = [13, ...sectors]
 export const bridge = { start: 701, bays: 8, span: 6 }
 export const onBridge = (s: number) =>
-  s >= bridge.start && s <= bridge.start + bridge.bays * bridge.span
+  !downhill && s >= bridge.start && s <= bridge.start + bridge.bays * bridge.span
 export const axle = 1.305
 export const track = 0.879
 export const tyreRadius = 0.37
@@ -78,6 +85,7 @@ function sampleRoute() {
 }
 const route = sampleRoute()
 export function center(s: number) {
+  if (downhill) return { x: 0, z: -s, a: 0, curve: 0 }
   const i = clamp(s + before, 0, route.length - 1.001)
   const j = Math.floor(i),
     u = i - j
@@ -91,6 +99,7 @@ export function center(s: number) {
   }
 }
 export function position(s: number, r = 0) {
+  if (downhill) return { x: r, z: -s, a: 0 }
   const { x, z, a } = center(s)
   // Keep the road orthogonal to the centreline. Spread the outer hills
   // horizontally to avoid overlapping strips on the inside of tight bends.
@@ -98,6 +107,8 @@ export function position(s: number, r = 0) {
   return { x: x + lateral * Math.cos(a) + r - lateral, z: z + lateral * Math.sin(a), a }
 }
 export const width = (s: number) => 4.52 + 0.26 * Math.sin(0.048 * s) + 0.16 * Math.sin(0.011 * s)
+export const edgeDistance = (s: number, r: number) =>
+  downhill ? trailEdge(s, r) : Math.abs(r) - width(s)
 const sin = Math.sin
 export const elevation = (s: number) =>
   -0.047 * s +
@@ -108,6 +119,7 @@ export const elevation = (s: number) =>
 // The same wheel paths drive the road cross-section, loose stone density,
 // contact forces and shader. The racing line cuts across the inside of bends.
 export function roadBed(s: number, r: number) {
+  if (downhill) return plungeBed(s, r)
   const cut = clamp(center(s).curve * 31, -1.25, 1.25)
   const line = cut + 0.31 * sin(0.084 * s) + 0.18 * sin(0.137 * s + 0.5)
   const x = Math.abs(r - line - 0.045 * sin(0.77 * s + 0.85 * r))
@@ -130,6 +142,7 @@ export function roadBed(s: number, r: number) {
   return { wear, loose, relief }
 }
 export function ground(s: number, r: number) {
+  if (downhill) return plungeHeight(s, r)
   const d = Math.abs(r),
     edge = d - width(s)
   const slope = clamp(-center(s).curve * 2.4, -0.083, 0.083)
@@ -205,3 +218,17 @@ export const terrain = Array.from({ length: finish / section + 2 }, (_, i) => {
   }
   return { start, objects }
 })
+
+// Keep obstacle data for the camera window and nearby contacts. A seek or
+// restart can reconstruct any discarded section from its start coordinate.
+const sections = new Map<number, (typeof terrain)[number]>()
+export function sectionAt(index: number) {
+  if (!downhill) return terrain[index + 1]
+  let tile = sections.get(index)
+  if (!tile) {
+    tile = plungeSection(index * section, section)
+    if (sections.size >= 20) sections.delete(sections.keys().next().value!)
+    sections.set(index, tile)
+  }
+  return tile
+}

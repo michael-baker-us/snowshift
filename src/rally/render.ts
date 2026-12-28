@@ -23,11 +23,12 @@ import { atmosphere } from '../sea/sky.ts'
 import { approach, clamp } from '../shared/math.ts'
 import { stageFloor, highlands } from './land.ts'
 import { forest } from './forest.ts'
+import { scenery } from './scenery.ts'
 import { signage } from './signs.ts'
 import { chassis, poseCar, type Chassis } from './chassis.ts'
 import { vehicle } from './car.ts'
 import { dust } from './dust.ts'
-import { center, position, ground, terrain, section } from './stage.ts'
+import { center, position, ground, downhill } from './stage.ts'
 import type { RallyCar } from './drive.ts'
 import chopURL from '../assets/chop.png'
 
@@ -64,8 +65,9 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
     vehicle(air, chop, model, probe?.texture),
     forest(mobile || lite, air.time, slipstream, overheadCar),
     highlands(),
-    signage(air.time),
+    downhill ? [] : signage(air.time),
   ])
+  const props = scenery(air.time, trees, signs)
   // Project the moving cloud layers along the same light vector as the shadows.
   land.mat.colorNode = land.mat.colorNode!.mul(air.column.mul(0.52).add(0.48))
   const debris = dust(chop, mobile || lite, air.sun, land.spill)
@@ -74,7 +76,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
   const ambient = new T.HemisphereLight(0xcfe3ff, 0xcf9464, 1.92)
   renderer.shadowMap.enabled = !lite
   renderer.shadowMap.type = T.PCFShadowMap
-  for (const object of [sun, ambient, air.mesh, hills, ...signs])
+  for (const object of [sun, ambient, air.mesh, hills])
     object.traverse((child) => child.layers.enable(1))
   sun.shadow.autoUpdate = false
   sun.castShadow = !lite
@@ -84,18 +86,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
   sun.shadow.normalBias = 0.033
   Object.assign(sun.shadow.camera, { left: -36, right: 36, bottom: -36, top: 36, near: 2, far: 182 })
   sun.shadow.camera.updateProjectionMatrix()
-  scene.add(
-    air.mesh,
-    car.rig.root,
-    hills,
-    debris.mesh,
-    sun,
-    sun.target,
-    ambient,
-    land.road,
-    ...trees,
-    ...signs,
-  )
+  scene.add(air.mesh, car.rig.root, hills, debris.mesh, sun, sun.target, ambient, land.road, props.root)
   let ghost: Chassis | undefined
   function showGhost(b?: RallyCar) {
     if (!b) {
@@ -174,7 +165,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
       }
       frames = elapsed = 0
     }
-    air.update(age, 0, 0.24, 0, 14.27, 0)
+    air.update(age, 0, 0.24, 0, downhill ? 16.75 : 14.27, 0)
     land.update(b)
     car.update(b)
     debris.update(b, dt)
@@ -192,16 +183,24 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
     ease = preview ? 1 : approach(ease, 0, 5, dt)
     const lead = center(b.s + Math.min(22, b.speed * 0.57)).a - p.a
     const aim = yaw + clamp(lead * 0.27 + b.yawRate * 0.082, -0.16, 0.16) * (1 - ease)
-    const lane = clamp(b.r, -4, 4)
-    const grade = (ground(b.s + 9, lane) - ground(b.s - 3, lane)) / 12
-    pitch = reset ? grade : approach(pitch, grade, 11, dt)
-    const projected = b.y + clamp(b.vy * 0.042, -0.31, 0.31)
+    const lane = downhill ? b.r : clamp(b.r, -4, 4)
+    const grade = downhill
+      ? clamp((ground(b.s + 17, lane) - ground(b.s - 6, lane)) / 23, -0.68, -0.12)
+      : (ground(b.s + 9, lane) - ground(b.s - 3, lane)) / 12
+    pitch = reset ? grade : approach(pitch, grade, downhill ? 6.4 : 11, dt)
+    const flight = downhill ? clamp(b.y - ground(b.s, b.r), 0, 5) : 0
+    const projected = b.y - flight * 0.27 + clamp(b.vy * 0.042, -0.31, 0.31)
     base = reset ? b.y : approach(base, projected, 17, dt)
     const a =
       yaw +
       (replay ? 0.54 * Math.cos(age * 0.45) : 0) +
       ease * (orbit ?? 0.32 + 0.064 * Math.cos(age * 0.24) - portrait * 0.37)
-    const reach = 7.48 + portrait * 1.55 + b.speed * 0.019 - ease * 0.36 + portrait * ease * 1.67
+    const reach =
+      (downhill ? 8.08 + flight * 0.43 : 7.48) +
+      portrait * 1.55 +
+      b.speed * 0.019 -
+      ease * 0.36 +
+      portrait * ease * 1.67
     const shake = reduced ? 0 : b.impact ** 3 * 0.18 * Math.sin(age * 63)
     const hood = mode === 'Hood'
     const overhead = mode === 'Isometric'
@@ -233,7 +232,13 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
     } else {
       camera.position.set(
         p.x - Math.sin(a) * reach,
-        base + 2.87 + seat + portrait * 0.51 - pitch * reach - ease * 1.13 + shake,
+        base +
+          (downhill ? 3.7 + flight * 0.58 : 2.87) +
+          seat +
+          portrait * 0.51 -
+          pitch * reach -
+          ease * 1.13 +
+          shake,
         p.z + Math.cos(a) * reach,
       )
       // Once sideways, the ground below the camera can be several metres
@@ -246,10 +251,15 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
         orbit !== undefined ? 0 : ((1 - ease) * (4.5 + b.speed * 0.091) + ease * 0.65) / (1 + lift)
       target.set(
         p.x + Math.sin(aim) * look,
-        base + 0.48 + seat * 0.54 + look * (0.08 + pitch) + ease * (0.67 - 0.52 * portrait),
+        base +
+          0.48 +
+          seat * 0.54 +
+          look * ((downhill ? 0.27 : 0.08) + pitch) +
+          ease * (0.67 - 0.52 * portrait),
         p.z - Math.cos(aim) * look,
       )
-      camera.fov = 51 + portrait * 16 + (reduced ? 0 : Math.min(16, b.speed * 0.42)) - ease * 6
+      camera.fov =
+        (downhill ? 60 : 51) + portrait * 16 + (reduced ? 0 : Math.min(16, b.speed * 0.42)) - ease * 6
     }
     if (showcase && !overhead) {
       const offset = Math.max(0, 1 - portrait)
@@ -265,10 +275,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
     hills.position.copy(camera.position)
     sun.target.position.set(p.x + Math.sin(p.a) * 14, b.y, p.z - Math.cos(p.a) * 14)
     sun.position.copy(sun.target.position).addScaledVector(air.sun.value, 87)
-    for (let j = 0; j < terrain.length; j++) {
-      const gap = terrain[j].start - b.s
-      signs[j].visible = gap >= -143 && gap < 360
-    }
+    props.update(b.s, false)
     if (probe && (age - captured >= (mobile ? 1 / 24 : 1 / 45) || hood !== previousHood)) {
       previousHood = hood
       captured = age
@@ -281,17 +288,11 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
       mirror.rotation.set(hood ? 0.46 : 1.39, -b.heading, 0, 'YXZ')
       mirror.updateMatrixWorld()
       car.mirror.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
-      const centre = Math.floor(b.s / section) + 1
-      for (let i = 0; i < trees.length; i++) {
-        trees[i].visible = Math.abs(i - centre) <= 1
-      }
+      props.update(b.s, true)
       renderer.setRenderTarget(probe)
       renderer.render(scene, mirror)
       renderer.setRenderTarget(null)
-    }
-    for (let i = 0; i < trees.length; i++) {
-      const gap = terrain[i].start - b.s
-      trees[i].visible = gap >= -143 && gap < 410
+      props.update(b.s, false)
     }
     sun.shadow.needsUpdate = !lite
     if (art) art.render(overhead ? camera.position.distanceTo(target) : hood && !preview ? 16 : reach)
