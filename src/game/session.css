@@ -234,3 +234,8 @@ body[data-event] #trickHint {
     top: calc(max(20px, env(safe-area-inset-top)) + 175px);
   }
 }
+@media (max-height: 520px) {
+  body[data-event='sea'] #wl-hud {
+    top: 78px;
+  }
+}

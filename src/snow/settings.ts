@@ -32,12 +32,16 @@ function savedSlider(id: string, update: (value: number) => void) {
   update(slider.valueAsNumber)
 }
 
-export function bindSettings(input: GameInput) {
+export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
   const preferences = { sensitivity: 1, metric: true }
   const rides = document.querySelectorAll<HTMLButtonElement>('[data-ride]')
   function bindSetting<K extends 'rider' | 'weather' | 'wind' | 'lighting'>(name: K) {
     const select = el<HTMLSelectElement>('#' + name)
-    remember(select)
+    if (name === 'rider' && forced) {
+      select.value = forced
+      select.disabled = true
+      for (const button of rides) button.disabled = true
+    } else remember(select)
     function sync() {
       input[name] = select.value as GameInput[K]
       if (name === 'lighting') input.hour = startHours[input.lighting]

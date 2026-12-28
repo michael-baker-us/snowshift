@@ -1,3 +1,6 @@
+import { Judge } from './judging.ts'
+import { GateRun, setGates, gates } from './race.ts'
+import { selectLevel } from './park.ts'
 import type { GameInput } from './types.ts'
 import type { Stick } from './controls.ts'
 import { session } from '../game/session.ts'
@@ -16,9 +19,14 @@ import { SnowAudio } from './audio.ts'
 
 document.body.innerHTML = markup
 
-const game = session(query.get('level') === 'park' ? 'park' : 'pass')
-let lastAir = 0,
-  carve = 0
+const levelParam = query.get('level')
+const level = levelParam === 'park' || levelParam === 'glacier' ? levelParam : 'pass'
+const game = session(level)
+const forced = level === 'glacier' ? 'snowmobile' : game.event?.ride
+selectLevel(level, game.event?.id === 'pipe')
+setGates(game.event)
+let race = new GateRun()
+let judge = new Judge()
 type GameState = 'finished' | 'loading' | 'ready' | 'running' | 'paused'
 const canvas = el<HTMLCanvasElement>('#game')
 const dialog = el<HTMLDialogElement>('dialog')
@@ -40,7 +48,7 @@ const input: GameInput = {
   cloudSpeed: 1,
   timeSpeed: 0,
 }
-const preferences = bindSettings(input)
+const preferences = bindSettings(input, forced)
 if (preview) input.timeSpeed = 0
 const hud = createHud()
 const sound = new SnowAudio()
@@ -51,11 +59,22 @@ const speedStick = el('#speedStick')
 let world: Awaited<ReturnType<typeof createWorld>>,
   state: GameState = 'loading',
   last: number
-let jumpTouch: { id: number; x: number; y: number; inAir: boolean; sent?: boolean } | null = null
+let jumpTouch: {
+  start: number
+  id: number
+  x: number
+  y: number
+  inAir: boolean
+  sent?: boolean
+} | null = null
 const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
-const levelParam = query.get('level')
+if (level === 'glacier') {
+  el('#levelName').textContent = 'Glacier Run'
+  for (const id of ['#rides', '#levels']) el(id).style.display = 'none'
+  el('#start').firstChild!.textContent = 'Ride out '
+}
 function chooseLevel(level: string | null) {
-  input.level = level === 'park' ? 'park' : 'pass'
+  input.level = level === 'glacier' ? 'glacier' : level === 'park' ? 'park' : 'pass'
   for (const button of levels) {
     const active = button.dataset.level === input.level
     button.setAttribute('aria-pressed', String(active))
@@ -111,7 +130,8 @@ function settings() {
   dialog.showModal()
 }
 function begin() {
-  lastAir = carve = 0
+  race = new GateRun()
+  judge = new Judge()
   input.weather = el<HTMLSelectElement>('#weather').value as GameInput['weather']
   input.hour = startHours[input.lighting]
   world.reset(input.level)
@@ -182,8 +202,8 @@ jumpButton.onpointerdown = (e) => {
   e.preventDefault()
   jumpButton.setPointerCapture(e.pointerId)
   const inAir = jumpButton.dataset.airborne === 'true'
-  jumpTouch = { id: e.pointerId, x: e.clientX, y: e.clientY, inAir }
-  if (!inAir) input.jumpHeld = true
+  jumpTouch = { start: performance.now(), id: e.pointerId, x: e.clientX, y: e.clientY, inAir }
+  input.jumpHeld = true
 }
 jumpButton.onpointermove = (e) => {
   if (jumpTouch?.id !== e.pointerId || jumpTouch.sent) return
@@ -200,7 +220,8 @@ jumpButton.onpointermove = (e) => {
 jumpButton.onpointerup = (e) => {
   if (jumpTouch?.id !== e.pointerId) return
   const move = flick(e.clientX - jumpTouch.x, e.clientY - jumpTouch.y)
-  if (!jumpTouch.sent && (move || jumpTouch.inAir)) input.trick = move ?? 'back'
+  if (!jumpTouch.sent && (move || (jumpTouch.inAir && performance.now() - jumpTouch.start < 180)))
+    input.trick = move ?? 'back'
   if (!jumpTouch.inAir && !jumpTouch.sent) input.jump = true
   input.jumpHeld = false
   jumpTouch = null
@@ -255,27 +276,34 @@ function animate(t: number) {
     return
   }
   controls.read(input, keys, preferences.sensitivity)
-  if (state === 'running') controls.applyTricks(input, world.airtime, dt, keys.has('Space'))
+  if (state === 'running' && level !== 'glacier')
+    controls.applyTricks(input, world.airtime, dt, keys.has('Space'))
   if (!dialog.open && !document.hidden) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
   if (game.run?.event.kind === 'survival' && game.run.checkpoint >= 3) input.weather = 'blizzard'
   const s = world.frame(dt, state === 'running', input)
   hud(s, input, preferences.metric)
   if (state === 'running' && game.update) {
-    carve = s.ground && Math.abs(s.steer) > 0.48 && s.v > 9 ? carve + dt : 0
-    const landed = lastAir > 0.32 && s.ground && !['Heavy landing', 'Off balance'].includes(s.air.label)
-    const action = landed ? s.air.label || 'Clean landing' : carve > 0.65 ? 'Carve' : undefined
-    const bonus = landed ? (s.air.label ? 320 : 115) + Math.round(65 * lastAir) : 85
-    if (carve > 0.65) carve = 0
-    lastAir = s.air.airtime
-    if (game.update(dt, { distance: s.d, speed: s.v, impact: s.hit > 0 || s.fallen, action, bonus }))
+    const points = judge.sample(s, dt, !!game.event?.ride && game.event.kind === 'score')
+    const event = gates.length ? race.update(s.x, s.d, game.run.elapsed + dt) : undefined
+    if (event && level === 'glacier')
+      event.detail = 'P' + world.competition.place + '/4 · ' + event.detail
+    const result = game.update(dt, {
+      distance: s.d,
+      speed: s.v,
+      impact: s.hit > 0 || s.fallen,
+      ...points,
+      ...event,
+    })
+    if (result) {
+      if (result.best) world.competition.save()
       change('finished')
+    }
   }
   sound.update(s, false, world.conditions)
   requestAnimationFrame(animate)
 }
 try {
-  world = await createWorld(canvas)
-  if (input.level === 'park') world.reset(input.level)
+  world = await createWorld(canvas, input.level, gates.length ? game.key : undefined)
   animate((last = performance.now()))
   change('ready')
   game.ready(begin)

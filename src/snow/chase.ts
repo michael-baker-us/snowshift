@@ -2,7 +2,7 @@ import { projectFlow } from '../shared/optics.ts'
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { approach, clamp, mix } from '../shared/math.ts'
 import { height } from './terrain.ts'
-import { inPark } from './park.ts'
+import { inGlacier, inPark } from './park.ts'
 import type { Sled } from './physics.ts'
 
 // Ease into the faster lens over the speeds reached on a normal run. Use
@@ -80,7 +80,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
     lead = approach(lead, reduced ? 0 : anticipation, 8, dt)
     // Swing behind a traverse, independent of any spin or switch stance.
     const bearing = Math.atan2(s.vx, Math.max(4, s.v))
-    orbit = approach(orbit, bearing * motion * (reduced ? 0.32 : 0.64), 5, dt)
+    orbit = approach(orbit, inGlacier ? -s.yaw : bearing * motion * (reduced ? 0.32 : 0.64), 5, dt)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
     const flight = clamp(rise * 0.78, 0, 1)
@@ -108,7 +108,9 @@ export function chaseCamera(camera: PerspectiveCamera) {
     // In flight follow the arc gently. Avoid pitching down at the
     // knuckle when the terrain rolls away underneath the rider.
     const ahead = height(s.x + Math.sin(orbit) * 13, s.d + Math.cos(orbit) * 13)
-    const gradeLook = 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
+    const gradeLook = inGlacier
+      ? 0.18 + clamp((s.y - ahead) * 0.046, -0.13, 0.2)
+      : 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
     look = approach(
       look,
       mix(0.297 - portrait * 0.021, mix(gradeLook, 0.31 - 0.006 * s.vy, flight * 0.78), motion),

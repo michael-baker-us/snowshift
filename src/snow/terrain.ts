@@ -1,14 +1,30 @@
 import { clamp, mix, sq } from '../shared/math.ts'
-import { inPark, parkHeight } from './park.ts'
+import { road, roadHeight, lake } from './glacier.ts'
+import { inPipe, inGlacier, inPark, parkHeight } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
 export const center = (d: number) =>
-  inPark ? 0 : 6 * Math.sin(d * 0.019) - 3 * Math.sin(d * 0.034) + 8 * Math.sin(d * 0.008)
+  inGlacier
+    ? road(d)
+    : inPark
+      ? 0
+      : 6 * Math.sin(d * 0.019) - 3 * Math.sin(d * 0.034) + 8 * Math.sin(d * 0.008)
+// Two winding runs on either side of the fall line.
+export function trailDistance(u: number, d: number) {
+  const a = Math.abs(u)
+  return Math.min(
+    Math.abs(a - 43 - 8 * Math.sin(0.018 * d)),
+    Math.abs(a - 83 + 11 * Math.sin(d * 0.014 + 1)),
+  )
+}
 // Relative depth of loose snow. The banks collect powder and irregular
 // tongues of windblown snow extend across the hardpack.
 export function powderDepth(x: number, d: number) {
   const u = x - center(d)
-  const bank = clamp((Math.abs(u) - 4.3 + 0.75 * Math.sin(0.35 * d + 0.47 * u)) / 4.9, 0, 1)
+  if (inGlacier) return (1 - lake(d)) * (0.035 + 0.94 * clamp((Math.abs(u) - 5.6) / 4, 0, 1))
+  const lane = inPark ? Math.abs(u) : Math.min(Math.abs(u), trailDistance(u, d) + 1.6)
+  const bank = clamp((lane - 4.3 + 0.75 * Math.sin(0.35 * d + 0.47 * u)) / 4.9, 0, 1)
+  if (inPipe) return 0.015
   if (inPark) return 0.025 + 0.8 * bank ** 2
   const dune =
     Math.sin(0.39 * u + 0.132 * d) + 0.68 * Math.sin(0.83 * u - 0.237 * d + 0.8 * Math.cos(0.21 * d))
@@ -24,11 +40,20 @@ export function penetration(depth: number, load: number, churn: number) {
 export function height(x: number, d: number) {
   if (inPark) return parkHeight(x, d)
   const u = x - center(d)
-  const edge = Math.max(0, Math.abs(u) - 7.8)
+  if (inGlacier) return roadHeight(u, d)
+  const a = Math.abs(u)
+  const edge = Math.max(0, a - 7.8)
   const bank = ((edge * edge) / (20 + edge)) * 0.54 * (1 + 0.37 * Math.sin(0.07 * d + 0.11 * x))
   // Beyond the glades the valley rises into a steep shoulder. Fade
   // the rolling bank into a consistent uphill grade near the tree line.
-  const ridge = Math.max(0, Math.abs(u) - 19)
+  const ridge = Math.max(0, a - 103)
+  const bowls =
+    1.65 * Math.sin(0.091 * u + 0.012 * d) +
+    1.8 * Math.cos(0.047 * d + 0.025 * x) +
+    3.8 * Math.exp(-sq((a - 65) / 8)) * Math.sin(0.067 * d) +
+    0.00037 * a * a
+  const drop = 3.6 * Math.exp(-sq((a - 88) / 11)) * Math.tanh(5 * Math.sin(d * 0.034))
+  const outer = 1.3 + bowls + drop + ((ridge * ridge) / (6 + ridge)) * 1.32
   const swell =
     0.96 * Math.sin(d * 0.071) +
     0.5 * Math.cos(d * 0.143 + 0.095 * x) +
@@ -43,7 +68,7 @@ export function height(x: number, d: number) {
   return (
     -0.315 * d +
     swell +
-    mix(bank, 2.3 + ridge * 0.9, clamp(ridge / 8, 0, 1)) +
+    mix(bank, outer, clamp((a - 11) / 15, 0, 1)) +
     lip +
     0.045 * Math.sin(0.8 * x + 0.4 * d) * Math.sin(0.39 * x - 0.43 * d)
   )

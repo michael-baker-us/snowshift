@@ -1,3 +1,5 @@
+import { fishingGear } from './gear.ts'
+import type { Fishing } from './fishing.ts'
 import { preview } from '../game/links.ts'
 import { spray } from './spray.ts'
 import * as T from 'three/webgpu'
@@ -42,7 +44,7 @@ export interface View {
   strike: number
 }
 
-export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | null) {
+export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | null, trip?: Fishing) {
   const riding = !!field
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(51, 1, 0.18, riding ? 15000 : 2800)
@@ -90,6 +92,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     scene.add(land)
   }
   const port = channel(scene, asset.scene, chop, air, lights, riding)
+  const gear = trip && fishingGear(scene, port.ship, trip)
   const particles = spray(chop, air, mobile, riding)
   scene.add(particles.group)
   const sun = new T.DirectionalLight()
@@ -146,6 +149,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     if (riding) air.fog.value *= 0.54
     obstacles?.update(b)
     port.update(b)
+    gear?.(b)
     fft?.update(b.time)
     oceanView.update(b)
     fill.color.copy(air.ambient.value)

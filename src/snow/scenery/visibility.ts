@@ -1,3 +1,4 @@
+import { inGlacier, inPark } from '../park.ts'
 import type { Prop } from '../types.ts'
 import { length, section } from '../course.ts'
 import { smooth } from '../../shared/math.ts'
@@ -54,7 +55,7 @@ export function streamCourse<Part>(
       props.clear()
     },
     follow(d: number) {
-      const first = Math.floor((d - retain) / length)
+      const first = Math.floor((d - (inGlacier ? 180 : inPark ? retain : 72)) / length)
       const last = Math.floor((d + preload) / length)
       for (const [i, part] of live) {
         if (i >= first && i <= last) continue

@@ -1,3 +1,5 @@
+import { fixtures } from './scenery/competition.ts'
+import { contest } from './contest.ts'
 import { preview, orbit } from '../game/links.ts'
 import { loadAssets } from './assets.ts'
 import { createRenderer, pixelRatio } from '../shared/renderer.ts'
@@ -6,7 +8,7 @@ import { chaseCamera } from './chase.ts'
 import { modelMesh } from '../shared/models.ts'
 import type { Prop, GameInput, Level } from './types.ts'
 import { venue, courseDye } from './scenery/venue.ts'
-import { inPark, selectLevel } from './park.ts'
+import { inPipe, inGlacier, inPark, selectLevel } from './park.ts'
 import * as T from 'three/webgpu'
 import { createRider } from './rider.ts'
 import { createLighting } from './atmosphere/lighting.ts'
@@ -22,7 +24,7 @@ import { effects } from './particles/effects.ts'
 import { detailMap } from './scenery/materials.ts'
 import { forest } from './scenery/forest.ts'
 
-export async function createWorld(canvas: HTMLCanvasElement) {
+export async function createWorld(canvas: HTMLCanvasElement, initial: Level = 'pass', key?: string) {
   const [display, assets, [cloudData, highData]] = await Promise.all([
     createRenderer(canvas, 1.04),
     loadAssets(),
@@ -55,12 +57,14 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     air,
   )
   scene.add(car)
+  const competition = contest(scene, car, kit.scene, powder, environment, key)
+  const arrangeCourse = fixtures(scene)
   const pose = createRider(scene, kit.scene, powder, environment, detail, air)
   const wake = new SnowWake()
   const chase = chaseCamera(camera)
   const { lens } = chase
   const { mistScene, depth, pipeline } = createPasses(scene, camera, display, air, lens.flow)
-  air.dye = courseDye()
+  if (!inPipe) air.dye = courseDye()
   const stadium = new T.Group()
   scene.add(stadium)
   let arrange: ReturnType<typeof venue> | undefined
@@ -80,20 +84,22 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     runTime = 0,
     portrait: number
   function reset(level: Level = 'pass') {
-    const old = inPark
-    selectLevel(level)
+    const old = inPark,
+      wasGlacier = inGlacier
+    selectLevel(level, inPipe)
     air.park.value = inPark ? 1 : 0
     stadium.visible = inPark
     if (inPark && !arrange) arrange = venue(stadium, air, parkModels.scene, environment, detail)
     player = new Sled()
+    competition.reset()
     chase.reset(player)
     air.conditions.reset()
     fx.reset()
     wake.clear()
-    course.reset(old !== inPark)
+    course.reset(old !== inPark || wasGlacier !== inGlacier)
     time = accum = runTime = 0
   }
-  reset()
+  reset(initial)
   let density = 1,
     sampleTimeSec = 0,
     sampleCount = 0,
@@ -164,8 +170,10 @@ export async function createWorld(canvas: HTMLCanvasElement) {
         s.step(input, course.props, hit)
         input.jump = false
         input.trick = null
-        wake.stamp(s)
-        fx.contact(s, tick)
+        if (!s.grind) {
+          wake.stamp(s)
+          fx.contact(s, tick)
+        }
         accum -= tick
       }
       runTime += dt
@@ -183,6 +191,8 @@ export async function createWorld(canvas: HTMLCanvasElement) {
       camera.lookAt(s.x, s.y + 0.93 - portrait * (orbit === undefined ? 0.65 : 1.25), -s.d)
     }
     course.sightLine(s, camera)
+    arrangeCourse(s.d)
+    competition.update(s, runTime, playing ? dt : 0)
     if (inPark) arrange!(s)
     updateLighting(time, s, car, camera, dt)
     if (pipeline) lens.project(camera, s)
@@ -192,6 +202,7 @@ export async function createWorld(canvas: HTMLCanvasElement) {
     return s
   }
   return {
+    competition,
     frame,
     reset,
     conditions: air.conditions,

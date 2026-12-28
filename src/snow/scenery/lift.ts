@@ -19,7 +19,7 @@ type Place = (
 ) => void
 
 const tower = 19
-const end = 76
+export const end = 76
 const sag = 0.52
 
 // Survey both lanes once when streaming the crossing. A cabin hangs 4.05 m

@@ -1,9 +1,11 @@
+import { lake } from './glacier.ts'
+import { pisteColumns } from './course.ts'
 import type { Sled } from './physics.ts'
 import type { SnowWake } from './wake.ts'
 import type { Air } from './atmosphere/weather.ts'
 import type { Prop } from './types.ts'
 import { floodLight } from './scenery/stands.ts'
-import { lines, parkLength } from './park.ts'
+import { inGlacier, lines, parkLength } from './park.ts'
 import { density, width, rows, cutScale, bankScale } from './wake.ts'
 import { blanket, center, height, powderDepth } from './terrain.ts'
 import * as T from 'three/webgpu'
@@ -89,6 +91,7 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
     .clamp(-0.86, 0.86)
   const vertexUV = positionLocal.xz.mul(vec2(1, -1)).sub(origin).mul(texel).mul(density)
   const powder = attribute('powder', 'float')
+  const ice = attribute('ice', 'float')
   const ripple = texture(map, positionLocal.xz.mul(vec2(0.18, 0.36)))
     .level(float(4))
     .g.sub(0.82)
@@ -170,6 +173,7 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
   material.colorNode = material.colorNode
     .mul(mix(vec3(1), vec3(0.007, 0.26, 0.77), ink))
     .mul(old.mul(-0.155).add(1))
+    .mul(mix(vec3(1), vec3(0.39, 0.64, 0.78), ice.mul(scoured.r.mul(0.35).add(0.64))))
   const driftUV = point.mul(vec2(0.18, 0.36))
   const h = texture(map, driftUV).level(float(4)).g
   const rippleNormal = vec3(
@@ -196,15 +200,21 @@ export function snow(map: T.Texture, wake: SnowWake, air: Air, detail: T.Texture
     )
     .mul(shoulder.mul(1.5).add(powder).add(1))
     .mul(pressed.mul(-0.68).add(1))
-  material.normalNode = normalize(normalView.add(cameraViewMatrix.mul(vec4(bump.add(relief), 0)).xyz))
-  material.roughnessNode = float(0.69)
-    .add(powder.mul(0.19))
-    .add(grain.r.sub(0.5).mul(0.18))
-    .add(shoulder.mul(0.1))
-    .sub(pressed.mul(0.24))
-    .sub(old.mul(0.13))
-    .add(drift.mul(0.55))
-    .clamp(0.46, 1)
+  material.normalNode = normalize(
+    normalView.add(cameraViewMatrix.mul(vec4(bump.mul(ice.mul(-0.8).add(1)).add(relief), 0)).xyz),
+  )
+  material.roughnessNode = mix(
+    float(0.69)
+      .add(powder.mul(0.19))
+      .add(grain.r.sub(0.5).mul(0.18))
+      .add(shoulder.mul(0.1))
+      .sub(pressed.mul(0.24))
+      .sub(old.mul(0.13))
+      .add(drift.mul(0.55))
+      .clamp(0.46, 1),
+    float(0.17),
+    ice,
+  )
   // A sparse glint appears only at a matching view angle. Minification
   // naturally discards it as neighbouring crystals merge in the mip chain.
   const sight = normalize(positionWorld.sub(cameraPosition))
@@ -240,16 +250,21 @@ export function* buildPiste(
   const points = [],
     indices = [],
     lateral = [],
+    ice = [],
     loose = [],
     occlusion = []
   const cols = []
-  for (let i = -50; i <= 50; i++)
-    cols.push(i * 0.36 + Math.sign(i) * Math.pow(Math.max(0, Math.abs(i) - 31), 2) * 0.108)
+  const half = (pisteColumns - 1) / 2
+  for (let i = -half; i <= half; i++) {
+    const a = Math.abs(i)
+    cols.push(Math.sign(i) * (0.4 * a + Math.max(0, a - 28) * 1.45 + Math.max(0, a - 90) * 2))
+  }
   const w = cols.length
   const shaded = items.filter((p) => ['Lodge', 'Rock', 'Spruce', 'Snag', 'Birch'].includes(p.type))
   for (let j = 0; j <= (end - start) * 2; j++) {
     if (j && j % 10 === 0) yield
     const d = start + j / 2
+    const frozen = inGlacier ? lake(d) : 0
     const row = shaded.filter((p) => Math.abs(p.d - d) < 7)
     for (let i = 0; i < w; i++) {
       const u = cols[i],
@@ -278,9 +293,14 @@ export function* buildPiste(
       const depth = powderDepth(x, d)
       points.push(
         x,
-        height(x, d) + drifts * edge + pillow + roughness * edge * edge * 0.54 + blanket(depth),
+        height(x, d) +
+          drifts * edge +
+          pillow +
+          roughness * edge * edge * 0.54 * (1 - frozen) +
+          blanket(depth),
         -d,
       )
+      ice.push(frozen)
       loose.push(depth)
       occlusion.push(1 - 0.87 * contact - 0.1 * edge)
       lateral.push(u)
@@ -290,6 +310,7 @@ export function* buildPiste(
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  geo.setAttribute('ice', new T.Float32BufferAttribute(ice, 1))
   geo.setAttribute('powder', new T.Float32BufferAttribute(loose, 1))
   geo.setAttribute('ao', new T.Float32BufferAttribute(occlusion, 1))
   geo.setAttribute('lateral', new T.Float32BufferAttribute(lateral, 1))

@@ -3,6 +3,8 @@ import { ambience } from './ambience.ts'
 import { el } from '../shared/dom.ts'
 import {
   calendar,
+  eventsFor,
+  cup,
   courses,
   daily,
   equip,
@@ -32,7 +34,7 @@ document.body.innerHTML = `
 <div id="scene"></div><div id="veil"></div>
 <header>
  <div class="word"><img src="./wildline.svg" alt="">WILDLINE</div>
- <nav>${['Home', 'Garage', 'Events', 'Profile'].map((name) => `<button data-page="${name}">${name}</button>`).join('')}</nav>
+ <nav>${['Home', 'Garage', 'Events', 'Cup', 'Profile'].map((name) => `<button data-page="${name}">${name}</button>`).join('')}</nav>
  <div class="wallet"><button id="wind" aria-label="Ambient sound" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none"><path d="M11 4 5 9H2v6h3l6 5z"/><path id="muted" d="m16 10 5 5m0-5-5 5"/><path id="audible" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button><span id="rank">LV ${level(p)}</span><span id="balance"></span></div>
 </header>
 <main>
@@ -112,7 +114,8 @@ function select(id: Course) {
   showScene()
   for (const card of document.querySelectorAll<HTMLElement>('[data-id]'))
     card.setAttribute('aria-pressed', String(course === card.dataset.id))
-  el('#sport').textContent = '0' + (order.indexOf(course) + 1) + ' / 05　' + courses[course].sport
+  el('#sport').textContent =
+    '0' + (order.indexOf(course) + 1) + ' / 0' + order.length + '　' + courses[course].sport
   el('h1').textContent = courses[course].name
   el('#spec').textContent = courses[course].detail
   if (page !== 'Home') openPage(page)
@@ -122,17 +125,19 @@ function balance() {
 }
 function events() {
   return `<div class="kicker">${courses[course].name}</div><h2>Career events</h2>
- ${calendar[course]
-   .map((event, i) => {
-     const open = unlocked(p, course, i)
+ ${eventsFor(course)
+   .map((event, number) => {
+     const i = calendar[course].indexOf(event)
+     const open = i < 0 || unlocked(p, course, i)
+     const type = i < 0 ? (event.ride ?? 'Fishing') : ['Time trial', 'Score attack', 'Clean run'][i]
      const entry = p.records[eventKey(course, event)]
      return `<button class="event" data-event="${event.id}" ${open ? '' : 'disabled'}>
- <small>${open ? (entry?.medal ? medals[entry.medal] : i === 1 ? 'Score attack' : i === 2 ? 'Clean run' : 'Time trial') : 'Locked · Earn bronze in ' + calendar[course][i - 1].name}</small>
- <strong>0${i + 1}　${event.name} ${open ? '›' : ''}</strong>
+ <small>${open ? (entry?.medal ? medals[entry.medal] : type) : 'Locked · Earn bronze in ' + calendar[course][i - 1].name}</small>
+ <strong>0${number + 1}　${event.name} ${open ? '›' : ''}</strong>
  ${objective(course, event)} ${entry?.top.length ? 'Best ' + metric(event, entry.top[0]) : ''}</button>`
    })
    .join('')}
- <p>Bronze opens the next event. Each new medal tier earns 150 CR.</p>`
+ <p>Bronze in the time trial opens Score Attack. Bronze there opens the clean run. Each new medal tier earns 150 CR.</p>`
 }
 function garage() {
   let rider = 'snowmobile'
@@ -150,13 +155,20 @@ function garage() {
  <p>One color for your rally livery, alpine gear and rescue boat.</p>
  <button id="equip" class="launch" ${swatch === p.paint || (!owned && paint.cost > p.credits) ? 'disabled' : ''}>${swatch === p.paint ? 'Equipped' : owned ? 'Equip' : (p.credits < paint.cost ? 'Need ' + (paint.cost - p.credits) + ' more' : 'Buy · ' + paint.cost) + ' CR'}</button>`
 }
+function championship() {
+  const { rounds, tier, completed } = cup(p)
+  return `<div class="kicker">Six rounds　/　${completed} complete</div>
+ <h2>Wildline Cup</h2>
+ <p>${tier ? medals[tier] + ' cup earned. ' : ''}Your lowest medal across all six rounds decides the cup. Earn 500 CR per cup tier.</p>
+ ${rounds.map(({ course: id, event, medal }, i) => `<button class="event" data-round="${i}"><small>${courses[id].name} · ${medals[medal]}</small><strong>0${i + 1}　${event.name} ›</strong></button>`).join('')}`
+}
 function profile() {
   const count = Object.values(p.records).filter((x) => x.medal).length
   return `<div class="kicker">Level ${level(p)} · ${p.xp} XP</div><h2>Profile</h2>
  <progress value="${p.xp % 500}" max="500"></progress>
- <p>${500 - (p.xp % 500)} XP to next level</p><p>${count}/15 medals　 ${p.runs} runs　 ${(p.meters / 1000).toFixed(1)} km</p>
+ <p>${500 - (p.xp % 500)} XP to next level</p><p>${count}/${order.reduce((n, c) => n + eventsFor(c).length, 0)} medals　 ${p.runs} runs　 ${(p.meters / 1000).toFixed(1)} km</p>
  <div class="kicker">${courses[course].name} · Local top 5</div>
- ${[...calendar[course], survival(course)]
+ ${[...eventsFor(course), survival(course)]
    .map((event) => {
      const entry = p.records[eventKey(course, event)]
      return `<div class="record"><b>${event.name}</b> ${entry?.medal ? medals[entry.medal] : ''}<br>${entry?.top.length ? entry.top.map((n) => metric(event, n)).join('　') : 'No runs yet'}</div>`
@@ -178,7 +190,15 @@ function openPage(next: string) {
   panel.hidden = page === 'Home'
   el('#hero').hidden = !panel.hidden
   content.innerHTML =
-    page === 'Events' ? events() : page === 'Garage' ? garage() : page === 'Profile' ? profile() : ''
+    page === 'Cup'
+      ? championship()
+      : page === 'Events'
+        ? events()
+        : page === 'Garage'
+          ? garage()
+          : page === 'Profile'
+            ? profile()
+            : ''
   if (page === 'Garage') {
     const slider = el<HTMLInputElement>('#orbit input')
     slider.oninput = () => {
@@ -216,6 +236,10 @@ document.addEventListener('click', (e) => {
   if (d.page) openPage(d.page)
   if (d.id) select(d.id as Course)
   if (d.mode) setMode(Number(d.mode))
+  if (d.round !== undefined) {
+    const { course, event } = cup(p).rounds[Number(d.round)]
+    location.assign(playLink(course, event.id) + '&cup=1')
+  }
   if (d.event) location.assign(playLink(course, d.event))
   if (d.paint) {
     swatch = Number(d.paint)
@@ -257,5 +281,5 @@ addEventListener('pageshow', (e) => {
 balance()
 setMode(0)
 select(course)
-openPage(query.get('tab') === 'events' ? 'Events' : 'Home')
+openPage(query.get('tab') === 'cup' ? 'Cup' : query.get('tab') === 'events' ? 'Events' : 'Home')
 document.body.dataset.state = 'home'

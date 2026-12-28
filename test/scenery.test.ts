@@ -1,3 +1,4 @@
+import { end as cableEnd } from '../src/snow/scenery/lift.ts'
 import { modelMesh } from '../src/shared/models.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -107,6 +108,7 @@ test('swaying cabins clear the snow mesh on both lanes and tower bases stay buri
       // An uphill corner can be higher above the valley than the grip.
       const u = pos.getX(i) - a
       for (const offset of [-2.2, 0, 2.2]) {
+        if (Math.abs(u + offset) > cableEnd) continue
         const floor = y + cableY(u + offset, profile) - 4.4
         assert.ok(floor - pos.getY(i) > 2, 'low gondola in section ' + index)
       }

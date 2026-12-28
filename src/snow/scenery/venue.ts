@@ -2,7 +2,7 @@ import type { Sled } from '../physics.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import * as T from 'three/webgpu'
 import { uniform, attribute, positionLocal, texture, uv, vec3, sin, normalFlat, vec2 } from 'three/tsl'
-import { lines, parkHeight, parkFence, parkLength } from '../park.ts'
+import { inPipe, lines, parkHeight, parkFence, parkLength } from '../park.ts'
 import { random } from '../../shared/math.ts'
 import { venueMaterial, stands } from './stands.ts'
 
@@ -372,6 +372,7 @@ export function venue(
       const layout = ((index % lines.length) + lines.length) % lines.length
       const offset = d - layout * parkLength
       const marker = markers[layout]
+      marker.visible = !inPipe
       marker.setMatrixAt(0, matrix.makeTranslation(0, -0.315 * offset, -offset))
       marker.instanceMatrix.needsUpdate = true
     }

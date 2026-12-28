@@ -1,3 +1,4 @@
+import { pisteColumns } from '../src/snow/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { length } from '../src/snow/course.ts'
@@ -74,7 +75,7 @@ test('terrain prepares in batches ahead of the horizon, even at speed and after 
   }
   verify(0)
   stream.live.get(0)!.items.find((p) => p.type === 'Flag')!.broken = true
-  verify(105)
+  verify(2 * length + 1)
   verify(0)
   assert.ok(!stream.live.get(0)!.items.some((p) => p.broken))
   for (let d = 1; d < 5000; d += 2.5) {
@@ -99,7 +100,7 @@ test('a streamed piste joins its neighbour without gaps in height or contact sha
   const a = stream.live.get(4)!.mesh.geometry.attributes
   const b = stream.live.get(5)!.mesh.geometry.attributes
   for (const key of ['position', 'ao', 'powder'] as const) {
-    const n = 101 * a[key].itemSize
+    const n = pisteColumns * a[key].itemSize
     assert.deepEqual(a[key].array.slice(-n), b[key].array.slice(0, n))
   }
 })

@@ -10,7 +10,7 @@ export const courses = {
   pass: {
     name: 'Frostline Pass',
     sport: 'Backcountry',
-    detail: 'Alpine descent · Powder',
+    detail: '220 m face · Glades & powder',
     ride: 'Snow',
     speed: 18,
     sector: 260,
@@ -18,7 +18,7 @@ export const courses = {
   park: {
     name: 'Summit Park',
     sport: 'Slopestyle',
-    detail: 'Big air · Freestyle',
+    detail: 'Big air · Rails & boxes',
     ride: 'Snow',
     speed: 16,
     sector: 240,
@@ -26,7 +26,7 @@ export const courses = {
   sea: {
     name: 'North Sound',
     sport: 'Offshore',
-    detail: 'Rocky channel · Heavy seas',
+    detail: 'Crab fishing · Heavy seas',
     ride: 'Kestrel 07',
     speed: 8,
     sector: 120,
@@ -38,6 +38,14 @@ export const courses = {
     ride: 'Kestrel 07',
     speed: 29,
     sector: 440,
+  },
+  glacier: {
+    name: 'Glacier Run',
+    sport: 'Snowmobile rally',
+    detail: '5.4 km · Alpine climbs & lake ice',
+    ride: 'Snowmobile',
+    speed: 25,
+    sector: 330,
   },
 }
 export type Course = keyof typeof courses
@@ -53,7 +61,9 @@ export const paints = [
 export type EventSpec = {
   id: string
   name: string
-  kind: 'trial' | 'score' | 'clean' | 'survival'
+  kind: 'trial' | 'score' | 'clean' | 'survival' | 'haul'
+  brief?: string
+  ride?: 'skier' | 'snowboarder' | 'snowmobile'
   distance: number
   marks: number[]
 }
@@ -112,6 +122,104 @@ export const calendar: Record<Course, EventSpec[]> = {
     1520,
     [74, 60, 49],
   ),
+  glacier: series(
+    ['Ice sprint', 'Power slide', 'Glacier endurance'],
+    900,
+    [90, 55, 40],
+    [650, 1550, 2700],
+    5400,
+    [450, 310, 235],
+  ),
+}
+export const haulLimit = 300
+function ski(id: string, name: string, distance: number, marks: number[]): EventSpec {
+  return {
+    id,
+    name,
+    kind: 'trial',
+    distance,
+    marks,
+    ride: 'skier',
+    brief:
+      'Ski ' +
+      distance +
+      ' m through ' +
+      (id === 'backcountry' ? 'open mountain checkpoints' : 'alternating gates') +
+      '. Miss +5 s · Impact +2 s.',
+  }
+}
+function freestyle(ride: 'skier' | 'snowboarder'): EventSpec {
+  return {
+    id: ride === 'skier' ? 'freeski' : 'slopestyle',
+    name: ride === 'skier' ? 'Freeski' : 'Board slopestyle',
+    kind: 'score',
+    ride,
+    distance: 0,
+    marks: [700, 1800, 3500],
+    brief:
+      '45 seconds. Land varied spins, flips and grabs. Line up with a side rail or box and countersteer to balance.',
+  }
+}
+export const disciplines: Partial<Record<Course, EventSpec[]>> = {
+  pass: [
+    ski('slalom', 'Slalom', 420, [65, 45, 32]),
+    ski('giant', 'Giant slalom', 750, [90, 65, 50]),
+    ski('superg', 'Super-G', 1100, [105, 80, 63]),
+    ski('downhill', 'Downhill', 1550, [140, 105, 82]),
+    ski('backcountry', 'Backcountry', 1350, [165, 125, 95]),
+  ],
+  park: [
+    freestyle('snowboarder'),
+    freestyle('skier'),
+    {
+      ...freestyle('snowboarder'),
+      id: 'pipe',
+      name: 'Superpipe',
+      brief:
+        'Ride up the walls, then turn back across the pipe. Spin in the air and land cleanly. Score as much as you can in 45 seconds.',
+    },
+  ],
+  sea: [
+    {
+      id: 'pots',
+      name: 'Deadliest Waters',
+      kind: 'haul',
+      distance: 0,
+      marks: [300, 210, 145],
+      brief:
+        'Haul eight crab pots and return to port before the storm closes in. Follow the bearing, slow to 7 knots and engage the winch.',
+    },
+  ],
+  glacier: [
+    {
+      id: 'race',
+      name: 'Glacier Grand Prix',
+      ride: 'snowmobile',
+      kind: 'trial',
+      distance: 5400,
+      marks: [380, 290, 230],
+      brief:
+        'Race three riders over 5.4 km. Follow the flags and ease off on ice. Miss +5 s · Impact +2 s.',
+    },
+  ],
+}
+export const eventsFor = (course: Course) => [...(disciplines[course] ?? []), ...calendar[course]]
+const cupEvents: Record<Course, string> = {
+  rally: 'sprint',
+  pass: 'giant',
+  park: 'slopestyle',
+  sea: 'pots',
+  wave: 'sprint',
+  glacier: 'race',
+}
+export function cup(p: Profile) {
+  const rounds = order.map((course) => {
+    const event = eventsFor(course).find((e) => e.id === cupEvents[course])!
+    const medal = p.records[eventKey(course, event)]?.medal ?? 0
+    return { course, event, medal }
+  })
+  const tier = Math.min(...rounds.map((round) => round.medal))
+  return { rounds, tier, completed: rounds.filter((r) => r.medal).length }
 }
 export function survival(course: Course): EventSpec {
   return {
@@ -123,8 +231,9 @@ export function survival(course: Course): EventSpec {
   }
 }
 export const scoreDuration = 45
-export const timed = (e: EventSpec) => e.kind === 'clean' || e.kind === 'trial'
+export const timed = (e: EventSpec) => e.kind === 'clean' || e.kind === 'trial' || e.kind === 'haul'
 export function objective(course: Course, e: EventSpec) {
+  if (e.brief) return e.brief
   const route = course === 'sea' ? ' north' : course === 'wave' ? ' down the face' : ''
   if (e.kind === 'survival')
     return (
@@ -223,6 +332,11 @@ export interface Sample {
   penalty?: number
   action?: string
   bonus?: number
+  detail?: string
+  split?: string
+  missed?: boolean
+  complete?: boolean
+  progress?: number
 }
 export class Run {
   course: Course
@@ -241,9 +355,13 @@ export class Run {
   private pace = 0
   private hitting = false
   end = ''
+  detail = ''
+  split = ''
+  progress = 0
   constructor(course: Course, event: EventSpec) {
     this.course = course
     this.event = event
+    if (event.kind === 'haul') this.remaining = haulLimit
     if (event.kind === 'score') this.remaining = scoreDuration
   }
   get score() {
@@ -280,6 +398,10 @@ export class Run {
     const e = this.event
     const hit = !!s.impact && !this.hitting
     this.hitting = !!s.impact
+    this.detail = s.detail ?? ''
+    this.split = s.split ?? ''
+    this.progress = s.progress ?? 0
+    if (s.missed) this.penalty += 5
     this.elapsed += dt
     this.distance = Math.max(this.distance, s.distance)
     this.notice -= dt
@@ -295,14 +417,18 @@ export class Run {
     } else if (!s.impact) {
       if (s.action) this.award(s.action, s.bonus ?? 100)
       this.pace = s.speed >= courses[this.course].speed ? this.pace + dt : 0
-      if (this.pace >= 2) {
+      if (this.pace >= 2 && !(e.kind === 'score' && e.ride)) {
         this.award('High speed', 45)
         this.pace -= 2
       }
     }
     if (s.penalty !== undefined) this.penalty = s.penalty
     if (this.end) return
-    if (e.kind === 'survival') {
+    if (e.kind === 'haul') {
+      this.remaining = Math.max(0, haulLimit - this.elapsed)
+      if (this.elapsed > haulLimit) this.end = 'Storm closed port'
+      else if (s.complete) this.end = 'Finished'
+    } else if (e.kind === 'survival') {
       this.remaining -= dt
       if (this.remaining <= 0) this.end = 'Time up'
       else if (this.distance >= e.distance * this.checkpoint) {
@@ -326,13 +452,16 @@ export function record(p: Profile, run: Run, now = Date.now()) {
   const improved =
     ranked && (!entry.top.length || (timed(e) ? value < entry.top[0] : value > entry.top[0]))
   if (ranked) entry.top = [...entry.top, value].sort((a, b) => (timed(e) ? a - b : b - a)).slice(0, 5)
+  const oldTier = cup(p).tier
   const gain = Math.max(0, medal - entry.medal)
   entry.medal = Math.max(medal, entry.medal)
+  const promotion = cup(p).tier - oldTier
   const today = daily(now)
   const bonus = today.course === course && e.id === 'sprint' && medal > 0 && p.claimed !== today.day
   if (bonus) p.claimed = today.day
   const xp = Math.min(150, Math.floor(run.distance / 15) + Math.floor(run.bank / 80)) + gain * 100
   const credits =
+    promotion * 500 +
     gain * 150 +
     (bonus ? 250 : 0) +
     (medal ? 25 : e.kind === 'survival' ? Math.min(100, (run.checkpoint - 1) * 10) : 0)
@@ -340,5 +469,5 @@ export function record(p: Profile, run: Run, now = Date.now()) {
   p.credits += credits
   p.runs++
   p.meters += Math.floor(run.distance)
-  return { xp, credits, bonus, improved, best: entry.top[0] }
+  return { xp, credits, promotion, bonus, improved, best: entry.top[0] }
 }

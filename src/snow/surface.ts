@@ -1,18 +1,18 @@
 import * as T from 'three/webgpu'
-import { length } from './course.ts'
+import { length, pisteColumns } from './course.ts'
 import { float, uniform, texture, vec2 } from 'three/tsl'
 
 // Refine only the stretch around the sled, using the same underlying slope,
 // drifts and tree occlusion as the distant piste. All distances in metres.
-const coarse = 101,
-  across = 5,
+const coarse = pisteColumns,
+  across = 3,
   along = 6
 const span = 18,
   advance = 3
 const columns = (coarse - 1) * across + 1,
   rows = span * 2 * along + 1
-const fields = { position: 3, normal: 3, powder: 1, ao: 1, lateral: 1 }
-const stride = 9,
+const fields = { position: 3, normal: 3, powder: 1, ice: 1, ao: 1, lateral: 1 }
+const stride = 10,
   pitch = columns * stride
 
 export function surface(material?: T.Material) {
@@ -31,13 +31,15 @@ export function surface(material?: T.Material) {
   for (let j = 1; j < rows; j++) {
     for (let i = 1; i < columns; i++) {
       const k = j * columns + i
-      // Collapse the last edge to the exact vertices of the coarse grid.
+      // Collapse both edges to the exact vertices of the coarse grid.
       const snap = j === rows - 1 ? i % across : 0
       const prev = j === rows - 1 ? (i - 1) % across : 0
-      indices[n++] = k - columns - 1
-      indices[n++] = k - columns
+      const backLeft = k - columns - 1 - (j === 1 ? (i - 1) % across : 0)
+      const backRight = k - columns - (j === 1 ? i % across : 0)
+      indices[n++] = backLeft
+      indices[n++] = backRight
       indices[n++] = k - snap
-      indices[n++] = k - columns - 1
+      indices[n++] = backLeft
       indices[n++] = k - snap
       indices[n++] = k - 1 - prev
     }
@@ -48,7 +50,7 @@ export function surface(material?: T.Material) {
   mesh.receiveShadow = true
   // Resample the curved grid onto world-aligned cells for GPU particle
   // collisions. Local heights preserve centimetres over a long descent.
-  const halfSpan = 42,
+  const halfSpan = 130,
     w = 4 * halfSpan + 1,
     h = span * 2 + 1
   const heights = new Uint16Array(w * h)
@@ -78,7 +80,7 @@ export function surface(material?: T.Material) {
     return texture(bed, coord).level(float(0)).r.add(bounds.z)
   }
   let origin = NaN
-  function follow(d: number, sections: ReadonlyMap<number, { mesh: T.Mesh }>) {
+  function follow(d: number, sections: ReadonlyMap<number, { mesh: T.Mesh; rear?: T.Mesh }>) {
     const start = Math.floor(d / advance) * advance - 12
     if (origin === start) return
     const shift = (start - origin) * 2 * along
@@ -89,7 +91,12 @@ export function surface(material?: T.Material) {
     }
     origin = start
     const end = start + span
-    for (const [id, { mesh }] of sections) {
+    for (const [id, { mesh, rear }] of sections) {
+      if (rear) {
+        const back = Math.max(0, start - id * length)
+        rear.visible = back > 0
+        rear.geometry.setDrawRange(0, Math.min(back, length) * 2 * (coarse - 1) * 6)
+      }
       const skip = Math.max(0, end - id * length)
       mesh.visible = skip < length
       if (mesh.visible) mesh.geometry.setDrawRange(skip * 2 * (coarse - 1) * 6, Infinity)

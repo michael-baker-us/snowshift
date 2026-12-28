@@ -291,6 +291,39 @@ try {
       await press('pause')
       await press('restart')
       await page.waitForFunction(() => document.querySelector('#time')!.textContent!.startsWith('0:00'))
+      await page.goto(url)
+      await page.click('[data-page=Cup]')
+      assert.equal(await page.locator('[data-round]').count(), 6)
+      await page.click('[data-round="1"]')
+      await page.waitForSelector('#wl-go')
+      assert.equal(await page.inputValue('#rider'), 'skier')
+      assert.equal(await page.isDisabled('#rider'), true)
+      await press('wl-go')
+      await page.waitForFunction(() =>
+        document.querySelector('#wl-hud b')?.textContent?.includes('/20'),
+      )
+      await press('again')
+      await page.waitForSelector('#wl-hud')
+      for (const [level, event, ride] of [
+        ['park', 'slopestyle', 'snowboarder'],
+        ['glacier', 'race', 'snowmobile'],
+        ['sea', 'pots', ''],
+      ]) {
+        await page.goto(url + '?level=' + level + '&event=' + event)
+        await press('wl-go')
+        if (ride) assert.equal(await page.inputValue('#rider'), ride)
+        if (level === 'glacier') {
+          await page.keyboard.down('w')
+          await page.waitForFunction(() => Number(document.querySelector('#speed')?.textContent) > 10)
+          await page.keyboard.up('w')
+          assert.match(await page.innerText('#wl-hud b'), /P[1-4]\/4/)
+        }
+        if (level === 'sea') {
+          await page.waitForSelector('#winch')
+          assert.ok(await page.isDisabled('#winch'))
+          assert.match(await page.innerText('#wl-hud b'), /0\/8 pots/)
+        }
+      }
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')
     } finally {

@@ -1,7 +1,9 @@
 import { random, sq } from '../shared/math.ts'
 import type { Prop, PropKind } from './types.ts'
-import { galleries, inPark, parkLength, towers } from './park.ts'
-import { center, height } from './terrain.ts'
+import { gates } from './race.ts'
+import { lake } from './glacier.ts'
+import { inGlacier, galleries, inPark, parkLength, towers } from './park.ts'
+import { center, height, trailDistance } from './terrain.ts'
 import { growForest } from './scenery/woodland.ts'
 
 // Heights measured from the buried origins of the three Blender variants.
@@ -21,6 +23,7 @@ export function solidRadius(p: Prop) {
 }
 
 export const length = parkLength
+export const pisteColumns = 201
 export const liftOffset = 49
 export function section(index: number) {
   const rand = random(92573 + index * 829)
@@ -50,6 +53,24 @@ export function section(index: number) {
       }
     }
     return growForest(props, center, random(747 + index * 5527))
+  }
+  if (inGlacier) {
+    for (const side of [-1, 1]) {
+      for (let t = 8; t < length; t += 18) add('Flag', side * 6.8, t, 1, side === 1 ? Math.PI : 0)
+      if (index % 5 === 0 && side === 1) add('Lodge', 15, 36, 1, -0.6)
+      for (let k = 0; k < 64; k++) {
+        const t = rand() * length,
+          u = side * (11 + rand() * 47 + lake(base + t) * 31)
+        if (
+          props.some(
+            (p) => sq(p.d - base - t) + sq(p.x - center(base + t) - u) < (p.type === 'Lodge' ? 60 : 14),
+          )
+        )
+          continue
+        add(k % 5 ? 'Spruce' : 'Rock', u, t, 0.7 + rand() * (k % 5 ? 1 : 3), rand() * 6)
+      }
+    }
+    return growForest(props, center, random(index * 997 + 392))
   }
   if (index === 0) {
     add('Lodge', 12, 26, 1.04, -0.48)
@@ -98,10 +119,21 @@ export function section(index: number) {
       add(i % 7 ? 'Spruce' : 'Rock', u, t, 0.6 + rand() * (i % 7 ? 0.94 : 2.6), rand() * 6)
     }
   }
+  // Cluster trees on spurs, leaving continuous paths across the bowls.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 68; i++) {
+      const t = rand() * length,
+        u = side * (34 + rand() * 81)
+      if (trailDistance(u, t + base) < 7 || Math.sin(u * 0.13 + t * 0.07 + index * 5) + rand() < 0.1)
+        continue
+      add(i % 5 ? 'Spruce' : 'Rock', u, t, 0.8 + rand() * (i % 5 ? 1 : 3.7), rand() * 6)
+    }
+  }
   // Include trees on the piste as well as the embankments under both lanes.
   if (index % 3 === 0) {
     for (const p of props) {
-      if (p.type === 'Spruce' && Math.abs(p.d - base - liftOffset) < 5.5) p.scale *= 0.25
+      if (p.type === 'Spruce' && Math.abs(p.d - base - liftOffset) < 5.5)
+        p.scale = Math.min(0.39, p.scale * 0.25)
     }
   }
   // Leave a snowmobile-width gap between large forest obstacles.
@@ -123,5 +155,16 @@ export function section(index: number) {
       continue
     spaced.push(p)
   }
-  return spaced
+  if (!gates.length) return spaced
+  // A race crew clears the entire route between markers, including
+  // diagonal approaches to the wide backcountry checkpoints.
+  return spaced.filter((p) => {
+    if (p.type === 'Flag') return false
+    const j = gates.findIndex((g) => g.d >= p.d)
+    if (j < 0) return true
+    const b = gates[j],
+      a = gates[j - 1] ?? { x: 0, d: 0 }
+    const x = a.x + ((b.x - a.x) * (p.d - a.d)) / (b.d - a.d)
+    return Math.abs(p.x - x) > b.width + 5 + solidRadius(p)
+  })
 }

@@ -4,7 +4,7 @@ import type { SnowWake } from '../wake.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Sled } from '../physics.ts'
 import type { Prop, Release } from '../types.ts'
-import { inPark } from '../park.ts'
+import { inGlacier, inPark } from '../park.ts'
 import { uploadActive } from '../../shared/uploads.ts'
 import * as T from 'three/webgpu'
 import {
@@ -185,7 +185,7 @@ function forestMargins(i: number, items: Prop[]) {
     for (let t = rand() * 7; t < length; t += 3 + rand() * 7) {
       if (i % 3 === 0 && Math.abs(t - liftOffset) < 6) continue
       const d = i * length + t
-      extra(center(d) + side * (34 + rand() * 9), d, 0.51 + rand() * 1.03, true)
+      extra(center(d) + side * ((inPark ? 34 : 116) + rand() * 9), d, 0.51 + rand() * 1.03, true)
     }
   }
   for (const p of items) {
@@ -219,11 +219,27 @@ export function forest(
   const stream = streamCourse(
     function* (i, items, nearby) {
       const mesh = yield* buildPiste(ground, i * length, (i + 1) * length, nearby)
-      const crossing = !inPark && i % 3 === 0 ? liftProfile(i) : null
-      return { mesh, items, margins: forestMargins(i, items), crossing }
+      const crossing = !inGlacier && !inPark && i % 3 === 0 ? liftProfile(i) : null
+      let rear: T.Mesh | undefined
+      if (!inPark) {
+        const geo = new T.BufferGeometry()
+        for (const [k, v] of Object.entries(mesh.geometry.attributes)) geo.setAttribute(k, v)
+        geo.setIndex(mesh.geometry.index)
+        rear = new T.Mesh(geo, ground)
+        rear.visible = false
+        rear.receiveShadow = true
+      }
+      return { mesh, rear, items, margins: forestMargins(i, items), crossing }
     },
-    ({ mesh }) => scene.add(mesh),
-    ({ mesh }) => {
+    ({ mesh, rear }) => {
+      scene.add(mesh)
+      if (rear) scene.add(rear)
+    },
+    ({ mesh, rear }) => {
+      if (rear) {
+        scene.remove(rear)
+        rear.geometry.dispose()
+      }
       scene.remove(mesh)
       mesh.geometry.dispose()
     },
@@ -305,8 +321,11 @@ export function forest(
   // atmosphere so the end of a 72 m terrain section is never exposed.
   const distance = behind.negate()
   const rimFade = smoothstep(234, horizon, distance)
-  const sides = smoothstep(40, 55, attribute('lateral', 'float').abs())
-  ground.maskNode = rimFade.max(sides).lessThanEqual(noise)
+  const sides = smoothstep(128, 161, attribute('lateral', 'float').abs())
+  ground.maskNode = rimFade
+    .max(sides)
+    .max(smoothstep(120, 176, behind))
+    .lessThanEqual(noise)
   ground.receivedShadowNode = air.shadowFade
   stone.opacityNode = visible
   winterWood.opacityNode = visible
@@ -424,16 +443,16 @@ export function forest(
                     ? stone
                     : prop
     if (name === 'Cable')
-      geo.setAttribute('cableGrade', new T.InstancedBufferAttribute(new Float32Array(420 * 3), 3))
+      geo.setAttribute('cableGrade', new T.InstancedBufferAttribute(new Float32Array(960 * 3), 3))
     if (name === 'Flag')
-      geo.setAttribute('hoist', new T.InstancedBufferAttribute(new Float32Array(420), 1))
+      geo.setAttribute('hoist', new T.InstancedBufferAttribute(new Float32Array(960), 1))
     if (tree)
-      geo.setAttribute('crownForm', new T.InstancedBufferAttribute(new Float32Array(420 * 4), 4))
+      geo.setAttribute('crownForm', new T.InstancedBufferAttribute(new Float32Array(960 * 4), 4))
     if (tree || bare || name === 'Flag' || name === 'Trunk' || name === 'Scrub') {
-      geo.setAttribute('weatherMotion', new T.InstancedBufferAttribute(new Float32Array(420 * 4), 4))
+      geo.setAttribute('weatherMotion', new T.InstancedBufferAttribute(new Float32Array(960 * 4), 4))
     }
-    geo.setAttribute('rangeWeight', new T.InstancedBufferAttribute(new Float32Array(420), 1))
-    const obj = new T.InstancedMesh(geo, mat, 420)
+    geo.setAttribute('rangeWeight', new T.InstancedBufferAttribute(new Float32Array(960), 1))
+    const obj = new T.InstancedMesh(geo, mat, 960)
     obj.frustumCulled = false
     obj.castShadow = name !== 'Glazing'
     obj.receiveShadow = true
@@ -457,6 +476,7 @@ export function forest(
   ) {
     if (weight <= 0) return
     const mesh = heaps[type]
+    if (mesh.count >= mesh.instanceMatrix.count) return
     mesh.geometry.attributes.rangeWeight.setX(mesh.count, weight)
     dummy.position.set(x, y, -d)
     dummy.rotation.set(rx, ry, rz, 'YXZ')
@@ -554,7 +574,7 @@ export function forest(
         if (start > limit + 12) continue
         for (const p of l.margins) {
           const dist = p.d - sled.d
-          if (dist < -retain || dist >= limit) continue
+          if (dist < -(inGlacier ? 165 : inPark ? retain : 64) || dist >= limit) continue
           const weight =
             (p.ridge ? visibility('Spruce', dist, p.scale) : fade(dist, 73, 118)) *
             fade(dist, fogEnd - 16, fogEnd)
@@ -581,9 +601,10 @@ export function forest(
         }
         for (const p of l.items) {
           const dist = p.d - sled.d
-          if (p.broken || dist < -retain || dist >= limit) continue
+          if (p.broken || dist < -(inGlacier ? 165 : inPark ? retain : 64) || dist >= limit) continue
           if (dist < 7 && dist > -7) active.push(p)
-          const weight = visibility(p.type, dist, p.scale) * fade(dist, fogEnd - 16, fogEnd)
+          const weight =
+            fade(-dist, 105, 163) * visibility(p.type, dist, p.scale) * fade(dist, fogEnd - 16, fogEnd)
           if (!weight) continue
           const type = p.type
           const dx = Math.abs(p.x - sled.x)

@@ -277,7 +277,12 @@ export function createRider(
     )
     const bed = s.ground ? blanket(powderDepth(s.x, s.d)) - Math.min(pressed * 0.74, s.travel) : 0.062
     root.position.set(s.x, s.y + bed + 0.005, -s.d)
-    root.rotation.set(pitch, yaw, roll, 'YXZ')
+    root.rotation.set(
+      pitch,
+      yaw + (s.grind && s.board ? 0.94 : 0),
+      roll + (s.grind ? s.balance * 0.21 : 0),
+      'YXZ',
+    )
     if (!motor) rotateTrick(root, s)
     if (motor && vehicle) {
       root.position.copy(vehicle.position)
@@ -311,6 +316,10 @@ export function createRider(
       board ? -0.02 + 0.091 * s.brake : 0.124 + 0.12 * flex,
     )
     hips.z -= 0.066 * air.look
+    if (s.grab) {
+      hips.y -= s.grab * 0.25
+      hips.z += s.grab * 0.09
+    }
     hips.x += 0.085 * air.recovery * Math.sign(air.spin)
     if (motor)
       hips.set(
@@ -431,6 +440,7 @@ export function createRider(
         glove.position.x += side * 0.21 * spread
         glove.position.z += side * 0.17 * counter
       }
+      if (side > 0 && s.grab > 0) glove.position.lerp(axis.set(0.12, -0.55, 0.12), s.grab)
       // Keep the target within reach even during a hard reversal.
       glove.position.clampLength(0, 0.562).add(shoulder)
       limb(

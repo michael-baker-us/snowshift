@@ -50,7 +50,7 @@ test('daily rotates by UTC day and a repeat cannot duplicate a daily or medal bo
   assert.equal(first.bonus, true)
   assert.equal(record(p, sprint(65), 0).credits, 25)
   assert.equal(record(p, sprint(30), 0).credits, 325)
-  assert.equal(record(p, sprint(31), 86400000 * 5).bonus, true)
+  assert.equal(record(p, sprint(31), 86400000 * order.length).bonus, true)
   assert.equal(level(p), 1 + Math.floor(p.xp / 500))
   assert.equal(p.records['rally.sprint'].medal, 3)
 })

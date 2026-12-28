@@ -1,3 +1,4 @@
+import { pisteColumns } from '../src/snow/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DynamicDrawUsage, InterleavedBufferAttribute } from 'three/webgpu'
@@ -29,7 +30,7 @@ test('the moving snow mesh meets the piste across section changes and restart', 
     assert.equal(end, d + 6)
     assert.equal(-fine.getZ(0), d - 12)
     assert.equal(far.getZ(start), -end)
-    assert.equal(far.getY(start + 100), fine.getY(fine.count - 1))
+    assert.equal(far.getY(start + pisteColumns - 1), fine.getY(fine.count - 1))
     assert.equal(sections.get(id - 1)!.mesh.visible, false)
   }
 })

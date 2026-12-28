@@ -236,7 +236,7 @@ h2 {
 }
 footer {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 1vw;
 }
 footer button {
@@ -401,13 +401,14 @@ progress {
   }
   footer {
     gap: 1.3vw;
+    grid-template-columns: repeat(3, 1fr);
   }
   footer button {
-    height: clamp(72px, 11vh, 116px);
+    height: clamp(52px, 8vh, 90px);
   }
   footer span {
     font-size: clamp(12px, 3.65vw, 23px);
-    word-spacing: 80px;
+    word-spacing: normal;
     line-height: 1;
   }
   #panel {
@@ -424,7 +425,7 @@ progress {
     );
   }
 }
-@media (max-height: 600px) {
+@media (max-height: 600px) and (orientation: landscape) {
   body {
     --edge: 16px;
     gap: 2.3vh;
@@ -540,5 +541,41 @@ progress {
   }
   #rank {
     padding: 5px;
+  }
+}
+@media (max-width: 830px) and (orientation: portrait) {
+  nav {
+    gap: 0;
+  }
+  nav button {
+    font-size: clamp(15px, 4.4vw, 19px);
+  }
+}
+
+@media (max-height: 630px) and (orientation: portrait) {
+  body {
+    gap: 10px;
+    padding-block: 10px;
+  }
+  nav button,
+  #modes button {
+    font-size: 16px;
+    padding: 8px 2px;
+  }
+  .hero-bottom {
+    gap: 10px;
+  }
+  .launch {
+    height: 46px;
+    font-size: 25px;
+    margin-top: 5px;
+  }
+  #daily {
+    font-size: 11px;
+    padding: 7px 10px;
+  }
+  #spec,
+  .kicker {
+    font-size: 10px;
   }
 }

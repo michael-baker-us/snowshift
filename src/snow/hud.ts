@@ -13,6 +13,7 @@ function actionLabel(s: Sled) {
 function statusLabel(s: Sled, input: GameInput) {
   if (s.fallen) return ''
   if (s.air.switchStance) return 'Switch'
+  if (s.reverseTime > 0.36) return 'Reverse'
   if (input.brake) return 'Braking'
   if (input.throttle) return 'Throttle'
   return input.tuck ? 'Tuck' : ''
@@ -52,7 +53,19 @@ export function createHud() {
     }
     setText(
       airLabel,
-      s.fallen ? 'Wipeout · ' + s.crashReason : flying ? s.air.activeTrick : s.air.label,
+      s.grind
+        ? (s.balance < -0.15 ? '→  ' : '') +
+            'Balance ' +
+            Math.round(Math.abs(s.balance) * 100) +
+            '%' +
+            (s.balance > 0.15 ? '  ←' : '')
+        : s.grab > 0.5
+          ? 'Grab'
+          : s.fallen
+            ? 'Wipeout · ' + s.crashReason
+            : flying
+              ? s.air.activeTrick
+              : s.air.label,
     )
     const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
     setText(speed, Math.round(v * (metric ? 1 : 0.621371)))

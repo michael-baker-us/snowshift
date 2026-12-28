@@ -9,16 +9,30 @@ Swipe across the live home screen, press the arrow keys, or pick a destination f
 | Mode | Goal |
 | --- | --- |
 | Career | Each destination has a time trial, a 45-second score attack and a longer clean run. Earn bronze or better to open the next event at that location. A crash ends a clean run. |
-| Free Ride | Explore any of the five original sandboxes. Keep the original controls, camera options and local settings. |
+| Free Ride | Explore any of the six destinations. Keep the original controls, camera options and local settings. |
 | Survival | Reach checkpoint after checkpoint with shrinking time bonuses. One crash or a missed deadline ends the attempt. Copper Ridge loops at the finish. |
 
 **Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
 
 **Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Use **Garage** to rotate a vehicle, choose a snow rider, preview paint or buy and equip a team color across disciplines. Colors are cosmetic.
 
-**Profile** lists the five best results per event on this browser. Progress and Copper Ridge time-trial and clean-run ghosts are saved in local storage. Clearing site data removes them. Copper Ridge event results offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
+**Profile** lists the five best results per event on this browser. Progress, ski race ghosts and Copper Ridge time-trial and clean-run ghosts are saved in local storage. Clearing site data removes them. Copper Ridge event results offer a slow-motion replay of the last five seconds. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
-Direct links such as `?level=pass`, `?level=park`, `?level=sea`, `?level=wave` and `?level=rally` start Free Ride. Add `&event=sprint` or `&event=survival` for a competitive run.
+Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave` and `?level=rally` start Free Ride. Add `&event=sprint` or `&event=survival` for a competitive run.
+
+## Discipline events
+
+Choose a destination and open **Events**. The following events are available from the start. The game equips the right ride for the event and preserves your Garage selection for Free Ride.
+
+| Destination | Event links | How to play |
+| --- | --- | --- |
+| Frostline Pass | `?level=pass&event=slalom` · `giant` · `superg` · `downhill` · `backcountry` | Ski between the paired panels. The arrow points to the next opening. A missed gate adds 5 seconds and a crash adds 2. Race your personal best ghost on later attempts. In Free Ride, cut through the trees to find four side runs across the roughly 220 m face. |
+| Summit Park | `?level=park&event=slopestyle` · `freeski` | Score for 45 seconds. Steer in the air to rotate. Hold Trick or J in flight to grab. Approach the side rails and boxes straight on and steer against the balance drift. Vary your moves for more points. A wipeout loses the pending combo. |
+| Summit Park | `?level=park&event=pipe` | Build speed along the flat bottom. Ride up one wall, spin or grab above the lip, then cut across to the opposite wall. |
+| Glacier Run | `?level=glacier&event=race` | Chase three computer riders over 5.4 km. Drag up or hold W for power. Turn with a sideways drag or A/D. Hold down or S to brake, then reverse. Ease off before the bends and three icy lake crossings. Position shows the running order on the track. Medals use time including penalties. |
+| North Sound | `?level=sea&event=pots` | Haul eight pots and get back to port in five minutes. The plot points bow-up. Follow the yellow target, come within 14 m and slow to about 7 knots. Tap Winch or press E. Let the line pull for three seconds. Heavy throttle, drifting away or hitting rocks interrupts the haul. Return to the cyan marker at low speed. |
+
+**Wildline Cup** combines Shakedown, Giant Slalom, Board Slopestyle, Deadliest Waters, Over the Edge and Glacier Grand Prix. Open **Cup** to choose a round. Your best medal in each round counts, including runs started through Career. The lowest of the six medals sets your cup tier. Each new tier pays 500 CR once.
 
 ## Copper Ridge · Dirt Rally
 
@@ -89,7 +103,7 @@ Earlier builds · [Watch a branch brush](docs/wind-run.mp4) · [Watch a powder r
 
 ## Jumps and tricks
 
-In Summit Park, aim between the blue lines and hold forward to build speed. The ramps launch you automatically. Each 288 m stretch has an opening tabletop, a ramp with a lower right side, two quick jumps and a big-air finale. Use the outside lanes to bypass a jump. Restart to choose a different course, or add `?level=park` to the game URL to open Summit Park directly.
+In Summit Park, aim between the blue lines and hold forward to build speed. The ramps launch you automatically. Each 288 m stretch has an opening tabletop, a ramp with a lower right side, two quick jumps and a big-air finale. Choose the side lanes for rails and boxes, or skirt them to bypass a jump. Restart to choose a different course, or add `?level=park` to the game URL to open Summit Park directly.
 
 [Watch the same jump with three different inputs](docs/freeride.mp4) · [Watch the updated jump physics](docs/jump-physics.mp4)
 

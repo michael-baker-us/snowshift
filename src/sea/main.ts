@@ -1,3 +1,5 @@
+import { soundPlot } from './gear.ts'
+import { Fishing } from './fishing.ts'
 import { el } from '../shared/dom.ts'
 import { bindSettings, weather } from './settings.ts'
 import { createHud } from './hud.ts'
@@ -17,6 +19,18 @@ const course = riding ? 'Tsunami' : 'North Sound'
 document.title = course + ' · WILDLINE'
 document.body.innerHTML = markup.replaceAll('{{course}}', course)
 const game = session(riding ? 'wave' : 'sea')
+const trip = game.event?.kind === 'haul' ? new Fishing() : undefined
+const plot = trip && soundPlot(trip)
+const winch = document.createElement('button')
+winch.id = 'winch'
+winch.hidden = true
+if (trip) {
+  document.body.append(winch)
+  winch.onclick = () => {
+    if (game.playing && trip.winch(b)) setPower(0)
+    winch.blur()
+  }
+}
 let clears = 0
 const grazed = new Set<number>()
 const other = el<HTMLAnchorElement>('#other')
@@ -129,6 +143,8 @@ function reset() {
 }
 function resetBoat() {
   if (game.event?.kind === 'survival') Object.assign(view, storm)
+  trip?.reset()
+  if (trip) Object.assign(view, weather.haze, { fog: 0.12 })
   clears = 0
   grazed.clear()
   stop()
@@ -201,6 +217,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
   keys.add(e.code)
   switch (e.code) {
+    case 'KeyE':
+      winch.click()
+      break
     case 'KeyC':
       cycle()
       break
@@ -250,7 +269,7 @@ rudder.onlostpointercapture = () => {
 }
 let last = 0
 async function start() {
-  const draw = await renderSea(canvas, field)
+  const draw = await renderSea(canvas, field, trip)
   field?.update(b)
   draw(b, view, 0)
   hud(b, view.mode, touched)
@@ -279,6 +298,7 @@ async function start() {
       accumulator += dt
       while (accumulator >= step) {
         b.advance(steer, view.swell)
+        trip?.advance(b)
         if (preview) {
           // Hold station while the hull continues responding to the water.
           b.x = b.z = b.vx = b.vz = b.speed = b.yawRate = b.heading = 0
@@ -292,6 +312,16 @@ async function start() {
       if (game.run?.event.kind === 'survival') {
         view.swell = Math.min(1.8, storm.swell + 0.09 * (game.run.checkpoint - 1))
         view.rain = Math.min(1, storm.rain + 0.08 * (game.run.checkpoint - 1))
+      }
+      if (trip) {
+        view.storm = 0.4 + 0.6 * trip.storm
+        view.swell = 0.58 + trip.storm * 0.97
+        view.rain = 0.05 + 0.85 * trip.storm
+        const t = trip.target(b)
+        plot?.(b, t.id)
+        winch.hidden = trip.full
+        winch.disabled = !t.ready || trip.lifting >= 0
+        winch.textContent = trip.lifting >= 0 ? 'Hauling…' : t.near && !t.slow ? 'Slow down' : 'Winch'
       }
       if (b.time > nextFlash && view.storm > 0.75) strike()
       const age = b.time - flashStart
@@ -320,9 +350,11 @@ async function start() {
             impact: b.hit > 0,
             action,
             bonus: 115,
+            ...trip?.sample(b),
           })
         ) {
           stop()
+          winch.hidden = true
           paused = true
           void audio?.ctx.suspend()
         }
