@@ -28,6 +28,7 @@ export interface GameInput extends Drive {
   wind: WindMode
   weather: WeatherMode
   lighting: keyof typeof startHours
+  readonly isometric: boolean
   zoom: number
   hour: number
   cloudSpeed: number

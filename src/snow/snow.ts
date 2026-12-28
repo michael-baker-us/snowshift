@@ -282,7 +282,7 @@ export function snow(
     .mul(pressed.mul(-0.68).add(1))
     .mul(style === 'miniature' ? 0.46 : 1)
   material.normalNode =
-    style === 'gridlock'
+    style === 'poly'
       ? normalView
       : normalize(
           normalView.add(

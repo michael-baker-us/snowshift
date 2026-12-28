@@ -1,5 +1,5 @@
 import './home.css'
-import { readStyle, posterURL } from '../shared/art.ts'
+import { readCamera, readStyle, posterURL } from '../shared/art.ts'
 import { stylePicker } from './stylePicker.ts'
 import { ambience } from './ambience.ts'
 import type { Rider } from '../snow/types.ts'
@@ -94,7 +94,7 @@ document.body.innerHTML = `
       </div>
       <h1 aria-live="polite"></h1><div id="spec"></div>
     </div>
-    <section id="art" aria-label="Art style"></section>
+    <section id="art" aria-label="Art style and camera"></section>
     <div id="actions">
       <button class="launch" id="play"><span><small>Quick start</small><strong></strong></span>${icon('arrow')}</button>
       <button id="free">${icon('free')}Free ride</button>
@@ -195,7 +195,7 @@ function events(id: Course) {
     })
     .join('')
   return `<section class="schedule" aria-label="${courses[id].name}">
-   <h3 data-preview="${id}"><img src="${posterURL(id, 'tile', readStyle(query))}" alt="" decoding="async">
+   <h3 data-preview="${id}"><img src="${posterURL(id, 'tile', readStyle(query), readCamera(query))}" alt="" decoding="async">
    <span>${courses[id].name}<small>${courses[id].sport}</small></span></h3>${rows}</section>`
 }
 function championship() {
@@ -460,7 +460,7 @@ addEventListener('keydown', (e) => {
   if (from instanceof HTMLInputElement || from instanceof HTMLSelectElement) return
   const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
   if (dir) {
-    if (from.matches('[data-paint], [data-style], nav button')) {
+    if (from.matches('[data-paint], [data-style], [data-camera], nav button')) {
       const group = [...from.parentElement!.querySelectorAll('button')]
       const index = group.findIndex((b) => b === from)
       const button = group[(index + dir + group.length) % group.length]
@@ -476,6 +476,8 @@ addEventListener('keydown', (e) => {
     const i = choices.findIndex((b) => b === from)
     choices[Math.max(0, Math.min(choices.length - 1, i + (e.key === 'ArrowUp' ? -1 : 1)))].focus()
   }
+  if (e.code === 'KeyC' && !e.repeat && page === 'Home')
+    el('#camera-options [aria-pressed=false]').click()
   if (e.code === 'Enter' && page === 'Home' && from === document.body) play()
 })
 addEventListener('pageshow', (e) => {

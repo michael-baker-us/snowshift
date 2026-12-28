@@ -2,7 +2,7 @@
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { artStyles } from '../src/shared/art.ts'
+import { artStyles, cameraOptions, isStyle, posterFolder } from '../src/shared/art.ts'
 
 const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4392 } })
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
@@ -15,66 +15,74 @@ const shots = [
   ['glacier', 0.06, 0.06, ''],
 ] as const
 try {
-  for (const style of Object.keys(artStyles)) {
-    if (process.argv[3] && process.argv[3] !== style) continue
-    const folder = style === 'original' ? 'public/scenes' : 'public/scenes/' + style
-    await mkdir(folder, { recursive: true })
-    for (const [level, wide, tall, rider] of shots) {
-      if (process.argv[2] && process.argv[2] !== 'all' && process.argv[2] !== level) continue
-      if (style === 'original' && level !== 'pass') continue
-      const slalom = level === 'pass'
-      const p = await browser.newPage({
-        viewport: slalom ? { width: 1600, height: 900 } : { width: 1280, height: 720 },
-      })
-      try {
-        const client = await p.context().newCDPSession(p)
-        if (rider) await p.addInitScript((r) => localStorage.setItem('downhill.rider', r), rider)
-        const base = server.resolvedUrls!.local[0] + '?level=' + level + '&style=' + style
-        if (slalom) await p.clock.install()
-        else {
-          await p.goto(base + '&preview')
-          await p.waitForSelector('body[data-state=ready] canvas[data-style=' + style + ']')
-        }
-        for (const portrait of [false, true]) {
-          if (portrait)
-            await p.setViewportSize(slalom ? { width: 840, height: 1584 } : { width: 630, height: 1188 })
-          if (slalom) {
-            // Freeze all styles at the same point on the first approach.
-            await p.goto(base + '&event=slalom')
-            await p.waitForSelector('#wl-go')
-            await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now() + 250)))
-            await p.evaluate(() => {
-              document.querySelector<HTMLButtonElement>('#wl-go')!.click()
-              document.body.classList.add('wl-photo')
-            })
-            await p.keyboard.down('w')
-            // Step normal animation frames so adaptive resolution stays at full detail.
-            await p.clock.runFor(3856)
-            await p.keyboard.up('w')
-            if (Number(await p.textContent('#meters')) < 18) throw Error('Slalom start failed')
-          } else {
-            await p.evaluate(
-              (angle) => postMessage({ type: 'wildline-orbit', angle }, location.origin),
-              style === 'gridlock' && level === 'glacier' ? -0.68 : portrait ? tall : wide,
-            )
-            await p.waitForTimeout(540)
+  const [course, look, view] = process.argv.slice(2)
+  for (const option of cameraOptions) {
+    const camera = option.toLowerCase()
+    if (view && view !== camera) continue
+    for (const style of Object.keys(artStyles).filter(isStyle)) {
+      if (look && look !== 'all' && look !== style) continue
+      const folder = 'public/scenes/' + posterFolder(style, option)
+      await mkdir(folder, { recursive: true })
+      for (const [level, wide, tall, rider] of shots) {
+        if (course && course !== 'all' && course !== level) continue
+        if (camera === 'chase' && style === 'original' && level !== 'pass') continue
+        const slalom = level === 'pass'
+        const p = await browser.newPage({
+          viewport: slalom ? { width: 1600, height: 900 } : { width: 1280, height: 720 },
+        })
+        try {
+          const client = await p.context().newCDPSession(p)
+          if (rider) await p.addInitScript((r) => localStorage.setItem('downhill.rider', r), rider)
+          const base =
+            server.resolvedUrls!.local[0] + '?level=' + level + '&style=' + style + '&camera=' + camera
+          if (slalom) await p.clock.install()
+          else {
+            await p.goto(base + '&preview')
+            await p.waitForSelector('body[data-state=ready] canvas[data-style=' + style + ']')
           }
-          const { width, height } = p.viewportSize()!
-          async function shot(suffix: string, scale: number) {
-            const { data } = await client.send('Page.captureScreenshot', {
-              format: 'webp',
-              quality: style === 'pixel' ? 94 : 86,
-              clip: { x: 0, y: 0, width, height, scale },
-            })
-            await writeFile(folder + '/' + level + suffix + '.webp', Buffer.from(data, 'base64'))
+          for (const portrait of [false, true]) {
+            if (portrait)
+              await p.setViewportSize(
+                slalom ? { width: 840, height: 1584 } : { width: 630, height: 1188 },
+              )
+            if (slalom) {
+              // Freeze all styles at the same point on the first approach.
+              await p.goto(base + '&event=slalom')
+              await p.waitForSelector('#wl-go')
+              await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now() + 250)))
+              await p.evaluate(() => {
+                document.querySelector<HTMLButtonElement>('#wl-go')!.click()
+                document.body.classList.add('wl-photo')
+              })
+              await p.keyboard.down('w')
+              // Step normal animation frames so adaptive resolution stays at full detail.
+              await p.clock.runFor(3856)
+              await p.keyboard.up('w')
+              if (Number(await p.textContent('#meters')) < 18) throw Error('Slalom start failed')
+            } else {
+              await p.evaluate(
+                (angle) => postMessage({ type: 'wildline-orbit', angle }, location.origin),
+                camera === 'isometric' && level === 'glacier' ? -0.68 : portrait ? tall : wide,
+              )
+              await p.waitForTimeout(540)
+            }
+            const { width, height } = p.viewportSize()!
+            async function shot(suffix: string, scale: number) {
+              const { data } = await client.send('Page.captureScreenshot', {
+                format: 'webp',
+                quality: style === 'pixel' ? 94 : 86,
+                clip: { x: 0, y: 0, width, height, scale },
+              })
+              await writeFile(folder + level + suffix + '.webp', Buffer.from(data, 'base64'))
+            }
+            await shot(portrait ? '-tall' : '', 1)
+            if (!portrait) await shot('-tile', 384 / width)
+            if (slalom) await p.clock.resume()
           }
-          await shot(portrait ? '-tall' : '', 1)
-          if (!portrait) await shot('-tile', 384 / width)
-          if (slalom) await p.clock.resume()
+          console.log(camera, style, level)
+        } finally {
+          await p.close()
         }
-        console.log(style, level)
-      } finally {
-        await p.close()
       }
     }
   }

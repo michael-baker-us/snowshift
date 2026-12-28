@@ -1,5 +1,5 @@
 import './game/loading.css'
-import { readStyle, posterURL } from './shared/art.ts'
+import { readCamera, readStyle, posterURL } from './shared/art.ts'
 import { launch } from './shared/launch.ts'
 const params = new URLSearchParams(location.search)
 const level = params.get('level')
@@ -8,7 +8,7 @@ else if (level && ['pass', 'glacier', 'park', 'sea', 'wave', 'rally'].includes(l
   const html = document.documentElement
   html.dataset.trip = level
   const portrait = matchMedia('(orientation: portrait)').matches
-  const poster = new URL(posterURL(level, portrait, readStyle(params)), document.baseURI)
+  const poster = new URL(posterURL(level, portrait, readStyle(params), readCamera(params)), document.baseURI)
   html.style.setProperty('--poster', 'url("' + poster.href + '")')
 }
 if (!level) {

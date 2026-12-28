@@ -1,4 +1,4 @@
-import { posterURL, readStyle, type ArtStyle } from '../shared/art.ts'
+import { posterURL, readCamera, readStyle, type CameraChoice, type ArtStyle } from '../shared/art.ts'
 import { query } from './links.ts'
 import { el } from '../shared/dom.ts'
 import type { Course } from './career.ts'
@@ -40,12 +40,13 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   const tall = matchMedia('(orientation: portrait)')
   let artwork: Course,
     look: ArtStyle,
+    camera: CameraChoice,
     paint = 0,
     generation = 0
   function poster() {
     const id = ++generation
     if (!artwork) return
-    const src = posterURL(artwork, tall.matches, look)
+    const src = posterURL(artwork, tall.matches, look, camera)
     // Cancel a pending preview even when the desired image is already on screen.
     if (stage.querySelector('img')?.getAttribute('src') === src) return
     const photo = new Image()
@@ -61,7 +62,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
     photo.decode().then(reveal, () => {
       if (id !== generation) return
       photo.onload = reveal
-      photo.src = posterURL(artwork, 'tile', look)
+      photo.src = posterURL(artwork, 'tile', look, camera)
     })
   }
   tall.onchange = poster
@@ -202,7 +203,9 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   return {
     stop,
     showPoster(next: Course, style = readStyle(query)) {
-      if (next === artwork && style === look) return
+      const view = readCamera(query)
+      if (next === artwork && style === look && view === camera) return
+      camera = view
       artwork = next
       look = style
       poster()

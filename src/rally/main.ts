@@ -1,4 +1,5 @@
 import './style.css'
+import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
 import { preview } from '../game/links.ts'
 import { capture, playback, saveGhost, readGhost, type Tape } from './recording.ts'
@@ -61,8 +62,8 @@ function finishEvent(best: boolean) {
   soundState()
 }
 let state: 'loading' | 'ready' | 'running' | 'paused' | 'finished' = 'loading'
-let hood = false,
-  sound = false,
+const cameras = bindCamera(['Hood'] as const)
+let sound = false,
   audio: ReturnType<typeof engine> | undefined
 let previous = 0,
   accumulator = 0,
@@ -164,10 +165,6 @@ el('#start').onclick = el('#restart').onclick = game.restart ?? start
 el('#pause').onclick = () => pause()
 el('#resume').onclick = resume
 el('#recover').onclick = recover
-el('#camera').onclick = () => {
-  hood = !hood
-  el('#camera').setAttribute('aria-pressed', String(hood))
-}
 el('#sound').onclick = () => {
   audio ??= engine()
   sound = !sound
@@ -183,7 +180,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 addEventListener('keydown', (e) => {
-  if (e.repeat || state === 'loading') return
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || state === 'loading') return
   if (e.code === 'Escape' || e.code === 'KeyP') {
     e.preventDefault()
     if (state === 'paused') resume()
@@ -274,7 +271,7 @@ function hud() {
 async function load() {
   const draw = await rallyView(canvas, preview)
   if (Number.isFinite(best)) setText(el('#record'), 'Best  ' + clock(best))
-  draw(car, 0, true, false)
+  draw(car, 0, cameras.current !== 'Hood', cameras.current)
   change('ready')
   game.ready(start)
   function frame(now: number) {
@@ -304,7 +301,7 @@ async function load() {
         )
       if (sound) audio?.update(car, input.gas)
       const show = playback(bestLine, car.total, rival, true) && Math.abs(rival.s - car.s) > 2.5
-      draw(car, dt, false, hood, show ? rival : undefined)
+      draw(car, dt, false, cameras.current, show ? rival : undefined)
       hud()
       if (game.update) {
         capture(tape, car)
@@ -331,11 +328,12 @@ async function load() {
           car = new RallyCar()
         }
       } else if (car.finished) pause(true)
-    } else if (state === 'ready') draw(car, dt, !hood, hood)
+    } else if (state === 'ready') draw(car, dt, cameras.current !== 'Hood', cameras.current)
     else if (replayAt >= 0) {
       const end = tape[tape.length - 1][0]
       if (playback(tape, replayAt, replayCar)) {
-        draw(replayCar, dt * 0.55, false, false, undefined, true)
+        const replayView = cameras.current === 'Isometric' ? 'Isometric' : 'Chase'
+        draw(replayCar, dt * 0.55, false, replayView, undefined, true)
         replayAt += dt * (end - replayAt < 0.7 ? 0.28 : 0.65)
       } else el('#wl-stop').click()
     }

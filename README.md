@@ -8,15 +8,17 @@
 
 On **Play**, swipe or use the arrows to change course. **Quick start** opens the featured event for that course. Start with **Copper Ridge → Shakedown** for a short rally sprint. **Free ride** and **Survival** are one tap away on the same screen. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
 
-**Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Gridlock** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all six courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all six courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
 For the reference view, start Slalom on Frostline Pass in portrait and hold forward through the first red gate. Pixel art clusters the crust into blocks, Painterly follows the slope with brush marks, and Miniature builds a layer of soft, fibrous snow. Watch the tufts around the gate and behind the bindings. The skis flatten the pile in two grooves and lift it along the edges. Loose snow rolls back into steep cuts, and a second pass meets less resistance. Carving, braking and landing change the powder fan. Nearby gate cloth ripples in the slipstream and struck poles spring back.
 
-[Gridlock](https://michael-baker-us.github.io/wildline/?home=pass&style=gridlock) follows the action from a high diagonal angle. Look for faceted spruce trees, blue ski tracks, banded grass and short white glints on the water. The camera pulls back at speed and leaves more room for touch controls in portrait. The rally hood view and the boat's deck and orbit views are still available.
+**Camera** is independent of art style. Choose **Chase** (the default) or **Isometric** on Play. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera. Rally also has Hood. Both boat courses have Deck and Orbit.
 
-Use `?level=pass&event=slalom&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `gridlock`. Change `defaultStyle` in [src/shared/art.ts](src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](art/style-prompts.md) for the texture sources and menu capture workflow.
+Try [Poly in Chase](https://michael-baker-us.github.io/wildline/?home=pass&style=poly&camera=chase) or [Miniature in Isometric](https://michael-baker-us.github.io/wildline/?home=pass&style=miniature&camera=isometric). Poly has faceted spruce trees, blue ski tracks, banded grass and white glints on the water. The Isometric view follows the course from a high diagonal angle and leaves room for touch controls in portrait.
+
+Use `?level=pass&event=slalom&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](art/style-prompts.md) for the texture sources and menu capture workflow.
 
 | Mode | Goal |
 | --- | --- |
@@ -58,7 +60,7 @@ Choose **Dirt Rally** or open `?level=rally`. Race the number 17 hatch down a 2.
 | Steer | Drag sideways and release to center | A / D or ← / → |
 | Brake | Hold Brake | S or ↓ |
 | Handbrake | Hold Drift | Space |
-| Chase or hood camera | Camera button | C |
+| Chase, Hood or Isometric | Camera button | C |
 | Sound | Speaker button | M |
 | Pause or resume | Pause or Resume | Esc or P |
 | Recover or restart | Pause menu | F or R |
@@ -91,7 +93,7 @@ Choose **North Sound** on the course selector or add `?level=sea` to the game UR
 | --- | --- | --- |
 | Steer | Drag sideways, then release to center the rudder | A / D or ← / → |
 | Set power | Drag vertically or use the right slider. Below the white line is reverse. | W / S or ↑ / ↓, Space for neutral |
-| Change view | Tap Chase, Deck or Orbit | C |
+| Change view | Tap Chase, Deck, Orbit or Isometric | C |
 | Look around | Drag in Orbit. Steer on the small horizontal scale. | Shift-drag or right-drag |
 | Lightning | Tap the bolt | T |
 | Sound | Tap the speaker | M |
@@ -180,6 +182,7 @@ To test the wind, watch the flags and low sheets of blowing snow as a gust cross
 | Hold W or ↑ | Accelerate the snowmobile or tuck on skis or a snowboard |
 | A and D, left and right arrows, or pointer drag | Steer |
 | Space, S, or down arrow | Brake |
+| C | Switch between Chase and Isometric |
 | P or Escape | Pause |
 | R | Return to the launch |
 | M | Toggle sound |
@@ -195,7 +198,7 @@ npm run dev -- --host 0.0.0.0
 
 Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Open `?level=pass&stats` to display the backend and frame rate. Try `?level=pass&webgl&stats` to force fallback or `?level=pass&lite&stats` to test the reduced graphics settings on desktop.
 
-Phones start with smaller baked textures and no multisampling. Original has a 680,000-pixel ceiling and skips post-processing. Painterly, Miniature and Gridlock start at up to 520,000 pixels and hold that resolution at a steady 30 fps. High-density WebGPU phones can rise to 1.02 million pixels after sustained performance at 51 fps or higher. Lite and WebGL 2 launches stay within the startup budget. Pixel art uses a lower resolution with a 380-pixel cap on the long edge. WebGPU stays enabled where available. The ocean uses the baked wind field, rally skips its reflection camera and snow uses a smaller shadow map. After a mobile tab reopens an interrupted level load within two minutes, the game tries WebGL 2 at up to 400,000 pixels if the browser retained tab storage. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` to request this recovery profile directly.
+Phones start with smaller baked textures and no multisampling. Original has a 680,000-pixel ceiling and skips post-processing. Painterly, Miniature and Poly start at up to 520,000 pixels and hold that resolution at a steady 30 fps. High-density WebGPU phones can rise to 1.02 million pixels after sustained performance at 51 fps or higher. Lite and WebGL 2 launches stay within the startup budget. Pixel art uses a lower resolution with a 380-pixel cap on the long edge. WebGPU stays enabled where available. The ocean uses the baked wind field, rally skips its reflection camera and snow uses a smaller shadow map. After a mobile tab reopens an interrupted level load within two minutes, the game tries WebGL 2 at up to 400,000 pixels if the browser retained tab storage. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` to request this recovery profile directly.
 
 Run `python3 art/mobile.py` with Pillow installed after changing source textures. The smaller copies in `src/assets/mobile/` ship with the site so phones can request them directly without decoding the originals.
 

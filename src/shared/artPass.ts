@@ -25,7 +25,7 @@ const displayColor = (color: RGB) =>
 
 // Keep the silhouettes sharp. Cool indigo in the shadows separates the
 // little figures and buildings from the lighter ground planes.
-function gridlock(input: RGB) {
+function poly(input: RGB) {
   const rgb = displayColor(input)
   const l = luminance(rgb)
   const ink = vec3(0.055, 0.1, 0.19).mul(smoothstep(0.05, 0.65, l).oneMinus())
@@ -176,8 +176,8 @@ export function artPass(
       ? pixel(image.rgb)
       : style === 'painterly'
         ? painterly(image)
-        : style === 'gridlock'
-          ? gridlock(image.rgb)
+        : style === 'poly'
+          ? poly(image.rgb)
           : miniature(image, beauty.getViewZNode(), focus, snow)
   const pipeline = new T.RenderPipeline(renderer, vec4(color.clamp(), 1))
   pipeline.outputColorTransform = false

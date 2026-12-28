@@ -61,7 +61,7 @@ export async function loadAssets(includePark: boolean) {
     ),
     loader.loadAsync(grain),
     loader.loadAsync(
-      style === 'original' || style === 'gridlock'
+      style === 'original' || style === 'poly'
         ? trees
         : illustrated(miniature ? 'miniature-village' : style + '-fir'),
     ),

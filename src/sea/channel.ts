@@ -54,7 +54,7 @@ export function channel(
   const emission = tint.mul(lamp.mul(9).add(pane))
   paint.maskNode = lights.aboveWater
   paint.emissiveNode = emission.mul(lights.gain).add(windowSky)
-  if (style === 'gridlock') {
+  if (style === 'poly') {
     // Cream cabin, sea glass and a high visibility deck around the winch.
     const deck = smoothstep(1.95, 2.38, local.y).mul(smoothstep(2.55, 2.79, local.y).oneMinus())
     const rescue = mix(base, dye(vec3(1.0, 0.18, 0.018)), deck.mul(0.89))

@@ -873,3 +873,24 @@ body[data-state='running'] #airLabel:not(:empty) {
     display: none;
   }
 }
+
+@media (max-width: 409px) {
+  header .brand {
+    min-width: 0;
+  }
+  header .logo {
+    font-size: clamp(17px, 5.6vw, 23px);
+    gap: 4px;
+  }
+  header .pass {
+    letter-spacing: 0.07em;
+    font-size: 9px;
+  }
+  header nav {
+    gap: 3px;
+  }
+  header .round {
+    width: clamp(37px, 10.6vw, 43px);
+    height: clamp(37px, 10.6vw, 43px);
+  }
+}

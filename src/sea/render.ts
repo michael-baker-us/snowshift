@@ -7,7 +7,7 @@ import * as T from 'three/webgpu'
 import { densityFogFactor, fog, pass } from 'three/tsl'
 import { optics } from '../shared/optics.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { gridCamera } from '../shared/gridlock.ts'
+import { isometricCamera } from '../shared/isometric.ts'
 import { artPass } from '../shared/artPass.ts'
 import { createRenderer, pixelRatio, style } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
@@ -34,7 +34,7 @@ import { modelMesh } from '../shared/models.ts'
 import chopURL from '../assets/chop.png'
 
 export interface View {
-  mode: 'Chase' | 'Deck' | 'Orbit'
+  mode: 'Chase' | 'Deck' | 'Orbit' | 'Isometric'
   angle: number
   elevation: number
   zoom: number
@@ -94,7 +94,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     riding ? null : scene,
     air,
     shelter ? shelter.sunlight.mul(air.column) : air.column,
-    style !== 'original' && style !== 'gridlock',
+    style !== 'original' && style !== 'poly',
   )
   const oceanView = ocean(air, chop, mirror.texture, mobile || lite, wind, lights, field)
   if (coast) {
@@ -168,7 +168,7 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     port.update(b)
     gear?.(b)
     fft?.update(b.time)
-    oceanView.update(b)
+    oceanView.update(b, view.mode === 'Isometric')
     fill.color.copy(air.ambient.value)
     fill.intensity = 1.83 - view.storm * 0.54
     fill.groundColor.copy(air.ambient.value).multiplyScalar(0.23)
@@ -178,11 +178,11 @@ export async function renderSea(canvas: HTMLCanvasElement, field: DebrisField | 
     mode = view.mode
     const portrait = clamp((1.24 - camera.aspect) * 1.6, 0, 1)
     const bridge = mode === 'Deck'
-    const follow = riding && mode === 'Chase' ? b.heading * 0.36 : b.heading
+    const follow = riding && (mode === 'Chase' || mode === 'Isometric') ? b.heading * 0.36 : b.heading
     yaw = snap ? follow : approach(yaw, follow, bridge ? 10 : 4, dt)
     base = snap ? b.y : approach(base, b.y, reduced.matches ? 1.2 : 2.8, dt)
-    if (style === 'gridlock' && (mode === 'Chase' || preview)) {
-      gridCamera(camera, target, {
+    if (mode === 'Isometric') {
+      isometricCamera(camera, target, {
         x: b.x,
         y: base + 1.5,
         z: b.z,

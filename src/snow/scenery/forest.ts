@@ -1,4 +1,4 @@
-import { gridPine } from '../../shared/gridlock.ts'
+import { polyPine } from '../../shared/polyPine.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { villageMaterial } from './village.ts'
 import { artTree } from '../../shared/artTrees.ts'
@@ -69,7 +69,7 @@ const dummy = new T.Object3D()
 // Intersecting, curved foliage shells around the axis of each tree. All three
 // silhouettes share one atlas. Secondary shells taper to avoid a dense crown.
 function crown(column: number, near: boolean, style: ArtStyle) {
-  if (style === 'gridlock') return gridPine(true, column)
+  if (style === 'poly') return polyPine(true, column)
   if (style !== 'original') return artTree(column, true, style === 'miniature')
   const verts = [],
     tex = [],
@@ -237,15 +237,14 @@ export function forest(
     function* (i, items, nearby) {
       const mesh = yield* buildPiste(ground, i * length, (i + 1) * length, nearby, miniature)
       const crossing = !inGlacier && !inPark && i % 3 === 0 ? liftProfile(i, miniature) : null
-      let rear: T.Mesh | undefined
-      if (!inPark || style === 'gridlock') {
-        const geo = new T.BufferGeometry()
-        for (const [k, v] of Object.entries(mesh.geometry.attributes)) geo.setAttribute(k, v)
-        geo.setIndex(mesh.geometry.index)
-        rear = new T.Mesh(geo, ground)
-        rear.visible = false
-        rear.receiveShadow = true
-      }
+      // Looking down exposes the ground behind the start, even in the park.
+      // Share the terrain buffers and keep only the draw range independent.
+      const geo = new T.BufferGeometry()
+      for (const [k, v] of Object.entries(mesh.geometry.attributes)) geo.setAttribute(k, v)
+      geo.setIndex(mesh.geometry.index)
+      const rear = new T.Mesh(geo, ground)
+      rear.visible = false
+      rear.receiveShadow = true
       if (style !== 'original') {
         const forms = random(i * 169 + 719)
         for (const p of items)
@@ -258,15 +257,11 @@ export function forest(
       return { mesh, rear, items, margins: forestMargins(i, items), crossing }
     },
     ({ mesh, rear }) => {
-      scene.add(mesh)
-      if (rear) scene.add(rear)
+      scene.add(mesh, rear)
     },
     ({ mesh, rear }) => {
-      if (rear) {
-        scene.remove(rear)
-        rear.geometry.dispose()
-      }
-      scene.remove(mesh)
+      scene.remove(mesh, rear)
+      rear.geometry.dispose()
       mesh.geometry.dispose()
     },
   )
@@ -354,6 +349,7 @@ export function forest(
   const snowLoss = response.z.oneMinus().mul(coverage).mul(level.oneMinus()).mul(0.58)
   // Fade only the narrow sight line between the rider and the chase
   // camera. During turns the camera can trail several metres to one side.
+  const overhead = uniform(0)
   const rider = uniform(new T.Vector3())
   const eye = uniform(new T.Vector3())
   const behind = positionWorld.z.sub(rider.z)
@@ -474,9 +470,9 @@ export function forest(
   // the detail switch. Only the extra needles depend on branch detail.
   const castWeight = smoothstep(shadowRange.casterFull, shadowRange.casterEnd, distance).oneMinus()
   const cast = reveal.mul(castWeight).greaterThan(noise)
-  const pine = style === 'gridlock' ? new T.MeshLambertNodeMaterial({ vertexColors: true }) : null
+  const pine = style === 'poly' ? new T.MeshLambertNodeMaterial({ vertexColors: true }) : null
   const granite =
-    style === 'gridlock'
+    style === 'poly'
       ? new T.MeshLambertNodeMaterial({ color: 0x687d9b, flatShading: true })
       : null
   if (pine) {
@@ -654,15 +650,16 @@ export function forest(
     syncWake,
     // Start fading the fabric just before it crosses the rider. Keep
     // gates at the sides solid until the camera passes through them.
-    gateMask:
-      style === 'gridlock'
-        ? visible.greaterThan(0)
-        : smoothstep(-0.61, 0.39, behind)
-            .mul(smoothstep(1.05, 1.89, positionWorld.x.sub(rider.x).abs()).oneMinus())
-            .max(smoothstep(0.06, 1.23, behind))
-            .mul(smoothstep(0.08, 1.25, eye.z.sub(rider.z)))
-            .lessThanEqual(noise),
-    sightLine(s: Sled, camera: T.PerspectiveCamera) {
+    gateMask: overhead.greaterThan(0).select(
+      visible.greaterThan(0),
+      smoothstep(-0.61, 0.39, behind)
+        .mul(smoothstep(1.05, 1.89, positionWorld.x.sub(rider.x).abs()).oneMinus())
+        .max(smoothstep(0.06, 1.23, behind))
+        .mul(smoothstep(0.08, 1.25, eye.z.sub(rider.z)))
+        .lessThanEqual(noise),
+    ),
+    sightLine(s: Sled, camera: T.PerspectiveCamera, isometric: boolean) {
+      overhead.value = Number(isometric)
       rider.value.set(s.x, s.y + 0.98, -s.d)
       eye.value.copy(camera.position)
     },

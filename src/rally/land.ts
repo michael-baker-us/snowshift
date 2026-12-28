@@ -58,7 +58,7 @@ async function roadFinish(mat: T.MeshStandardNodeMaterial, marks: ReturnType<typ
   const ao = attribute('cover', 'float')
   const cut = marks.height.negate().mul(2).max(0)
   const rim = marks.height.max(0)
-  if (style === 'gridlock') {
+  if (style === 'poly') {
     // Flat bands of grass meet a pale gravel shoulder and two swept lines.
     const patch = world.x
       .mul(0.23)

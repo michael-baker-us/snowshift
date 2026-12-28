@@ -264,7 +264,7 @@ export function ocean(
         )
     : water
   let result = shaded.add(reflectedLights).add(air.flash.mul(vec3(0.22, 0.36, 0.5)).mul(fresnel))
-  if (style === 'gridlock') {
+  if (style === 'poly') {
     // Use the actual wave field for depth bands and short, drifting flecks.
     const band = hill
       .mul(0.48)
@@ -291,16 +291,18 @@ export function ocean(
     const lit = mix(bay, vec3(1.38, 1.64, 1.74), white).mul(air.ambient.mul(0.61).add(0.46))
     result = lit.mul(shadow.mul(0.76).add(0.24)).add(result.mul(0.14))
   }
+  const minimumFog = uniform(0.00145)
   mat.colorNode = mix(
     result,
     air.fogColor,
-    riding && style !== 'gridlock'
-      ? air.fog.max(0.00145).mul(d).pow(1.46).negate().exp().oneMinus()
+    riding
+      ? air.fog.max(minimumFog).mul(d).pow(1.46).negate().exp().oneMinus()
       : air.fog.mul(d).negate().exp().oneMinus(),
   )
   return {
     mesh,
-    update(b: Cutter) {
+    update(b: Cutter, isometric: boolean) {
+      minimumFog.value = isometric ? 0 : 0.00145
       face?.update(b)
       origin.value.set(b.x, b.z)
       hull.value.set(b.x, b.z)

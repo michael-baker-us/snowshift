@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {
   texture,
+  uniform,
   float,
   Fn,
   lightShadowMatrix,
@@ -32,7 +33,8 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
   const fogTint = styled
     ? blend(air.fog, air.haze, haze.mul(air.warmth).mul(0.18))
     : blend(air.fog, air.haze, haze.mul(air.warmth))
-  const depth = densityFogFactor(style === 'gridlock' ? air.fogDensity.mul(0.19) : air.fogDensity)
+  const overhead = uniform(0)
+  const depth = densityFogFactor(air.fogDensity.mul(blend(1, 0.19, overhead)))
   // Keep the gold edge of the nearest trees visible through valley mist.
   scene.fogNode = fog(fogTint, style === 'miniature' ? depth.mul(depth.mul(0.53).add(0.47)) : depth)
   const light = new T.DirectionalLight(0xffd096, 3.35)
@@ -75,8 +77,7 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
     const edge = coord.xy.sub(0.5).abs()
     const rim = smoothstep(0.34, 0.49, edge.x.max(edge.y))
     const ahead = cameraPosition.z.sub(positionWorld.z)
-    const distance =
-      style === 'gridlock' ? float(0) : smoothstep(shadowRange.full, shadowRange.end, ahead)
+    const distance = smoothstep(shadowRange.full, shadowRange.end, ahead).mul(overhead.oneMinus())
     return blend(shadow, 1, rim.max(distance))
   }
   air.shadowFade = (shadow = float(1)) => {
@@ -127,11 +128,13 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
     car: T.Object3D,
     camera: T.PerspectiveCamera,
     dt: number,
+    isometric: boolean,
   ) {
+    overhead.value = Number(isometric)
     key.copy(sky.sun.value)
     // Open up the angle of the key on the portrait slope so cast
     // shadows separate from ski tracks, following the sun across noon.
-    if (style === 'gridlock') {
+    if (isometric) {
       key.x += 0.54
       key.y = Math.max(0.91, key.y)
       key.normalize()

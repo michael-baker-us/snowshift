@@ -120,7 +120,7 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, probe?: T.Textur
     lights,
     lamp,
   )
-  if (style === 'gridlock') {
+  if (style === 'poly') {
     const enamel = mix(worn, vec3(0.031, 0.415, 0.52), glass)
     paint.colorNode = enamel
     paint.roughnessNode = float(0.63)

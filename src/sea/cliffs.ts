@@ -160,7 +160,7 @@ function geology(
     mat.normalNode = normalize(mix(normalViewGeometry, normalFlat, 0.68))
   }
   mat.roughnessNode = dry.mul(0.32).add(0.51).sub(air.storm.mul(0.063)).add(moss.mul(0.14))
-  if (style === 'gridlock') {
+  if (style === 'poly') {
     const terrace = dip.mul(0.19).floor().mod(3).mul(0.073).add(0.83)
     const granite = vec3(0.17, 0.23, 0.34).mul(terrace)
     const cap = smoothstep(0.58, 0.77, n.y).mul(smoothstep(2, 6, world.y))

@@ -33,7 +33,7 @@ export function illustrated(name: string) {
 }
 
 export async function loadCloudDeck(style: ArtStyle) {
-  if (style === 'original' || style === 'gridlock') return null
+  if (style === 'original' || style === 'poly') return null
   const map = await textures.loadAsync(illustrated(style + '-clouds'))
   map.colorSpace = SRGBColorSpace
   map.wrapS = MirroredRepeatWrapping

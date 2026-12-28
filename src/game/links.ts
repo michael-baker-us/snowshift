@@ -1,12 +1,14 @@
-import { isStyle } from '../shared/art.ts'
+import { parseStyle, parseCamera } from '../shared/art.ts'
 import type { Course } from './career.ts'
 export const query = new URLSearchParams(location.search)
 export const preview = query.has('preview')
 export function link(params: Record<string, string>) {
   const q = new URLSearchParams(params)
   for (const flag of ['webgl', 'lite']) if (query.has(flag)) q.set(flag, '')
-  const style = query.get('style')
-  if (isStyle(style)) q.set('style', style)
+  const style = parseStyle(query.get('style'))
+  if (style) q.set('style', style)
+  const camera = parseCamera(query.get('camera'))
+  if (camera) q.set('camera', camera.toLowerCase())
   return '?' + q
 }
 export const homeLink = (course: Course) => link({ home: course })

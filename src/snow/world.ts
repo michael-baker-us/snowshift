@@ -3,7 +3,7 @@ import { fixtures } from './scenery/competition.ts'
 import { contest } from './contest.ts'
 import { preview, orbit } from '../game/links.ts'
 import { loadAssets } from './assets.ts'
-import { gridCamera } from '../shared/gridlock.ts'
+import { isometricCamera } from '../shared/isometric.ts'
 import { artPass } from '../shared/artPass.ts'
 import { createRenderer, pixelRatio, style } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
@@ -79,7 +79,7 @@ export async function createWorld(
   const competition = contest(scene, car, createRival, key)
   const pose = createRider(scene, kit.scene, powder, environment, detail, air, style)
   const wake = style === 'miniature' ? new SnowWake(1.34, 28) : new SnowWake()
-  const gridTarget = new T.Vector3()
+  const isoTarget = new T.Vector3()
   const chase = chaseCamera(camera, style !== 'original')
   const { lens } = chase
   const art = artPass(renderer, scene, camera, true)
@@ -225,9 +225,10 @@ export async function createWorld(
     const facing = preview ? 0 : 1
     drive(s, facing, s.brake)
     pose(s, time, facing, dt, car)
-    if (style === 'gridlock') {
-      lens.update(s, portrait, 0, motionPreference.matches, dt)
-      gridCamera(camera, gridTarget, {
+    // Keep the chase rig warm so returning from overhead has no stale lag.
+    chase.follow(s, motion, input.zoom, portrait, motionPreference.matches, time, dt)
+    if (input.isometric) {
+      isometricCamera(camera, isoTarget, {
         x: s.x,
         y: s.y + 0.72,
         z: -s.d,
@@ -239,7 +240,6 @@ export async function createWorld(
         preview,
       })
     } else {
-      chase.follow(s, motion, input.zoom, portrait, motionPreference.matches, time, dt)
       if (preview) {
         const a = orbit ?? 0.32 + 0.14 * Math.sin(time * 0.32)
         const radius = (s.motor ? 5.1 : 3.8) + portrait * 0.7
@@ -258,11 +258,11 @@ export async function createWorld(
         camera.position.y - s.y,
       )
     course.syncWake(s, focusDistance)
-    course.sightLine(s, camera)
+    course.sightLine(s, camera, input.isometric)
     arrangeCourse(s, dt)
     competition.update(player, runTime, playing ? dt : 0)
     if (inPark) arrange!(s)
-    updateLighting(time, s, car, camera, dt)
+    updateLighting(time, s, car, camera, dt, input.isometric)
     if (pipeline) lens.project(camera, s)
     fx.update(s, dt, time, playing, camera.position, lens.rush)
   }

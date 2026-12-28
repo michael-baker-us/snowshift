@@ -88,8 +88,8 @@ For comparisons, use `?level=pass&event=slalom&style=painterly` in a clean portr
 
 ## Menu captures
 
-The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `public/scenes/miniature/` and `public/scenes/gridlock/` come from the running game. Rebuild them with `npm run build` followed by `npm run bake:styles` and then build again to include the new captures. Set `CHROME_CHANNEL=chrome` to use installed Chrome.
+The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `public/scenes/miniature/` and `public/scenes/poly/` come from the running game. Rebuild them with `npm run build` followed by `npm run bake:styles` and then build again to include the new captures. Set `CHROME_CHANNEL=chrome` to use installed Chrome.
 
-Gridlock uses procedural [faceted pines and a long lens](../src/shared/gridlock.ts) with course-specific materials. It doesn't require generated illustrations. Use `npm run bake:styles -- all gridlock` to capture just that style across all six destinations.
+Poly uses procedural [faceted pines](../src/shared/polyPine.ts) with course-specific materials. All styles share the [Isometric camera](../src/shared/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all six destinations.
 
 Use `npm run bake:styles -- pass` to recapture only Frostline Pass. The script holds forward on the first slalom approach for the same duration in all five styles, including Original. The portrait and landscape views feed the full-screen comparison. Play and Events use the smaller tiles for their lists.

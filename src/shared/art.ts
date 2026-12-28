@@ -5,7 +5,7 @@ export const artStyles = {
   painterly: 'Painterly',
   pixel: 'Pixel art',
   miniature: 'Miniature',
-  gridlock: 'Gridlock',
+  poly: 'Poly',
 }
 export type ArtStyle = keyof typeof artStyles
 export const defaultStyle: ArtStyle = 'original'
@@ -15,24 +15,67 @@ export function isStyle(value: string | null): value is ArtStyle {
   return value !== null && Object.hasOwn(artStyles, value)
 }
 
+// Recognize links and saved preferences from before the Poly rename.
+export function parseStyle(value: string | null) {
+  if (value === 'gridlock') return 'poly'
+  return isStyle(value) ? value : null
+}
+
 export function readStyle(params: URLSearchParams): ArtStyle {
-  const override = params.get('style')
-  if (isStyle(override)) return override
+  const override = parseStyle(params.get('style'))
+  if (override) return override
   try {
-    const saved = localStorage.getItem(storageKey)
-    if (isStyle(saved)) return saved
+    const raw = localStorage.getItem(storageKey)
+    const saved = parseStyle(raw)
+    if (saved) {
+      if (raw !== saved) {
+        try {
+          localStorage.setItem(storageKey, saved)
+        } catch {
+          // A read-only store can still supply the old preference.
+        }
+      }
+      return saved
+    }
   } catch {
     /* Private browsing may restrict persistent storage. */
   }
   return defaultStyle
 }
 
-export function saveStyle(style: ArtStyle, params: URLSearchParams) {
+export const cameraOptions = ['Chase', 'Isometric'] as const
+export type CameraChoice = (typeof cameraOptions)[number]
+const cameraKey = 'wildline.camera'
+
+export function parseCamera(value: string | null): CameraChoice | null {
+  if (value === 'isometric') return 'Isometric'
+  return value === 'chase' ? 'Chase' : null
+}
+
+export function readCamera(params: URLSearchParams): CameraChoice {
+  const override = parseCamera(params.get('camera'))
+  if (override) return override
   try {
-    localStorage.setItem(storageKey, style)
-    params.delete('style')
+    return parseCamera(localStorage.getItem(cameraKey)) ?? 'Chase'
   } catch {
-    params.set('style', style)
+    return 'Chase'
+  }
+}
+
+export function saveStyle(style: ArtStyle, params: URLSearchParams) {
+  saveChoice(params, 'style', storageKey, style)
+}
+
+export function saveCamera(mode: CameraChoice, params: URLSearchParams) {
+  saveChoice(params, 'camera', cameraKey, mode.toLowerCase())
+}
+
+function saveChoice(params: URLSearchParams, field: string, key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+    params.delete(field)
+  } catch {
+    params.set(field, value)
   }
   const search = params.toString()
   history.replaceState(
@@ -42,8 +85,18 @@ export function saveStyle(style: ArtStyle, params: URLSearchParams) {
   )
 }
 
-export function posterURL(level: string, portrait: boolean | 'tile', style: ArtStyle) {
-  const folder = style === 'original' ? '' : style + '/'
+export function posterFolder(style: ArtStyle, camera: CameraChoice) {
+  if (camera === 'Isometric') return 'isometric/' + style + '/'
+  return style === 'original' ? '' : style + '/'
+}
+
+export function posterURL(
+  level: string,
+  portrait: boolean | 'tile',
+  style: ArtStyle,
+  camera: CameraChoice = 'Chase',
+) {
+  const folder = posterFolder(style, camera)
   return (
     './scenes/' + folder + level + (portrait === 'tile' ? '-tile' : portrait ? '-tall' : '') + '.webp'
   )

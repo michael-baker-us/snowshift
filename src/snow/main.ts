@@ -3,6 +3,7 @@ import { GateRun, setGates, gates } from './race.ts'
 import { selectLevel } from './park.ts'
 import type { GameInput } from './types.ts'
 import type { Stick } from './controls.ts'
+import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
 import { preview, link, query } from '../game/links.ts'
 import markup from './menu.html?raw'
@@ -31,7 +32,11 @@ let judge = new Judge()
 type GameState = 'finished' | 'loading' | 'ready' | 'running' | 'paused'
 const canvas = el<HTMLCanvasElement>('#game')
 const dialog = el<HTMLDialogElement>('dialog')
+const cameras = bindCamera([])
 const input: GameInput = {
+  get isometric() {
+    return cameras.current === 'Isometric'
+  },
   turn: 0,
   tuck: 0,
   throttle: 0,
@@ -181,6 +186,7 @@ window.addEventListener('keydown', (e) => {
     const trick = trickKeys[e.code]
     if (trick) input.trick = trick
   }
+  if (e.code === 'KeyC') el('#camera').click()
   if (e.code === 'KeyM') el('#audio').click()
   if (e.code === 'KeyR') restart()
   if (state === 'ready' && ['Space', 'Enter', 'ArrowUp', 'KeyW'].includes(e.code)) {

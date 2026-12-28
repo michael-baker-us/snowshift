@@ -13,7 +13,7 @@ import {
   vec3,
   float,
 } from 'three/tsl'
-import { gridCamera } from '../shared/gridlock.ts'
+import { isometricCamera } from '../shared/isometric.ts'
 import { artPass } from '../shared/artPass.ts'
 import { createRenderer, pixelRatio, style } from '../shared/renderer.ts'
 import { optics, projectFlow } from '../shared/optics.ts'
@@ -46,7 +46,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
   // car, particles and fine gravel, so the probe cannot reflect itself.
   const size = mobile ? 192 : 352
   const probe =
-    lite || style === 'gridlock'
+    lite || style === 'poly'
       ? null
       : new T.RenderTarget(size, size, {
           type: gpu ? T.HalfFloatType : T.UnsignedByteType,
@@ -56,9 +56,10 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
   const mirror = new T.PerspectiveCamera(120, 1, 0.14, 2280)
   mirror.layers.set(1)
   const slipstream = uniform(new T.Vector4())
+  const overheadCar = uniform(new T.Vector4())
   const [car, trees, hills, signs] = await Promise.all([
     vehicle(air, chop, probe?.texture),
-    forest(mobile || lite, air.time, slipstream),
+    forest(mobile || lite, air.time, slipstream, overheadCar),
     highlands(),
     signage(air.time),
   ])
@@ -126,7 +127,8 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
   const glow = view.dot(air.sun).max(0).pow(7)
   const haze = mix(vec3(0.274, 0.39, 0.51), vec3(0.96, 0.766, 0.575), glow)
   const density = float(0.00305).add(glow.mul(0.0017)).add(view.y.negate().max(0).mul(0.002))
-  scene.fogNode = fog(haze, densityFogFactor(style === 'gridlock' ? density.mul(0.24) : density))
+  const fogScale = uniform(1)
+  scene.fogNode = fog(haze, densityFogFactor(density.mul(fogScale)))
   const flow = new T.Vector3()
   const art = artPass(renderer, scene, camera)
   const post =
@@ -155,7 +157,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     b: RallyCar,
     dt: number,
     preview: boolean,
-    hood: boolean,
+    mode: 'Chase' | 'Hood' | 'Isometric',
     rival?: RallyCar,
     replay = false,
   ) => {
@@ -191,9 +193,12 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
     const reach = 7.48 + portrait * 1.55 + b.speed * 0.019 - ease * 0.36 + portrait * ease * 1.67
     const shake = reduced ? 0 : b.impact ** 3 * 0.18 * Math.sin(age * 63)
     const pitch = (ground(b.s + 9, b.r) - ground(b.s - 3, b.r)) / 12
-    const overhead = style === 'gridlock' && (!hood || preview)
+    const hood = mode === 'Hood'
+    const overhead = mode === 'Isometric'
+    overheadCar.value.set(p.x, b.y + 0.8, p.z, Number(overhead))
+    fogScale.value = overhead ? 0.24 : 1
     if (overhead) {
-      gridCamera(camera, target, {
+      isometricCamera(camera, target, {
         x: p.x,
         y: base + 0.6,
         z: p.z,
@@ -230,7 +235,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
       )
       camera.fov = 51 + portrait * 16 + (reduced ? 0 : Math.min(16, b.speed * 0.42)) - ease * 6
     }
-    if (showcase && style !== 'gridlock') {
+    if (showcase && !overhead) {
       const offset = Math.max(0, 1 - portrait)
       target.x -= Math.cos(a) * offset * 1.22
       target.z -= Math.sin(a) * offset * 1.22
@@ -273,7 +278,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false) {
       trees[i].visible = gap >= -143 && gap < 410
     }
     sun.shadow.needsUpdate = !lite
-    if (art) art.render(hood && !preview ? 16 : reach)
+    if (art) art.render(overhead ? camera.position.distanceTo(target) : hood && !preview ? 16 : reach)
     else if (post) {
       const rush = reduced || preview || replay ? 0 : clamp((b.speed - 10) / 21, 0, 1)
       const sin = Math.sin(b.heading),

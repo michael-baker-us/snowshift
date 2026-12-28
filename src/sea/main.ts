@@ -4,6 +4,7 @@ import { el } from '../shared/dom.ts'
 import { bindSettings, weather } from './settings.ts'
 import { createHud } from './hud.ts'
 import './helm.css'
+import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
 import { preview, orbit } from '../game/links.ts'
 import { islands } from './chart.ts'
@@ -46,9 +47,10 @@ const dialog = el<HTMLDialogElement>('dialog')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const power = el<HTMLInputElement>('#power input')
 const storm = riding ? { ...weather.storm, swell: 1.42, hour: 14.8, rain: 0.64 } : weather.storm
+const cameras = bindCamera(['Deck', 'Orbit'] as const, camera)
 const view: View = {
-  mode: 'Chase',
-  angle: riding ? 0 : -0.32,
+  mode: cameras.current,
+  angle: riding || cameras.current === 'Isometric' ? 0 : -0.32,
   elevation: 0.19,
   zoom: 1,
   ...storm,
@@ -98,11 +100,7 @@ function camera(mode: View['mode']) {
   view.mode = mode
   view.angle = mode === 'Orbit' ? -0.9 : 0
   view.elevation = mode === 'Orbit' ? 0.35 : 0.24
-  el('#camera span').textContent = mode
   touched = true
-}
-function cycle() {
-  camera(view.mode === 'Chase' ? 'Deck' : view.mode === 'Deck' ? 'Orbit' : 'Chase')
 }
 function strike() {
   flashStart = b.time
@@ -148,8 +146,8 @@ function resetBoat() {
   clears = 0
   grazed.clear()
   stop()
-  camera('Chase')
-  view.angle = riding ? 0 : -0.32
+  cameras.reset()
+  view.angle = riding || view.mode === 'Isometric' ? 0 : -0.32
   view.elevation = 0.19
   b = new Cutter(riding, view.swell)
   field?.reset()
@@ -164,7 +162,6 @@ el('#pause').onclick = () => menu(true)
 el('#settings').onclick = () => menu(false)
 el('#resume').onclick = el('#close').onclick = () => dialog.close()
 el('#reset').onclick = reset
-el('#camera').onclick = cycle
 el('#strike').onclick = strike
 el('#sound').onclick = sound
 const advanceClock = bindSettings(view, storm)
@@ -221,7 +218,7 @@ window.addEventListener('keydown', (e) => {
       winch.click()
       break
     case 'KeyC':
-      cycle()
+      el('#camera').click()
       break
     case 'KeyP':
     case 'Escape':

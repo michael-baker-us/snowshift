@@ -65,7 +65,7 @@ export function snowArt(style: Exclude<ArtStyle, 'original'>, air: Air, surface:
   const daylight = air.night.oneMinus().mul(air.cover.mul(-0.53).add(1))
   const { relative, footprint, gateShade } = bindingShadows(point, air, contact, equipment, style, gate)
   const influence = daylight.mul(ice.oneMinus()).mul(dye.oneMinus())
-  if (style === 'gridlock') {
+  if (style === 'poly') {
     // Banded ice, bright powder lips and blue grooves follow the live wake.
     const stripe = point.x.add(point.y.mul(0.19)).mul(0.17).fract().step(0.51)
     const shade = footprint.max(gateShade).max(compact.mul(0.76))

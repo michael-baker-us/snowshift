@@ -2,12 +2,24 @@ import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { style } from '../shared/renderer.ts'
 import { illustrated } from '../shared/textures.ts'
-import { gridPine } from '../shared/gridlock.ts'
+import { polyPine } from '../shared/polyPine.ts'
 import { artTree } from '../shared/artTrees.ts'
 import { modelMesh } from '../shared/models.ts'
 import { random } from '../shared/math.ts'
 import { ground, position, terrain, section, width, onBridge, roadBed } from './stage.ts'
-import { positionGeometry, positionLocal, vec3, vec2, smoothstep } from 'three/tsl'
+import {
+  cameraPosition,
+  interleavedGradientNoise,
+  positionGeometry,
+  positionLocal,
+  positionWorld,
+  screenCoordinate,
+  smoothstep,
+  varying,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl'
 import type { Atmosphere } from '../sea/sky.ts'
 import barkN from '../assets/surfaces/bark-normal.jpg'
 import ridgeURL from '../assets/rally/conifers.webp'
@@ -100,10 +112,11 @@ function tuft() {
 
 // Keep the roadside silhouettes on the same coordinates as the stage's
 // collision objects. A single batch of each shape covers a whole section.
-function gridForest(time: Atmosphere['time']) {
-  const crown = gridPine(false)
+function polyForest(time: Atmosphere['time'], visible: T.Node<'float'>) {
+  const crown = polyPine(false)
   const rock = new T.DodecahedronGeometry(1)
-  const foliage = new T.MeshLambertNodeMaterial({ vertexColors: true })
+  const foliage = new T.MeshLambertNodeMaterial({ vertexColors: true, alphaTest: 0.5 })
+  foliage.opacityNode = visible
   const stone = new T.MeshLambertNodeMaterial({ color: 0x71829e })
   const gust = positionLocal.x.mul(0.39).add(time.mul(2.5)).sin().mul(positionGeometry.y).mul(0.013)
   foliage.positionNode = positionLocal.add(vec3(gust, 0, 0))
@@ -148,8 +161,23 @@ function gridForest(time: Atmosphere['time']) {
   })
 }
 
-export async function forest(mobile: boolean, time: Atmosphere['time'], car: T.Node<'vec4'>) {
-  if (style === 'gridlock') return gridForest(time)
+export async function forest(
+  mobile: boolean,
+  time: Atmosphere['time'],
+  car: T.Node<'vec4'>,
+  overheadCar: T.Node<'vec4'>,
+) {
+  // Fade only branches between the overhead camera and car. Interpolate the
+  // offset from the sight line so the ray math runs once per vertex.
+  const ray = cameraPosition.sub(overheadCar.xyz).normalize()
+  const delta = positionWorld.sub(overheadCar.xyz)
+  const along = delta.dot(ray)
+  const offset = varying(vec4(delta.sub(ray.mul(along)), along))
+  const fade = smoothstep(0.65, 2, offset.w)
+    .mul(smoothstep(2.5, 4.8, offset.xyz.length()).oneMinus())
+    .mul(overheadCar.w)
+  const visible = fade.lessThanEqual(interleavedGradientNoise(screenCoordinate)).select(1, 0)
+  if (style === 'poly') return polyForest(time, visible)
   const rand = random(39242)
   const [
     [bark, needles, rock, field, tufts, barkNormal, moss, mossNormal, alpha, groveMap],
@@ -179,7 +207,8 @@ export async function forest(mobile: boolean, time: Atmosphere['time'], car: T.N
   barkNormal.repeat.copy(bark.repeat)
   const stoneMat = new T.MeshStandardMaterial({ map: moss, normalMap: mossNormal, roughness: 0.91 })
   const profiles = Array.from({ length: 7 }, (_, i) => modelMesh(talus.scene, 'Talus' + i).geometry)
-  const barkMat = new T.MeshStandardMaterial({ map: bark, normalMap: barkNormal })
+  const barkMat = new T.MeshStandardNodeMaterial({ map: bark, normalMap: barkNormal, alphaTest: 0.5 })
+  barkMat.opacityNode = visible
   const boughMat = new T.MeshLambertNodeMaterial({
     map: needles,
     alphaMap: alpha ?? null,
@@ -187,6 +216,7 @@ export async function forest(mobile: boolean, time: Atmosphere['time'], car: T.N
     vertexColors: style === 'original',
     side: T.DoubleSide,
   })
+  boughMat.opacityNode = visible
   const rockMat = new T.MeshStandardMaterial({ map: rock })
   const grassMat = new T.MeshLambertNodeMaterial({
     map: field,

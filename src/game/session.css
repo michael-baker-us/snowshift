@@ -374,3 +374,9 @@ body dialog #resume {
 body[data-state='paused'] dialog #reset {
   height: 44px;
 }
+
+#camera[data-view='Isometric'],
+#camera[data-view='Hood'] {
+  background: #f2f7fe;
+  color: #071425;
+}
