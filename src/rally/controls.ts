@@ -1,11 +1,6 @@
+import { Steering, turnKeys, forwardKey, backKey } from '../shared/steering.ts'
 import { axis, clamp, mix, smooth } from '../shared/math.ts'
 import { step, type Input } from './drive.ts'
-
-function direction(code: string) {
-  if (code === 'KeyA' || code === 'ArrowLeft') return -1
-  if (code === 'KeyD' || code === 'ArrowRight') return 1
-  return 0
-}
 
 interface Stick {
   id: number
@@ -21,10 +16,7 @@ interface Stick {
 export class RallyControls {
   private keys = new Set<string>()
   private stick: Stick | undefined
-  private tap = 0
-  private remaining = 0
-  private held = 0
-  private last = 0
+  private readonly steering = new Steering(0.05)
   private catching = false
   private input: Input = { gas: 0, steer: 0, brake: 0, hand: false }
   brake = false
@@ -34,19 +26,13 @@ export class RallyControls {
   reset() {
     this.keys.clear()
     this.stick = undefined
-    this.remaining = this.tap = this.held = this.last = 0
+    this.steering.reset()
     this.catching = this.brake = this.hand = false
   }
 
   keyDown(code: string) {
     this.keys.add(code)
-    const turn = direction(code)
-    if (turn) this.nudge(turn)
-  }
-
-  private nudge(amount: number) {
-    this.tap = amount
-    this.remaining = 0.05
+    this.steering.keyDown(code)
   }
 
   keyUp(code: string) {
@@ -90,42 +76,36 @@ export class RallyControls {
     const dead = p.pad ? 3 : 4 + 4 * smooth(dy / travel)
     const turn = axis(dx, reach, dead)
     p.turn = p.pad ? Math.sign(turn) * Math.abs(turn) ** (1 / this.sensitivity) : turn
-    this.nudge(p.turn)
+    this.steering.nudge(p.turn)
     // Ignore the natural arc of a sideways thumb stroke. Pull down farther
     // to lift off the throttle, coast, then progressively apply the brakes.
     p.pull = p.pad ? 0 : axis(dy, travel, 13 + 12 * Math.abs(turn))
   }
 
-  release(id: number) {
-    if (this.stick?.id === id) this.stick = undefined
+  release(id: number, cancelled = false) {
+    if (this.stick?.id !== id) return
+    this.stick = undefined
+    if (cancelled) this.steering.reset()
   }
 
   // Sample on the same 120 Hz clock as the tyres. Preserve a short press
   // between frames, but unwind immediately when the driver lets go.
   read(speed: number, yawRate: number, auto: boolean) {
-    const key = (a: string, b: string) => this.keys.has(a) || this.keys.has(b)
-    const left = key('KeyA', 'ArrowLeft')
-    const right = key('KeyD', 'ArrowRight')
-    const dir = Number(right) - Number(left)
+    const key = turnKeys(this.keys)
+    const dir = key ?? 0
+    if (dir !== this.steering.direction) this.catching = dir * yawRate < -0.13
+    const tap = this.steering.sample(key, step, this.stick?.turn)
     const input = this.input
     input.hand = this.hand || this.keys.has('Space')
     const pull = this.stick?.pull ?? 0
-    input.brake = this.brake || key('KeyS', 'ArrowDown') ? 1 : smooth((pull - 0.5) / 0.5)
-    if (dir !== this.last) {
-      this.held = 0
-      this.catching = dir * yawRate < -0.13
-      this.last = dir
-    }
-    this.held += step
+    input.brake = this.brake || backKey(this.keys) ? 1 : smooth((pull - 0.5) / 0.5)
     const fast = smooth((speed - 7) / 26)
     if (input.hand && dir) this.catching = true
     const ramp = (this.catching ? 0.16 : 0.25 + 0.15 * fast) / this.sensitivity
     const first = mix(0.46, 0.22, fast) * this.sensitivity
-    const lock = mix(first, 1, smooth(this.held / ramp))
-    const nudge = this.remaining > 0 ? this.tap * first : 0
-    input.steer = left || right ? dir * lock : (this.stick?.turn ?? nudge)
-    this.remaining -= step
-    const forward = key('KeyW', 'ArrowUp')
+    const lock = mix(first, 1, smooth(this.steering.held / ramp))
+    input.steer = key !== undefined ? dir * lock : (this.stick?.turn ?? tap * first)
+    const forward = forwardKey(this.keys)
     const power = !input.brake && (auto || this.stick || forward)
     // Ease auto throttle during committed turns. Keep a straight-line
     // launch and manual accelerator at full power.

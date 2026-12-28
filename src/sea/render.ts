@@ -1,3 +1,4 @@
+import { boatKits } from '../game/vehicleAssets.ts'
 import { loadCloudDeck, textures as loader } from '../shared/textures.ts'
 import { fishingGear } from './gear.ts'
 import type { Fishing } from './fishing.ts'
@@ -29,10 +30,7 @@ import debrisURL from '../assets/adrift.glb?url'
 import { faceHeight, slope } from './ride.ts'
 import { waveHeight } from './swell.ts'
 import { boats, type Boat } from '../game/vehicles.ts'
-import marlin from '../assets/marlin.glb?url'
-import orca from '../assets/orca.glb?url'
 import beacons from '../assets/beacons.glb?url'
-import kestrel from '../assets/cutter.glb?url'
 import { cliffs, loadCoast } from './cliffs.ts'
 import { modelMesh } from '../shared/models.ts'
 import chopURL from '../assets/chop.png'
@@ -76,7 +74,7 @@ export async function renderSea(
     deck,
   ] = await Promise.all([
     createRenderer(canvas, 1.1),
-    new GLTFLoader().loadAsync({ kestrel, marlin, orca }[id]),
+    new GLTFLoader().loadAsync(boatKits[id].file.href),
     riding ? null : new GLTFLoader().loadAsync(beacons),
     loader.loadAsync(chopURL),
     riding ? null : loadCoast(loader),
@@ -116,7 +114,7 @@ export async function renderSea(
   }
   const port = channel(
     scene,
-    modelMesh(asset.scene, id === 'kestrel' ? 'Kestrel' : id),
+    modelMesh(asset.scene, boatKits[id].mesh),
     chop,
     air,
     lights,

@@ -1,3 +1,4 @@
+import { PhysicsClock } from '../shared/physicsClock.ts'
 import { center } from './terrain.ts'
 import { fixtures } from './scenery/competition.ts'
 import { contest } from './contest.ts'
@@ -106,10 +107,10 @@ export async function createWorld(
     depth,
     ice: modelMesh(lump.scene, 'SnowAggregate').geometry,
   })
+  const physics = new PhysicsClock(tick)
   let player: Sled,
     view: ReturnType<typeof rideView>,
     time = 0,
-    accum = 0,
     runTime = 0,
     portrait: number
   function reset(level: Level = 'pass') {
@@ -128,7 +129,8 @@ export async function createWorld(
     fx.reset()
     wake.clear()
     course.reset(old !== inPark || wasGlacier !== inGlacier)
-    time = accum = runTime = 0
+    physics.reset()
+    time = runTime = 0
   }
   reset(initial)
   let density = 1,
@@ -198,8 +200,8 @@ export async function createWorld(
     sky.setLighting(input.hour)
     course.update(player, time, dt, fx.release)
     if (playing) {
-      accum += dt
-      while (accum >= tick) {
+      physics.add(dt)
+      while (physics.take()) {
         // Apply short taps for the same interval on 30, 60 and 120 Hz displays.
         sampleDrive?.(player, tick)
         player.step(input, course.props, hit)
@@ -209,13 +211,12 @@ export async function createWorld(
           wake.stamp(player)
           fx.contact(player, tick)
         }
-        accum -= tick
       }
       runTime += dt
     }
     wake.drift(air.flow, dt)
     const motion = 1 - Math.exp(-runTime * 1.32)
-    const s = view(accum)
+    const s = view(physics.remainder)
     // The angled presentation pose belongs to the menu. At the start
     // gate the feet and steering skis should already point down the line.
     const facing = preview ? 0 : 1

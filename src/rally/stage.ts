@@ -9,6 +9,13 @@ export const onBridge = (s: number) =>
 export const axle = 1.305
 export const track = 0.879
 export const tyreRadius = 0.37
+// Contact order is front left, front right, rear left, rear right.
+export const wheelMounts = [
+  { f: axle, side: -track },
+  { f: axle, side: track },
+  { f: -axle, side: -track },
+  { f: -axle, side: track },
+] as const
 // Metres along the centreline, bend length and exit bearing (degrees).
 // Each transition eases the curvature in and out, keeping the wheel
 // pointed through a bend before the driver unwinds for the next straight.

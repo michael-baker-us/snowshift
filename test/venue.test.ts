@@ -1,10 +1,9 @@
 import { modelMesh } from '../src/shared/models.ts'
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readModel } from '../scripts/readModel.ts'
 import { InstancedMesh, Group, Matrix4, Texture } from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { galleries, parkLength, parkHeight, selectLevel, towers } from '../src/snow/park.ts'
 import { section } from '../src/snow/course.ts'
 import { stands } from '../src/snow/scenery/stands.ts'
@@ -29,20 +28,16 @@ test('park service areas stay clear of trees, boulders and chalets', () => {
 })
 
 test('Blender gallery and floodlights stay anchored across streaming seams and restarts', async () => {
-  const data = await readFile(new URL('../src/assets/summit.glb', import.meta.url))
-  const models = await new GLTFLoader().parseAsync(
-    data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
-    '',
-  )
+  const models = await readModel(new URL('../src/assets/summit.glb', import.meta.url))
   const scene = new Group()
   const air = Object.assign(weather(), { night: uniform(0) })
-  const update = stands(scene, air, uniform(0), models.scene, new Texture())
+  const update = stands(scene, air, uniform(0), models, new Texture())
   const matrix = new Matrix4()
   for (const [name, layout] of [
     ['Gallery', galleries],
     ['Floodlight', () => towers],
   ] as const) {
-    const geo = modelMesh(models.scene, name).geometry
+    const geo = modelMesh(models, name).geometry
     const mesh = scene.children.find((m) => m instanceof InstancedMesh && m.geometry === geo)
     assert.ok(mesh instanceof InstancedMesh)
     const { color, position, uv } = geo.attributes

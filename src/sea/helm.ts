@@ -1,5 +1,13 @@
+import { Steering } from '../shared/steering.ts'
 import { axis, clamp, mix, smooth } from '../shared/math.ts'
 import { step } from './navigation.ts'
+
+// Integrate the lever on the hull's clock. Changing direction first pulls
+// back to neutral faster than opening the throttle.
+export function throttleStep(power: number, direction: number) {
+  const rate = direction * power < 0 ? 1.85 : 1.22
+  return clamp(power + direction * step * rate, -0.5, 1)
+}
 
 // Keep a set throttle when the thumb lifts. Moving past full travel shifts
 // the anchor so the next correction always starts under the thumb.
@@ -7,10 +15,8 @@ export class Helm {
   sensitivity = 1
   drag = 0
   pad: number | undefined
-  private held = 0
-  private direction = 0
-  private tap = 0
-  private remaining = 0
+  private readonly steering = new Steering(5 * step)
+  private dragging = false
   private x = 0
   private y = 0
   private initial = 0
@@ -18,7 +24,9 @@ export class Helm {
 
   reset() {
     this.pad = undefined
-    this.drag = this.held = this.direction = this.remaining = 0
+    this.steering.reset()
+    this.dragging = false
+    this.drag = 0
     this.vertical = false
   }
 
@@ -26,6 +34,7 @@ export class Helm {
     this.x = x
     this.y = y
     this.initial = power
+    this.dragging = true
     this.drag = 0
     this.vertical = false
   }
@@ -37,6 +46,7 @@ export class Helm {
     const reach = clamp((dx > 0 ? width - this.x : this.x) - 6, 23, range)
     const dy = this.y - y
     this.drag = axis(dx, reach, 4 + 5 * smooth(Math.abs(dy) / 75))
+    this.steering.nudge(this.drag)
     const dead = 10 + 14 * Math.abs(this.drag)
     if (!this.vertical && Math.abs(dy) < dead) return
     if (!this.vertical) {
@@ -56,26 +66,29 @@ export class Helm {
   setPad(position: number) {
     const amount = axis(position, 0.84, 0.035)
     this.pad = Math.sign(amount) * Math.abs(amount) ** (1 / this.sensitivity)
+    this.steering.nudge(this.pad)
+  }
+
+  release(control: 'drag' | 'pad', cancelled: boolean) {
+    if (control === 'pad') this.pad = undefined
+    else {
+      this.dragging = false
+      this.drag = 0
+    }
+    if (cancelled) this.steering.reset()
   }
 
   tapKey(code: string) {
-    if (code === 'KeyA' || code === 'ArrowLeft') this.tap = -1
-    else if (code === 'KeyD' || code === 'ArrowRight') this.tap = 1
-    else return
-    this.remaining = 0.065
+    this.steering.keyDown(code)
   }
 
-  steer(direction: number, speed: number, riding: boolean) {
-    if (direction !== this.direction) {
-      this.held = 0
-      this.direction = direction
-    }
-    this.held += step
-    this.remaining -= step
+  steer(direction: number | undefined, speed: number, riding: boolean) {
+    const touch = this.pad ?? (this.dragging ? this.drag : undefined)
+    const tap = this.steering.sample(direction, step, touch)
     const fast = smooth(Math.abs(speed) / 21)
     const initial = (0.58 - 0.29 * fast) * this.sensitivity
-    const response = smooth((this.held * this.sensitivity) / (riding ? 0.24 : 0.31))
-    if (direction) return direction * mix(initial, 1, response)
-    return this.pad ?? (this.drag || (this.remaining > 0 ? this.tap * initial : 0))
+    const response = smooth((this.steering.held * this.sensitivity) / (riding ? 0.24 : 0.31))
+    if (direction !== undefined) return direction * mix(initial, 1, response)
+    return touch ?? tap * initial
   }
 }

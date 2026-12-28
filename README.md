@@ -229,6 +229,8 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 | Change | Start here |
 | --- | --- |
 | Game | [Home](src/game/home.ts) uses portrait and landscape captures from the game. The [Garage](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Each simulation feeds its own physics samples into the shared [session](src/game/session.ts). |
+| Handling | [Steering](src/shared/steering.ts) tracks keyboard holds and missed taps. [PhysicsClock](src/shared/physicsClock.ts) runs snow and rally at 120 Hz and boats at 90 Hz. Tune response curves and touch gestures in [snow controls](src/snow/controls.ts), [rally controls](src/rally/controls.ts) and the [helm](src/sea/helm.ts). |
+| Vehicles | [Vehicles](src/game/vehicles.ts) defines selectable rides and car and boat tuning. [Vehicle assets](src/game/vehicleAssets.ts) maps these IDs to Blender exports for both the renderer and the Garage bake. [Chassis](src/rally/chassis.ts) attaches the wheels at the same mounts used by the suspension. |
 | Rally | [Drive](src/rally/drive.ts) handles vehicle dynamics. [Recording](src/rally/recording.ts) stores and interpolates poses for ghosts and replays. |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. |
 | Snow rendering | [World](src/snow/world.ts) connects the [camera](src/snow/chase.ts), [lighting](src/snow/atmosphere/lighting.ts), [render passes](src/snow/passes.ts), [scenery](src/snow/scenery/) and [particles](src/snow/particles/). |
@@ -271,7 +273,7 @@ Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwri
 
 Run `.venv/bin/python art/fleet.py` after generating Apex to rebuild [the two offshore racers, coupe and trophy truck](art/Fleet.blend) and their runtime assets.
 
-After changing the Blender vehicle exports or the base rider in `art/rider.py`, run `npm run bake:garage` to regenerate the nine checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files.
+After changing the Blender vehicle exports or the base rider in `art/rider.py`, run `npm run bake:garage` to regenerate the nine checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files. Run `npm run bake:garage -- --check` to compare a fresh bake with those files without writing changes.
 
 The [Miniature rider](art/figurine.py) uses the shared rider script to build `src/assets/figurine.glb`. Run it again after changes to the shared shapes. The [Miniature clothing and rig](art/style-prompts.md#miniature-rider) are specific to snow events in this style. Changes confined to the figurine do not require a Garage bake.
 

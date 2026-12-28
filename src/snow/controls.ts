@@ -1,3 +1,4 @@
+import { Steering, turnKeys, forwardKey, backKey } from '../shared/steering.ts'
 import type { Drive, GameInput } from './types.ts'
 import { comboWindow } from './aerial.ts'
 import { axis, clamp, smooth } from '../shared/math.ts'
@@ -23,13 +24,9 @@ export interface Stick {
 // Keep short taps and swipes even when they start and finish between frames.
 // Store each axis independently so a diagonal can set a spin and a flip.
 const bufferTime = 0.24
-const nudgeTime = 1 / 60
 
 export class RideControls {
-  private tap = 0
-  private tapTime = 0
-  private heldDirection = 0
-  private heldTime = 0
+  private readonly steering = new Steering(1 / 60)
   private spin: 'left' | 'right' | null = null
   private flip: 'front' | 'back' | null = null
   private spinTime = 0
@@ -43,18 +40,14 @@ export class RideControls {
   speed: Stick | null = null
   reset() {
     this.stick = this.speed = null
-    this.tap = this.tapTime = this.heldDirection = this.heldTime = 0
+    this.steering.reset()
     this.spin = this.flip = null
     this.flying = this.spinning = this.backHeld = this.backflip = false
   }
 
   keyDown(code: string) {
-    const left = code === 'ArrowLeft' || code === 'KeyA'
-    if (left || code === 'ArrowRight' || code === 'KeyD') {
-      this.tap = left ? -1 : 1
-      this.tapTime = nudgeTime
-      this.queueSpin(this.tap)
-    }
+    const turn = this.steering.keyDown(code)
+    if (turn) this.queueSpin(turn)
     if (code === 'ArrowUp' || code === 'KeyW') this.queueFlip(1)
     if (code === 'ArrowDown' || code === 'KeyS') this.queueFlip(-1)
   }
@@ -112,8 +105,7 @@ export class RideControls {
       const reach = clamp((dx > 0 ? p.width - p.x : p.x) - 5, 24, p.rangeX)
       const dead = 4 + (split ? 0 : 4 * smooth(Math.abs(dy) / p.rangeY))
       p.turn = axis(dx, reach, dead)
-      this.tap = p.turn
-      this.tapTime = nudgeTime
+      this.steering.nudge(p.turn)
     } else p.x = x
     if (split) p.y = y
     else {
@@ -125,9 +117,18 @@ export class RideControls {
     return p
   }
 
-  release(id: number) {
-    if (this.speed?.id === id) this.speed = null
-    else if (this.stick?.id === id) this.stick = null
+  release(id: number, cancelled = false) {
+    if (this.speed?.id === id) {
+      if (cancelled) this.flip = null
+      this.speed = null
+    } else if (this.stick?.id === id) {
+      if (cancelled) {
+        this.steering.reset()
+        this.spin = null
+        if (!this.speed) this.flip = null
+      }
+      this.stick = null
+    }
   }
 
   // Call after reading the ground controls. The existing aerial simulation
@@ -178,27 +179,23 @@ export class RideControls {
     dt = 0,
     speed = 0,
   ) {
-    const right = keys.has('ArrowRight') || keys.has('KeyD')
-    const left = keys.has('ArrowLeft') || keys.has('KeyA')
-    const direction = Number(right) - Number(left)
+    const direction = turnKeys(keys)
+    if (direction === 0 && !this.stick) this.spin = null
+    const tap = this.steering.sample(direction, dt, this.stick?.turn)
     // A lower sensitivity gives keyboard taps a finer first cut. Holding
     // the key still reaches full edge pressure. Touch already has a range.
-    if (direction !== this.heldDirection) this.heldTime = 0
-    this.heldDirection = direction
-    this.heldTime += dt
+    const held = this.steering.held
     const fast = smooth((speed - 10) / 16)
     const scale =
-      (1 - Math.max(0, 1 - sensitivity) * (1 - smooth(this.heldTime / 0.38))) *
-      (1 - 0.52 * fast * (1 - smooth(this.heldTime / 0.18)))
+      (1 - Math.max(0, 1 - sensitivity) * (1 - smooth(held / 0.38))) *
+      (1 - 0.52 * fast * (1 - smooth(held / 0.18)))
     input.turnResponse = !this.stick && direction ? Math.max(1, sensitivity) : 1
-    // Keep a brief nudge that started and ended between two frames.
-    input.turn = this.stick?.turn ?? (right || left ? direction * scale : this.tap * (1 - 0.52 * fast))
-    this.tapTime -= dt
-    if (!dt || this.stick || left || right || this.tapTime <= 0) this.tap = 0
+    input.turn =
+      this.stick?.turn ?? (direction !== undefined ? direction * scale : tap * (1 - 0.52 * fast))
     const drive = (this.speed ?? this.stick)?.drive ?? 0
-    const stop = keys.has('Space') || keys.has('ArrowDown') || keys.has('KeyS')
+    const stop = keys.has('Space') || backKey(keys)
     input.brake = stop ? 1 : Math.max(0, -drive)
-    const forward = keys.has('ArrowUp') || keys.has('KeyW')
+    const forward = forwardKey(keys)
     const power = input.brake ? 0 : forward ? 1 : Math.max(0, drive)
     input.throttle = input.rider === 'snowmobile' ? power : 0
     input.tuck = input.rider === 'snowmobile' ? 0 : power

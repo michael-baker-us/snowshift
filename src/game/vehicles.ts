@@ -38,9 +38,12 @@ export const boats = {
     cabin: 0.6,
   },
 }
+function raceEntry(name: string, number: string) {
+  return { name: name + ' ' + number, number }
+}
 export const cars = {
   apex: {
-    name: 'Apex 17',
+    ...raceEntry('Apex', '17'),
     role: 'Rally hatch · Balanced',
     power: 1,
     lock: 1,
@@ -50,7 +53,7 @@ export const cars = {
     travel: 1,
   },
   strada: {
-    name: 'Strada 05',
+    ...raceEntry('Strada', '05'),
     role: 'Sport coupe · Quick turn-in',
     power: 1.12,
     lock: 1.12,
@@ -60,7 +63,7 @@ export const cars = {
     travel: 0.85,
   },
   bison: {
-    name: 'Bison 64',
+    ...raceEntry('Bison', '64'),
     role: 'Trophy truck · Rough ground',
     power: 1.07,
     lock: 0.92,
@@ -79,6 +82,7 @@ export const riders = {
 } satisfies Record<Rider, { name: string; role: string }>
 
 export const machines = { ...cars, ...riders, ...boats }
+export type Model = keyof typeof machines
 const groups = { boat: boats, car: cars, rider: riders }
 const keys = { boat: 'wildline.boat', car: 'wildline.car', rider: 'downhill.rider' }
 export function category(id: string) {

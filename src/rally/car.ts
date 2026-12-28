@@ -1,4 +1,4 @@
-import { type Car } from '../game/vehicles.ts'
+import { cars, type Car } from '../game/vehicles.ts'
 import { style } from '../shared/renderer.ts'
 import { teamColor } from '../game/paint.ts'
 import * as T from 'three/webgpu'
@@ -20,19 +20,16 @@ import {
   float,
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { modelMesh } from '../shared/models.ts'
+import { carKits } from '../game/vehicleAssets.ts'
 import { type Atmosphere } from '../sea/sky.ts'
-import { poseCar } from './chassis.ts'
+import { assembleCar, poseCar } from './chassis.ts'
 import type { RallyCar } from './drive.ts'
 import { graphic } from './signs.ts'
-import strada from '../assets/strada.glb?url'
-import bison from '../assets/bison.glb?url'
-import apex from '../assets/rally/apex.glb?url'
 
 export async function vehicle(air: Atmosphere, chop: T.Texture, model: Car, probe?: T.Texture) {
-  const { scene } = await new GLTFLoader().loadAsync({ apex, strada, bison }[model])
-  const root = new T.Group()
-  const shell = modelMesh(scene, model === 'apex' ? 'Apex' : model)
+  const { scene } = await new GLTFLoader().loadAsync(carKits[model].file.href)
+  const rig = assembleCar(scene, model)
+  const { shell } = rig
   const paint = new T.MeshStandardNodeMaterial({ side: T.DoubleSide })
   const base = attribute('color', 'vec3')
   const local = positionGeometry
@@ -131,15 +128,12 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, model: Car, prob
   }
   shell.material = paint
   shell.castShadow = shell.receiveShadow = true
-  root.add(shell)
-  const wheel = modelMesh(scene, 'Wheel')
   const wheelMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 })
-  for (let i = 0; i < 4; i++) {
-    const mesh = new T.Mesh(wheel.geometry, wheelMat)
-    mesh.castShadow = mesh.receiveShadow = true
-    root.add(mesh)
+  for (const wheel of rig.wheels) {
+    wheel.material = wheelMat
+    wheel.castShadow = wheel.receiveShadow = true
   }
-  const raceNumber = { apex: '17', strada: '05', bison: '64' }[model]
+  const raceNumber = cars[model].number
   const plate = graphic(512, 128, (c) => {
     c.fillStyle = '#ffcc28'
     c.fillRect(0, 0, 512, 128)
@@ -215,10 +209,10 @@ export async function vehicle(air: Atmosphere, chop: T.Texture, model: Car, prob
     else decal(logo, 1.19, 0.062, 0, 1.18, 2.145)
   }
   return {
-    root,
+    rig,
     mirror,
     update(b: RallyCar) {
-      poseCar(root, b)
+      poseCar(rig, b)
       brake.value = Number(b.braking)
       damage.value = Math.min(1, b.hits * 0.48)
       mud.value = Math.min(1, b.s / 1320)

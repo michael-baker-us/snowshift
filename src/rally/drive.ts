@@ -13,6 +13,7 @@ import {
   terrain,
   track,
   tyreRadius,
+  wheelMounts,
   width,
 } from './stage.ts'
 
@@ -70,8 +71,7 @@ export class RallyCar {
   handbrake = 0
   // One tyre sample in road coordinates for suspension, tracks and particles.
   contact(i: number) {
-    const f = i < 2 ? axle : -axle,
-      r = i % 2 ? track : -track
+    const { f, side: r } = wheelMounts[i]
     const sin = Math.sin(this.yaw),
       cos = Math.cos(this.yaw)
     // Project the banked chassis footprint onto the curving road. On a

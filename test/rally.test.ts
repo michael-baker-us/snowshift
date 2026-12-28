@@ -1,5 +1,4 @@
-import { readFile } from 'node:fs/promises'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { readModel } from '../scripts/readModel.ts'
 import { modelMesh } from '../src/shared/models.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -134,25 +133,8 @@ test('the channel stays below the bridge, including the uphill exit', () => {
   }
 })
 
-test('Blender exports retain the wheel scale, paint channels and seven distinct rock profiles', async () => {
-  const load = async (name: string) => {
-    const data = await readFile(new URL('../src/assets/rally/' + name + '.glb', import.meta.url))
-    const { scene } = await new GLTFLoader().parseAsync(
-      data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
-      '',
-    )
-    return scene
-  }
-  const car = await load('apex')
-  const wheel = modelMesh(car, 'Wheel').geometry
-  wheel.computeBoundingBox()
-  assert.ok(Math.abs(wheel.boundingBox!.max.y - 0.37) < 0.02)
-  const paint = modelMesh(car, 'Apex').geometry
-  assert.ok(paint.hasAttribute('color'))
-  const uv = paint.getAttribute('uv')
-  const kinds = new Set(Array.from({ length: uv.count }, (_, i) => uv.getX(i)))
-  for (const k of [4, 5, 6]) assert.ok(kinds.has(k))
-  const rock = await load('talus')
+test('Blender exports retain seven distinct rock profiles', async () => {
+  const rock = await readModel(new URL('../src/assets/rally/talus.glb', import.meta.url))
   const shapes = new Set<string>()
   for (let i = 0; i < 7; i++) {
     const g = modelMesh(rock, 'Talus' + i).geometry

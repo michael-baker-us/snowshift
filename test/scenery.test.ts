@@ -1,9 +1,9 @@
+import { snowKits } from '../src/game/vehicleAssets.ts'
 import { end as cableEnd } from '../src/snow/scenery/lift.ts'
 import { modelMesh } from '../src/shared/models.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { readModel } from '../scripts/readModel.ts'
 import { cableGeometry, cableY, lift, liftProfile } from '../src/snow/scenery/lift.ts'
 import { flagMotion } from '../src/snow/scenery/gates.ts'
 import { detailMap } from '../src/snow/scenery/materials.ts'
@@ -12,11 +12,7 @@ import { center, height } from '../src/snow/terrain.ts'
 import { length, liftOffset, section } from '../src/snow/course.ts'
 
 test('the Blender export carries the surface tags and baked colours used by the scenery shaders', async () => {
-  const data = await readFile(new URL('../src/assets/alpine.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(
-    data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
-    '',
-  )
+  const scene = await readModel(snowKits.alpine)
   const tags = {
     Lift: [2, 3, 6],
     Glazing: [4],
@@ -61,11 +57,7 @@ test('the Blender export carries the surface tags and baked colours used by the 
 })
 
 test('the miniature chalet and gondola fit the shared atlas and surveyed clearance', async () => {
-  const data = await readFile(new URL('../src/assets/miniature.glb', import.meta.url))
-  const { scene } = await new GLTFLoader().parseAsync(
-    data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
-    '',
-  )
+  const scene = await readModel(new URL('../src/assets/miniature.glb', import.meta.url))
   for (const name of ['DioramaLift', 'DioramaLodge']) {
     const geo = modelMesh(scene, name).geometry
     geo.computeBoundingBox()

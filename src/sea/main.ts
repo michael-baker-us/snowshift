@@ -1,9 +1,11 @@
+import { PhysicsClock } from '../shared/physicsClock.ts'
 import { soundPlot } from './gear.ts'
 import { Fishing } from './fishing.ts'
 import { boats, selected } from '../game/vehicles.ts'
 import { savedSlider } from '../shared/preferences.ts'
-import { Helm } from './helm.ts'
-import { el } from '../shared/dom.ts'
+import { turnKeys, forwardKey, backKey } from '../shared/steering.ts'
+import { Helm, throttleStep } from './helm.ts'
+import { el, onInterrupt } from '../shared/dom.ts'
 import { bindSettings, weather } from './settings.ts'
 import { createHud } from './hud.ts'
 import './helm.css'
@@ -74,9 +76,9 @@ let paused = false,
   ready = false,
   helmTouch: number | undefined,
   touched = false
+const physics = new PhysicsClock(step)
 let nextFlash = 6.5,
-  flashStart = -5,
-  accumulator = 0
+  flashStart = -5
 let audio: ReturnType<typeof seaAudio> | undefined
 const keys = new Set<string>()
 let pointer:
@@ -90,9 +92,12 @@ let pointer:
       elevation: number
     }
   | undefined
-function setPower(n: number, snap = true) {
+function setPower(n: number) {
   b.throttle = clamp(n, -0.5, 1)
-  if (snap && Math.abs(b.throttle) < 0.017) b.throttle = 0
+  if (Math.abs(b.throttle) < 0.017) b.throttle = 0
+  drawPower()
+}
+function drawPower() {
   const pct = Math.round(b.throttle * 100)
   power.value = String(pct)
   el('#power output').textContent = pct + '%'
@@ -165,7 +170,7 @@ function resetBoat() {
   view.elevation = 0.19
   b = new Cutter(riding, view.swell, model)
   field?.reset()
-  accumulator = 0
+  physics.reset()
   setPower(b.throttle)
   nextFlash = 7
   flashStart = -5
@@ -214,7 +219,7 @@ canvas.onlostpointercapture =
   canvas.onpointercancel =
     (e) => {
       if (pointer?.id === e.pointerId) {
-        helm.drag = 0
+        if (!pointer.orbit) helm.release('drag', e.type !== 'pointerup')
         pointer = undefined
       }
     }
@@ -253,11 +258,8 @@ window.addEventListener('keydown', (e) => {
   }
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
-window.addEventListener('blur', () => {
+onInterrupt(() => {
   if (ready && !dialog.open) menu(true)
-})
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !dialog.open) menu(true)
 })
 const rudder = el('#rudder')
 function steerAt(e: PointerEvent) {
@@ -280,7 +282,7 @@ rudder.onpointercancel =
     (e) => {
       if (e.pointerId !== helmTouch) return
       helmTouch = undefined
-      helm.pad = undefined
+      helm.release('pad', e.type !== 'pointerup')
     }
 let last = 0
 async function start() {
@@ -299,7 +301,6 @@ async function start() {
     if (el('#sound').getAttribute('aria-pressed') === 'true') void audio?.ctx.resume()
     last = performance.now()
   })
-  const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b))
   function frame(now: number) {
     if ((preview || dialog.open) && now - last < 31) {
       requestAnimationFrame(frame)
@@ -308,23 +309,23 @@ async function start() {
     const dt = clamp((now - last) / 1000, 0, 0.12)
     last = now
     if (!paused && !dialog.classList.contains('wl-photo') && dt > 0) {
-      const throttle = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')
-      const steer = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
+      const throttle = Number(forwardKey(keys)) - Number(backKey(keys))
+      const steer = turnKeys(keys)
       if (steer || throttle) touched = true
-      if (throttle)
-        setPower(b.throttle + throttle * dt * (throttle * b.throttle < 0 ? 1.85 : 1.22), false)
       if (!pointer?.orbit && view.mode !== 'Orbit' && touched)
         view.angle = approach(view.angle, 0, 2.25, dt)
-      accumulator += dt
-      while (accumulator >= step) {
+      const previousPower = b.throttle
+      physics.add(dt)
+      while (physics.take()) {
+        if (throttle) b.throttle = throttleStep(b.throttle, throttle)
         b.advance(helm.steer(steer, b.speed, riding), view.swell)
         trip?.advance(b)
         if (preview) {
           // Hold station while the hull continues responding to the water.
           b.x = b.z = b.vx = b.vz = b.speed = b.yawRate = b.heading = 0
         } else field?.update(b)
-        accumulator -= step
       }
+      if (previousPower !== b.throttle) drawPower()
       if (preview) {
         view.angle = orbit ?? 0.47 * Math.sin(b.time * 0.22) - 0.24
         view.zoom = orbit === undefined ? 1 : innerWidth < innerHeight ? 1.12 : 0.83

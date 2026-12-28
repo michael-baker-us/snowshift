@@ -1,10 +1,13 @@
+import { readModel } from '../scripts/readModel.ts'
+import { carKits } from '../src/game/vehicleAssets.ts'
+import type { Car } from '../src/game/vehicles.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Group, Object3D, Vector3 } from 'three/webgpu'
+import { Object3D, Vector3 } from 'three/webgpu'
 import { RallyControls } from '../src/rally/controls.ts'
 import { RallyCar, step } from '../src/rally/drive.ts'
 import { axle, ground, track, tyreRadius } from '../src/rally/stage.ts'
-import { poseCar } from '../src/rally/chassis.ts'
+import { assembleCar, poseCar } from '../src/rally/chassis.ts'
 import { capture, playback, type Tape } from '../src/rally/recording.ts'
 
 function drive(car: RallyCar, controls: RallyControls, seconds: number) {
@@ -111,13 +114,19 @@ test('steering at rest cannot creep sideways and the handbrake only locks the re
   assert.equal(car.spin + car.rearSpin + car.throttle + car.handbrake, 0)
 })
 
-for (const model of ['apex', 'strada', 'bison'] as const)
+for (const model of Object.keys(carKits) as Car[])
   test(
     model + ' wheel centres stay inside the four arches on steep banks, in flight and during replay',
-    () => {
-      const rig = new Group()
-      for (let i = 0; i < 5; i++) rig.add(new Object3D())
+    async () => {
       const car = new RallyCar(model)
+      const rig = assembleCar(await readModel(carKits[model].file), model)
+      const wheel = rig.wheels[0].geometry
+      wheel.computeBoundingBox()
+      assert.ok(Math.abs(wheel.boundingBox!.max.y - tyreRadius) < 0.02)
+      assert.equal(new Set(rig.wheels).size, 4)
+      assert.ok(rig.wheels.every((hub) => hub.geometry === wheel))
+      rig.root.add(new Object3D())
+      rig.root.children.reverse()
       const tape: Tape = []
       for (const sign of [-1, 1]) {
         Object.assign(car, {
@@ -137,10 +146,10 @@ for (const model of ['apex', 'strada', 'bison'] as const)
         assert.ok(playback(tape, car.time, replay))
         assert.equal(replay.rearSpin, 81)
         poseCar(rig, replay)
-        rig.updateMatrixWorld()
-        const shell = rig.children[0]
+        rig.root.updateMatrixWorld()
+        const { shell } = rig
         for (let i = 0; i < 4; i++) {
-          const wheel = rig.children[i + 1]
+          const wheel = rig.wheels[i]
           const hub = shell.worldToLocal(wheel.getWorldPosition(new Vector3()))
           assert.ok(Math.abs(hub.x - (i % 2 ? track : -track)) < 1e-6)
           assert.ok(Math.abs(hub.z - (i < 2 ? -axle : axle)) < 1e-6)

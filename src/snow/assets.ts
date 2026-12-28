@@ -1,14 +1,12 @@
+import { snowKits } from '../game/vehicleAssets.ts'
 import { style } from '../shared/renderer.ts'
 import { loadCloudDeck, illustrated, textures as loader } from '../shared/textures.ts'
 import { compact } from '../shared/launch.ts'
 import reflection from '../assets/mobile/reflection.jpg'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import riderKit from '../assets/rider.glb?url'
-import figurine from '../assets/figurine.glb?url'
 import parkKit from '../assets/summit.glb?url'
 import diorama from '../assets/miniature.glb?url'
-import models from '../assets/alpine.glb?url'
 import vista from '../assets/sky.jpg'
 import grain from '../assets/powder.jpg'
 import trees from '../assets/trees.webp'
@@ -51,7 +49,7 @@ export async function loadAssets(includePark: boolean) {
     cloudDeck,
     village,
   ] = await Promise.all([
-    glb.loadAsync(models),
+    glb.loadAsync(snowKits.alpine.href),
     loader.loadAsync(
       miniature
         ? illustrated('miniature-summits')
@@ -67,7 +65,7 @@ export async function loadAssets(includePark: boolean) {
     ),
     loader.loadAsync(densityAtlas),
     glb.loadAsync(aggregate),
-    glb.loadAsync(miniature ? figurine : riderKit),
+    glb.loadAsync((miniature ? snowKits.figurine : snowKits.rider).href),
     loadSurfaces(),
     includePark ? glb.loadAsync(parkKit) : null,
     compact || miniature ? loader.loadAsync(reflection) : null,

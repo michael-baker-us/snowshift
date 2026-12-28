@@ -1,3 +1,4 @@
+import type { Model } from './vehicles.ts'
 import { posterURL, readCamera, readStyle, type CameraChoice, type ArtStyle } from '../shared/art.ts'
 import { query } from './links.ts'
 import { el } from '../shared/dom.ts'
@@ -13,26 +14,24 @@ import skier from '../assets/garage/skier.bin?url'
 import snowboarder from '../assets/garage/snowboarder.bin?url'
 import snowmobile from '../assets/garage/snowmobile.bin?url'
 
-const models = { apex, strada, bison, kestrel, marlin, orca, skier, snowboarder, snowmobile }
-export type Model = keyof typeof models
-const defaultAngle: Record<Model, number> = {
-  apex: 55,
-  strada: 52,
-  bison: 54,
-  marlin: -128,
-  orca: -123,
-  kestrel: -122,
-  skier: 146,
-  snowboarder: 125,
-  snowmobile: 132,
-}
+const previews = {
+  apex: { url: apex, angle: 55 },
+  strada: { url: strada, angle: 52 },
+  bison: { url: bison, angle: 54 },
+  marlin: { url: marlin, angle: -128 },
+  orca: { url: orca, angle: -123 },
+  kestrel: { url: kestrel, angle: -122 },
+  skier: { url: skier, angle: 146 },
+  snowboarder: { url: snowboarder, angle: 125 },
+  snowmobile: { url: snowmobile, angle: 132 },
+} satisfies Record<Model, { url: string; angle: number }>
 type Mesh = Awaited<ReturnType<typeof decode>>
 // Share in-flight requests and decoded geometry when switching back to a ride.
 const meshes = new Map<Model, Promise<Mesh>>()
 function prepare(model: Model, module: Promise<typeof import('./turntable.ts')>) {
   let cached = meshes.get(model)
   if (!cached) {
-    cached = Promise.all([module, fetch(models[model], { signal: AbortSignal.timeout(15000) })])
+    cached = Promise.all([module, fetch(previews[model].url, { signal: AbortSignal.timeout(15000) })])
       .then(([studio, response]) => studio.decode(response))
       .catch((error) => {
         meshes.delete(model)
@@ -164,7 +163,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
     mesh = undefined
     retry.hidden = true
     orbit.disabled = reset.disabled = true
-    orbit.valueAsNumber = defaultAngle[model]
+    orbit.valueAsNumber = previews[model].angle
     if (canvas) canvas.hidden = true
     viewport.hidden = false
     viewport.setAttribute('aria-busy', 'true')
@@ -201,7 +200,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   }
   orbit.oninput = schedule
   reset.onclick = () => {
-    if (selected) orbit.valueAsNumber = defaultAngle[selected]
+    if (selected) orbit.valueAsNumber = previews[selected].angle
     schedule()
   }
   retry.onclick = () => {

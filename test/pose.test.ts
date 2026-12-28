@@ -1,22 +1,17 @@
+import { snowKits } from '../src/game/vehicleAssets.ts'
 import { snowmobile } from '../src/snow/snowmobile.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readModel } from '../scripts/readModel.ts'
 import * as T from 'three/webgpu'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Sled } from '../src/snow/physics.ts'
 import { createRider } from '../src/snow/rider.ts'
-
-async function loadModel(name: 'figurine' | 'rider' | 'alpine') {
-  const data = await readFile(new URL('../src/assets/' + name + '.glb', import.meta.url))
-  return (await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')).scene
-}
 
 for (const style of ['original', 'miniature'] as const)
   test(
     style + ' rider rig keeps ankles in the boots and wrists at the gloves through turns and landings',
     async () => {
-      const kit = await loadModel(style === 'miniature' ? 'figurine' : 'rider')
+      const kit = await readModel(style === 'miniature' ? snowKits.figurine : snowKits.rider)
       const scene = new T.Scene()
       const pose = createRider(
         scene,
@@ -79,7 +74,7 @@ for (const style of ['original', 'miniature'] as const)
   )
 
 test('the exported snowmobile steers both skis and advances the tread while keeping the driver on the grips', async () => {
-  const [assets, kit] = await Promise.all([loadModel('alpine'), loadModel('rider')])
+  const [assets, kit] = await Promise.all([readModel(snowKits.alpine), readModel(snowKits.rider)])
   const scene = new T.Scene(),
     map = new T.Texture()
   const { body, update } = snowmobile(assets, map, map, map, map, map)
@@ -123,7 +118,7 @@ test('the exported snowmobile steers both skis and advances the tread while keep
 })
 
 test('miniature fleece follows the garment without changing the source model', async () => {
-  const kit = await loadModel('figurine')
+  const kit = await readModel(snowKits.figurine)
   const jacket = kit.getObjectByName('Jacket')
   assert.ok(jacket instanceof T.Mesh)
   const original = jacket.geometry.attributes.position.count
@@ -146,7 +141,15 @@ test('miniature fleece follows the garment without changing the source model', a
 test('miniature tuck keeps the grips in the mittens and the pole shafts clear of the elbows', async () => {
   const scene = new T.Scene()
   const map = new T.Texture()
-  const pose = createRider(scene, await loadModel('figurine'), map, map, map, undefined, 'miniature')
+  const pose = createRider(
+    scene,
+    await readModel(snowKits.figurine),
+    map,
+    map,
+    map,
+    undefined,
+    'miniature',
+  )
   const s = new Sled()
   s.setRider('skier')
   Object.assign(s, { v: 12, tuck: 1 })
@@ -177,7 +180,7 @@ test('miniature tuck keeps the grips in the mittens and the pole shafts clear of
 })
 
 test('two snowmobiles using one asset have independent handlebars, suspension and tread', async () => {
-  const assets = await loadModel('alpine'),
+  const assets = await readModel(snowKits.alpine),
     tex = new T.Texture()
   const build = () => snowmobile(assets, tex, tex, tex, tex, tex)
   const a = build(),
@@ -205,7 +208,7 @@ test('two snowmobiles using one asset have independent handlebars, suspension an
 test('riding switch keeps the loaded snowboard edge on the same side of the trail', async () => {
   const scene = new T.Scene(),
     tex = new T.Texture()
-  const pose = createRider(scene, await loadModel('rider'), tex, tex)
+  const pose = createRider(scene, await readModel(snowKits.rider), tex, tex)
   const s = new Sled()
   s.setRider('snowboarder')
   s.edge = s.steer = 1

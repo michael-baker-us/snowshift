@@ -24,7 +24,7 @@ import { approach, clamp } from '../shared/math.ts'
 import { stageFloor, highlands } from './land.ts'
 import { forest } from './forest.ts'
 import { signage } from './signs.ts'
-import { poseCar } from './chassis.ts'
+import { chassis, poseCar, type Chassis } from './chassis.ts'
 import { vehicle } from './car.ts'
 import { dust } from './dust.ts'
 import { center, position, ground, terrain, section } from './stage.ts'
@@ -86,7 +86,7 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
   sun.shadow.camera.updateProjectionMatrix()
   scene.add(
     air.mesh,
-    car.root,
+    car.rig.root,
     hills,
     debris.mesh,
     sun,
@@ -96,26 +96,27 @@ export async function rallyView(canvas: HTMLCanvasElement, showcase = false, mod
     ...trees,
     ...signs,
   )
-  let ghost: T.Group | undefined
+  let ghost: Chassis | undefined
   function showGhost(b?: RallyCar) {
     if (!b) {
-      if (ghost) ghost.visible = false
+      if (ghost) ghost.root.visible = false
       return
     }
     if (!ghost) {
-      ghost = new T.Group()
       const material = new T.MeshBasicMaterial({
         color: 0x75ecff,
         transparent: true,
         opacity: 0.24,
         depthWrite: false,
       })
-      for (const child of car.root.children) {
-        if (child instanceof T.Mesh) ghost.add(new T.Mesh(child.geometry, material))
-      }
-      scene.add(ghost)
+      ghost = chassis(
+        new T.Mesh(car.rig.shell.geometry, material),
+        new T.Mesh(car.rig.wheels[0].geometry, material),
+        b.setup.tyre,
+      )
+      scene.add(ghost.root)
     }
-    ghost.visible = true
+    ghost.root.visible = true
     poseCar(ghost, b)
   }
   const view = normalize(positionWorld.sub(cameraPosition))

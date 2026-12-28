@@ -1,3 +1,4 @@
+import { PhysicsClock } from '../shared/physicsClock.ts'
 import './style.css'
 import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
@@ -6,7 +7,7 @@ import { preview, query } from '../game/links.ts'
 import { capture, playback, saveGhost, readGhost, type Tape } from './recording.ts'
 import { timed } from '../game/career.ts'
 import markup from './cockpit.html?raw'
-import { el, setText } from '../shared/dom.ts'
+import { el, setText, onInterrupt } from '../shared/dom.ts'
 import { RallyControls } from './controls.ts'
 import { savedSlider } from '../shared/preferences.ts'
 import { clamp } from '../shared/math.ts'
@@ -76,8 +77,8 @@ let state: 'loading' | 'ready' | 'running' | 'paused' | 'finished' = 'loading'
 const cameras = bindCamera(['Hood'] as const)
 let sound = false,
   audio: ReturnType<typeof engine> | undefined
+const physics = new PhysicsClock(step)
 let previous = 0,
-  accumulator = 0,
   notice = '',
   until = 0
 const key = 'downhill.copper-ridge.v1'
@@ -112,7 +113,8 @@ function start() {
   tape.length = 0
   if (game.event) capture(tape, car)
   lapsTime = drift = laps = previousHits = 0
-  accumulator = until = 0
+  physics.reset()
+  until = 0
   change('running')
   soundState()
   previous = performance.now()
@@ -181,10 +183,7 @@ dialog.oncancel = (e) => {
   e.preventDefault()
   resume()
 }
-addEventListener('blur', () => pause())
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause()
-})
+onInterrupt(() => pause())
 addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || state === 'loading') return
   if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -205,6 +204,7 @@ addEventListener('keydown', (e) => {
   if (state === 'ready' && ['ArrowUp', 'KeyW', 'Enter', 'Space'].includes(e.code)) {
     e.preventDefault()
     start()
+    if (e.code === 'Space' || e.code === 'Enter') return
   }
   if (e.code === 'Space') e.preventDefault()
   if (state === 'running') controls.keyDown(e.code)
@@ -221,7 +221,7 @@ for (const surface of [canvas, steerPad]) {
   surface.onlostpointercapture =
     surface.onpointercancel =
     surface.onpointerup =
-      (e) => controls.release(e.pointerId)
+      (e) => controls.release(e.pointerId, e.type !== 'pointerup')
 }
 for (const [id, pedal] of [
   ['brake', 'brake'],
@@ -295,10 +295,9 @@ async function load() {
     if (state === 'running') {
       const penalty = car.penalty,
         split = car.splits.length
-      accumulator += dt
-      while (accumulator >= step && !car.finished) {
+      physics.add(dt)
+      while (!car.finished && physics.take()) {
         car.advance(controls.read(car.speed, car.yawRate, touch))
-        accumulator -= step
       }
       if (split !== car.splits.length)
         announce('Split ' + (split + 1) + '  ·  ' + clock(car.total), 2.25)

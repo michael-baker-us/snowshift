@@ -10,7 +10,7 @@ import { preview, link, query } from '../game/links.ts'
 import markup from './menu.html?raw'
 import { bindSettings } from './settings.ts'
 import { createHud } from './hud.ts'
-import { el } from '../shared/dom.ts'
+import { el, onInterrupt } from '../shared/dom.ts'
 import './style.css'
 import { flick, trickKeys } from './aerial.ts'
 import { RideControls } from './controls.ts'
@@ -210,11 +210,8 @@ window.addEventListener('keyup', (e) => {
   }
   keys.delete(e.code)
 })
-window.addEventListener('blur', () => {
+onInterrupt(() => {
   if (state === 'running') settings()
-})
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && state === 'running') settings()
 })
 const jumpButton = el('#jump')
 jumpButton.onpointerdown = (e) => {
@@ -293,7 +290,7 @@ canvas.onlostpointercapture =
   canvas.onpointerup =
   canvas.onpointercancel =
     (e) => {
-      controls.release(e.pointerId)
+      controls.release(e.pointerId, e.type !== 'pointerup')
       drawStick(stick, controls.stick)
       drawStick(speedStick, controls.speed)
     }

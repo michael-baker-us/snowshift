@@ -2,8 +2,8 @@ import './home.css'
 import { readCamera, readStyle, posterURL } from '../shared/art.ts'
 import { stylePicker } from './stylePicker.ts'
 import { ambience } from './ambience.ts'
-import { machines, category, selected, saveVehicle } from './vehicles.ts'
-import { showroom, type Model } from './showroom.ts'
+import { machines, category, selected, saveVehicle, type Model } from './vehicles.ts'
+import { showroom } from './showroom.ts'
 import { el, setText } from '../shared/dom.ts'
 import {
   calendar,
