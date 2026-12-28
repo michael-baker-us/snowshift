@@ -48,7 +48,7 @@ let lapsTime = 0,
   previousPenalty = 0
 const canvas = el<HTMLCanvasElement>('#race')
 const dialog = el<HTMLDialogElement>('dialog')
-const touch = matchMedia('(pointer:coarse)').matches
+const touch = game.touch.mobile
 const controls = new RallyControls()
 const steerPad = el('#steer')
 savedSlider('rally-sensitivity', (percent) => {
@@ -117,6 +117,7 @@ const change = (next: typeof state) => {
 }
 function clear() {
   controls.reset()
+  game.touch.reset()
   for (const button of document.querySelectorAll('.held')) button.classList.remove('held')
 }
 function soundState() {
@@ -241,6 +242,7 @@ addEventListener('keyup', (e) => controls.keyUp(e.code))
 for (const surface of [canvas, steerPad]) {
   surface.onpointerdown = (e) => {
     if (state !== 'running') return
+    if (surface === canvas && game.touch.press(e, controls.sensitivity)) return
     const pad = surface === steerPad ? steerPad.getBoundingClientRect() : undefined
     if (controls.press(e.pointerId, e.clientX, e.clientY, innerWidth, innerHeight, pad))
       surface.setPointerCapture(e.pointerId)
@@ -331,7 +333,7 @@ async function load() {
         split = car.splits.length
       physics.add(dt)
       while (!car.finished && physics.take()) {
-        car.advance(controls.read(car.speed, car.yawRate, touch))
+        car.advance(controls.drive(car, touch, game.touch.swipes))
         pack?.advance(car.r, car.s, step)
       }
       const landed = car.jumps > jumps

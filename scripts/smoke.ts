@@ -172,9 +172,31 @@ try {
       assert.equal(await page.locator('[data-event]:disabled').count(), 2)
       await page.click('[data-event=sprint]')
       await page.waitForURL('**/wildline/?level=rally&event=sprint')
+      await page.waitForSelector('#wl-go')
+      if (mobile) {
+        assert.equal(await page.getAttribute('body', 'data-controls'), 'swipes')
+        await page.tap('#wl-card [data-control=joystick]')
+        assert.equal(await page.getAttribute('body', 'data-controls'), 'joystick')
+        await page.tap('#wl-card [data-control=swipes]')
+        await page.setViewportSize({ width: 740, height: 350 })
+        const start = await page.locator('#wl-go').boundingBox()
+        assert.ok(start && start.y + start.height <= 350, 'Start run clipped in landscape')
+        await page.setViewportSize({ width: 402, height: 780 })
+      } else assert.equal(await page.locator('[data-control]').count(), 0)
       await press('wl-go')
       await page.waitForSelector('#wl-hud')
+      if (mobile) {
+        assert.ok(!(await page.isVisible('#steer')))
+        await page.mouse.move(125, 410)
+        await page.mouse.down()
+        await page.mouse.move(204, 440)
+        await page.mouse.up()
+        assert.equal(await page.getAttribute('#swipe-cue', 'data-gesture'), 'right')
+        await page.tap('#race', { position: { x: 120, y: 410 } })
+        assert.equal(await page.getAttribute('#swipe-cue', 'data-gesture'), 'center')
+      }
       await press('pause')
+      if (mobile) await page.tap('dialog [data-control=joystick]')
       await press('wl-photo')
       await page.waitForSelector('body.wl-photo dialog')
       await page.mouse.click(100, 100)
@@ -255,6 +277,7 @@ try {
       else await skier.click()
       assert.equal(await chosen(), 'skier')
       await press('options')
+      if (mobile) assert.equal(await page.getAttribute('body', 'data-controls'), 'joystick')
       assert.equal(await page.inputValue('#rider'), 'skier')
       assert.equal(await page.inputValue('#weather'), 'flurry')
       await page.selectOption('#weather', 'blizzard')
@@ -514,6 +537,7 @@ try {
       assert.equal(await cameraMode(), 'Chase')
       await press('pause')
       const frozen = await page.textContent('#time')
+      if (mobile) await page.tap('dialog [data-control=swipes]')
       await page.locator('#rally-sensitivity').focus()
       await page.keyboard.press('ArrowRight')
       assert.equal(await page.textContent('#response'), '105%')
@@ -618,10 +642,23 @@ try {
         } else await page.goto(url + '?level=' + level + '&event=' + event)
         await press('wl-go')
         if (ride) assert.equal(await page.inputValue('#rider'), ride)
+        if (mobile && level !== 'glacier') {
+          const { width, height } = page.viewportSize()!
+          assert.equal(await page.getAttribute('body', 'data-controls'), 'swipes')
+          await page.mouse.move(width * 0.4, height * 0.62)
+          await page.mouse.down()
+          await page.mouse.move(width * 0.41, height * 0.35, { steps: 4 })
+          await page.mouse.up()
+          assert.equal(await page.getAttribute('#swipe-cue', 'data-gesture'), 'up')
+          if (level === 'park') {
+            await page.waitForFunction(() => document.querySelector('#status')!.textContent === 'Tuck')
+            assert.ok(!(await page.isVisible('#stick')))
+          } else assert.equal(await page.inputValue('#power input'), '65')
+        }
         if (level === 'glacier') {
-          await page.keyboard.down('w')
+          if (!mobile) await page.keyboard.down('w')
           await page.waitForFunction(() => Number(document.querySelector('#speed')?.textContent) > 10)
-          await page.keyboard.up('w')
+          if (!mobile) await page.keyboard.up('w')
           assert.match(await page.innerText('#wl-hud b'), /P[1-4]\/4/)
         }
         if (level === 'sea') {

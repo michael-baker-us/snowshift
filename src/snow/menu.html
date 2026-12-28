@@ -68,7 +68,7 @@
   <span id="jumpText">Jump</span>
 </button>
 <div id="trickHint">
-  <span class="touch">Release Jump  ·  Steer in air  ↔ Spin  ↕ Flip</span>
+  <span class="touch">Release Jump  ·  Swipe in air  ↔ Spin  ↕ Flip</span>
   <span class="keys">J Jump　In air　← → Spin　↑ ↓ Flip　or WASD</span>
 </div>
 <div id="rides" role="group" aria-label="Choose your ride">
@@ -84,9 +84,10 @@
     <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint"><i></i> <kbd>↑</kbd> <span class="forward">Throttle</span></span>
     <i></i> <kbd>Space</kbd> Brake
   </div>
-  <div class="help touch">
+  <div class="help touch drag-only">
     Drag to steer <span class="tuck-hint"><i></i> Up to <span class="forward">accelerate</span></span> <i></i> Down to brake
   </div>
+  <div class="help touch swipe-only">Swipe to steer · Up for speed · Down to brake</div>
 </div>
 <div id="load" role="status">Carving the pass…</div>
 <div id="stick" class="stick" aria-hidden="true"><div></div></div>
@@ -180,10 +181,6 @@
     <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint"><i></i> <kbd>↑</kbd> <span class="forward">Throttle</span></span>
     <i></i> <kbd>Space</kbd> Brake
   </div>
-  <div class="help touch">
-    Drag to steer <span class="tuck-hint"><i></i> Up to <span class="forward">accelerate</span></span> <i></i> Down to brake
-  </div>
-  <div class="help touch split-hint">Second thumb controls speed · In air ↔ Spin ↕ Flip</div>
   <div class="help split-hint">Repeat for a double · Opposite for a 180 on skis or board</div>
   <button id="resume" class="primary">Done</button>
   <button id="reset">Back to start</button>

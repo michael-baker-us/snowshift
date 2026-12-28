@@ -1,5 +1,6 @@
 import { Steering } from '../shared/steering.ts'
 import { axis, clamp, mix, smooth } from '../shared/math.ts'
+import type { Swipes } from '../shared/swipes.ts'
 import { step } from './navigation.ts'
 
 // Integrate the lever on the hull's clock. Changing direction first pulls
@@ -7,6 +8,14 @@ import { step } from './navigation.ts'
 export function throttleStep(power: number, direction: number) {
   const rate = direction * power < 0 ? 1.85 : 1.22
   return clamp(power + direction * step * rate, -0.5, 1)
+}
+
+// Each vertical flick is one lever adjustment. Neutral catches a stroke
+// in either direction, so braking near a pot cannot engage reverse.
+export function swipePower(power: number, direction: number) {
+  const demand = clamp(power + direction * 0.36, -0.5, 1)
+  if (demand * power < 0 || Math.abs(demand) < 0.05) return 0
+  return demand
 }
 
 // Keep a set throttle when the thumb lifts. Moving past full travel shifts
@@ -82,13 +91,17 @@ export class Helm {
     this.steering.keyDown(code)
   }
 
-  steer(direction: number | undefined, speed: number, riding: boolean) {
+  steer(direction: number | undefined, speed: number, riding: boolean, swipes?: Swipes) {
+    // At low speed there is less flow over the rudder. Leave it over
+    // longer at the dock, but shorten the impulse for wave dodges.
+    const fast = smooth(Math.abs(speed) / 21)
+    if (direction !== undefined) swipes?.center()
+    const swipe = swipes?.sample(step, riding ? 0.83 : mix(1.68, 1.25, fast))
     const touch = this.pad ?? (this.dragging ? this.drag : undefined)
     const tap = this.steering.sample(direction, step, touch)
-    const fast = smooth(Math.abs(speed) / 21)
     const initial = (0.58 - 0.29 * fast) * this.sensitivity
     const response = smooth((this.steering.held * this.sensitivity) / (riding ? 0.24 : 0.31))
     if (direction !== undefined) return direction * mix(initial, 1, response)
-    return touch ?? tap * initial
+    return touch ?? (swipe || tap * initial)
   }
 }

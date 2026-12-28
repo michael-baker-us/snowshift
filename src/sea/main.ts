@@ -5,7 +5,7 @@ import { Fishing } from './fishing.ts'
 import { boats, selected } from '../game/vehicles.ts'
 import { savedSlider } from '../shared/preferences.ts'
 import { turnKeys, forwardKey, backKey } from '../shared/steering.ts'
-import { Helm, throttleStep } from './helm.ts'
+import { Helm, throttleStep, swipePower } from './helm.ts'
 import { el, onInterrupt } from '../shared/dom.ts'
 import { bindSettings, weather } from './settings.ts'
 import { createHud } from './hud.ts'
@@ -119,6 +119,7 @@ power.onchange = () => power.blur()
 function camera(mode: View['mode']) {
   pointer = undefined
   helmTouch = undefined
+  game.touch.reset()
   helm.reset()
   view.mode = mode
   view.angle = mode === 'Orbit' ? -0.9 : 0
@@ -141,6 +142,7 @@ function stop() {
   keys.clear()
   pointer = undefined
   helmTouch = undefined
+  game.touch.reset()
   helm.reset()
 }
 function menu(freeze: boolean) {
@@ -192,9 +194,17 @@ el('#strike').onclick = strike
 el('#sound').onclick = sound
 const advanceClock = bindSettings(view, storm, racing)
 setPower(b.throttle)
+game.touch.onGesture = (cue) => {
+  if ((cue === 'up' || cue === 'down') && !power.matches(':active'))
+    setPower(swipePower(b.throttle, cue === 'up' ? 1 : -1))
+}
 canvas.onpointerdown = (e) => {
   if (!ready || dialog.open || pointer) return
   const orbit = view.mode === 'Orbit' || e.button === 2 || e.shiftKey
+  if (!orbit && game.touch.press(e, helm.sensitivity)) {
+    touched = true
+    return
+  }
   pointer = {
     id: e.pointerId,
     x: e.clientX,
@@ -296,7 +306,7 @@ async function start() {
   const draw = await renderSea(canvas, field, model, trip, racing, fleet)
   field?.update(b)
   draw(b, view, 0)
-  hud(b, view.mode, touched)
+  hud(b, view.mode, touched, !!game.touch.swipes)
   el('#loading').remove()
   document.body.dataset.state = 'ready'
   ready = true
@@ -325,7 +335,7 @@ async function start() {
       physics.add(dt)
       while (physics.take()) {
         if (throttle) b.throttle = throttleStep(b.throttle, throttle)
-        b.advance(helm.steer(steer, b.speed, riding), view.swell)
+        b.advance(helm.steer(steer, b.speed, riding, game.touch.swipes), view.swell)
         trip?.advance(b)
         if (!preview) fleet?.advance(b.x, -b.z, step)
         if (preview) {
@@ -358,7 +368,7 @@ async function start() {
       if (audio?.ctx.state === 'running') audio.update(b, view.rain, age < dt && age >= 0)
       advanceClock(dt, dialog.open)
       draw(b, view, dt)
-      hud(b, view.mode, touched)
+      hud(b, view.mode, touched, !!game.touch.swipes)
       if (game.update) {
         let action: string | undefined
         if (field) {

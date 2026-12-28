@@ -1,0 +1,149 @@
+import { clamp, smooth, unit } from './math.ts'
+
+export type Gesture = 'left' | 'right' | 'up' | 'down' | 'center'
+
+// CSS pixels, independent of the canvas resolution. A stroke commits to
+// one axis so the arc of a sideways flick never changes power or brakes.
+const threshold = 13
+type Stroke = {
+  id: number
+  x: number
+  y: number
+  reach: number
+  direction?: Gesture
+  held: number
+  peak: number
+  air: boolean
+}
+
+export class Swipes {
+  private stroke?: Stroke
+  private amount = 0
+  private remaining = 0
+  private duration = 0
+  private stopping = 0
+  private pressure = 0
+  power = false
+  brake = 0
+
+  reset() {
+    this.stroke = undefined
+    this.center()
+    this.power = false
+    this.stopping = this.brake = this.pressure = 0
+  }
+
+  center() {
+    this.amount = this.remaining = 0
+  }
+
+  takeoff() {
+    // A ground stroke held past the lip is spent. Only a fresh gesture
+    // can start a trick, and the old turn must not resume on landing.
+    if (this.stroke?.direction) this.stroke.air = true
+    this.center()
+    this.stopping = this.brake = 0
+  }
+
+  press(id: number, x: number, y: number, width: number, height: number, sensitivity: number) {
+    if (this.stroke) return false
+    const reach = clamp(Math.min(width, height) * 0.24, 78, 112) / Math.sqrt(sensitivity)
+    this.stroke = { id, x, y, reach, held: 0, peak: 0, air: false }
+    return true
+  }
+
+  move(id: number, x: number, y: number, airborne = false): Gesture | undefined {
+    const p = this.stroke
+    if (!p || id !== p.id || p.air) return
+    const dx = x - p.x
+    const dy = y - p.y
+    let cue: Gesture | undefined
+    if (!p.direction) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return
+      // Bias ambiguous diagonals toward steering. A repeated move event
+      // must never queue a second flip or step the boat lever twice.
+      cue = p.direction =
+        Math.abs(dy) > Math.abs(dx) * 1.15 ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right'
+      if (airborne) {
+        p.air = true
+        this.center()
+        return cue
+      }
+      if (cue === 'up' || cue === 'down') {
+        this.power = cue === 'up'
+        this.brake = this.stopping = 0
+      }
+    }
+    if (p.direction === 'up') return cue
+    if (p.direction === 'down') {
+      p.peak = Math.max(p.peak, dy)
+      this.pressure = 0.36 + 0.64 * unit((p.peak - threshold) / 52)
+      this.brake = this.pressure
+      return cue
+    }
+
+    let sign = p.direction === 'right' ? 1 : -1
+    let distance = dx * sign
+    // Keep full travel through a little thumb recoil. A deliberate cut
+    // back from the furthest point immediately replaces the old stroke.
+    if (distance < p.peak - 22) {
+      p.x += p.peak * sign
+      distance = p.peak - distance
+      p.peak = 0
+      sign = -sign
+      cue = p.direction = sign > 0 ? 'right' : 'left'
+      p.held = 0
+    }
+    p.peak = Math.max(distance, p.peak)
+    const strength = unit((p.peak - threshold) / (p.reach - threshold))
+    this.amount = sign * (0.23 + 0.77 * strength)
+    this.duration = 0.22 + 0.55 * strength
+    this.remaining = this.duration
+    return cue
+  }
+
+  release(id: number, cancelled = false): Gesture | undefined {
+    const p = this.stroke
+    if (p?.id !== id) return
+    this.stroke = undefined
+    if (cancelled) {
+      this.reset()
+      return
+    }
+    if (!p.direction) {
+      this.center()
+      return 'center'
+    }
+    if (p.air) return
+    if (p.direction === 'down')
+      this.stopping = Math.max(0.12, 0.27 + 0.53 * this.pressure - p.held)
+    if (p.direction === 'left' || p.direction === 'right') {
+      // A held turn has already delivered most of the requested arc.
+      this.remaining = Math.max(0.09, this.duration - p.held)
+    }
+  }
+
+  get holdingBrake() {
+    return this.stroke?.direction === 'down' && !this.stroke.air
+  }
+
+  // Advance on the vehicle's fixed physics clock. Short flicks that start
+  // and end between rendered frames still get the full steering impulse.
+  sample(dt: number, turnTime = 1) {
+    const p = this.stroke
+    if (p?.direction === 'down' && !p.air) p.held += dt
+    else {
+      this.brake = this.pressure * smooth(this.stopping / 0.2)
+      this.stopping = Math.max(0, this.stopping - dt)
+    }
+    if (!this.amount) return 0
+    if (p && !p.air && (p.direction === 'left' || p.direction === 'right')) {
+      p.held += dt / turnTime
+      return this.amount
+    }
+    const turn = this.amount * smooth(this.remaining / (this.duration * 0.6))
+    this.remaining -= dt / turnTime
+    if (this.remaining <= 0) this.center()
+    return turn
+  }
+}

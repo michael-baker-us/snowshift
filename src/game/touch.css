@@ -1,0 +1,91 @@
+.touch-choice {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  margin-top: 10px;
+  background: #06101d;
+  border: 1px solid #ffffff24;
+}
+body .touch-choice button {
+  flex: 1;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  width: auto;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #c6d4e2;
+  font:
+    700 15px Barlow,
+    sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  cursor: pointer;
+}
+body .touch-choice [aria-pressed='true'] {
+  background: #eef4fc;
+  color: #081427;
+  box-shadow: inset 0 -3px #ff612c;
+}
+body .touch-choice button:focus-visible {
+  outline: 2px solid #ff612c;
+  outline-offset: -3px;
+}
+body dialog .touch-help,
+#wl-card .touch-help {
+  grid-column: 1 / -1;
+  text-align: left;
+  white-space: pre-line;
+  font:
+    700 14px/1.35 Barlow,
+    sans-serif;
+  color: #d4dde6;
+  margin: 7px 0 10px;
+}
+#swipe-cue {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: #091728eb;
+  font:
+    700 13px/1.25 Barlow,
+    sans-serif;
+  color: #ffdaaf;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+body[data-controls='swipes'] :is(#steer, .stick, .drag-only),
+body:not([data-controls='swipes']) .swipe-only {
+  display: none !important;
+}
+body[data-controls='swipes'] #rudder {
+  pointer-events: none;
+}
+body[data-controls='swipes'] #helm:has([data-view='Orbit']) #rudder {
+  pointer-events: auto;
+}
+
+/* Keep the primary action visible on landscape phones with short viewports. */
+@media (min-width: 560px) and (max-height: 550px) {
+  #wl-card:has(.touch-choice) {
+    display: grid;
+    grid-template-columns: 1.16fr 1fr;
+    align-items: center;
+    column-gap: 22px;
+    width: min(720px, 100%);
+    margin-inline: auto;
+    padding: 14px 18px;
+  }
+  #wl-card .touch-choice {
+    margin: 0;
+  }
+  #wl-card .wl-brief p {
+    margin-block: 7px;
+    line-height: 1.25;
+  }
+}

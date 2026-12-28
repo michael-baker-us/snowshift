@@ -4,11 +4,12 @@ import type { View } from './render.ts'
 import type { Cutter } from './navigation.ts'
 import { el, setText } from '../shared/dom.ts'
 
-function helmHint(b: Cutter, mode: View['mode'], touched: boolean, touch: boolean) {
+function helmHint(b: Cutter, mode: View['mode'], touched: boolean, touch: boolean, swipes: boolean) {
   if (b.hit) return b.riding ? 'Recovering' : 'Hull impact'
   if (mode === 'Orbit') return 'Drag to orbit'
   if (Math.abs(b.rudder) > 0.035)
     return (b.rudder < 0 ? 'Port ' : 'Starboard ') + Math.round(Math.abs(b.rudder) * 35) + '°'
+  if (swipes) return touched ? 'Midships' : 'Swipe ↔ Steer · ↕ Power'
   if (b.riding) return touch ? 'Drag to steer' : 'A / D steer · W / S power'
   if (touched) return 'Midships'
   return touch ? 'Drag to steer' : 'WASD  /  Drag to steer'
@@ -31,7 +32,7 @@ export function createHud(field: DebrisField | null, racing = false) {
     compass.append(mark)
     return mark
   })
-  return function hud(b: Cutter, mode: View['mode'], touched: boolean) {
+  return function hud(b: Cutter, mode: View['mode'], touched: boolean, swipes: boolean) {
     if (field) {
       const danger = field.threat(b)
       setText(record, field.cleared + ' clear · ' + field.hits + ' hit' + (field.hits === 1 ? '' : 's'))
@@ -79,6 +80,6 @@ export function createHud(field: DebrisField | null, racing = false) {
         : (b.speed < -0.1 ? 'Astern · ' : '') + (b.distance / 1852).toFixed(2) + ' nm',
     )
     rudder.style.left = 50 + b.rudder * 50 + '%'
-    setText(hint, helmHint(b, mode, touched, touch))
+    setText(hint, helmHint(b, mode, touched, touch, swipes))
   }
 }

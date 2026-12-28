@@ -1,4 +1,5 @@
 import { Steering, turnKeys, forwardKey, backKey } from '../shared/steering.ts'
+import type { Swipes } from '../shared/swipes.ts'
 import type { Drive, GameInput } from './types.ts'
 import { comboWindow } from './aerial.ts'
 import { axis, clamp, smooth } from '../shared/math.ts'
@@ -200,4 +201,28 @@ export class RideControls {
     input.throttle = input.rider === 'snowmobile' ? power : 0
     input.tuck = input.rider === 'snowmobile' ? 0 : power
   }
+}
+
+// Read swipes after trick detection. Residual edge pressure from the
+// approach must never start a rotation on takeoff.
+export function swipeRide(
+  swipes: Swipes,
+  input: Pick<GameInput, 'turn' | 'throttle' | 'brake' | 'tuck' | 'rider' | 'level'>,
+  keys: ReadonlySet<string>,
+  speed: number,
+  flying: boolean,
+  dt: number,
+) {
+  const glacier = input.level === 'glacier'
+  if (flying) swipes.takeoff()
+  else if (turnKeys(keys) !== undefined) swipes.center()
+  const turn = swipes.sample(dt, glacier ? 1.12 : 1)
+  if (turn) input.turn = turn * (1 - 0.22 * smooth((speed - 13) / 15) * (1 - Math.abs(turn)))
+  // Only a deliberate hold can go into reverse once the sled stops.
+  const brake = glacier && !swipes.holdingBrake ? Math.min(swipes.brake, 0.5) : swipes.brake
+  if (!flying && !forwardKey(keys)) input.brake = Math.max(input.brake, brake)
+  const power = input.brake ? 0 : swipes.power ? 1 : glacier ? 0.76 : 0
+  if (input.rider === 'snowmobile')
+    input.throttle = input.brake ? 0 : Math.max(input.throttle, power)
+  else input.tuck = input.brake ? 0 : Math.max(input.tuck, power)
 }

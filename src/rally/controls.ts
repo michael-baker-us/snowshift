@@ -1,6 +1,8 @@
 import { Steering, turnKeys, forwardKey, backKey } from '../shared/steering.ts'
 import { axis, clamp, mix, smooth } from '../shared/math.ts'
-import { step, type Input } from './drive.ts'
+import type { Swipes } from '../shared/swipes.ts'
+import { center, downhill } from './stage.ts'
+import { step, type Input, type RallyCar } from './drive.ts'
 
 interface Stick {
   id: number
@@ -18,6 +20,8 @@ export class RallyControls {
   private stick: Stick | undefined
   private readonly steering = new Steering(0.05)
   private catching = false
+  private settling = 0
+  private heading = 0
   private input: Input = { gas: 0, steer: 0, brake: 0, hand: false }
   brake = false
   hand = false
@@ -25,6 +29,7 @@ export class RallyControls {
 
   reset() {
     this.keys.clear()
+    this.settling = 0
     this.stick = undefined
     this.steering.reset()
     this.catching = this.brake = this.hand = false
@@ -109,8 +114,49 @@ export class RallyControls {
     const power = !input.brake && (auto || this.stick || forward)
     // Ease auto throttle during committed turns. Keep a straight-line
     // launch and manual accelerator at full power.
-    const lift = forward ? 0 : smooth((Math.abs(input.steer) - 0.35) / 0.65) * smooth((speed - 9) / 16)
+    const lift = forward
+      ? 0
+      : smooth((Math.abs(input.steer) - 0.35) / 0.65) * smooth((speed - 9) / 16)
     input.gas = power ? (1 - smooth(pull / 0.46)) * (1 - 0.84 * lift) : 0
+    return input
+  }
+
+  drive(car: RallyCar, auto: boolean, swipes?: Swipes) {
+    const input = this.read(car.speed, car.yawRate, auto)
+    if (!swipes) return input
+    const fast = smooth((car.speed - 8) / 25)
+    const turn = swipes.sample(step, downhill ? 0.93 : 0.74)
+    if (turnKeys(this.keys) !== undefined) {
+      swipes.center()
+      this.settling = 0
+    } else if (turn) {
+      // The downhill has no road-relative heading. Settle parallel to
+      // the approach on short flicks and let a sustained turn set a new line.
+      if (this.settling <= 0) this.heading = downhill ? car.yaw : 0
+      if (downhill) this.heading = clamp(this.heading, car.yaw - 0.16, car.yaw + 0.16)
+      this.settling = 1.35
+      input.steer = turn * (1 - fast * 0.28 * (1 - Math.abs(turn)))
+    } else if (this.settling > 0 && !input.hand) {
+      // Straighten after a flick, without pulling the car to the centre
+      // or continuing to steer through the next corner.
+      this.settling -= step
+      const unwind = 3.6 * (this.heading - car.yaw) - 0.41 * car.yawRate
+      input.steer = clamp(unwind, -0.48, 0.48) * smooth(this.settling / 0.34)
+    }
+    if (!forwardKey(this.keys)) {
+      input.brake = Math.max(input.brake, swipes.brake)
+      if (!swipes.power) {
+        const lift = smooth((Math.abs(input.steer) - 0.32) / 0.68)
+        input.gas *= 1 - 0.9 * fast * lift
+        if (!downhill) {
+          // Ease off approaching the posted bends. The driver still
+          // chooses the line, braking point and how hard to turn in.
+          const curve = Math.abs(center(car.s + car.speed * 0.7).curve)
+          input.gas *= 1 - smooth((curve * car.speed * car.speed - 4) / 5)
+        }
+      }
+    }
+    if (input.brake) input.gas = 0
     return input
   }
 }

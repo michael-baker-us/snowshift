@@ -16,6 +16,14 @@ On **Play**, choose a mode, then swipe or use the arrows to change course. Tap t
 | [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore any of the nine courses without a career objective. |
 | [Survival](https://michael-baker-us.github.io/wildline/?mode=survival) | Chase checkpoints on all nine courses with shrinking time bonuses. One crash or a missed deadline ends the run. Copper Ridge loops at the finish. |
 
+**Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** on the event briefing or in Pause. The browser saves your choice across all nine courses. In Free Roam, use Pause or the course settings.
+
+- Flick sideways anywhere on the course and lift. A short flick trims your line. Swipe farther for a stronger turn, keep your thumb down to sustain it, or tap to end the turn early. You can also swipe back the other way without lifting.
+- On snow, swipe up once to tuck or apply throttle. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
+- Cars and the Glacier Run snowmobile cruise automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
+- On water, each vertical swipe moves the throttle one step. It stops at neutral before changing direction. The slider still gives fine control.
+- **Joystick** keeps continuous drag steering, the rally steering pad and the two-thumb snow controls. Each sport has its own **Steering sensitivity** for both modes.
+
 **Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all nine courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
@@ -47,7 +55,7 @@ Open [Events](https://michael-baker-us.github.io/wildline/?tab=events) for the a
 | Frostline Pass | `?level=pass&event=slalom` · `giant` · `superg` · `downhill` · `backcountry` | Ski between the paired panels. The arrow points to the next opening. A missed gate adds 5 seconds and a crash adds 2. Race your personal best ghost on later attempts. In Free Roam, cut through the trees to find four side runs across the roughly 220 m face. |
 | Summit Park | `?level=park&event=slopestyle` · `freeski` | Score for 45 seconds. Steer in the air to rotate. Hold Trick or J in flight to grab. Approach the side rails and boxes straight on and steer against the balance drift. Vary your moves for more points. A wipeout loses the pending combo. |
 | Summit Park | `?level=park&event=pipe` | Build speed along the flat bottom. Ride up one wall, spin or grab above the lip, then cut across to the opposite wall. |
-| Glacier Run | `?level=glacier&event=race` | Chase three computer riders over 5.4 km. Drag up or hold W for power. Turn with a sideways drag or A/D. Hold down or S to brake, then reverse. Ease off before the bends and three icy lake crossings. Position shows the running order on the track. Medals use time including penalties. |
+| Glacier Run | `?level=glacier&event=race` | Chase three computer riders over 5.4 km. Swipe up or hold W for power. Steer with a sideways swipe or A/D. Hold down or S to brake, then reverse. Ease off before the bends and three icy lake crossings. Position shows the running order on the track. Medals use time including penalties. |
 | Timberline | [Timberline Grand Prix](https://michael-baker-us.github.io/wildline/?level=timber&event=race) | Race three cars through 40 gates over 4.4 km of gravel. Brake before each bend and follow the orange flags. Touch uses auto throttle. On a keyboard use W, A, S and D. |
 | Breaker Strait | [Breaker Grand Prix](https://michael-baker-us.github.io/wildline/?level=strait&event=race) | Race three boats over 3 km. Start at full power, then steer between 25 buoy pairs. The yellow pair and the bearing arrow indicate the next gate. |
 | North Sound | `?level=sea&event=pots` | Haul eight pots and get back to port in five minutes. The plot points bow-up. Follow the yellow target, come within 14 m and slow to about 7 knots. Tap Winch or press E. Let the line pull for three seconds. Heavy throttle, drifting away or hitting rocks interrupts the haul. Return to the cyan marker at low speed. |
@@ -76,7 +84,7 @@ On gravel, **Apex 17** is the balanced hatchback. The [Strada 05 coupe](https://
 
 [Drop into Free Roam](https://michael-baker-us.github.io/wildline/?level=plunge) or [choose a car and art style](https://michael-baker-us.github.io/wildline/?home=plunge). The mountain continues past each crest. Orange posts follow the main trail. Take a narrower fork or cut across the open slope to avoid rocks and trees. Tall pennants mark the jump crests. Straighten before takeoff and brake early for a shorter landing.
 
-The car rolls downhill under gravity. Hold W or ↑ to accelerate. On touch, drag to steer and pull down to brake. The drop meter shows how far you have descended. Race the 880 m **Fall line** sprint, bank jumps and drifts in **Air time**, or drive 2.2 km clean in **Rock garden**. [Survival](https://michael-baker-us.github.io/wildline/?level=plunge&event=survival) gives you a new checkpoint every 440 m.
+The car rolls downhill under gravity. Hold W or ↑ to accelerate. On touch, swipe sideways to steer and down to brake. The drop meter shows how far you have descended. Race the 880 m **Fall line** sprint, bank jumps and drifts in **Air time**, or drive 2.2 km clean in **Rock garden**. [Survival](https://michael-baker-us.github.io/wildline/?level=plunge&event=survival) gives you a new checkpoint every 440 m.
 
 ## Copper Ridge · Dirt Rally
 
@@ -86,9 +94,9 @@ Choose **Dirt Rally** or open `?level=rally`. Race your car down a 2.64 km grave
 
 | Control | iPhone | Keyboard |
 | --- | --- | --- |
-| Accelerate | Automatic, easing off in hard turns | W or ↑ |
-| Steer | Drag sideways or press either end of the steering pad | Tap A / D or ← / → to correct, hold to turn harder |
-| Brake | Pull down to coast, then farther to brake, or hold Brake | S or ↓ |
+| Accelerate | Automatic, swipe up for full power | W or ↑ |
+| Steer | Swipe sideways, or use the steering pad in Joystick mode | Tap A / D or ← / → to correct, hold to turn harder |
+| Brake | Swipe down or hold Brake | S or ↓ |
 | Handbrake | Hold Drift | Space |
 | Chase, Hood or Isometric | Camera button | C |
 | Sound | Speaker button | M |
@@ -107,7 +115,7 @@ The [Blender source](art/Apex.blend) and runtime glTF are generated by `.venv/bi
 
 Choose **Tsunami** or open `?level=wave`. Take your boat over the crest and down an endless wall of water in a thunderstorm. Steer around flashing buoys and wrecked freighters. A warning shows the distance to obstacles in your path. Thread consecutive gaps to build a streak. Hits break it and cost speed, especially if you clip a wreck. **M DROP** shows your cumulative descent in meters.
 
-Drag sideways or use **A / D**. Release to straighten out. Drag up or press **W** to add power, and drag down or press **S** to slow down. Gravity still pulls the boat downhill in neutral. Tap **Chase** or press **C** for the view over the bow. Both sea courses share the controls below. Switch between them from the pause menu.
+Swipe sideways or use **A / D**. Swipe up or press **W** to add power, and swipe down or press **S** to slow down. Gravity still pulls the boat downhill in neutral. Tap **Chase** or press **C** for the view over the bow. All three sea courses share the controls below. Switch between them from the pause menu.
 
 The wave is fictional. Long rolling swells travel over a continuous slope, so you can cross each ridge and keep descending. The water shader, hull probes and floating obstacles sample the same shape. Rebuild the [Blender wreck and buoy](art/Adrift.blend) and their runtime mesh with `.venv/bin/python art/adrift.py` using the Blender setup below.
 
@@ -123,15 +131,15 @@ Choose **North Sound** on the course selector or add `?level=sea` to the game UR
 
 | Control | iPhone | Keyboard |
 | --- | --- | --- |
-| Steer | Drag sideways, then release to center the rudder | A / D or ← / → |
-| Set power | Drag vertically or use the right slider. Below the white line is reverse. | W / S or ↑ / ↓, Space for neutral |
+| Steer | Swipe sideways. Tap to center the rudder. | A / D or ← / → |
+| Set power | Swipe vertically or use the right slider. Below the white line is reverse. | W / S or ↑ / ↓, Space for neutral |
 | Change view | Tap Chase, Deck, Orbit or Isometric | C |
 | Look around | Drag in Orbit. Steer on the small horizontal scale. | Shift-drag or right-drag |
 | Lightning | Tap the bolt | T |
 | Sound | Tap the speaker | M |
 | Pause or reset | Tap pause, then Resume or Reset boat | P / R |
 
-Tap a direction for a small correction or hold it to turn harder. On touch, steer with one thumb and use the power slider with the other. Releasing the helm centers the rudder and keeps the throttle set. **Steering sensitivity** in Sea conditions is shared by both boat courses and saved independently of rally and snow.
+In Joystick mode, drag to steer and slide up or down to change power. Releasing the helm centers the rudder and keeps the throttle set. **Steering sensitivity** in Sea conditions is shared by all boat courses and saved independently of rally and snow.
 
 Open **Sea conditions** to change swell, rain, time of day and camera distance while sailing. Clear, Fog and Storm each set a starting time. Use **Time of day** to move the sun or moon and **Day cycle** to set the speed. Frozen holds the lighting while the clouds and waves keep moving. Try Clear at 16:30 with a 30-second day to see sunset and moonrise. The pause button opens the same panel with simulation time stopped. The course name returns to the home screen.
 
@@ -157,7 +165,9 @@ In Summit Park, aim between the blue lines and hold forward to build speed. The 
 
 Tap **Jump** for a short hop on either course. For more height, hold **Jump** to bend your knees or load the suspension, then release near the blue lip. The ring fills in about 0.4 seconds. If you ride off the lip while holding, the jump uses that stored energy automatically. You can steer with your other thumb.
 
-Use the same steering controls in the air. Hold a turn through takeoff or flick sideways just before or after the lip to spin. For a flip, push up or down as you leave the snow. If you're already holding forward for speed, ease off and push again. A diagonal input combines both moves when the jump is big enough.
+In **Swipes**, flick sideways to spin, up to frontflip or down to backflip as you leave the snow. Approaching the lip, you can release Jump and swipe immediately. To combine a spin and a flip, lift your finger and swipe again. Your approach speed setting carries through the jump.
+
+With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways just before or after the lip to spin. For a flip, push up or down as you leave the snow. If you're already holding forward for speed, ease off and push again. A diagonal input combines both moves when the jump is big enough.
 
 | Move | iPhone | Keyboard |
 | --- | --- | --- |
@@ -166,8 +176,8 @@ Use the same steering controls in the air. Hold a turn through takeoff or flick 
 | Frontflip | Push up | ↑ or W |
 | Backflip | Pull down | ↓ or S |
 | Try a 180 on skis or a board | Start a spin, then swipe the other way early | Tap ← then →, or → then ← |
-| Try a 720 or double flip | Center your thumb, then repeat the first direction | Tap the same direction twice |
-| Open up to slow rotation | Pull down late unless repeating a backflip | Space |
+| Try a 720 or double flip | Repeat the first swipe | Tap the same direction twice |
+| Open up to slow rotation | In Joystick mode, pull down late unless repeating a backflip | Space |
 | Recover from a fall | Tap **Get up** | Tap J when **Get up** appears |
 
 You can still swipe from Jump, tap Trick for a backflip, or use Q / E to spin and F / B to flip.
@@ -182,17 +192,17 @@ On a short hop, a sideways swipe turns your feet across the slope and back for a
 
 Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To switch during a run, pause and change **Ride**. You keep your momentum and distance. The browser remembers your choice when local storage is available.
 
-Tap to adjust your line or hold a turn to traverse the slope. Release to glide, then steer the other way to load the new edge. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can go past the gates and weave through the trees. On Summit Park the safety nets mark the boundary.
+Flick to adjust your line or hold a turn to traverse the slope. Release to glide, then steer the other way to load the new edge. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can go past the gates and weave through the trees. On Summit Park the safety nets mark the boundary.
 
 Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. Tap **Get up** to recover early or wait for the rider to stand up. You resume where you fell.
 
 The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, and brakes by pushing the ski tails apart. The [snowboarder](docs/snowboarder.jpg) leans into longer turns, presses one track, and swings the board across the slope to brake on the heel edge.
 
-**One thumb** — Drag anywhere on the slope. Steer sideways, slide up to apply throttle or tuck, and pull down to brake. A short pull feathers the brake. A longer pull brings you to a stop. Drag diagonally to combine steering and speed. The control follows long swipes so you can reverse direction without going back across the screen.
+**Joystick with one thumb** — Drag anywhere on the slope. Steer sideways, slide up to apply throttle or tuck, and pull down to brake. A short pull feathers the brake. A longer pull brings you to a stop. Drag diagonally to combine steering and speed. The control follows long swipes so you can reverse direction without going back across the screen.
 
-**Two thumbs** — Touch down first with your steering thumb. Put the other thumb down to carry over your current tuck or throttle. The control splits into horizontal steering and vertical speed. Slide the speed thumb down to brake. Lift either thumb to release its control. [Watch a two-thumb run](docs/handling.mp4).
+**Joystick with two thumbs** — Touch down first with your steering thumb. Put the other thumb down to carry over your current tuck or throttle. The control splits into horizontal steering and vertical speed. Slide the speed thumb down to brake. Lift either thumb to release its control. [Watch a two-thumb run](docs/handling.mp4).
 
-Pause to adjust steering sensitivity, camera distance, wind, and units. Lower sensitivity gives keyboard taps a gentler response while held keys still reach a full turn. Higher sensitivity brings the edges in sooner. On touch, sensitivity changes the drag distance. The browser remembers the setting. Sound starts off.
+Pause to adjust steering sensitivity, camera distance, wind, and units. Lower sensitivity gives keyboard taps a gentler response while held keys still reach a full turn. Higher sensitivity brings the edges in sooner. On touch, sensitivity changes how far to swipe or drag for a full turn. The browser remembers the setting. Sound starts off.
 
 [Compare the chase cameras](docs/speed-comparison.mp4) on the same run. The camera moves closer to the snow as you accelerate and eases back for jumps. Enable Reduce Motion on your device to keep the field of view steady.
 
@@ -243,7 +253,7 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 | Change | Start here |
 | --- | --- |
 | Game | [Home](src/game/home.ts) uses portrait and landscape captures from the game. The [Garage](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Each simulation feeds its own physics samples into the shared [session](src/game/session.ts). |
-| Handling | [Steering](src/shared/steering.ts) tracks keyboard holds and missed taps. [PhysicsClock](src/shared/physicsClock.ts) runs snow and rally at 120 Hz and boats at 90 Hz. Tune response curves and touch gestures in [snow controls](src/snow/controls.ts), [rally controls](src/rally/controls.ts) and the [helm](src/sea/helm.ts). |
+| Handling | [Steering](src/shared/steering.ts) tracks keyboard holds and missed taps. [Touch controls](src/game/touch.ts) connect the mode picker and canvas gestures to [Swipes](src/shared/swipes.ts). [PhysicsClock](src/shared/physicsClock.ts) runs snow and rally at 120 Hz and boats at 90 Hz. Tune response curves and touch gestures in [snow controls](src/snow/controls.ts), [rally controls](src/rally/controls.ts) and the [helm](src/sea/helm.ts). |
 | Vehicles | [Vehicles](src/game/vehicles.ts) defines selectable rides and car and boat tuning. [Vehicle assets](src/game/vehicleAssets.ts) maps these IDs to Blender exports for both the renderer and the Garage bake. [Chassis](src/rally/chassis.ts) attaches the wheels at the same mounts used by the suspension. |
 | Rally | [Drive](src/rally/drive.ts) handles vehicle dynamics. [Recording](src/rally/recording.ts) stores and interpolates poses for ghosts and replays. |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. |

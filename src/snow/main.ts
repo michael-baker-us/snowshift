@@ -13,7 +13,7 @@ import { createHud } from './hud.ts'
 import { el, onInterrupt } from '../shared/dom.ts'
 import './style.css'
 import { flick, trickKeys } from './aerial.ts'
-import { RideControls } from './controls.ts'
+import { RideControls, swipeRide } from './controls.ts'
 import { advanceHour, startHours } from './atmosphere/day.ts'
 import { createWorld } from './world.ts'
 import { clamp } from '../shared/math.ts'
@@ -127,6 +127,7 @@ for (const button of levels)
 function change(next: GameState) {
   state = document.body.dataset.state = next
   controls.reset()
+  game.touch.reset()
   jumpTouch = null
   input.jumpHeld = false
   input.jump = false
@@ -275,8 +276,13 @@ function drawStick(el: HTMLElement, point: Stick | null) {
   const thumb = el.firstElementChild as HTMLElement
   thumb.style.transform = `translate3d(${x}px, ${y}px, 0)`
 }
+game.touch.onGesture = (cue, tricks) => {
+  if (tricks && cue !== 'center') input.trick = cue === 'up' ? 'front' : cue === 'down' ? 'back' : cue
+}
 canvas.onpointerdown = (e) => {
   if (state !== 'running' || (controls.stick && controls.speed) || e.button !== 0) return
+  if (input.jump && level !== 'glacier') game.touch.tricks = true
+  if (game.touch.press(e, preferences.sensitivity)) return
   canvas.setPointerCapture(e.pointerId)
   controls.press(e.pointerId, e.clientX, e.clientY, innerWidth, innerHeight, preferences.sensitivity)
   drawStick(stick, controls.stick)
@@ -297,9 +303,13 @@ canvas.onlostpointercapture =
 canvas.oncontextmenu = (e) => e.preventDefault()
 
 function sampleDrive(s: Sled, dt: number) {
-  controls.read(input, keys, preferences.sensitivity, dt, Math.hypot(s.v, s.vx))
+  const speed = Math.hypot(s.v, s.vx)
+  const flying = level !== 'glacier' && !s.ground && s.air.jumping
+  controls.read(input, keys, preferences.sensitivity, dt, speed)
   if (level !== 'glacier')
-    controls.applyTricks(input, s.air.jumping ? s.air.airtime : 0, dt, keys.has('Space'))
+    controls.applyTricks(input, flying ? s.air.airtime : 0, dt, keys.has('Space'))
+  const swipes = game.touch.swipes
+  if (swipes) swipeRide(swipes, input, keys, speed, flying, dt)
 }
 
 function animate(t: number) {
@@ -317,6 +327,9 @@ function animate(t: number) {
   if (!dialog.open && !document.hidden) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
   if (game.run?.event.kind === 'survival' && game.run.checkpoint >= 3) input.weather = 'blizzard'
   const s = world.frame(dt, state === 'running', input)
+  // A jump released just before the lip is already committed. Let the
+  // player queue a trick during that short wait, without applying brakes.
+  game.touch.tricks = level !== 'glacier' && (s.air.pop > 0 || (!s.ground && s.air.jumping))
   hud(s, input, preferences.metric)
   if (state === 'running' && game.update) {
     const points = judge.sample(s, dt, !!game.event?.ride && game.event.kind === 'score')

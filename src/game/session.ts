@@ -24,32 +24,18 @@ import {
 } from './career.ts'
 import { homeLink, link, playLink, preview, query } from './links.ts'
 import { activityFor } from './activities.ts'
+import { TouchControls } from './touch.ts'
 
-const touch = matchMedia('(pointer:coarse)').matches
 const tips: Record<Course, string> = {
-  timber: touch
-    ? 'Auto throttle · Drag to steer · Pull down to brake'
-    : 'W power · A / D steer · S brake · Space drift',
-  strait: touch
-    ? 'Drag up for thrust · Steer through the buoys'
-    : 'W power · A / D steer · S reduce thrust',
-  glacier: touch
-    ? 'Drag up for power · Down to brake and reverse'
-    : 'W power · A / D steer · Hold S to reverse',
-  plunge: touch
-    ? 'Drag to steer · Pull down to brake before a drop'
-    : 'W power · A / D steer · S brake before a drop',
-  rally: touch
-    ? 'Auto throttle · Drag to steer · Pull down to brake'
-    : 'W accelerate · A / D steer · S brake · Space drift',
-  pass: touch ? 'Drag sideways to steer and up for speed' : 'W for speed · A / D steer · Space brake',
-  park: touch
-    ? 'Release Jump, then steer in the air for tricks'
-    : 'Release J to jump · Steer in the air to spin or flip',
-  sea: touch ? 'Drag up for thrust · Steer toward 000°' : 'W for thrust · A / D steer toward 000°',
-  wave: touch
-    ? 'Drag up for thrust · Steer clear of wrecks and buoys'
-    : 'W for thrust · A / D dodge wrecks and buoys',
+  timber: 'W power · A / D steer · S brake · Space drift',
+  strait: 'W power · A / D steer · S reduce thrust',
+  glacier: 'W power · A / D steer · Hold S to reverse',
+  plunge: 'W power · A / D steer · S brake before a drop',
+  rally: 'W accelerate · A / D steer · S brake · Space drift',
+  pass: 'W for speed · A / D steer · Space brake',
+  park: 'Release J to jump · Steer in the air to spin or flip',
+  sea: 'W for thrust · A / D steer toward 000°',
+  wave: 'W for thrust · A / D dodge wrecks and buoys',
 }
 const skills: Record<Course, string> = {
   timber: 'Drift through the forest bends',
@@ -63,6 +49,7 @@ const skills: Record<Course, string> = {
   wave: 'Clear rows of wrecks',
 }
 export function session(course: Course) {
+  const touch = new TouchControls(course)
   const events = calendar[course]
   const id = query.get('event')
   const index = events.findIndex((e) => e.id === id)
@@ -96,6 +83,7 @@ export function session(course: Course) {
   }
   if (!event || preview)
     return {
+      touch,
       event: undefined,
       run: undefined,
       playing: undefined,
@@ -138,7 +126,9 @@ export function session(course: Course) {
   const label = `<small>${courses[course].name}　/　${e.brief ? (e.ride ?? (e.kind === 'haul' ? 'Fishing' : courses[course].sport)) : e.name}</small>`
   const resultsLabel = `<small>${courses[course].name}　/　${e.name}</small>`
   const goHome = `<a href="${home}">Home</a>`
-  const goals = e.marks.map((v, i) => `<span>${medals[i + 1]} <b>${metric(e, v)}</b></span>`).join('')
+  const goals = e.marks
+    .map((v, i) => `<span>${medals[i + 1]} <b>${metric(e, v)}</b></span>`)
+    .join('')
   function start() {
     phase = 'play'
     run = new Run(course, e)
@@ -221,7 +211,12 @@ export function session(course: Course) {
     (ev) => {
       if (phase === 'play' || ev.metaKey || ev.ctrlKey) return
       ev.stopImmediatePropagation()
-      if (ev.repeat || ev.target instanceof HTMLAnchorElement) return
+      if (
+        ev.repeat ||
+        ev.target instanceof HTMLAnchorElement ||
+        (ev.target as Element)?.closest?.('[data-control]')
+      )
+        return
       if (ev.code === 'Enter' || ev.code === 'Space') {
         ev.preventDefault()
         document.getElementById('wl-go')?.click()
@@ -231,6 +226,7 @@ export function session(course: Course) {
     true,
   )
   const game = {
+    touch,
     key,
     event: e,
     get run() {
@@ -242,23 +238,25 @@ export function session(course: Course) {
     ready(onStart: () => void) {
       begin = onStart
       const best = profile.records[key]?.top[0]
-      let instructions = tips[course]
+      let instructions = touch.mobile ? '' : tips[course]
+      if (touch.mobile && (course === 'park' || course === 'pass'))
+        instructions = 'Release Jump, then swipe in the air to spin or flip.'
       if (e.kind === 'haul')
-        instructions = touch
-          ? 'Drag to steer · Tap Winch near the yellow marker'
+        instructions = touch.mobile
+          ? 'Slow down near the yellow marker and tap Winch.'
           : 'W / S thrust · Space neutral · E winch'
       if (e.kind === 'score' && e.ride)
-        instructions += touch ? ' · Hold Trick to grab' : ' · Hold J in air to grab'
-      card.innerHTML =
-        label +
-        `<strong>${e.brief ? e.name : e.kind === 'score' ? 'Score attack' : e.kind === 'trial' ? 'Time trial' : e.kind === 'clean' ? 'Clean run' : 'Survival'}</strong>
+        instructions += touch.mobile ? ' Hold Trick to grab.' : ' · Hold J in air to grab'
+      card.innerHTML = `<div class="wl-brief">${label}<strong>${e.brief ? e.name : e.kind === 'score' ? 'Score attack' : e.kind === 'trial' ? 'Time trial' : e.kind === 'clean' ? 'Clean run' : 'Survival'}</strong>
    <p>${objective(course, e)}</p>
    <div class="wl-goals">${goals}</div>
    ${e.kind === 'score' && !e.ride ? `<p>${skills[course]} and chain high speeds for up to 5×. Crash before banking and the chain is lost.</p>` : ''}
-   <p>${instructions}</p>
+   ${instructions ? '<p>' + instructions + '</p>' : ''}
    ${best !== undefined && ((carCourse(course) && e.id !== 'race') || (course === 'pass' && e.ride)) && timed(e) ? '<p>Chase your best run’s blue ghost.</p>' : ''}
+   </div><div class="wl-start">
    <button id="wl-go">Start run　›</button>
-   <div class="wl-options">${goHome}${best !== undefined ? '<span>Best ' + metric(e, best) + '</span>' : ''}<a href="${hub}">${touring ? 'Cup' : 'Events'}</a></div>`
+   <div class="wl-options">${goHome}${best !== undefined ? '<span>Best ' + metric(e, best) + '</span>' : ''}<a href="${hub}">${touring ? 'Cup' : 'Events'}</a></div></div>`
+      touch.briefing()
       el('#wl-go').onclick = start
     },
     restart: start,
