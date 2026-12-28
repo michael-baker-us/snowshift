@@ -169,7 +169,14 @@ function events() {
         const note = locked
           ? 'Bronze in ' + calendar[course][stageIndex - 1].name + ' required'
           : summary(e) + (best?.top.length ? ' · PB ' + metric(e, best.top[0]) : '')
-        return entry(i, e.name, note, best?.medal ?? 0, `data-event="${e.id}"`, locked)
+        return entry(
+          i,
+          e.name,
+          note,
+          best?.medal ?? 0,
+          `data-event="${e.id}" data-preview="${course}"`,
+          locked,
+        )
       })
       .join('') + '<p>Earn 150 CR for each new medal tier.</p>'
   )
@@ -179,7 +186,7 @@ function championship() {
   return (
     rounds
       .map(({ course: id, event, medal }, i) =>
-        entry(i, event.name, courses[id].name, medal, `data-round="${i}"`),
+        entry(i, event.name, courses[id].name, medal, `data-round="${i}" data-preview="${id}"`),
       )
       .join('') +
     `<p>${tier ? medals[tier] + ' cup earned. ' : ''}Your lowest medal in six rounds sets your Cup tier. Each new tier earns 500 CR.</p>`
@@ -238,7 +245,7 @@ function configure() {
           ? 'Need ' + need + ' more CR'
           : 'Buy & equip · ' + paint.cost + ' CR',
   )
-  stage.configure(swatch, rider)
+  stage.configure(course, swatch, rider)
 }
 function openPage(next: Page) {
   if (page === 'Garage' && next !== 'Garage') {
@@ -246,6 +253,7 @@ function openPage(next: Page) {
     swatch = p.paint
   }
   page = next
+  stage.showPoster(course)
   document.body.dataset.page = page
   pressed('page', page)
   panel.hidden = page === 'Home'
@@ -283,7 +291,7 @@ function select(id: Course) {
   course = id
   if (page !== 'Garage') swatch = p.paint
   sound?.tune(course)
-  stage.select(course)
+  stage.showPoster(course)
   pressed('id', course)
   const data = courses[course]
   setText(el('#position'), two(order.indexOf(course) + 1) + ' / ' + two(order.length))
@@ -303,6 +311,7 @@ el('#play').onclick = play
 el('#close').onclick = () => openPage('Home')
 function setDaily() {
   today = daily()
+  el('#daily').dataset.preview = today.course
   el('#daily').innerHTML =
     `${icon('clock')}<span><small>Daily challenge <b>${p.claimed === today.day ? 'Complete' : '+250 CR'}</b></small>${courses[today.course].name} · ${calendar[today.course][0].name}</span>${icon('next')}`
 }
@@ -310,6 +319,30 @@ setInterval(() => {
   if (today.day !== daily().day) setDaily()
 }, 30000)
 el('#daily').onclick = () => location.assign(playLink(daily().course, 'sprint'))
+// A race can belong to another destination. Preview its artwork without
+// changing the selected course, play action, ambience or Garage model.
+function previewFor(target: EventTarget | null) {
+  if (!(target instanceof Element)) return
+  const data = target.closest<HTMLButtonElement>('button[data-preview], button[data-id]')?.dataset
+  return (data?.preview ?? data?.id) as Course | undefined
+}
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType === 'touch' || page === 'Garage') return
+  const id = previewFor(e.target)
+  if (id) stage.showPoster(id)
+})
+document.addEventListener('pointerout', (e) => {
+  if (e.pointerType === 'touch' || !previewFor(e.target) || previewFor(e.relatedTarget)) return
+  const focus = document.querySelector(':focus-visible')
+  stage.showPoster(previewFor(focus) ?? course)
+})
+document.addEventListener('focusin', (e) => {
+  const id = previewFor(e.target)
+  if (id && page !== 'Garage' && (e.target as Element).matches(':focus-visible')) stage.showPoster(id)
+})
+document.addEventListener('focusout', (e) => {
+  if (previewFor(e.target) && !previewFor(e.relatedTarget)) stage.showPoster(course)
+})
 document.addEventListener('click', (e) => {
   const target = (e.target as Element).closest('button')
   if (!target) return

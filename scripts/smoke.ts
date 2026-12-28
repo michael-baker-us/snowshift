@@ -348,6 +348,21 @@ try {
       await page.goto(url)
       await page.click('[data-page=Cup]')
       assert.equal(await page.locator('[data-round]').count(), 6)
+      if (!mobile) {
+        // A race preview must not commit a new destination or change the next launch.
+        const background = (course: string) =>
+          page.waitForSelector(`#scene img[src$="/${course}.webp"]`)
+        await page.hover('[data-round="5"] strong')
+        await background('glacier')
+        assert.equal(await page.getAttribute('#card-rally', 'aria-pressed'), 'true')
+        await page.hover('[data-round="3"] small')
+        await background('sea')
+        await page.hover('#panel-name')
+        await background('rally')
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('ArrowDown')
+        await background('pass')
+      }
       await page.click('[data-round="1"]')
       await page.waitForSelector('#wl-go')
       assert.equal(await page.inputValue('#rider'), 'skier')

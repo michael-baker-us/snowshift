@@ -44,16 +44,19 @@ function prepare(model: Model, module: Promise<typeof import('./turntable.ts')>)
 // Only the latest poster or ride selection can replace the current view.
 export function showroom(stage: HTMLElement, panel: HTMLElement) {
   const tall = matchMedia('(orientation: portrait)')
-  let course: Course,
+  let artwork: Course,
     paint = 0,
     generation = 0
   function poster() {
     const id = ++generation
-    if (!course) return
+    if (!artwork) return
+    const src = './scenes/' + artwork + (tall.matches ? '-tall' : '') + '.webp'
+    // Cancel a pending preview even when the desired image is already on screen.
+    if (stage.querySelector('img')?.getAttribute('src') === src) return
     const photo = new Image()
     photo.alt = ''
     photo.fetchPriority = 'high'
-    photo.src = './scenes/' + course + (tall.matches ? '-tall' : '') + '.webp'
+    photo.src = src
     const reveal = () => {
       if (id !== generation) return
       stage.querySelector('img')?.remove()
@@ -62,7 +65,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
     photo.decode().then(reveal, () => {
       if (id !== generation) return
       photo.onload = reveal
-      photo.src = './scenes/' + course + '-tile.webp'
+      photo.src = './scenes/' + artwork + '-tile.webp'
     })
   }
   tall.onchange = poster
@@ -202,12 +205,12 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   addEventListener('pagehide', stop)
   return {
     stop,
-    select(next: Course) {
-      if (next === course) return
-      course = next
+    showPoster(next: Course) {
+      if (next === artwork) return
+      artwork = next
       poster()
     },
-    configure(swatch: number, ride: Rider) {
+    configure(course: Course, swatch: number, ride: Rider) {
       paint = swatch
       const model = modelFor(course, ride)
       if (model !== selected) void show(model)
