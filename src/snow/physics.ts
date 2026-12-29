@@ -1,6 +1,7 @@
 import { mountainLimit } from './trails.ts'
 import { approach, clamp, mix, smooth, sq } from '../shared/math.ts'
 import type { Prop, DriveCommand, Runner, Rider, Impact } from './types.ts'
+import { Stride } from './stride.ts'
 import { Wipeout } from './wipeout.ts'
 import { Aerial } from './aerial.ts'
 import { lake } from './glacier.ts'
@@ -175,11 +176,13 @@ export class Sled {
   coating = [0, 0]
   compression = 0
   coil = 0
+  readonly stride = new Stride()
   travel = 0
   setRider(name: Rider) {
     const ride = rides[name] ?? rides.snowmobile
     if (ride === this.ride) return
     this.ride = ride
+    this.stride.reset()
     if (this.motor) this.air.switchStance = false
     this.throttle = this.tuck = this.tuckRate = 0
     this.turnRate = this.heel = this.pivotRate = 0
@@ -199,9 +202,6 @@ export class Sled {
   }
   get skiing() {
     return this.ride === rides.skier
-  }
-  get poleStroke() {
-    return Math.sin(this.travel * 1.38)
   }
   get spacing() {
     return this.ride.spacing + (this.skiing ? 0.082 * this.brake : 0)
@@ -230,6 +230,7 @@ export class Sled {
     this.passBy = 0
     this.checkFence(impact)
     if (inPark && !this.motor && !inPipe && this.railContact()) {
+      this.stride.reset()
       this.grab = 0
       return
     }
@@ -237,6 +238,7 @@ export class Sled {
     const landed = this.updateFlight(slope[0])
     this.alignToTerrain(contact)
     this.collide(props, impact, slope, contact)
+    this.stride.update(this, !!contact.pressure, tick)
     this.updateRunners(contact)
     if (landed) impact(null, this.compression)
   }
@@ -908,6 +910,20 @@ export class Sled {
       blade.load = this.ground
         ? 1 + (this.board ? 1 : -1) * blade.side * this.edge * 0.53 + this.compression * 0.69
         : 0
+      if (this.stride.boardContact) {
+        blade.x += this.stride.boardContact * sine
+        blade.d -= this.stride.boardContact * cosine
+        blade.yaw += this.stride.boardYaw
+      } else if (this.skiing && this.stride.effort) {
+        const side = blade.side
+        const back = this.stride.skateBack(side)
+        const across = side * this.stride.spread(side)
+        blade.x += across * cosine + back * sine
+        blade.d += across * sine - back * cosine
+        blade.yaw += this.stride.skateYaw(side)
+        blade.load *=
+          (1 - 0.56 * side * this.stride.swing) * smooth(1 - this.stride.lift(side) / 0.04)
+      }
       const digging =
         0.38 * this.slash +
         0.51 * this.skid +

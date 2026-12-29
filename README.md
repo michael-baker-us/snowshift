@@ -133,7 +133,9 @@ For a **slash**, steer sideways and hook down without lifting, or hold **Shift**
 
 Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. The rider rebounds, hits the snow and slides. Tap the slope or press J when prompted to recover early, or wait for the rider to stand up. You resume where you fell.
 
-Push forward from a slow glide on skis to plant the poles, then settle into a tuck. The rider looks into the turn and bends ahead of a bump. Crossing a bank of powder slows one ski before the other. A snowboarder reaches out for balance in a skid, while the snowmobile rider lifts off the seat to absorb a rise. Brush a snow-covered spruce to see the near arm react and powder cling to that shoulder. Holding an edge or tucking reduces the effect of a gust.
+[Watch both riders start and stop](docs/push-off.mp4). At low speed the skier steps from ski to ski and plants the opposite pole. The snowboarder shifts weight between the bindings to lift the nose and tail in turn. Release the brake to start again. Swipe up immediately or hold **W** to push harder and settle into a tuck as speed builds.
+
+The rider looks into the turn and bends ahead of a bump. Crossing a bank of powder slows one ski before the other. A snowboarder reaches out for balance in a skid, while the snowmobile rider lifts off the seat to absorb a rise. Brush a snow-covered spruce to see the near arm react and powder cling to that shoulder. Holding an edge or tucking reduces the effect of a gust.
 
 The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, and brakes by pushing the ski tails apart. The [snowboarder](docs/snowboarder.jpg) leans into longer turns, presses one track, and swings the board across the slope to brake on the heel edge.
 

@@ -20,7 +20,6 @@ export class RiderMotion {
   lift = 0
   balance = 0
   look = 0
-  push = 0
 
   update(s: Sled, gx: number, gd: number, dt: number) {
     const [left, right] = s.runners
@@ -69,6 +68,5 @@ export class RiderMotion {
     const hit = s.brushSide * unit(s.brush * 2.8)
     this.guard = approach(this.guard, hit, Math.abs(hit) > Math.abs(this.guard) ? 42 : 9, dt)
     this.look = approach(this.look, pace * clamp(s.steer - s.turnRate * 0.19, -1, 1), 24, dt)
-    this.push = approach(this.push, riding && s.skiing ? s.tuck * unit(1 - speed / 10) : 0, 9, dt)
   }
 }

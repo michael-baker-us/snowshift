@@ -54,7 +54,7 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
   const [gx, gd] = grade(blade.x, blade.d)
   const c = Math.cos(blade.yaw ?? s.yaw)
   const t = Math.sin(blade.yaw ?? s.yaw)
-  const reach = s.ride.reach - 0.14
+  const reach = s.ride.reach - 0.14 - Math.abs(s.stride.boardContact)
   const tail = s.motor ? 0 : s.slash * reach * 0.69
   return {
     x: blade.x + tail * t,

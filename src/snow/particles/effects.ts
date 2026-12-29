@@ -118,6 +118,7 @@ export function effects(
       const speed = Math.hypot(s.v, s.vx)
       if (s.ground && !s.grind && (speed > 0.3 || impact)) {
         for (let i = 0; i < 2; i++) {
+          if (s.skiing && !s.runners[i].load) continue
           // Alternate one blade with one side of the track at 120 Hz.
           // The mobile GPU launch buffer still receives two events per tick.
           const event =

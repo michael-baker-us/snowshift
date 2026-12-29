@@ -130,7 +130,7 @@ export function snowMixer(ctx: BaseAudioContext) {
     onSnow = true,
     lastEdge = 0,
     reaching = false,
-    lastStroke = 0,
+    lastPlant = 0,
     lastTime = 0,
     nextSweep = 0
   function silence() {
@@ -154,21 +154,19 @@ export function snowMixer(ctx: BaseAudioContext) {
       grinding = !!s.grind
       lastEdge = 0
       reaching = s.grab >= 0.85
-      lastStroke = s.poleStroke
+      lastPlant = s.stride.plant
     }
     if (!reaching && !s.ground && s.grab >= 0.85) {
       play('grab', s.board ? 0.58 : 0.39, s.grabSide * 0.47, t)
       reaching = true
     } else if (s.grab < 0.4) reaching = false
-    // Follow the downstroke of the same push that moves the pole hands.
-    if (s.skiing && lastStroke > 0 && s.poleStroke <= 0 && s.ground && !s.grind && !s.fallen) {
-      const push = s.tuck * unit(1 - m.pace * 2.6)
-      if (push > 0.12) {
-        play('pole', 0.52 * push, -0.52, t)
-        play('pole', 0.48 * push, 0.52, t + 0.024)
-      }
+    // Use the same contact as the moving bindings, even at the gate.
+    const { plant, effort } = s.stride
+    if (plant && plant !== lastPlant && effort > 0.25 && s.ground && !s.grind && !s.fallen) {
+      if (s.skiing) play('pole', 0.41 * effort, 0.52 * plant, t)
+      play('snow', (s.board ? 0.21 : 0.13) * effort, s.board ? 0 : -0.35 * plant, t, true)
     }
-    lastStroke = s.poleStroke
+    lastPlant = plant
     if (onSnow && !s.ground && s.air.jumping) play('release', 0.48 + 0.31 * m.pace, m.pan, t)
     if (!grinding && s.grind) play('metal', 0.63, 0, t)
     grinding = !!s.grind

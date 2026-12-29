@@ -284,6 +284,10 @@ export class SnowWake {
     for (let contact = 0; contact < contacts; contact++) {
       const track = contact === s.runners.length
       const runner = track ? s.track : s.runners[contact]
+      if (!single && !runner.load) {
+        runner.plow = 0
+        continue
+      }
       const yaw = (runner.yaw ?? s.yaw) + (sliding ? s.tumble.twist * s.tumble.down : 0)
       const c = Math.cos(yaw),
         t = Math.sin(yaw)
@@ -301,9 +305,10 @@ export class SnowWake {
           : 0.33
         : (track ? 0.203 : narrow ? 0.059 : s.ride.width) * (1 + 0.428 * churn + 0.263 * depth)
       const dig = (255 * penetration(depth, load, churn, s.ice)) / cutScale
-      const cx = ((single ? s.x : runner.x) - this.x) * density - 0.5
-      const cy = ((single ? s.d : runner.d) - this.d) * density - 0.5
-      const reach = sliding ? (s.motor ? 1.12 : 0.61) : track ? 0.71 : s.ride.reach
+      const rock = sliding ? 0 : s.stride.boardContact
+      const cx = ((single ? s.x + rock * t : runner.x) - this.x) * density - 0.5
+      const cy = ((single ? s.d - rock * c : runner.d) - this.d) * density - 0.5
+      const reach = sliding ? (s.motor ? 1.12 : 0.61) : track ? 0.71 : s.ride.reach - Math.abs(rock)
       const tail = reach - 0.08
       const rx = (halfWidth * 1.16 + reach * Math.abs(t)) * density
       const ry = (reach + halfWidth * 1.16 * Math.abs(t)) * density
