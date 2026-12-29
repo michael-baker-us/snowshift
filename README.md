@@ -4,9 +4,11 @@
 
 Explore five mountains on skis, a snowboard or a snowmobile. Ride anywhere, from open powder to the jumps at Summit Park.
 
-[![A skier links deep turns and sprays powder in the sunset light](docs/runs/cinder.gif)][cinder]
+![The same sunset turn on Cinder Chute in Original, Painterly, Pixel art, Miniature and Poly, from left to right](docs/runs/styles.jpg)
 
 **[Painterly · Cinder Chute][cinder]** — Tap any clip to ride.
+
+[![A skier links deep turns and sprays powder in the sunset light](docs/runs/cinder.gif)][cinder]
 
 | [Original][pass]<br>Frostline Pass | [Miniature][cloudbreak]<br>Cloudbreak |
 | :---: | :---: |
