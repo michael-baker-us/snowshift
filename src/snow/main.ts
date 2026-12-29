@@ -55,7 +55,7 @@ const input: GameInput = {
 }
 const preferences = bindSettings(input)
 if (preview) input.timeSpeed = 0
-const showWeather = bindLiveSettings(input)
+const syncLiveSettings = bindLiveSettings(input)
 const hud = createHud()
 const map = guide(
   () => change('paused'),
@@ -131,7 +131,7 @@ function change(next: GameState) {
 }
 function start() {
   change('running')
-  showWeather()
+  syncLiveSettings()
   if (!preview) {
     sound.start()
     showSound()

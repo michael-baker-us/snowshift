@@ -29,7 +29,7 @@ Swipe to pick a mountain. Use **Style → Compare** to see two styles side by si
 
 Tap the slope or press **X** to point downhill. Prefer a joystick? Choose **Pause → Controls**.
 
-Tap the **layers** icon or press **3** to cycle art styles while riding. The camera (**C**), weather (**1**) and clock (**2**) controls work the same way.
+Tap the **equipment** icon or press **4** to switch between skis, snowboard and snowmobile mid-run. You can also cycle the camera (**C**), weather (**1**), time of day (**2**) and art style (**3**).
 
 ## Run locally
 

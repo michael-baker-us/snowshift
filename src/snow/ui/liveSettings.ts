@@ -1,35 +1,35 @@
+import { riders } from '../../game/riders.ts'
 import { el } from '../../shared/dom.ts'
-import { weatherIcons } from '../../shared/rideIcons.ts'
+import { equipment, weatherIcons } from '../../shared/rideIcons.ts'
 import { lightPeriod } from '../atmosphere/day.ts'
 import { weatherNames } from '../atmosphere/climate.ts'
 import type { GameInput } from '../types.ts'
 
 // Go through the pause controls so links and saved choices stay in sync.
 export function bindLiveSettings(input: GameInput) {
-  const weather = el<HTMLSelectElement>('#weather')
-  const lighting = el<HTMLSelectElement>('#lighting')
-  const forecast = el<HTMLButtonElement>('#live-weather')
-  const clock = el<HTMLButtonElement>('#live-lighting')
-  const icon = forecast.querySelector('path')!
+  function bindCycle(name: 'weather' | 'lighting' | 'rider') {
+    const control = el<HTMLSelectElement>('#' + name)
+    const button = el<HTMLButtonElement>('#live-' + name)
+    button.onclick = () => {
+      // The sky can have moved on since the last manual selection.
+      if (name === 'lighting') control.value = lightPeriod(input.hour)
+      control.selectedIndex = (control.selectedIndex + 1) % control.length
+      control.dispatchEvent(new Event('change'))
+      button.blur()
+    }
+    return button
+  }
+  const weather = bindCycle('weather')
+  const rider = bindCycle('rider')
+  bindCycle('lighting')
 
-  function cycle(control: HTMLSelectElement) {
-    control.selectedIndex = (control.selectedIndex + 1) % control.length
-    control.dispatchEvent(new Event('change'))
+  function sync() {
+    weather.querySelector('path')!.setAttribute('d', weatherIcons[input.weather])
+    weather.setAttribute('aria-label', weatherNames[input.weather] + ' · Cycle weather')
+    rider.querySelector('path')!.setAttribute('d', equipment[input.rider])
+    rider.setAttribute('aria-label', riders[input.rider].name + ' · Cycle rider')
   }
-  function showWeather() {
-    icon.setAttribute('d', weatherIcons[input.weather])
-    forecast.setAttribute('aria-label', weatherNames[input.weather] + ' · Cycle weather')
-  }
-  weather.addEventListener('change', showWeather)
-  forecast.onclick = () => {
-    cycle(weather)
-    forecast.blur()
-  }
-  clock.onclick = () => {
-    // The sky can have moved on since the last manual selection.
-    lighting.value = lightPeriod(input.hour)
-    cycle(lighting)
-    clock.blur()
-  }
-  return showWeather
+  el('#weather').addEventListener('change', sync)
+  el('#rider').addEventListener('change', sync)
+  return sync
 }

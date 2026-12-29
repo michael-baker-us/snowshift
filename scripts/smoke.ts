@@ -756,10 +756,11 @@ try {
       assert.equal(await page.isVisible('#live-weather'), false)
       assert.equal(await page.isVisible('#live-lighting'), false)
       assert.equal(await page.isVisible('#live-style'), false)
+      assert.equal(await page.isVisible('#live-rider'), false)
       await press('start')
       assert.deepEqual(
         await page.locator('.quick button:visible').evaluateAll(buttons => buttons.map(b => b.id)),
-        ['camera', 'live-weather', 'live-lighting', 'live-style'],
+        ['camera', 'live-weather', 'live-lighting', 'live-style', 'live-rider'],
       )
       await page.keyboard.down('w')
       for (const [i, id] of ['weather', 'lighting'].entries()) {
@@ -773,6 +774,20 @@ try {
       const extra = page.locator('#wind, #rider, #zoom, #unit, #cloudSpeed, #timeSpeed, #sensitivity')
       const values = () => extra.evaluateAll(nodes => nodes.map(n => (n as HTMLInputElement).value))
       const saved = await values()
+      const surface = await page.waitForSelector('#game')
+      const riders = ['skier', 'snowboarder', 'snowmobile']
+      const first = riders.indexOf(await page.inputValue('#rider'))
+      for (let i = 1; i <= riders.length; i++) {
+        const expected = riders[(first + i) % riders.length]
+        if (mobile) await press('live-rider')
+        else await page.keyboard.press('Digit4')
+        assert.equal(await page.inputValue('#rider'), expected)
+        assert.equal(await page.getAttribute('body', 'data-vehicle'), expected)
+        assert.equal(await page.evaluate(() => localStorage.getItem('wildline.rider')), expected)
+        assert.equal(await page.getAttribute('body', 'data-state'), 'running')
+        assert.ok(await surface.evaluate(c => c === document.querySelector('#game')))
+      }
+      assert.deepEqual(await values(), saved)
       const styles = await page.locator('#art-style option').evaluateAll(options =>
         options.map(option => (option as HTMLOptionElement).value),
       )
@@ -798,12 +813,14 @@ try {
       await page.waitForSelector('#game[data-style=' + skipped + ']')
       assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), skipped)
       assert.equal(await page.inputValue('#art-style'), skipped)
-      for (let n = 4; n <= 9; n++) await page.keyboard.press('Digit' + n)
+      for (let n = 5; n <= 9; n++) await page.keyboard.press('Digit' + n)
       assert.deepEqual(await values(), saved)
       await page.keyboard.up('w')
       await press('hold')
       const paused = await page.inputValue('#weather')
       await page.keyboard.press('Digit1')
+      await page.keyboard.press('Digit4')
+      assert.equal(await page.inputValue('#rider'), riders[first])
       assert.equal(await page.inputValue('#weather'), paused)
       await page.click('[data-settings=sky]')
       await page.selectOption('#weather', 'blizzard')
