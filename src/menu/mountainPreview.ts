@@ -1,4 +1,4 @@
-import { weatherIcons } from '../shared/rideIcons.ts'
+import { lightIcons, weatherIcons } from '../shared/rideIcons.ts'
 import './mountainPreview.css'
 import { wrapped } from './carousel.ts'
 import { riderPicker, riderControls } from './riderPicker.ts'
@@ -20,7 +20,6 @@ const weather = Object.keys(weatherNames) as Forecast['weather'][]
 const lights = Object.keys(lightNames) as Forecast['lighting'][]
 const icon = (path: string) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
-const clock = icon('M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2')
 const controls = icon(
   'M3 7h9m4 0h5M3 17h4m4 0h10M16 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
 )
@@ -30,6 +29,8 @@ export type Section = 'rider' | 'weather' | 'time'
 
 export function mountainPreview(onApply: () => void, refresh: () => void) {
   const trigger = el('#report')
+  const timeIcon = el('#categories [data-category=time]').querySelector('path')!
+  const weatherIcon = el('#categories [data-category=weather]').querySelector('path')!
   let section: Section
   el('#choices').insertAdjacentHTML(
     'beforeend',
@@ -76,12 +77,10 @@ export function mountainPreview(onApply: () => void, refresh: () => void) {
     const { lighting, weather } = readForecast(course, query)
     el('#scene').dataset.sky = weather
     const hour = startHours[lighting]
-    const symbol =
-      weather === 'clear' && (hour < 6 || hour > 19)
-        ? 'M21 15a9.6 9.6 0 0 1-12-12 9.6 9.6 0 1 0 12 12Z'
-        : weatherIcons[weather]
+    timeIcon.setAttribute('d', lightIcons[lighting])
+    weatherIcon.setAttribute('d', weatherIcons[weather])
     const when = clockLabel(hour)
-    trigger.innerHTML = `<span>${clock}${when}</span><span>${icon(symbol)}${weatherNames[weather]}</span>${controls}`
+    trigger.innerHTML = `<span>${icon(lightIcons[lighting])}${when}</span><span>${icon(weatherIcons[weather])}${weatherNames[weather]}</span>${controls}`
     trigger.setAttribute('aria-label', `Weather and time of day: ${weatherNames[weather]}, ${when}`)
   }
 

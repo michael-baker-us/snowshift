@@ -1,5 +1,6 @@
 import './homeCarousel.css'
 import { el, setText } from '../shared/dom.ts'
+import { lightIcons, weatherIcons } from '../shared/rideIcons.ts'
 import { artStyles, cameraOptions, isStyle, readCamera, readStyle } from '../shared/art.ts'
 import { courses, mountainCourse, snowLevels, type SnowLevel } from '../snow/terrain/levels.ts'
 import { query } from '../game/links.ts'
@@ -12,11 +13,8 @@ const groups = {
     'Rider',
     'M3 14C2 6 7 3 12 3c7 0 10 5 10 11l-12 1v3q0 3-3 2l-3-2ZM22 10l-11 1-1 4M3 9l8 2',
   ],
-  weather: [
-    'Weather',
-    'M7 19h10a4 4 0 1 0 0-8 5.5 5.5 0 0 0-10 1 3.5 3.5 0 0 0 0 7M4 10a4.5 4.5 0 0 1 7-5M7 1v1M1 7h1M2 2l1 1',
-  ],
-  time: ['Time', 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3.5 2'],
+  weather: ['Weather', weatherIcons.variable],
+  time: ['Time', lightIcons.dawn],
   style: ['Style', 'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5'],
 }
 type Category = 'mountain' | keyof typeof groups

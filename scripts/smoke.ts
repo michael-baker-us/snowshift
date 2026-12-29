@@ -135,14 +135,21 @@ try {
             return top <= 0 && bottom >= innerHeight && left <= 0 && right >= innerWidth
           })
         assert.ok(await fillsViewport(), 'The mountain picker exposed a canvas edge')
+        const menuTime = () => page.getAttribute('#categories [data-category=time] path', 'd')
+        const dawn = await menuTime()
+        const variable = await page.getAttribute('[data-weather=variable] path', 'd')
+        assert.ok(dawn && variable)
+        assert.equal(await page.getAttribute('#categories [data-category=weather] path', 'd'), variable)
         await dragPreview(-84)
         await scene.waitForSelector('#game[data-weather=clear]')
         await page.click('[data-weather=blizzard]')
         await category('time')
         await dragPreview(80)
         await scene.waitForSelector('#game[data-weather=blizzard][data-lighting=midnight]')
+        assert.notEqual(await menuTime(), dawn)
         await press('sky-reset')
         await scene.waitForSelector('#game[data-weather=blizzard][data-lighting=dawn]')
+        assert.equal(await menuTime(), dawn)
         await category('weather')
         await press('sky-reset')
         await scene.waitForSelector('#game[data-weather=variable][data-lighting=dawn]')
@@ -824,9 +831,41 @@ try {
       assert.equal(await page.inputValue('#weather'), paused)
       await page.click('[data-settings=sky]')
       await page.selectOption('#weather', 'blizzard')
+      await page.fill('#timeSpeed', '0')
+      await page.selectOption('#lighting', 'midnight')
       await press('resume')
       await page.waitForSelector('#live-weather')
       assert.match((await page.getAttribute('#live-weather', 'aria-label'))!, /Blizzard/)
+      // With the clock frozen, each button should show seven distinct icons and wrap.
+      for (const [id, key, cycle] of [
+        ['weather', 'Digit1', ['thunder', 'fog', 'variable', 'clear', 'flurry', 'snow', 'blizzard']],
+        ['lighting', 'Digit2', ['dawn', 'golden', 'day', 'sunset', 'alpine', 'night', 'midnight']],
+      ] as const) {
+        const icon = () => page.getAttribute('#live-' + id + ' path', 'd')
+        const first = await icon()
+        const seen = new Set<string>()
+        for (const expected of cycle) {
+          if (mobile) await press('live-' + id)
+          else await page.keyboard.press(key)
+          assert.equal(await page.inputValue('#' + id), expected)
+          const path = await icon()
+          assert.ok(path)
+          seen.add(path)
+          if (expected === 'variable') {
+            assert.match((await page.getAttribute('#live-weather', 'aria-label'))!, /Variable/)
+            assert.equal(await page.evaluate(() => localStorage.getItem('wildline.weather')), expected)
+          }
+        }
+        assert.equal(seen.size, cycle.length)
+        assert.equal(await icon(), first)
+      }
+      await press('hold')
+      await page.click('[data-settings=sky]')
+      await page.selectOption('#lighting', 'dawn')
+      await page.fill('#timeSpeed', '8')
+      await press('resume')
+      await page.waitForSelector('#live-lighting[aria-label^="Golden hour"]')
+      assert.equal(await page.inputValue('#lighting'), 'dawn')
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')
     } finally {

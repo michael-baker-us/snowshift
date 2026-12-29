@@ -13,7 +13,7 @@ function motion(s: Sled, input: GameInput) {
   return input.tuck ? 'tuck' : 'glide'
 }
 
-export function createHud() {
+export function createHud(syncLiveSettings: () => void) {
   const state = el('#slope').dataset
   const speed = el('#speed')
   const units = el('#units')
@@ -26,6 +26,7 @@ export function createHud() {
     const minute = Math.floor(input.hour * 60)
     if (shownMinute !== minute) {
       face.textContent = clockLabel(input.hour)
+      syncLiveSettings()
       shownMinute = minute
     }
     const drive = motion(s, input)
