@@ -76,9 +76,9 @@ export function fieldAudio(
     source.start(t, offset, duration)
   }
   function update(s: Sled, m: ReturnType<typeof snowMix>, motor: Powertrain, t: number) {
-    const speed = 0.66 + m.pace * 0.51
+    const speed = 0.66 + m.pace * 0.51 - 0.09 * m.brush
     const contact = (1 - s.ice * 0.75) * (s.motor ? 0.41 : 1)
-    const level = (m.base * 4.7 + m.powder * 0.54) * contact
+    const level = (m.base * 4.7 + m.powder * 0.54 + m.brush * (s.board ? 0.096 : 0.078)) * contact
     const balance = (s.runners[0].load - s.runners[1].load) * 0.23
     first.pan.setTargetAtTime(s.skiing ? -0.48 : 0, t, 0.04)
     glide(level * (s.skiing ? 0.73 + balance : 1), speed * (s.skiing ? 1.15 : 0.84), t)

@@ -14,6 +14,14 @@ The game ships seven short cuts from these five [CC0](https://creativecommons.or
 
 [The mixer](../src/snow/audio/audio.ts) follows the suspension, speed, wind and contact state. The [recorded layers](../src/snow/audio/foley.ts) share one mono FLAC decoded after sound is enabled and a ride starts. Web Audio places the recordings in stereo. Synthesized layers also cover a cold start, a network failure or an unavailable decoder. No third-party service is contacted during play.
 
+### Slow starts
+
+[Shuffle audio](../src/snow/audio/shuffle.ts) follows the binding motion. Skis alternate between sliding and loading the snow. A board brushes across the surface while flat and compresses snow as it rocks onto either end. The recording blends with a loop of soft, overlapping grains. Ice reduces the crunch. Both layers fade into the normal glide by 3.8 m/s (8.5 mph).
+
+[Research on snow footstep synthesis](https://www.lucaturchet.it/PUBLIC_DOWNLOADS/publications/conferences/Physically_based_sound_synthesis_and_control_of_footsteps_sounds.pdf#page=3) informed the pressure response. The mixer follows [MDN’s gain smoothing guidance](https://developer.mozilla.org/en-US/docs/Web/API/GainNode) when changing volume. It reserves landing sounds for impacts.
+
+Run `npm run bench:audio` with Playwright WebKit and Chromium installed. Use `CHROME_CHANNEL=chrome` to select a local Chrome installation. The check renders seven seconds of slow movement at 0.49 m/s (1.1 mph) with and without recordings. It compares the loudest 10 ms of mono audio with the median 10 ms level. A second check catches an inaudible shuffle.
+
 ### Rebuild the bank
 
 The normal web build uses the checked-in bank. To change the cuts, use a separate environment from Blender. The following versions were used for this bank.

@@ -1,3 +1,4 @@
+import { shuffleMix, snowGrains, glideSpeed } from './shuffle.ts'
 import { fieldAudio, loadFoley, Powertrain } from './foley.ts'
 import type { Sled } from '../physics/sled.ts'
 import type { Conditions } from '../atmosphere/conditions.ts'
@@ -10,6 +11,7 @@ import { contactBuffer, contactSound, type ContactSound } from './contacts.ts'
 export function snowMix(s: Sled) {
   const speed = Math.hypot(s.v, s.vx)
   const pace = unit(speed / 26)
+  const shuffle = shuffleMix(s, speed)
   const contact = s.ground && !s.grind ? smooth(speed / 3) : 0
   const [left, right] = s.runners
   const plow = unit((left.plow + right.plow) * 0.5)
@@ -23,11 +25,14 @@ export function snowMix(s: Sled) {
   const rush = unit(Math.hypot(s.v, s.vx - s.wind, s.vy) / 31)
   const rub = load * (s.fallen ? 0.08 : s.motor ? 0.43 : 1)
   return {
+    speed,
     pace,
     rush,
     soft,
     cut,
-    pan: clamp(-(s.edge * 0.37 + s.steer * 0.15), -0.6, 0.6),
+    brush: shuffle?.brush ?? 0,
+    press: shuffle?.press ?? 0,
+    pan: clamp((shuffle?.pan ?? 0) - s.edge * 0.37 - s.steer * 0.15, -0.6, 0.6),
     base: rub * (s.board ? 0.115 : 0.085) * (1 - soft * 0.47) * (1 - 0.44 * s.ice),
     edge: rub * (0.017 + 0.31 * cut) * (1 - 0.68 * soft) * (1 + s.ice * 0.37),
     powder:
@@ -41,7 +46,7 @@ export function snowMix(s: Sled) {
   }
 }
 
-function snowMixer(ctx: BaseAudioContext) {
+export function snowMixer(ctx: BaseAudioContext) {
   const master = ctx.createGain()
   master.gain.value = 0
   const limiter = ctx.createDynamicsCompressor()
@@ -60,9 +65,9 @@ function snowMixer(ctx: BaseAudioContext) {
   const noise = buffer.getChannelData(0)
   for (let i = 0; i < noise.length; i++) noise[i] = rand() * 2 - 1
   // Offset the loops so that stereo layers don't phase-cancel in mono.
-  function layer(to: AudioNode, type: BiquadFilterType, q = 0.7) {
+  function layer(to: AudioNode, type: BiquadFilterType, q = 0.7, sound = buffer) {
     const src = ctx.createBufferSource()
-    src.buffer = buffer
+    src.buffer = sound
     src.loop = true
     const eq = ctx.createBiquadFilter()
     eq.type = type
@@ -70,7 +75,7 @@ function snowMixer(ctx: BaseAudioContext) {
     const level = ctx.createGain()
     level.gain.value = 0
     src.connect(eq).connect(level).connect(to)
-    src.start(0, rand() * 3)
+    src.start(0, rand() * sound.duration)
     return (gain: number, hz: number, t: number, lag = 0.042) => {
       level.gain.setTargetAtTime(gain, t, lag)
       eq.frequency.setTargetAtTime(hz, t, lag)
@@ -92,6 +97,10 @@ function snowMixer(ctx: BaseAudioContext) {
   const track = layer(master, 'bandpass')
   const rumble = layer(master, 'lowpass')
   const crack = layer(master, 'bandpass')
+  const { samples, rate } = snowGrains()
+  const grains = ctx.createBuffer(1, samples.length, rate)
+  grains.copyToChannel(samples, 0)
+  const crunch = layer(pan, 'lowpass', 0.65, grains)
   const engine = ctx.createOscillator()
   engine.setPeriodicWave(
     ctx.createPeriodicWave(
@@ -137,7 +146,6 @@ function snowMixer(ctx: BaseAudioContext) {
     onSnow = true,
     lastEdge = 0,
     reaching = false,
-    lastPlant = 0,
     lastTime = 0,
     nextSweep = 0
   function silence() {
@@ -161,19 +169,11 @@ function snowMixer(ctx: BaseAudioContext) {
       grinding = !!s.grind
       lastEdge = 0
       reaching = s.grab >= 0.85
-      lastPlant = s.stride.plant
     }
     if (!reaching && !s.ground && s.grab >= 0.85) {
       play('grab', s.board ? 0.58 : 0.39, s.grabSide * 0.47, t)
       reaching = true
     } else if (s.grab < 0.4) reaching = false
-    // Use the same contact as the moving bindings, even at the gate.
-    const { plant, effort } = s.stride
-    if (plant && plant !== lastPlant && effort > 0.25 && s.ground && !s.grind && !s.fallen) {
-      if (s.skiing) play('pole', 0.41 * effort, 0.52 * plant, t)
-      play('snow', (s.board ? 0.21 : 0.13) * effort, s.board ? 0 : -0.35 * plant, t, true)
-    }
-    lastPlant = plant
     if (onSnow && !grinding && !s.ground && s.air.jumping)
       play('release', 0.48 + 0.31 * m.pace, m.pan, t)
     if (!grinding && s.grind) {
@@ -207,7 +207,19 @@ function snowMixer(ctx: BaseAudioContext) {
     const chatter =
       1 +
       m.cut * (1 - m.soft) * (0.24 * Math.sin(s.travel * 2.6) + 0.17 * Math.sin(s.travel * 5.23))
-    base(m.base * texture * grit, (s.board ? 840 : 1160) + 650 * m.pace - 310 * m.soft, t, 0.025)
+    const brush = m.brush * (field ? 0.009 : 0.041) * (1 - 0.43 * m.soft)
+    base(
+      m.base * texture * grit + brush,
+      (s.board ? 840 : 1160) + 650 * m.pace - 310 * m.soft,
+      t,
+      0.025,
+    )
+    crunch(
+      (m.press + 0.32 * m.brush) * (0.137 + 0.061 * m.soft),
+      (s.board ? 1240 : 1560) - 480 * m.soft + 740 * s.ice,
+      t,
+      s.board ? 0.057 : 0.039,
+    )
     edge(
       m.edge * texture * chatter,
       (s.board ? 2050 : 2570) + 2510 * m.cut - 1280 * m.soft + s.ice * 1410,
@@ -217,7 +229,7 @@ function snowMixer(ctx: BaseAudioContext) {
     powder(m.powder * grit * (field ? 0.7 : 1), 290 + 490 * m.soft + 220 * m.cut, t, 0.034)
     pan.pan.setTargetAtTime(m.pan, t, 0.035)
     // A short bite at the start of a skid, with hysteresis between turns.
-    if (m.cut > 0.72 && lastEdge < 0.45 && m.edge > 0.045) {
+    if ((s.motor || m.speed >= glideSpeed) && m.cut > 0.72 && lastEdge < 0.45 && m.edge > 0.045) {
       if (field && !s.motor && t >= nextSweep) {
         field.strike(
           'sweep',
