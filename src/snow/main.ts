@@ -1,3 +1,6 @@
+import { guide } from './trailMap.ts'
+import { snowCourse, snowLevels } from '../shared/courseKinds.ts'
+import { courses } from '../game/career.ts'
 import { Judge } from './judging.ts'
 import { center, height } from './terrain.ts'
 import { GateRun, setGates, gates } from './race.ts'
@@ -20,7 +23,7 @@ import { SnowAudio } from './audio.ts'
 document.body.innerHTML = markup
 
 const levelParam = query.get('level')
-const level = levelParam === 'park' || levelParam === 'glacier' ? levelParam : 'pass'
+const level = snowCourse(levelParam) ? levelParam : 'pass'
 const game = session(level)
 if (game.event) el('header').append(el('#wl-hud'))
 const forced = level === 'glacier' ? 'snowmobile' : game.event?.ride
@@ -65,13 +68,19 @@ if (preview) {
     })
 }
 const hud = createHud()
+const map = guide(() => change('paused'), start)
 const sound = new SnowAudio()
 let world: Awaited<ReturnType<typeof createWorld>>,
   state: GameState = 'loading',
   last: number
+for (const id of snowLevels) {
+  const button = document.createElement('button')
+  button.dataset.level = id
+  button.textContent = courses[id].name
+  el('#levels').append(button)
+}
 const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
 if (level === 'glacier') {
-  el('#levelName').textContent = 'Glacier Run'
   el('#rides').style.display = 'none'
   el('#start').firstChild!.textContent = 'Ride out '
 }
@@ -82,7 +91,7 @@ function updateHomeLinks() {
 }
 el('#rider').addEventListener('change', updateHomeLinks)
 function chooseLevel(level: string | null) {
-  input.level = level === 'glacier' ? 'glacier' : level === 'park' ? 'park' : 'pass'
+  input.level = snowCourse(level) ? level : 'pass'
   for (const button of levels) {
     const active = button.dataset.level === input.level
     button.setAttribute('aria-pressed', String(active))
@@ -95,12 +104,13 @@ function chooseLevel(level: string | null) {
 chooseLevel(levelParam)
 for (const button of levels)
   button.onclick = () => {
-    if (state !== 'ready') return
     const level = button.dataset.level!
+    if (state !== 'ready' || !snowCourse(level)) return
     if (level !== input.level) {
       query.set('level', level)
-      // Glacier uses a dedicated race course and a fixed snowmobile.
-      if (level === 'glacier' || input.level === 'glacier') {
+      // Only Pass and Park share their sky, asset set and saved weather.
+      const shared = (id: string) => id === 'pass' || id === 'park'
+      if (!shared(level) || !shared(input.level)) {
         location.assign('?' + query + location.hash)
         return
       }
@@ -176,6 +186,7 @@ function animate(t: number) {
   // player queue a trick during that short wait, without applying brakes.
   game.touch.tricks = level !== 'glacier' && (s.air.pop > 0 || (!s.ground && s.air.jumping))
   hud(s, input, preferences.metric)
+  if (state === 'running') map(s.x, s.d)
   if (state === 'running' && game.update) {
     const points = judge.sample(s, dt, !!game.event?.ride && game.event.kind === 'score')
     const event = gates.length ? race.update(s.x, s.d, game.run.elapsed + dt) : undefined

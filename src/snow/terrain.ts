@@ -1,6 +1,7 @@
-import { clamp, mix, sq } from '../shared/math.ts'
+import { mountainHeight, mountainLine, shoulderRise, trailGap } from './trails.ts'
+import { clamp, mix, smooth, sq } from '../shared/math.ts'
 import { road, roadHeight, lake } from './glacier.ts'
-import { inAvalanche, inPipe, inGlacier, inPark, parkHeight } from './park.ts'
+import { mountain, inAvalanche, inPipe, inGlacier, inPark, parkHeight } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
 export const center = (d: number) =>
@@ -10,7 +11,7 @@ export const center = (d: number) =>
       ? 0
       : inAvalanche
         ? 6.15 * Math.sin(d * 0.015) - 3.5 * Math.sin(d * 0.025) + 2 * Math.sin(d * 0.008)
-        : 6 * Math.sin(d * 0.019) - 3 * Math.sin(d * 0.034) + 8 * Math.sin(d * 0.008)
+        : mountainLine(mountain ?? 'pass', d)
 // Two winding runs on either side of the fall line.
 export function trailDistance(u: number, d: number) {
   const a = Math.abs(u)
@@ -24,13 +25,23 @@ export function trailDistance(u: number, d: number) {
 export function powderDepth(x: number, d: number) {
   const u = x - center(d)
   if (inGlacier) return (1 - lake(d)) * (0.035 + 0.94 * clamp((Math.abs(u) - 5.6) / 4, 0, 1))
-  const lane = inPark ? Math.abs(u) : Math.min(Math.abs(u), trailDistance(u, d) + 1.6)
+  let lane = Math.abs(u)
+  if (mountain) {
+    lane = trailGap(mountain, u, d)
+    if (mountain === 'pass') lane = Math.min(lane, trailDistance(u, d) + 1.6)
+  }
+  const base = mountain === 'cloudbreak' ? 0.21 : mountain === 'cinder' ? 0.025 : 0.06
   const bank = clamp((lane - 4.3 + 0.75 * Math.sin(0.35 * d + 0.47 * u)) / 4.9, 0, 1)
   if (inPipe) return 0.015
   if (inPark) return 0.025 + 0.8 * bank ** 2
   const dune =
-    Math.sin(0.39 * u + 0.132 * d) + 0.68 * Math.sin(0.83 * u - 0.237 * d + 0.8 * Math.cos(0.21 * d))
-  return clamp(0.06 + 0.86 * bank * bank * (3 - 2 * bank) + 0.36 * sq(Math.max(0, dune - 0.54)), 0, 1)
+    Math.sin(0.39 * u + 0.132 * d) +
+    0.68 * Math.sin(0.83 * u - 0.237 * d + 0.8 * Math.cos(0.21 * d))
+  return clamp(
+    base + 0.86 * bank * bank * (3 - 2 * bank) + 0.36 * sq(Math.max(0, dune - 0.54)),
+    0,
+    1,
+  )
 }
 
 // Thickness over the hard base, in metres. The pressed floor always retains snow.
@@ -43,6 +54,7 @@ export function height(x: number, d: number) {
   if (inPark) return parkHeight(x, d)
   const u = x - center(d)
   if (inGlacier) return roadHeight(u, d)
+  if (mountain && mountain !== 'pass') return mountainHeight(mountain, u, d)
   const a = Math.abs(u)
   const edge = Math.max(0, a - 7.8)
   const bank = ((edge * edge) / (20 + edge)) * 0.54 * (1 + 0.37 * Math.sin(0.07 * d + 0.11 * x))
@@ -55,7 +67,13 @@ export function height(x: number, d: number) {
     3.8 * Math.exp(-sq((a - 65) / 8)) * Math.sin(0.067 * d) +
     0.00037 * a * a
   const drop = 3.6 * Math.exp(-sq((a - 88) / 11)) * Math.tanh(5 * Math.sin(d * 0.034))
-  const outer = 1.3 + bowls + drop + ((ridge * ridge) / (6 + ridge)) * 1.32
+  const outer =
+    1.3 +
+    bowls +
+    drop +
+    (inAvalanche
+      ? ((ridge * ridge) / (6 + ridge)) * 1.32
+      : 4 * smooth((a - 90) / 28) + shoulderRise(u))
   const swell =
     0.96 * Math.sin(d * 0.071) +
     0.5 * Math.cos(d * 0.143 + 0.095 * x) +
@@ -69,7 +87,7 @@ export function height(x: number, d: number) {
       : 0
   return (
     -0.315 * d +
-    swell +
+    swell * (inAvalanche ? 1 : 1 - 0.85 * smooth((a - 172) / 18)) +
     mix(bank, outer, clamp((a - 11) / 15, 0, 1)) +
     lip * (inAvalanche ? 0.71 : 1) +
     0.045 * Math.sin(0.8 * x + 0.4 * d) * Math.sin(0.39 * x - 0.43 * d)

@@ -1,13 +1,16 @@
 import { smooth } from '../shared/math.ts'
+import { mountainCourse, type Mountain } from '../shared/courseKinds.ts'
 import type { Level } from './types.ts'
 // The streamer, suspension, snow particles and collision probes sample
 // the same course. Switch only during a world reset.
+export let mountain: Mountain | null = 'pass'
 export let inPipe = false
 export let inGlacier = false
 export let inPark = false
 export let inAvalanche = false
 export function selectLevel(level: Level, pipe = false, avalanche = false) {
   inAvalanche = avalanche && level === 'pass'
+  mountain = mountainCourse(level) && !inAvalanche ? level : null
   inPipe = pipe && level === 'park'
   inGlacier = level === 'glacier'
   inPark = level === 'park'
@@ -71,7 +74,9 @@ export function parkHeight(x: number, d: number) {
   // The curved takeoff rolls over a sharp lip to a knuckle. The long
   // downslope beyond it catches the rider before the next transition.
   const scale =
-    t < 0 ? (1 + t / run) ** 2 : (1 - smooth(t / table) * 0.09) * (1 - smooth((t - table) / landing))
+    t < 0
+      ? (1 + t / run) ** 2
+      : (1 - smooth(t / table) * 0.09) * (1 - smooth((t - table) / landing))
   return base + shoulder * (rise + wing * smooth((x - 1) / 4)) * scale
 }
 

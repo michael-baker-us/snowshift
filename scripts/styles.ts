@@ -17,6 +17,9 @@ const shots = [
   ['strait', -0.4, -0.22, ''],
   ['plunge', -0.41, -0.18, ''],
   ['surf', 0, 0, ''],
+  ['aurora', -0.09, -0.08, 'skier'],
+  ['cinder', 0.16, 0.03, 'snowboarder'],
+  ['cloudbreak', -0.13, -0.02, 'skier'],
   ['avalanche', 0, 0, 'snowmobile'],
   ['rockslide', 0, 0, ''],
 ] as const
@@ -37,7 +40,16 @@ try {
           !escape &&
           camera === 'chase' &&
           style === 'original' &&
-          !['pass', 'plunge', 'timber', 'strait', 'surf'].includes(level)
+          ![
+            'pass',
+            'plunge',
+            'timber',
+            'strait',
+            'surf',
+            'aurora',
+            'cinder',
+            'cloudbreak',
+          ].includes(level)
         )
           continue
         const slalom = level === 'pass'

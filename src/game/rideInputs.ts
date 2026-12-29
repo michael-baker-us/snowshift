@@ -40,7 +40,15 @@ export function bindRide(
     input.brake = 0
   }
   window.addEventListener('keydown', (e) => {
-    if (state() === 'loading' || dialog.open || e.metaKey || e.altKey || e.ctrlKey) return
+    if (
+      state() === 'loading' ||
+      state() === 'paused' ||
+      dialog.open ||
+      e.metaKey ||
+      e.altKey ||
+      e.ctrlKey
+    )
+      return
     if (e.target instanceof HTMLButtonElement && ['Enter', 'Space'].includes(e.code)) return
     if (e.repeat) return
     keys.add(e.code)

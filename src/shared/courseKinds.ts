@@ -1,5 +1,11 @@
-export function snowCourse(id: string | null): id is 'pass' | 'park' | 'glacier' {
-  return id === 'pass' || id === 'park' || id === 'glacier'
+export const snowLevels = ['pass', 'park', 'glacier', 'aurora', 'cinder', 'cloudbreak'] as const
+export type SnowLevel = (typeof snowLevels)[number]
+export type Mountain = Exclude<SnowLevel, 'park' | 'glacier'>
+export function snowCourse(id: string | null): id is SnowLevel {
+  return snowLevels.some((level) => level === id)
+}
+export function mountainCourse(id: string | null): id is Mountain {
+  return snowCourse(id) && id !== 'park' && id !== 'glacier'
 }
 export function carCourse(id: string | null): id is 'rally' | 'plunge' | 'timber' {
   return id === 'rally' || id === 'plunge' || id === 'timber'

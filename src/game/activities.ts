@@ -1,4 +1,4 @@
-import { waterCourse, carCourse } from '../shared/courseKinds.ts'
+import { waterCourse, carCourse, mountainCourse } from '../shared/courseKinds.ts'
 import {
   calendar,
   collections,
@@ -37,11 +37,11 @@ export type Activity = keyof typeof activities
 export const activityKeys = Object.keys(activities) as Activity[]
 export const readMode = (value: string | null) => modeKeys.find((id) => id === value) ?? 'all'
 
-const descents: Course[] = ['pass', 'plunge', 'wave']
 export function activityFor(course: Course, event?: EventSpec): Activity {
   if (!event) return 'free'
   if (event.id === 'race') return 'races'
-  if (event.id === 'sprint' && descents.includes(course)) return 'downhill'
+  if (event.id === 'sprint' && (mountainCourse(course) || course === 'plunge' || course === 'wave'))
+    return 'downhill'
   if (event.kind === 'haul') return 'fishing'
   if (event.kind === 'score') return event.ride ? 'tricks' : 'score'
   if (event.kind === 'trial') return event.ride === 'skier' ? 'ski' : 'trials'

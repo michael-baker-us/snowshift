@@ -1,3 +1,4 @@
+import { mountainLimit } from '../src/snow/trails.ts'
 import type { Prop, Impact } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -84,7 +85,7 @@ test('sustained steering and repeated collisions stay continuous', () => {
       })
       assert.ok(Math.abs(x - s.x) < 0.2, 'excessive lateral correction')
       widest = Math.max(widest, Math.abs(s.x - center(s.d)))
-      assert.ok(widest < 125, 'stays on the rendered mountain')
+      assert.ok(widest <= mountainLimit + 0.1, 'stays on the rendered mountain')
       assert.ok(s.y >= height(s.x, s.d) - 1e-5)
     }
     assert.ok(hits > 5)

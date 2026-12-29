@@ -102,13 +102,13 @@ try {
           assert.equal(await page.locator(`#style-list img[src$="/${id}-tile.webp"]`).count(), 5)
         }
       }
-      await cycle(['park', 'glacier', 'pass'])
+      await cycle(['park', 'glacier', 'aurora', 'cinder', 'cloudbreak', 'pass'])
       await press('course-list')
-      assert.equal(await page.locator('#grid button').count(), 3)
+      assert.equal(await page.locator('#grid button').count(), 6)
       await press('dismiss')
       await page.click('[data-page=Events]')
-      assert.equal(await page.locator('[data-activity]').count(), 25)
-      assert.equal(await page.locator('[data-event]:not([data-event=survival])').count(), 19)
+      assert.equal(await page.locator('[data-activity]').count(), 40)
+      assert.equal(await page.locator('[data-event]:not([data-event=survival])').count(), 28)
       assert.equal(await page.locator('[data-activity=fishing]').count(), 0)
       await page.selectOption('#picker', 'tricks')
       await page.reload()
@@ -463,7 +463,7 @@ try {
       await press('again')
       await page.click('[data-level="pass"]')
       assert.equal(await page.textContent('#levelName'), 'Frostline Pass')
-      assert.equal(await page.locator('#levels button').count(), 3)
+      assert.equal(await page.locator('#levels button').count(), 6)
       await page.click('[data-level=glacier]')
       await page.waitForSelector('body[data-vehicle=snowmobile][data-state=ready]')
       assert.equal(await page.textContent('#levelName'), 'Glacier Run')
@@ -781,6 +781,28 @@ try {
         assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), 'pixel')
         await press('wl-go')
         await page.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 5)
+      }
+      for (const [level, lighting] of [
+        ['aurora', 'night'],
+        ['cinder', 'sunset'],
+        ['cloudbreak', 'day'],
+      ]) {
+        await page.goto(url + '?home=' + level + '&mode=downhill&style=original')
+        await page.waitForSelector('#scene img[data-course=' + level + ']')
+        await press('play')
+        await page.waitForSelector('#wl-go')
+        assert.equal(await page.inputValue('#lighting'), lighting)
+        await press('wl-go')
+        await page.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 4)
+        await press('trail-guide')
+        await page.waitForSelector('body[data-state=paused] #trail-sheet[open]')
+        assert.equal(await page.locator('#trail-sheet li').count(), 5)
+        const stopped = Number(await page.textContent('#meters'))
+        await page.click('#trail-sheet .primary')
+        await page.waitForFunction(
+          (d) => Number(document.querySelector('#meters')?.textContent) > d + 2,
+          stopped,
+        )
       }
       await page.goto(url + '?home=surf&style=original')
       await page.waitForSelector('#scene img[data-course=surf]')

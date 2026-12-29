@@ -40,28 +40,35 @@ test('browsing by activity and by course reaches every event exactly once', () =
     activityKeys.map((id) => [activities[id], all.filter((item) => item.activity === id).length]),
     [
       ['Races', 3],
-      ['Downhill Rush', 3],
+      ['Downhill Rush', 6],
       ['Escape', 2],
-      ['Free Roam', 10],
-      ['Survival', 10],
+      ['Free Roam', 13],
+      ['Survival', 13],
       ['Ski racing', 5],
       ['Freestyle', 3],
       ['Fishing', 1],
       ['Time trials', 7],
-      ['Score attack', 10],
-      ['Clean runs', 10],
+      ['Score attack', 13],
+      ['Clean runs', 13],
     ],
   )
 })
 
 test('Play launches the right run for each course in the selected mode', () => {
-  assert.deepEqual(coursesFor('all', 'snow'), ['pass', 'park', 'glacier'])
+  assert.deepEqual(coursesFor('all', 'snow'), [
+    'pass',
+    'park',
+    'glacier',
+    'aurora',
+    'cinder',
+    'cloudbreak',
+  ])
   assert.equal(modeCourse('all'), 'pass')
   assert.deepEqual(activitiesFor('snow').slice(0, 2), ['ski', 'tricks'])
   assert.ok(!activitiesFor('snow').includes('fishing'))
   assert.deepEqual(coursesFor('races', 'snow'), ['glacier'])
   assert.deepEqual(coursesFor('races', 'extras'), ['timber', 'strait'])
-  assert.deepEqual(coursesFor('downhill', 'snow'), ['pass'])
+  assert.deepEqual(coursesFor('downhill', 'snow'), ['pass', 'aurora', 'cinder', 'cloudbreak'])
   assert.deepEqual(coursesFor('downhill', 'extras'), ['wave', 'plunge'])
   assert.deepEqual(coursesFor('escape', 'snow'), ['pass'])
   assert.deepEqual(coursesFor('escape', 'extras'), ['plunge'])

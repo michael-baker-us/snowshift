@@ -1,4 +1,4 @@
-import { carCourse } from '../shared/courseKinds.ts'
+import { carCourse, mountainCourse } from '../shared/courseKinds.ts'
 import './session.css'
 import { el, setText } from '../shared/dom.ts'
 import {
@@ -35,6 +35,9 @@ const tips: Record<Course, string> = {
   glacier: 'W power · A / D steer · Hold S to reverse',
   plunge: 'W power · A / D steer · S brake before a drop',
   rally: 'W accelerate · A / D steer · S brake · Space drift',
+  aurora: 'Carve between the birches · W tuck · S brake',
+  cinder: 'Ride the banks · A / D turn · S brake',
+  cloudbreak: 'Release J on a lip · Steer in the air to spin',
   pass: 'W for speed · A / D steer · Space brake',
   park: 'Release J to jump · Steer in the air to spin or flip',
   sea: 'W for thrust · A / D steer toward 000°',
@@ -47,6 +50,9 @@ const skills: Record<Course, string> = {
   glacier: 'Carve through the bends',
   plunge: 'Land jumps and drift on gravel',
   rally: 'Drift through turns',
+  aurora: 'Link turns through the glades',
+  cinder: 'Carve the banks and thread the spires',
+  cloudbreak: 'Launch off the wind lips and land tricks',
   pass: 'Carve at speed',
   park: 'Land jumps and tricks',
   sea: 'Skim the rocks',
@@ -300,7 +306,7 @@ export function session(course: Course) {
         instructions =
           'Climb left, then turn right for speed. ' +
           (touch.mobile ? 'Release Jump and swipe in the air for tricks.' : instructions)
-      else if (touch.mobile && (course === 'park' || course === 'pass'))
+      else if (touch.mobile && (course === 'park' || mountainCourse(course)))
         instructions = 'Release Jump, then swipe in the air to spin or flip.'
       if (e.kind === 'haul')
         instructions = touch.mobile

@@ -410,7 +410,7 @@ function garageCourse(model: string): Course {
   const type = category(model)
   if (type === 'boat' && !boatCourse(course)) return 'sea'
   if (type === 'car' && !carCourse(course)) return 'rally'
-  if (type === 'rider' && course !== 'pass' && course !== 'park') {
+  if (type === 'rider' && course === 'glacier') {
     if (model === 'snowboarder') return 'park'
     if (model === 'skier') return 'pass'
     return 'glacier'

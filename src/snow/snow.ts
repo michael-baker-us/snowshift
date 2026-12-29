@@ -13,7 +13,8 @@ import type { SnowWake } from './wake.ts'
 import type { Air } from './atmosphere/weather.ts'
 import type { Prop } from './types.ts'
 import { floodLight } from './scenery/stands.ts'
-import { inGlacier, lines, parkLength } from './park.ts'
+import { trailGap } from './trails.ts'
+import { mountain, inGlacier, lines, parkLength } from './park.ts'
 import { cutScale, bankScale } from './wake.ts'
 import { blanket, center, height, powderDepth } from './terrain.ts'
 import * as T from 'three/webgpu'
@@ -317,7 +318,9 @@ export function snow(
     .mul(air.sun)
     .mul(pressed.mul(-0.71).add(1))
   const clear = positionWorld.sub(air.porch.xyz)
-  const amber = vec3(0.42, 0.164, 0.033).mul(smoothstep(0.42, 13.1, clear.dot(clear)).oneMinus().pow(2))
+  const amber = vec3(0.42, 0.164, 0.033).mul(
+    smoothstep(0.42, 13.1, clear.dot(clear)).oneMinus().pow(2),
+  )
   const frost = vec3(0.58, 0.73, 0.91)
     .mul(
       smoothstep(0.114, 0.172, fine)
@@ -425,7 +428,8 @@ export function* buildPiste(
           }
         }
       }
-      const edge = Math.min(1, Math.max(0, (Math.abs(u) - 6) * 0.41))
+      const lane = mountain ? trailGap(mountain, u, d) : Math.abs(u)
+      const edge = Math.min(1, Math.max(0, (lane - 6) * 0.41))
       const roughness =
         0.12 * Math.sin(x * 2 + d) * Math.cos(1.76 * d - x * 0.83) +
         0.14 * Math.sin(x * 0.82 + 0.38 * d)

@@ -1,6 +1,6 @@
 # WILDLINE
 
-*Ski Frostline Pass. Ride Summit Park. Race Glacier Run.*
+*Ski under the northern lights, carve a sunset couloir or drop into powder above the clouds.*
 
 [Play Wildline](https://michael-baker-us.github.io/wildline/) · [Snow Cup](https://michael-baker-us.github.io/wildline/?tab=cup) · [Start Miniature Slalom](https://michael-baker-us.github.io/wildline/?level=pass&event=slalom&style=miniature) · [Extras](https://michael-baker-us.github.io/wildline/?home=extras)
 
@@ -12,14 +12,14 @@ Start on **Frostline Pass** with skis, swipe to **Summit Park** for freestyle or
 | --- | --- |
 | [All](https://michael-baker-us.github.io/wildline/) | Pick a mountain. The featured event follows your ride. |
 | [Races](https://michael-baker-us.github.io/wildline/?mode=races) | Take on three snowmobiles in the 5.4 km Glacier Grand Prix. |
-| [Downhill Rush](https://michael-baker-us.github.io/wildline/?mode=downhill) | Beat the clock on the 480 m Frostline descent. |
+| [Downhill Rush](https://michael-baker-us.github.io/wildline/?mode=downhill) | Race the clock on Frostline Pass, Aurora Vale, Cinder Chute or Cloudbreak. |
 | [Escape](https://michael-baker-us.github.io/wildline/?mode=escape) | Stay ahead of the avalanche and reach the green flares. |
-| [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore all three snow courses at your own pace. |
+| [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore all six snow courses at your own pace. |
 | [Survival](https://michael-baker-us.github.io/wildline/?mode=survival) | Chase checkpoints with shrinking time bonuses. One crash or a missed deadline ends your run. |
 
 **Extras** opens a folder with seven more courses. Surf [Reef Break](https://michael-baker-us.github.io/wildline/?home=surf), take a boat to North Sound, Tsunami or Breaker Strait, or drive Copper Ridge, Timberline or Granite Plunge. Choosing a course switches Events, Garage and records to Extras. Tap **← Snow** to return. Existing links open the right collection automatically. Both collections share XP, credits, team colors and control preferences.
 
-**Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** on the event briefing or in Pause. The browser saves your choice across all ten courses. In Free Roam, use Pause or the course settings.
+**Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** on the event briefing or in Pause. The browser saves your choice across all thirteen courses. In Free Roam, use Pause or the course settings.
 
 - Flick sideways anywhere on the course and lift. A short flick trims your line. Swipe farther for a stronger turn, keep your thumb down to sustain it, or tap to end the turn early. You can also swipe back the other way without lifting.
 - On snow, swipe up once to tuck or apply throttle. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
@@ -28,7 +28,7 @@ Start on **Frostline Pass** with skis, swipe to **Summit Park** for freestyle or
 - In a boat, each vertical swipe moves the throttle one step. It stops at neutral before changing direction. The slider still gives fine control.
 - **Joystick** keeps continuous drag steering, the rally steering pad and the two-thumb controls for snow and surfing. Each sport has its own **Steering sensitivity** for both modes.
 
-**Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all ten courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all thirteen courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
@@ -44,7 +44,7 @@ Use `?level=pass&event=slalom&style=painterly` to try a look without changing th
 
 **Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
 
-**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates between the three snow courses at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable shows the three snow riders on the mountain and seven more rides in Extras. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
+**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates between the six snow courses at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable shows the three snow riders on the mountain and seven more rides in Extras. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
 
 Tap your level and credits to open **Profile**. It lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Car courses offer a slow-motion replay of the last five seconds. Escape runs have no ghosts or replay. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
@@ -93,7 +93,20 @@ On gravel, **Apex 17** is the balanced hatchback. The [Strada 05 coupe](https://
 
 ## Snow courses
 
-Choose a course before you drop in. **Frostline Pass** winds through alpine trees, gates, lodges and lifts. **Summit Park** is a competition-style jump line with numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. Both are endless sandboxes for snowmobiles, skis and snowboards. **Glacier Run** uses a dedicated snowmobile. Switch between all three on the Free Roam start screen.
+Choose one of six courses on the Free Roam start screen. The four open mountains have 430 m of rideable width. Take skis, a snowboard or a snowmobile and steer directly onto any trail. You can leave the marked snow at any time.
+
+| Mountain | Starting conditions | Line to try |
+| --- | --- | --- |
+| [Frostline Pass](https://michael-baker-us.github.io/wildline/?level=pass) | Sunrise and flurries | Head left past the lift to explore the glades on Aspen Way. |
+| [Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora) | Clear moonlight and moving northern lights | Follow Lantern Way left, then turn left again for the long route past the village on Hearthside. |
+| [Cinder Chute](https://michael-baker-us.github.io/wildline/?level=cinder) | Gusts and snow flurries at sunset | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
+| [Cloudbreak](https://michael-baker-us.github.io/wildline/?level=cloudbreak) | Midday sun above a moving cloud layer | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
+
+**Reading the mountain** · Tap the small map during a run to pause and see the current section. The orange dot marks your position. Green circles mark easier trails, blue squares mark intermediate trails and black diamonds mark expert terrain. The thin lines are connecting traverses. The five runs meet about every 1.15 km in Free Roam. Gated ski events and Avalanche use their own routes.
+
+**Ride settings** · Aurora Vale, Cinder Chute and Cloudbreak each remember their own weather, light and wind choices on this browser.
+
+**Summit Park** has numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. **Glacier Run** uses a dedicated snowmobile for the circuit through mountain passes and frozen lakes.
 
 [Watch Summit Park at sunrise and under the lights](docs/summit-park.mp4) · [Opening jump](docs/summit-dawn.jpg) · [Night run](docs/summit-night.jpg)
 
@@ -154,7 +167,7 @@ Pause to adjust steering sensitivity, camera distance, wind, and units. Lower se
 
 On the snowmobile, try coasting to the lift, then accelerate and turn. The front skis cut two thin grooves. The rear track presses a wider tread between them and throws a plume of powder as you add power. Pull down to brake and watch the tail light reflect on the snow.
 
-Choose **Ride settings → Weather** at the launch or while paused. Flurries is the default. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. Tap the speaker for audio. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
+Choose **Ride settings → Weather** at the launch or while paused. Frostline Pass starts with flurries. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. Tap the speaker for audio. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
 
 Under **Ride settings → Wind**, choose Calm, Light breeze, Variable (the default), Strong gusts, Steady left, or Steady right. Variable brings stronger gusts in Blizzard and Thunderstorm. Other wind choices override those gusts. Left and right describe where the wind blows as you face downhill. You can change it while paused. The browser remembers both weather and wind when local storage is available.
 
@@ -273,7 +286,7 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 | Handling | [Steering](src/shared/steering.ts) tracks keyboard holds and missed taps. [Touch controls](src/game/touch.ts) connect the mode picker and canvas gestures to [Swipes](src/shared/swipes.ts). [PhysicsClock](src/shared/physicsClock.ts) runs snow, surfing and rally at 120 Hz and boats at 90 Hz. Tune response curves and touch gestures in [snow controls](src/snow/controls.ts), [rally controls](src/rally/controls.ts) and the [helm](src/sea/helm.ts). |
 | Vehicles | [Vehicles](src/game/vehicles.ts) defines selectable rides and car and boat tuning. [Vehicle assets](src/game/vehicleAssets.ts) maps these IDs to Blender exports for both the renderer and the Garage bake. [Chassis](src/rally/chassis.ts) attaches the wheels at the same mounts used by the suspension. |
 | Rally | [Drive](src/rally/drive.ts) handles vehicle dynamics. [Recording](src/rally/recording.ts) stores and interpolates poses for ghosts and replays. |
-| Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. |
+| Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. The [trail network](src/snow/trails.ts) drives the terrain, [signs](src/snow/scenery/wayfinding.ts) and [live map](src/snow/trailMap.ts). |
 | Snow rendering | [World](src/snow/world.ts) connects the [camera](src/snow/chase.ts), [lighting](src/snow/atmosphere/lighting.ts), [render passes](src/snow/passes.ts), [scenery](src/snow/scenery/) and [particles](src/snow/particles/). |
 | Reef Break | The [wave surface](src/surf/wave.ts) drives both the [board physics](src/surf/physics.ts) and the [water mesh](src/surf/water.ts). Surfing and snow share [controls](src/game/rideInputs.ts) and [aerials](src/snow/aerial.ts). |
 | North Sound | [Navigation](src/sea/navigation.ts) advances the cutter. The [chart](src/sea/chart.ts) supplies the shoreline for both collisions and [rendering](src/sea/render.ts). |
@@ -284,7 +297,7 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 
 The [workflow](.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, garage, all ten courses and a Miniature slalom start.
+After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, garage, all thirteen courses and a Miniature slalom start.
 
 ## Verify
 
@@ -309,7 +322,13 @@ npm run bench -- --carve --blizzard
 npm run bench -- --park
 ```
 
-Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens all ten event briefings at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
+Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens all thirteen event briefings at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
+
+## Rebuild mountain scenery
+
+Run `.venv/bin/python art/ranges.py` with NumPy and Pillow to generate the desktop and mobile mountain panoramas. [The sky shader](src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
+
+Run `npm run build`, then `npm run bake:styles -- aurora` to capture the Play previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Build again to include the new previews.
 
 ## Rebuild the models
 

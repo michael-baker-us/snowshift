@@ -1,8 +1,10 @@
+import { mountainLimit } from './trails.ts'
 import { approach, clamp, mix, smooth, sq } from '../shared/math.ts'
 import type { Prop, DriveCommand, Runner, Rider, Impact } from './types.ts'
 import { Aerial } from './aerial.ts'
 import { lake } from './glacier.ts'
 import {
+  mountain,
   inPipe,
   inGlacier,
   feature,
@@ -367,7 +369,8 @@ export class Sled {
     } else {
       // The sidecut bends the path. The tips lead it slightly, with the
       // tails washing further out on hard cuts and in loose snow.
-      const slipAngle = this.steer * (ride.slip * (0.62 + 0.38 * sq(this.steer)) + 0.1 * this.powder)
+      const slipAngle =
+        this.steer * (ride.slip * (0.62 + 0.38 * sq(this.steer)) + 0.1 * this.powder)
       const angle = this.ground ? bearing + slipAngle : bearing + this.steer * 0.22
       const limit = inPark ? 1.35 : 1.89
       const desired = -clamp(angle, -limit, limit) * engaged
@@ -439,7 +442,8 @@ export class Sled {
       const gravity = gravityAcceleration / (1 + gx * gx + gd * gd)
       const load = 1 - 0.25 * Math.min(1.45, this.unload) + 0.12 * this.compression
       // Loose snow on a steep cross-slope cannot hold a full edge.
-      const support = inPark ? 1 : 1 - 0.91 * clamp((Math.abs(this.x - center(this.d)) - 98) / 10, 0, 1)
+      const margin = (mountain ? mountainLimit : 119) - Math.abs(this.x - center(this.d))
+      const support = inPark ? 1 : 1 - 0.91 * clamp(((mountain ? 31 : 21) - margin) / 10, 0, 1)
       const traction = (1 - 0.26 * this.brake) * load * support
       const cap = (ride.cap - 6 * this.powder) * traction
       // Pressure steers the actual travel direction, even while the upper
@@ -460,7 +464,12 @@ export class Sled {
       // onto the opposite edge just because the thumb came off.
       const bank = (grip / available) * (0.21 + 0.79 * smooth(weight * 3))
       this.edge = approach(this.edge, bank, 20, tick)
-      this.skid = approach(this.skid, this.fallen ? 1 : clamp(Math.abs(sideSlip) / 4, 0, 1), 16, tick)
+      this.skid = approach(
+        this.skid,
+        this.fallen ? 1 : clamp(Math.abs(sideSlip) / 4, 0, 1),
+        16,
+        tick,
+      )
       // Rotate momentum with a bounded edge force. Scrubbing across the
       // runner and pushing loose snow both dissipate energy.
       // Freshly displaced volume per metre from the preceding contact step.
@@ -496,7 +505,9 @@ export class Sled {
       const glide = along * Math.cos(heading) - gd * gravity * tick
       this.v = Math.max(
         inPark ? 0 : -speed,
-        pressure || this.fallen || speed >= 2 ? glide : Math.max(glide, this.v + tick * (2 - this.v)),
+        pressure || this.fallen || speed >= 2
+          ? glide
+          : Math.max(glide, this.v + tick * (2 - this.v)),
       )
       this.vx = along * Math.sin(heading) - gx * gravity * tick * engaged
       if ((this.fallen || (pressure > 0 && pressure * ride.brake > -gd * gravity)) && speed < 0.12)
@@ -518,8 +529,9 @@ export class Sled {
     this.y += tick * this.vy
     if (!inPark) {
       const u = this.x - center(this.d)
-      if (Math.abs(u) > 119) {
-        this.x = center(this.d) + 119 * Math.sign(u)
+      const limit = mountain ? mountainLimit : 119
+      if (Math.abs(u) > limit) {
+        this.x = center(this.d) + limit * Math.sign(u)
         this.vx = -this.vx * 0.15
       }
     }
@@ -577,7 +589,8 @@ export class Sled {
           const along = Math.hypot(this.v, this.vy) / Math.hypot(1, slope)
           this.v = along
           this.vy = slope * along
-          if (this.air.pop > 0 || this.air.preload > 0) this.air.push(this, gx, slope - gx * k, true)
+          if (this.air.pop > 0 || this.air.preload > 0)
+            this.air.push(this, gx, slope - gx * k, true)
           this.y = Math.max(floor + 0.001, height(x, d) + past * slope)
         }
       }
@@ -694,7 +707,9 @@ export class Sled {
       // obstruction. Holding the other edge chooses the exit side.
       if (nd < 0 && !this.fallen && speed < 1.6 && !pressure) {
         const side =
-          Math.abs(nx) < 0.35 && Math.abs(this.steer) > 0.1 ? Math.sign(this.steer) : Math.sign(nx) || 1
+          Math.abs(nx) < 0.35 && Math.abs(this.steer) > 0.1
+            ? Math.sign(this.steer)
+            : Math.sign(nx) || 1
         const push = Math.max(0, 1.25 - this.vx * side) * (1 - Math.exp(-6 * tick))
         this.vx -= nd * side * push
         this.v = Math.max(0, this.v + nx * side * push)

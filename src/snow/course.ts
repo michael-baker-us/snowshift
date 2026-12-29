@@ -1,8 +1,9 @@
+import { mountainLimit, trailGap } from './trails.ts'
 import { random, sq } from '../shared/math.ts'
 import type { Prop, PropKind } from './types.ts'
 import { gates, slalom } from './race.ts'
 import { lake } from './glacier.ts'
-import { inAvalanche, inGlacier, galleries, inPark, parkLength, towers } from './park.ts'
+import { mountain, inAvalanche, inGlacier, galleries, inPark, parkLength, towers } from './park.ts'
 import { center, height, trailDistance } from './terrain.ts'
 import { growForest } from './scenery/woodland.ts'
 
@@ -23,11 +24,11 @@ export function solidRadius(p: Prop) {
 }
 
 export const length = parkLength
-export const pisteColumns = 201
+export const pisteColumns = 229
 export const pisteOffsets = Array.from({ length: pisteColumns }, (_, i) => {
   const signed = i - (pisteColumns - 1) / 2
   const a = Math.abs(signed)
-  return Math.sign(signed) * (0.4 * a + Math.max(0, a - 28) * 1.45 + Math.max(0, a - 90) * 2)
+  return Math.sign(signed) * (0.4 * a + Math.max(0, a - 28) * 1.45 + Math.max(0, a - 44) * 1.04)
 })
 export const liftOffset = 49
 export function section(index: number) {
@@ -50,7 +51,8 @@ export function section(index: number) {
       for (let i = 0; i < 37; i++) {
         const t = rand() * length
         const bank = side * (16.5 + rand() * 22)
-        if (stands.some((stand) => Math.abs(stand.x - bank) < 5 && Math.abs(stand.d - t) < 9)) continue
+        if (stands.some((stand) => Math.abs(stand.x - bank) < 5 && Math.abs(stand.d - t) < 9))
+          continue
         if (towers.some((p) => Math.abs(p.d - t) < 3.6 && Math.abs(p.x - bank) < 3.9)) continue
         if (props.some((p) => sq(p.x - bank) + sq(p.d - base - t) < (p.type === 'Lodge' ? 49 : 12)))
           continue
@@ -68,7 +70,8 @@ export function section(index: number) {
           u = side * (11 + rand() * 47 + lake(base + t) * 31)
         if (
           props.some(
-            (p) => sq(p.d - base - t) + sq(p.x - center(base + t) - u) < (p.type === 'Lodge' ? 60 : 14),
+            (p) =>
+              sq(p.d - base - t) + sq(p.x - center(base + t) - u) < (p.type === 'Lodge' ? 60 : 14),
           )
         )
           continue
@@ -76,6 +79,67 @@ export function section(index: number) {
       }
     }
     return growForest(props, center, random(index * 997 + 392))
+  }
+  if (mountain && mountain !== 'pass') {
+    const night = mountain === 'aurora'
+    const canyon = mountain === 'cinder'
+    const density = night ? 118 : canyon ? 68 : 36
+    if (canyon) {
+      for (const sign of [-1, 1]) {
+        for (const t of [18, 41, 62]) {
+          const u = sign * (14 + rand() * 5)
+          if (trailGap('cinder', u, base + t) < 13.5) continue
+          const tower = add('Rock', u, t, 3.4 + rand() * 1.6, rand() * 6)
+          tower.rock!.rise *= 2.2
+          tower.rock!.top *= 2.2
+        }
+      }
+    }
+    const side = index % 2 ? -1 : 1
+    if (night) {
+      // Every village follows the trail as it fans out.
+      for (const sign of [-side, side]) {
+        const t = sign === side ? 33 : 12
+        for (let u = 10.5; u < 82; u += 4) {
+          if (trailGap(mountain, sign * u, base + t) < 10.3) continue
+          add('Lodge', sign * u, t, sign === side ? 1.08 : 0.75, -sign * 0.52)
+          break
+        }
+      }
+    }
+    for (const sign of [-1, 1]) {
+      for (let k = 0; k < density; k++) {
+        const t = rand() * (length - 6) + 3
+        const d = base + t
+        const u = sign * (8 + 199 * rand() ** 1.65)
+        const gap = trailGap(mountain, u, d)
+        const rock = rand() < (canyon ? 0.69 : night ? 0.09 : 0.55)
+        const tower = canyon && rock && gap > 14 && rand() < 0.45
+        const scale = tower
+          ? 2.8 + rand() * 3.1
+          : rock
+            ? 0.8 + rand() * 2.5
+            : (night ? 0.86 : 0.43) + rand() * 0.86
+        if (gap < (night ? 9.3 : canyon ? 8.3 : 11) + (rock ? scale : 0)) continue
+        const x = center(d) + u
+        const radius = rock ? scale : 1.48
+        if (
+          props.some(
+            (p) =>
+              Math.abs(p.d - d) < 13 &&
+              sq(p.d - d) + sq(p.x - x) < sq(radius + solidRadius(p) + 1.2),
+          )
+        )
+          continue
+        const prop = add(rock ? 'Rock' : 'Spruce', u, t, scale, rand() * 6.28)
+        if (prop.rock && tower) {
+          const stretch = 1.9 + rand() * 1.6
+          prop.rock.rise *= stretch
+          prop.rock.top *= stretch
+        }
+      }
+    }
+    return growForest(props, center, random(416 + index * 5519))
   }
   if (index === 0) {
     add('Lodge', 12, 26, 1.04, -0.48)
@@ -128,7 +192,8 @@ export function section(index: number) {
         u = side * (9.6 + rand() ** 1.35 * 26)
       if (index === 0 && t < 9) continue
       const x = center(t + base) + u
-      if (props.some((p) => sq(p.x - x) + sq(p.d - t - base) < (p.type === 'Lodge' ? 47 : 10))) continue
+      if (props.some((p) => sq(p.x - x) + sq(p.d - t - base) < (p.type === 'Lodge' ? 47 : 10)))
+        continue
       add(i % 7 ? 'Spruce' : 'Rock', u, t, 0.6 + rand() * (i % 7 ? 0.94 : 2.6), rand() * 6)
     }
   }
@@ -137,9 +202,22 @@ export function section(index: number) {
     for (let i = 0; i < 68; i++) {
       const t = rand() * length,
         u = side * (34 + rand() * 81)
-      if (trailDistance(u, t + base) < 7 || Math.sin(u * 0.13 + t * 0.07 + index * 5) + rand() < 0.1)
+      if (
+        trailDistance(u, t + base) < 7 ||
+        Math.sin(u * 0.13 + t * 0.07 + index * 5) + rand() < 0.1
+      )
         continue
       add(i % 5 ? 'Spruce' : 'Rock', u, t, 0.8 + rand() * (i % 5 ? 1 : 3.7), rand() * 6)
+    }
+  }
+  if (mountain) {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 34; i++) {
+        const t = rand() * length,
+          u = side * (115 + rand() * (mountainLimit - 115))
+        if (trailGap(mountain, u, t + base) < 10) continue
+        add(i % 4 ? 'Spruce' : 'Rock', u, t, 0.72 + rand() * (i % 4 ? 0.84 : 2.7), rand() * 6)
+      }
     }
   }
   // Include trees on the piste as well as the embankments under both lanes.
@@ -154,6 +232,9 @@ export function section(index: number) {
   const trees = growForest(props, center, random(71291 + index * 1777))
   const spaced: Prop[] = []
   for (const p of trees) {
+    const bank = Math.abs(p.x - center(p.d))
+    if (mountain && bank > 8 && trailGap(mountain, p.x - center(p.d), p.d) < 7.4 + solidRadius(p))
+      continue
     if (
       Math.abs(p.x - center(p.d)) > 9.5 &&
       p.type !== 'Lodge' &&

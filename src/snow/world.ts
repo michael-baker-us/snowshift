@@ -1,3 +1,4 @@
+import { wayfinding } from './scenery/wayfinding.ts'
 import { escapeView } from '../game/escapeView.ts'
 import type { Escape } from '../game/escape.ts'
 import { PhysicsClock } from '../shared/physicsClock.ts'
@@ -14,7 +15,7 @@ import { chaseCamera, rideView } from './chase.ts'
 import { modelMesh } from '../shared/models.ts'
 import type { Prop, GameInput, Level } from './types.ts'
 import { venue, courseDye } from './scenery/venue.ts'
-import { inPipe, inGlacier, inPark, selectLevel } from './park.ts'
+import { mountain, inPipe, inGlacier, inPark, selectLevel } from './park.ts'
 import * as T from 'three/webgpu'
 import { createRider } from './rider.ts'
 import { createLighting } from './atmosphere/lighting.ts'
@@ -101,6 +102,8 @@ export async function createWorld(
     style,
     phone,
   )
+  const signs =
+    initial === 'glacier' || readEscape ? undefined : wayfinding(scene, air, mountain ?? 'pass')
   const arrangeCourse = fixtures(scene, air, style, detail, course.gateMask)
   const fx = effects(scene, powder, air, wake, {
     snowHeight: course.snowHeight,
@@ -244,11 +247,19 @@ export async function createWorld(
     } else {
       if (preview) {
         const a = orbit ?? 0.32 + 0.14 * Math.sin(time * 0.32)
+        const summit = mountain && mountain !== 'pass'
         const radius = (s.motor ? 5.1 : 3.8) + portrait * 0.7
         camera.position.set(s.x + Math.sin(a) * radius, s.y + 2.05, -s.d + Math.cos(a) * radius)
-        camera.lookAt(s.x, s.y + 0.93 - portrait * (orbit === undefined ? 0.65 : 1.25), -s.d)
+        camera.lookAt(
+          s.x,
+          summit
+            ? s.y + 1.29 - portrait * 0.27
+            : s.y + 0.93 - portrait * (orbit === undefined ? 0.65 : 1.25),
+          -s.d,
+        )
       }
-      if (style !== 'original' && !preview && (inPark || s.motor)) camera.rotation.x -= portrait * 0.082
+      if (style !== 'original' && !preview && (inPark || s.motor))
+        camera.rotation.x -= portrait * 0.082
       if (style === 'miniature' && !preview && !inPark && s.skiing)
         camera.rotation.x += portrait * 0.014 * (1 - lens.lift)
     }
@@ -262,6 +273,7 @@ export async function createWorld(
     course.syncWake(s, focusDistance)
     course.sightLine(s, camera, input.isometric)
     arrangeCourse(s, dt)
+    signs?.(s.d)
     competition.update(player, runTime, playing ? dt : 0)
     if (inPark) arrange!(s)
     updateLighting(time, s, car, camera, dt, input.isometric)

@@ -1,3 +1,4 @@
+import { mountainLimit } from '../trails.ts'
 import { polyPine } from '../../shared/polyPine.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { villageMaterial } from './village.ts'
@@ -8,7 +9,7 @@ import type { SnowWake } from '../wake.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Sled } from '../physics.ts'
 import type { Prop, Release } from '../types.ts'
-import { inGlacier, inPark } from '../park.ts'
+import { inAvalanche, mountain, inGlacier, inPark } from '../park.ts'
 import { uploadActive } from '../../shared/uploads.ts'
 import * as T from 'three/webgpu'
 import {
@@ -37,7 +38,7 @@ import { flagMotion, gateFabric } from './gates.ts'
 import { hearth } from './hearth.ts'
 import { surfaces } from './materials.ts'
 import { cableGeometry, lift, liftProfile } from './lift.ts'
-import { length, liftOffset } from '../course.ts'
+import { length, liftOffset, pisteOffsets } from '../course.ts'
 import { height, center } from '../terrain.ts'
 import { random } from '../../shared/math.ts'
 import { shadowRange } from '../shadows.ts'
@@ -85,7 +86,8 @@ function crown(column: number, near: boolean, style: ArtStyle) {
           v = j / layers
         const x = (u - 0.5) * 5.56 * (angle ? 0.61 : 1)
         const z =
-          Math.sin(v * 19 + column) * 0.11 * (1 - v) + Math.abs(x) * (0.15 + Math.cos(v * 15) * 0.08)
+          Math.sin(v * 19 + column) * 0.11 * (1 - v) +
+          Math.abs(x) * (0.15 + Math.cos(v * 15) * 0.08)
         const forward = angle === 0 ? 0.17 * (1 - v) : -0.065
         verts.push(
           x * Math.cos(angle) + z * Math.sin(angle),
@@ -192,7 +194,12 @@ function forestMargins(i: number, items: Prop[]) {
     for (let t = rand() * 7; t < length; t += 3 + rand() * 7) {
       if (i % 3 === 0 && Math.abs(t - liftOffset) < 6) continue
       const d = i * length + t
-      extra(center(d) + side * ((inPark ? 34 : 116) + rand() * 9), d, 0.51 + rand() * 1.03, true)
+      extra(
+        center(d) + side * ((mountain ? mountainLimit + 1 : inPark ? 34 : 116) + rand() * 9),
+        d,
+        0.51 + rand() * 1.03,
+        true,
+      )
     }
   }
   for (const p of items) {
@@ -236,7 +243,8 @@ export function forest(
   const stream = streamCourse(
     function* (i, items, nearby) {
       const mesh = yield* buildPiste(ground, i * length, (i + 1) * length, nearby, miniature)
-      const crossing = !inGlacier && !inPark && i % 3 === 0 ? liftProfile(i, miniature) : null
+      const crossing =
+        (mountain === 'pass' || inAvalanche) && i % 3 === 0 ? liftProfile(i, miniature) : null
       // Looking down exposes the ground behind the start, even in the park.
       // Share the terrain buffers and keep only the draw range independent.
       const geo = new T.BufferGeometry()
@@ -321,7 +329,9 @@ export function forest(
   const tipOscillation = sin(
     positionGeometry.z.mul(4.8).add(positionGeometry.y.mul(6.3)).add(air.clock.mul(6.94)),
   )
-  const flex = response.y.mul(tipWeight).mul(bough.mul(0.56).add(tipOscillation.mul(0.29)).add(0.84))
+  const flex = response.y
+    .mul(tipWeight)
+    .mul(bough.mul(0.56).add(tipOscillation.mul(0.29)).add(0.84))
   const rebound = response.z.oneMinus().mul(0.23).mul(tipWeight).mul(response.w)
   // Lift the skirt of mature trees, retaining the stem down to the ground.
   // Both detail levels use the same profile, including the lee-side gaps.
@@ -363,7 +373,11 @@ export function forest(
   // atmosphere so the end of a 72 m terrain section is never exposed.
   const distance = behind.negate()
   const rimFade = smoothstep(234, horizon, distance)
-  const sides = smoothstep(128, 161, attribute('lateral', 'float').abs())
+  // Fade only the unrideable skirt. The outer trails must have solid ground.
+  const lateral = attribute('lateral', 'float').abs()
+  const narrowSides = smoothstep(128, 161, lateral)
+  const wideSides = smoothstep(mountainLimit + 14, pisteOffsets[pisteOffsets.length - 1], lateral)
+  const sides = inGlacier || inAvalanche ? narrowSides : mix(wideSides, narrowSides, air.park)
   ground.maskNode = rimFade
     .max(sides)
     .max(smoothstep(120, 176, behind))
@@ -472,9 +486,7 @@ export function forest(
   const cast = reveal.mul(castWeight).greaterThan(noise)
   const pine = style === 'poly' ? new T.MeshLambertNodeMaterial({ vertexColors: true }) : null
   const granite =
-    style === 'poly'
-      ? new T.MeshLambertNodeMaterial({ color: 0x687d9b, flatShading: true })
-      : null
+    style === 'poly' ? new T.MeshLambertNodeMaterial({ color: 0x687d9b, flatShading: true }) : null
   if (pine) {
     pine.positionNode = positionLocal.add(
       vec3(response.x.mul(level.pow(2.4)).add(flex), 0, flex.mul(0.38)),
@@ -569,7 +581,10 @@ export function forest(
     if (tree)
       geo.setAttribute('crownForm', new T.InstancedBufferAttribute(new Float32Array(960 * 4), 4))
     if (tree || bare || name === 'Flag' || name === 'Trunk' || name === 'Scrub') {
-      geo.setAttribute('weatherMotion', new T.InstancedBufferAttribute(new Float32Array(960 * 4), 4))
+      geo.setAttribute(
+        'weatherMotion',
+        new T.InstancedBufferAttribute(new Float32Array(960 * 4), 4),
+      )
     }
     geo.setAttribute('rangeWeight', new T.InstancedBufferAttribute(new Float32Array(960), 1))
     const obj = new T.InstancedMesh(geo, mat, 960)
@@ -749,10 +764,13 @@ export function forest(
         }
         for (const p of l.items) {
           const dist = p.d - sled.d
-          if (p.broken || dist < -(inGlacier ? 165 : inPark ? retain : 64) || dist >= limit) continue
+          if (p.broken || dist < -(inGlacier ? 165 : inPark ? retain : 64) || dist >= limit)
+            continue
           if (dist < 7 && dist > -7) active.push(p)
           const weight =
-            fade(-dist, 105, 163) * visibility(p.type, dist, p.scale) * fade(dist, fogEnd - 16, fogEnd)
+            fade(-dist, 105, 163) *
+            visibility(p.type, dist, p.scale) *
+            fade(dist, fogEnd - 16, fogEnd)
           if (!weight) continue
           const type = p.type
           const dx = Math.abs(p.x - sled.x)
@@ -766,7 +784,13 @@ export function forest(
             const x = p.x + Math.cos(a) * 1.12
             const d = p.d + Math.sin(a) * 1.18
             const w = air.flow.at(x, d, 0.68)
-            heaps.Scrub.geometry.attributes.weatherMotion.setXYZW(heaps.Scrub.count, 0, w * 0.021, 0, 0)
+            heaps.Scrub.geometry.attributes.weatherMotion.setXYZW(
+              heaps.Scrub.count,
+              0,
+              w * 0.021,
+              0,
+              0,
+            )
             const scale = 0.88 + 0.42 * Math.sin(a * 1.5)
             put(
               'Scrub',

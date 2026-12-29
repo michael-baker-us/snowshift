@@ -1,8 +1,8 @@
 import { el } from './dom.ts'
 
 // The controls remain usable when browser storage is disabled.
-export function remember(control: HTMLInputElement | HTMLSelectElement) {
-  const key = 'downhill.' + control.id
+export function remember(control: HTMLInputElement | HTMLSelectElement, scope = '') {
+  const key = 'downhill.' + scope + control.id
   try {
     const saved = localStorage.getItem(key)
     if (

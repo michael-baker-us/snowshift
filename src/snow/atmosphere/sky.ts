@@ -1,3 +1,5 @@
+import { mountain } from '../park.ts'
+import { aurora, inversion } from './ranges.ts'
 import { skyline } from '../../shared/skyline.ts'
 import { cloudTextures, cloudSize as size, cirrusSize as highSize } from '../../shared/clouds.ts'
 import type { Sky } from '../renderTypes.ts'
@@ -72,7 +74,13 @@ function bilinear(
   )
 }
 
-export function cloudSample(bytes: Uint8Array<ArrayBuffer>, x: number, y: number, z: number, n = size) {
+export function cloudSample(
+  bytes: Uint8Array<ArrayBuffer>,
+  x: number,
+  y: number,
+  z: number,
+  n = size,
+) {
   const u = (x - Math.floor(x)) * n + n - 0.5
   const v = (y - Math.floor(y)) * n + n - 0.5
   const i = Math.floor(u) % n,
@@ -81,7 +89,16 @@ export function cloudSample(bytes: Uint8Array<ArrayBuffer>, x: number, y: number
     b = (a + 1) % n
   const w = (z - Math.floor(z)) * n + n - 0.5
   const k = bytes.length === n * n ? 0 : Math.floor(w) % n
-  const bottom = bilinear(bytes, k * n * n, i, j, a * n, b * n, u - Math.floor(u), v - Math.floor(v))
+  const bottom = bilinear(
+    bytes,
+    k * n * n,
+    i,
+    j,
+    a * n,
+    b * n,
+    u - Math.floor(u),
+    v - Math.floor(v),
+  )
   if (bytes.length === n * n) return bottom / 255
   const top = bilinear(
     bytes,
@@ -155,7 +172,8 @@ export function bakeShadow(
 export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
   const maps = new Map<number, Uint8Array<ArrayBuffer>>()
   let aspect: number,
-    filling: { index: number; tile: Uint8Array<ArrayBuffer>; sun: T.Vector3; row: number } | null = null
+    filling: { index: number; tile: Uint8Array<ArrayBuffer>; sun: T.Vector3; row: number } | null =
+      null
   function get(slot: number, rows = shadowSize) {
     const index = slot % 48
     if (maps.has(index)) return maps.get(index)!
@@ -240,6 +258,7 @@ export function atmosphere(
     cloudDeck?: T.Texture | null
   },
 ) {
+  const range = mountain && mountain !== 'pass' ? mountain : null
   const stylized = !!cloudDeck
   const ridge = skyline()
   const lightning = lightningAtlas()
@@ -276,7 +295,12 @@ export function atmosphere(
   const lowTravel = vec2(drift, drift.mul(0.23))
   const highTravel = vec2(air.wind.mul(highSpeed), air.wind.mul(-highSpeed * 0.15))
   const altitude = (p: T.Node<'vec3'>) => p.y.sub(p.z.mul(slope))
-  const intersect = (p: T.Node<'vec3'>, direction: T.Node<'vec3'>, distance: number, scale: number) => {
+  const intersect = (
+    p: T.Node<'vec3'>,
+    direction: T.Node<'vec3'>,
+    distance: number,
+    scale: number,
+  ) => {
     const t = float(distance).sub(altitude(p).div(scale)).div(altitude(direction).max(0.14))
     return p.xz.div(scale).add(direction.xz.mul(t))
   }
@@ -342,12 +366,10 @@ export function atmosphere(
   const steps = gpu ? (mobile ? 9 : 15) : 5
   material.colorNode = Fn(() => {
     const dir = normalize(positionLocal).toVar()
-    const y = asin(dir.y).mul(1.42).add(0.61)
-    const x = atan(dir.x, dir.z.negate())
-      .mul(0.47)
-      .add(0.415)
-      .sub(narrow.mul(0.094))
-      .add(cameraPosition.x.mul(0.00024))
+    const elevation = asin(dir.y)
+    const angle = atan(dir.x, dir.z.negate())
+    const y = elevation.mul(1.42).add(0.61)
+    const x = angle.mul(0.47).add(0.415).sub(narrow.mul(0.094)).add(cameraPosition.x.mul(0.00024))
     const radius = dir.sub(sun).length().toVar()
     const halo = smoothstep(0.01, 0.26, radius).oneMinus()
     const disk = (
@@ -363,27 +385,39 @@ export function atmosphere(
     // the main crest visible above the crossing and soften it in haze.
     const plate = texture(
       map,
-      miniature
-        ? vec2(x.sub(0.321).mul(1.498).add(0.482), y.mul(1.906).sub(0.279))
-        : vec2(x.add(0.08), y.mul(1.06).add(0.036)),
+      range
+        ? vec2(
+            angle.add(cameraPosition.x.mul(0.00021)).div(3.28).add(0.5),
+            elevation.add(0.41).div(0.68).clamp(),
+          )
+        : miniature
+          ? vec2(x.sub(0.321).mul(1.498).add(0.482), y.mul(1.906).sub(0.279))
+          : vec2(x.add(0.08), y.mul(1.06).add(0.036)),
     )
-    const above = painted || miniature ? plate.a.oneMinus() : smoothstep(0.002, 0.081, edge)
-    const cover = smoothstep(-0.074, 0.07, edge).mul(air.clear.oneMinus())
-    const rock = painted || miniature ? plate.rgb : texture(map, vec2(x, y)).rgb
+    const above =
+      range || painted || miniature ? plate.a.oneMinus() : smoothstep(0.002, 0.081, edge)
+    const cover = (range ? above : smoothstep(-0.074, 0.07, edge)).mul(air.clear.oneMinus())
+    const rock = range || painted || miniature ? plate.rgb : texture(map, vec2(x, y)).rgb
     // Preserve the photographic fine relief while tinting sunlit summits
     // separately from the shaded valley and the distant haze.
     const highlights = smoothstep(0.18, 0.7, rock.r).mul(smoothstep(0.18, 0.46, y))
-    const mountains = miniature
+    const mountains = range
       ? rock
           .mul(colors.ridge)
-          .mul(vec3(0.374, 0.627, 0.768))
-          .mul(air.warmth.mul(0.29).add(0.61))
-          .add(colors.fog.mul(smoothstep(0.156, 0.392, y).oneMinus().mul(0.133).add(0.019)))
-      : rock
-          .mul(colors.ridge)
-          .mul(painted ? vec3(0.43, 0.58, 0.78) : stylized ? vec3(0.36, 0.49, 0.94) : vec3(1))
-          .mul(air.warmth.mul(0.41).add(0.65))
-          .add(solar.mul(highlights).mul(0.25).mul(air.warmth))
+          .mul(range === 'cinder' ? vec3(1.67, 0.98, 0.94) : vec3(1))
+          .add(colors.fog.mul(smoothstep(-0.31, -0.07, elevation).oneMinus().mul(0.7).add(0.12)))
+          .add(solar.mul(highlights).mul(range === 'cinder' ? 0.53 : 0.087))
+      : miniature
+        ? rock
+            .mul(colors.ridge)
+            .mul(vec3(0.374, 0.627, 0.768))
+            .mul(air.warmth.mul(0.29).add(0.61))
+            .add(colors.fog.mul(smoothstep(0.156, 0.392, y).oneMinus().mul(0.133).add(0.019)))
+        : rock
+            .mul(colors.ridge)
+            .mul(painted ? vec3(0.43, 0.58, 0.78) : stylized ? vec3(0.36, 0.49, 0.94) : vec3(1))
+            .mul(air.warmth.mul(0.41).add(0.65))
+            .add(solar.mul(highlights).mul(0.25).mul(air.warmth))
 
     // Cirrus has a finer, sheared edge and a lit and shaded side.
     const highUV = highPoint(cameraPosition, dir)
@@ -421,7 +455,11 @@ export function atmosphere(
     const stars = texture(starMap, skyUV.mul(1.15))
       .r.mul(darkness)
       .mul(smoothstep(-0.07, 0.12, dir.y))
-    const clear = blue.add(glow).add(vec3(0.8, 0.87, 1).mul(stars))
+    const curtains = range === 'aurora' ? aurora(angle, elevation, air, high) : vec3(0)
+    const clear = blue
+      .add(glow)
+      .add(vec3(0.8, 0.87, 1).mul(stars))
+      .add(curtains)
     const core = colors.shadow.mul(smoothstep(0.46, 0.84, cloud).mul(-0.65).add(1.35))
     const edges = silver.mul(highShade.mul(1.85).add(0.93).max(0)).mul(forward.mul(4.5).add(0.31))
     const cloudLight = core.add(solar.mul(edges.add(forward.mul(0.36)).add(bias.mul(3.35))))
@@ -483,7 +521,8 @@ export function atmosphere(
       }
       if (gpu) Loop(steps, ({ i }) => sampleLayer(float(i)))
       else
-        for (let i = 0; i < steps; i++) sampleLayer(float(i), slice(0.29 + (0.148 * (i + 0.5)) / steps))
+        for (let i = 0; i < steps; i++)
+          sampleLayer(float(i), slice(0.29 + (0.148 * (i + 0.5)) / steps))
     })
     // Cold low cloud lies in front of the lower slopes. A nearer layer
     // moves more quickly across the peaks and responds to the rider's path.
@@ -560,7 +599,10 @@ export function atmosphere(
         )
       } else layers = mix(layers, scattering, mask.mul(0.968))
     }
-    const skyView = layers.add(daylight)
+    const skyView =
+      range === 'cloudbreak'
+        ? inversion(dir, layers.add(daylight), air, high)
+        : layers.add(daylight)
     const view = mix(skyView, mist, fog.mul(0.42).mul(air.clear.oneMinus()))
     // Wind-sheared scud below the high cloud layer. Valley fog softens
     // the skyline progressively before it reaches the overhead deck.
@@ -587,6 +629,7 @@ export function atmosphere(
   const resize = (portrait: number) => {
     narrow.value = portrait
   }
+  const tint = new T.Vector3()
   const setLighting = (hour = startHours.golden) => {
     if (lastHour === hour && aspect === narrow.value) return
     lastHour = hour
@@ -598,6 +641,21 @@ export function atmosphere(
       sun.value.normalize()
     }
     lightAt(hour, colors)
+    if (range === 'aurora') {
+      const night = smooth(7, 9, Math.abs(hour - 12))
+      colors.horizon.value.lerp(tint.set(0.014, 0.053, 0.123), night)
+      colors.diffuse.value.y += night * 0.065
+      colors.fog.value.y += night * 0.048
+    } else if (range === 'cinder') {
+      const evening =
+        smooth(3, 5.4, Math.abs(hour - 12)) * (1 - smooth(6.4, 7.8, Math.abs(hour - 12)))
+      colors.horizon.value.lerp(tint.set(1.12, 0.194, 0.083), evening)
+      colors.zenith.value.lerp(tint.set(0.059, 0.019, 0.148), evening)
+      colors.direct.value.y *= 1 - evening * 0.28
+      colors.direct.value.z *= 1 - evening * 0.41
+      colors.fog.value.x += evening * 0.19
+      colors.shadow.value.x += evening * 0.22
+    }
     darkness.value = smooth(6.95, 9.3, Math.abs(hour - 12))
     diskVisibility.value = smooth(-0.118, -0.066, sun.value.y)
     starShift.value = (hour < 12 ? hour : hour - 24) * 0.024

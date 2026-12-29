@@ -1,3 +1,7 @@
+import { mountain } from './park.ts'
+import aurora from '../assets/ranges/aurora.webp'
+import cinder from '../assets/ranges/cinder.webp'
+import cloudbreak from '../assets/ranges/cloudbreak.webp'
 import { snowKits } from '../game/vehicleAssets.ts'
 import { style } from '../shared/renderer.ts'
 import { loadCloudDeck, illustrated, textures as loader } from '../shared/textures.ts'
@@ -51,11 +55,13 @@ export async function loadAssets(includePark: boolean) {
   ] = await Promise.all([
     glb.loadAsync(snowKits.alpine.href),
     loader.loadAsync(
-      miniature
-        ? illustrated('miniature-summits')
-        : style === 'painterly' || style === 'pixel'
-          ? illustrated('alpine')
-          : vista,
+      mountain && mountain !== 'pass'
+        ? { aurora, cinder, cloudbreak }[mountain]
+        : miniature
+          ? illustrated('miniature-summits')
+          : style === 'painterly' || style === 'pixel'
+            ? illustrated('alpine')
+            : vista,
     ),
     loader.loadAsync(grain),
     loader.loadAsync(

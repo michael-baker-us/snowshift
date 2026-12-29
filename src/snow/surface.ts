@@ -1,3 +1,4 @@
+import { mountainLimit } from './trails.ts'
 import * as T from 'three/webgpu'
 import { center } from './terrain.ts'
 import { length, pisteColumns, pisteOffsets } from './course.ts'
@@ -72,24 +73,26 @@ export function surface(material?: T.Material, refine = false) {
   mesh.receiveShadow = true
   // Resample the curved grid onto world-aligned cells for GPU particle
   // collisions. Local heights preserve centimetres over a long descent.
-  const halfSpan = 130,
+  // Only the local spray needs collision samples, even on the widest faces.
+  const halfSpan = 36,
     w = 4 * halfSpan + 1,
     h = span * 2 + 1
   const heights = new Uint16Array(w * h)
   const bed = new T.DataTexture(heights, w, h, T.RedFormat, T.HalfFloatType)
   bed.minFilter = bed.magFilter = T.LinearFilter
   const bounds = uniform(new T.Vector3())
-  function updateBed(start: number) {
+  function updateBed(start: number, focusX: number) {
     const mid = split[(coarse - 1) / 2] * stride
-    const left = Math.floor(data[mid]) - halfSpan
+    const left = Math.floor(focusX) - halfSpan
     const base = data[mid + 1]
     bounds.value.set(left, start, base)
     for (let j = 0; j < h; j++) {
       let k = j * along * pitch
+      const last = k + (columns - 2) * stride
       for (let i = 0; i < w; i++) {
         const x = left + i * 0.5
-        while (data[k + stride] < x) k += stride
-        const f = (x - data[k]) / (data[k + stride] - data[k])
+        while (k < last && data[k + stride] < x) k += stride
+        const f = T.MathUtils.clamp((x - data[k]) / (data[k + stride] - data[k]), 0, 1)
         heights[j * w + i] = T.DataUtils.toHalfFloat(
           data[k + 1] - base + f * (data[k + stride + 1] - data[k + 1]),
         )
@@ -113,15 +116,22 @@ export function surface(material?: T.Material, refine = false) {
     index.needsUpdate = true
     origin = NaN
   }
-  function follow(d: number, sections: ReadonlyMap<number, { mesh: T.Mesh; rear?: T.Mesh }>, x = 0) {
+  function follow(
+    d: number,
+    sections: ReadonlyMap<number, { mesh: T.Mesh; rear?: T.Mesh }>,
+    x = 0,
+  ) {
     const start = Math.floor(d / advance) * advance - 12
     if (refine) {
-      const lateral = T.MathUtils.clamp(x - center(d), -120, 120)
+      const lateral = T.MathUtils.clamp(x - center(d), -mountainLimit, mountainLimit)
       if (Math.abs(lateral - focus) > 2.6) {
         regrid(Math.round(lateral / 2) * 2)
       }
     }
-    if (origin === start) return
+    if (origin === start) {
+      if (Math.abs(x - bounds.value.x - halfSpan) > 12) updateBed(start, x)
+      return
+    }
     const shift = (start - origin) * 2 * along
     let first = 0
     if (shift > 0 && shift < rows) {
@@ -170,7 +180,7 @@ export function surface(material?: T.Material, refine = false) {
           data[i + v * pitch] = data[i] + (data[i + along * pitch] - data[i]) * (v / along)
       }
     }
-    updateBed(start)
+    updateBed(start, x)
     buffer.needsUpdate = true
   }
   return {
