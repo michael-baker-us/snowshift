@@ -1,5 +1,15 @@
 import { waterCourse, carCourse } from '../shared/courseKinds.ts'
-import { calendar, eventsFor, order, survival, type Course, type EventSpec } from './career.ts'
+import {
+  calendar,
+  collections,
+  collectionOf,
+  eventsFor,
+  order,
+  survival,
+  type Collection,
+  type Course,
+  type EventSpec,
+} from './career.ts'
 import type { Model } from './vehicles.ts'
 
 // The Play carousel offers one start per course in each mode. Events also
@@ -48,24 +58,33 @@ export function courseEntries(course: Course) {
 
 export type CourseEntry = ReturnType<typeof courseEntries>[number]
 const entries = order.flatMap(courseEntries)
-export const activityEntries = (id: Activity) => entries.filter((item) => item.activity === id)
-export function coursesFor(mode: Mode) {
-  if (mode === 'all') return order
-  return activityEntries(mode).map(({ course }) => course)
+export function activityEntries(id: Activity, collection: Collection) {
+  return entries.filter((item) => item.activity === id && collectionOf(item.course) === collection)
+}
+export function activitiesFor(collection: Collection) {
+  const keys: Activity[] =
+    collection === 'snow'
+      ? ['ski', 'tricks', ...activityKeys.filter((key) => key !== 'ski' && key !== 'tricks')]
+      : activityKeys
+  return keys.filter((key) => activityEntries(key, collection).length)
+}
+export function coursesFor(mode: Mode, collection: Collection) {
+  if (mode === 'all') return collections[collection]
+  return activityEntries(mode, collection).map(({ course }) => course)
 }
 
 // Keep the terrain when changing mode, e.g. a driver can switch from
 // Copper Ridge to Timberline and then Granite Plunge without changing cars.
-export function modeCourse(mode: Mode, current?: Course) {
-  const choices = coursesFor(mode)
-  if (!current) return choices[0]
+export function modeCourse(mode: Mode, current: Course = collections.snow[0]) {
+  const choices = coursesFor(mode, collectionOf(current))
   if (choices.includes(current)) return current
   const family = (id: Course) => (carCourse(id) ? 'car' : waterCourse(id) ? 'boat' : 'snow')
   return choices.find((id) => family(id) === family(current)) ?? choices[0]
 }
 
 export function startEvent(mode: Mode, course: Course, ride: Model) {
-  if (mode !== 'all') return activityEntries(mode).find((item) => item.course === course)?.event
+  if (mode !== 'all')
+    return activityEntries(mode, collectionOf(course)).find((item) => item.course === course)?.event
   // A specialist event can require a different ride. The first career
   // sprint accepts any rider or boat the player picked in the Garage.
   if (course === 'sea' && ride !== 'kestrel') return calendar.sea[0]

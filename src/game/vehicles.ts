@@ -120,6 +120,6 @@ export function selected(
       // A link can carry the choice even when storage is blocked.
     }
   }
-  if (kind === 'rider') return fallback ? 'snowboarder' : 'snowmobile'
+  if (kind === 'rider') return fallback ? 'snowboarder' : 'skier'
   return kind === 'boat' ? (typeof fallback === 'string' ? fallback : 'kestrel') : 'apex'
 }

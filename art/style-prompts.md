@@ -95,3 +95,5 @@ Poly uses procedural [faceted pines](../src/shared/polyPine.ts) with course-spec
 Use `npm run bake:styles -- escape` for Avalanche and Rockslide, or specify `avalanche` or `rockslide` individually. The camera faces uphill during the briefing to show the slide bearing down on the player.
 
 Use `npm run bake:styles -- pass` to recapture only Frostline Pass. The script holds forward on the first slalom approach for the same duration in all five styles, including Original. The portrait and landscape views feed the full-screen comparison. Play and Events use the smaller tiles for their lists.
+
+Use `npm run bake:styles -- surf` for Reef Break in Extras. The [surf preview](../src/surf/main.ts) steps the board through a fixed turn on the live wave for each style and camera. Rebuild the [shortboard and surfer](surf.py) with `.venv/bin/python art/surf.py` and run `npm run bake:garage` before capturing a new model.

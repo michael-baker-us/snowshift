@@ -72,7 +72,7 @@ let world: Awaited<ReturnType<typeof createWorld>>,
 const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
 if (level === 'glacier') {
   el('#levelName').textContent = 'Glacier Run'
-  for (const id of ['#rides', '#levels']) el(id).style.display = 'none'
+  el('#rides').style.display = 'none'
   el('#start').firstChild!.textContent = 'Ride out '
 }
 function updateHomeLinks() {
@@ -93,18 +93,17 @@ function chooseLevel(level: string | null) {
   if (world) restart()
 }
 chooseLevel(levelParam)
-for (const course of ['sea', 'wave', 'rally'])
-  el('#' + course).onclick = () => {
-    const url = new URL(location.href)
-    url.searchParams.set('level', course)
-    location.assign(url)
-  }
 for (const button of levels)
   button.onclick = () => {
     if (state !== 'ready') return
     const level = button.dataset.level!
     if (level !== input.level) {
       query.set('level', level)
+      // Glacier uses a dedicated race course and a fixed snowmobile.
+      if (level === 'glacier' || input.level === 'glacier') {
+        location.assign('?' + query + location.hash)
+        return
+      }
       history.replaceState(null, '', '?' + query + location.hash)
       chooseLevel(level)
     }

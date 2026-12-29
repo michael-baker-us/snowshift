@@ -1,3 +1,4 @@
+import { snowCourse } from '../shared/courseKinds.ts'
 import { Escape, escapes } from './escape.ts'
 import { strait, timber } from './grandPrix.ts'
 export const courses = {
@@ -87,7 +88,14 @@ export type Poster = Course | (typeof escapes)[keyof typeof escapes]['id']
 export function posterFor(course: Course, escape: boolean): Poster {
   return escape && (course === 'pass' || course === 'plunge') ? escapes[course].id : course
 }
-export const order = Object.keys(courses) as Course[]
+const allCourses = Object.keys(courses) as Course[]
+export const collections: Record<'snow' | 'extras', Course[]> = {
+  snow: allCourses.filter(snowCourse),
+  extras: allCourses.filter((id) => !snowCourse(id)),
+}
+export type Collection = keyof typeof collections
+export const order = [...collections.snow, ...collections.extras]
+export const collectionOf = (id: Course): Collection => (snowCourse(id) ? 'snow' : 'extras')
 export const medals = ['No medal', 'Bronze', 'Silver', 'Gold']
 export const paints = [
   { name: 'Factory', color: '#ff501b', cost: 0 },
@@ -303,23 +311,34 @@ export function eventsFor(course: Course) {
   if (escape) events.push(escape)
   return events
 }
-// The original six championship rounds keep earned tiers across course additions.
-const cupEvents: Partial<Record<Course, string>> = {
-  rally: 'sprint',
-  pass: 'giant',
-  park: 'slopestyle',
-  sea: 'pots',
-  wave: 'sprint',
-  glacier: 'race',
+// Each cup reads the same event records. Keep the original mixed schedule
+// intact in Extras so previously earned medals and payouts still count.
+const schedules: Record<Collection, [Course, string][]> = {
+  snow: [
+    ['pass', 'slalom'],
+    ['pass', 'giant'],
+    ['park', 'slopestyle'],
+    ['park', 'pipe'],
+    ['pass', 'avalanche'],
+    ['glacier', 'race'],
+  ],
+  extras: [
+    ['rally', 'sprint'],
+    ['pass', 'giant'],
+    ['park', 'slopestyle'],
+    ['sea', 'pots'],
+    ['wave', 'sprint'],
+    ['glacier', 'race'],
+  ],
 }
-export function cup(p: Profile) {
-  const rounds = order
-    .filter((course) => cupEvents[course])
-    .map((course) => {
-      const event = eventsFor(course).find((e) => e.id === cupEvents[course])!
-      const medal = p.records[eventKey(course, event)]?.medal ?? 0
-      return { course, event, medal }
-    })
+export const cupTitles = { snow: 'Snow Cup', extras: 'Wildline Cup' }
+const cupKeys = Object.keys(schedules) as Collection[]
+export function cup(p: Profile, collection: Collection) {
+  const rounds = schedules[collection].map(([course, id]) => {
+    const event = eventsFor(course).find((e) => e.id === id)!
+    const medal = p.records[eventKey(course, event)]?.medal ?? 0
+    return { course, event, medal }
+  })
   const tier = Math.min(...rounds.map((round) => round.medal))
   return { rounds, tier, completed: rounds.filter((r) => r.medal).length }
 }
@@ -374,7 +393,7 @@ export function metric(e: EventSpec, value: number) {
 }
 export function daily(now = Date.now()) {
   const day = Math.floor(now / 86400000)
-  return { day, course: order[day % order.length] }
+  return { day, course: collections.snow[day % collections.snow.length] }
 }
 export type RecordEntry = { medal: number; top: number[] }
 export function newProfile() {
@@ -583,16 +602,20 @@ export function record(p: Profile, run: Run, now = Date.now()) {
     ranked && (!entry.top.length || (timed(e) ? value < entry.top[0] : value > entry.top[0]))
   if (ranked)
     entry.top = [...entry.top, value].sort((a, b) => (timed(e) ? a - b : b - a)).slice(0, 5)
-  const oldTier = cup(p).tier
+  const oldTiers = cupKeys.map((key) => cup(p, key).tier)
   const gain = Math.max(0, medal - entry.medal)
   entry.medal = Math.max(medal, entry.medal)
-  const promotion = cup(p).tier - oldTier
+  const promotions = cupKeys.flatMap((key, i) => {
+    const tier = cup(p, key).tier
+    const gained = tier - oldTiers[i]
+    return gained ? [{ title: cupTitles[key], tier, credits: gained * 500 }] : []
+  })
   const today = daily(now)
   const bonus = today.course === course && e.id === 'sprint' && medal > 0 && p.claimed !== today.day
   if (bonus) p.claimed = today.day
   const xp = Math.min(150, Math.floor(run.distance / 15) + Math.floor(run.bank / 80)) + gain * 100
   const credits =
-    promotion * 500 +
+    promotions.reduce((sum, award) => sum + award.credits, 0) +
     gain * 150 +
     (bonus ? 250 : 0) +
     (medal ? 25 : e.kind === 'survival' ? Math.min(100, (run.checkpoint - 1) * 10) : 0)
@@ -600,5 +623,5 @@ export function record(p: Profile, run: Run, now = Date.now()) {
   p.credits += credits
   p.runs++
   p.meters += Math.floor(run.distance)
-  return { xp, credits, promotion, bonus, improved, best: entry.top[0] }
+  return { xp, credits, promotions, bonus, improved, best: entry.top[0] }
 }

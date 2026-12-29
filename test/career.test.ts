@@ -19,9 +19,9 @@ import { RallyCar } from '../src/rally/drive.ts'
 import { capture, playback, type Tape } from '../src/rally/recording.ts'
 
 const sample = { distance: 0, speed: 0 }
-function sprint(seconds: number) {
-  const run = new Run('rally', calendar.rally[0])
-  run.update(seconds, { distance: 660, speed: 0 })
+function sprint(seconds: number, course: 'rally' | 'pass' = 'rally') {
+  const run = new Run(course, calendar[course][0])
+  run.update(seconds, { distance: run.event.distance, speed: 0 })
   return run
 }
 test('every location is open with two career unlocks, and medal boundaries include ties', () => {
@@ -43,16 +43,20 @@ test('every location is open with two career unlocks, and medal boundaries inclu
 })
 test('daily rotates by UTC day and a repeat cannot duplicate a daily or medal bonus', () => {
   const p = newProfile()
-  assert.equal(daily(0).course, 'rally')
-  assert.equal(daily(86400000).course, 'pass')
-  const first = record(p, sprint(65), 0)
+  const day = 86400000
+  assert.deepEqual(
+    [0, 1, 2, 3].map((i) => daily(i * day).course),
+    ['pass', 'park', 'glacier', 'pass'],
+  )
+  assert.equal(record(p, sprint(30), 0).bonus, false)
+  const first = record(p, sprint(55, 'pass'), 0)
   assert.equal(first.credits, 425)
   assert.equal(first.bonus, true)
-  assert.equal(record(p, sprint(65), 0).credits, 25)
-  assert.equal(record(p, sprint(30), 0).credits, 325)
-  assert.equal(record(p, sprint(31), 86400000 * order.length).bonus, true)
+  assert.equal(record(p, sprint(55, 'pass'), 0).credits, 25)
+  assert.equal(record(p, sprint(28, 'pass'), 0).credits, 325)
+  assert.equal(record(p, sprint(31, 'pass'), day * 3).bonus, true)
   assert.equal(level(p), 1 + Math.floor(p.xp / 500))
-  assert.equal(p.records['rally.sprint'].medal, 3)
+  assert.equal(p.records['pass.sprint'].medal, 3)
 })
 test('impacts break pending chains but preserve banked score and count once per contact', () => {
   const run = new Run('pass', calendar.pass[0])

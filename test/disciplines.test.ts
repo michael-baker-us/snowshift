@@ -2,6 +2,8 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   cup,
+  cupTitles,
+  collectionOf,
   disciplines,
   eventsFor,
   newProfile,
@@ -27,26 +29,49 @@ afterEach(() => {
 })
 
 test('all destinations have unique event keys and the cup pays for each tier once', () => {
-  const profile = newProfile()
   assert.ok(order.includes('plunge'))
-  assert.equal(cup(profile).rounds.length, 6)
   for (const id of order) {
     const events = eventsFor(id)
     assert.equal(new Set(events.map((e) => e.id)).size, events.length)
   }
-  for (const tier of [1, 2, 3]) {
-    let gain = 0
-    for (const { course, event } of cup(profile).rounds) {
-      const run = new Run(course, event)
-      run.end = 'Finished'
-      if (timed(event)) run.elapsed = event.marks[tier - 1]
-      else run.bank = event.marks[tier - 1]
-      gain += record(profile, run).promotion
-      assert.equal(record(profile, run).promotion, 0)
+  for (const group of ['snow', 'extras'] as const) {
+    const profile = newProfile()
+    const { rounds } = cup(profile, group)
+    assert.equal(rounds.length, 6)
+    if (group === 'snow') assert.ok(rounds.every(({ course }) => collectionOf(course) === 'snow'))
+    else
+      assert.deepEqual(
+        rounds.map(({ course }) => course),
+        ['rally', 'pass', 'park', 'sea', 'wave', 'glacier'],
+      )
+    for (const tier of [1, 2, 3]) {
+      const awards = []
+      for (const { course, event } of rounds) {
+        const run = new Run(course, event)
+        run.end = 'Finished'
+        if (timed(event)) run.elapsed = event.marks[tier - 1]
+        else run.bank = event.marks[tier - 1]
+        awards.push(...record(profile, run).promotions)
+        assert.deepEqual(record(profile, run).promotions, [])
+      }
+      assert.deepEqual(awards, [{ title: cupTitles[group], tier, credits: 500 }])
+      assert.equal(cup(profile, group).tier, tier)
     }
-    assert.equal(gain, 1)
-    assert.equal(cup(profile).tier, tier)
   }
+})
+
+test('a shared round can promote both cups without counting a second event medal', () => {
+  const p = newProfile()
+  for (const group of ['snow', 'extras'] as const)
+    for (const { course, event } of cup(p, group).rounds)
+      if (course !== 'glacier') p.records[course + '.' + event.id] = { medal: 1, top: [] }
+  const run = new Run('glacier', disciplines.glacier![0])
+  run.end = 'Finished'
+  run.elapsed = run.event.marks[0]
+  const reward = record(p, run)
+  assert.equal(reward.promotions.length, 2)
+  assert.equal(reward.credits, 1000 + 150 + 25)
+  assert.equal(record(p, run).credits, 25)
 })
 
 test('gate crossings interpolate the race line and never count a second pass twice', () => {
@@ -193,7 +218,8 @@ test('the full pot route can be navigated and returned under actual hull physics
     const t = trip.target(b)
     if (t.ready && trip.lifting < 0) trip.winch(b)
     const speed = Math.abs(t.angle) > 1 ? 2.2 : Math.min(8, 2.9 + Math.max(0, t.range - 11) * 0.16)
-    b.throttle = trip.lifting >= 0 ? 0 : Math.min(1, Math.max(-0.5, (speed - b.speed) * 0.52 + 0.14))
+    b.throttle =
+      trip.lifting >= 0 ? 0 : Math.min(1, Math.max(-0.5, (speed - b.speed) * 0.52 + 0.14))
     b.advance(t.angle * 2 - b.yawRate * 1.6, 0.58 + trip.storm * 0.97)
     trip.advance(b)
     run.update(step, { speed: b.speed, ...trip.sample(b) })

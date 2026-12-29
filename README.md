@@ -1,21 +1,23 @@
 # WILDLINE
 
-*Find your line. Push your limits.*
+*Ski Frostline Pass. Ride Summit Park. Race Glacier Run.*
 
-[Play Wildline](https://michael-baker-us.github.io/wildline/) · [Compare styles on Frostline Pass](https://michael-baker-us.github.io/wildline/?home=pass) · [Start Miniature Slalom](https://michael-baker-us.github.io/wildline/?level=pass&event=slalom&style=miniature)
+[Play Wildline](https://michael-baker-us.github.io/wildline/) · [Snow Cup](https://michael-baker-us.github.io/wildline/?tab=cup) · [Start Miniature Slalom](https://michael-baker-us.github.io/wildline/?level=pass&event=slalom&style=miniature) · [Extras](https://michael-baker-us.github.io/wildline/?home=extras)
 
-![WILDLINE home screen with Copper Ridge selected](docs/wildline.jpg)
+![Wildline home screen with Frostline Pass selected](docs/wildline.jpg)
 
-On **Play**, choose a mode, then swipe or use the arrows to change course. Tap the counter between the arrows to see every course in that mode. The orange button starts the selected run. Switching modes keeps your course when possible, then looks for another course for the same type of ride. Tap the WILDLINE logo or choose **Wildline home** from the pause menu to return.
+Start on **Frostline Pass** with skis, swipe to **Summit Park** for freestyle or race a snowmobile on **Glacier Run**. Choose a mode on Play, then swipe or use the arrows to change course. Tap the counter for the course list. The orange button starts the selected run. Tap the Wildline logo in a run to return.
 
-| Play mode | Courses |
+| Play mode | Snow |
 | --- | --- |
-| [All](https://michael-baker-us.github.io/wildline/) | All ten courses with a featured event for your ride. Try Copper Ridge → Shakedown for a short rally sprint. |
-| [Races](https://michael-baker-us.github.io/wildline/?mode=races) | Race three rivals on Glacier Run by snowmobile, Timberline by car or Breaker Strait by boat. |
-| [Downhill Rush](https://michael-baker-us.github.io/wildline/?mode=downhill) | Beat the clock on Frostline Pass (480 m), Tsunami (600 m) or Granite Plunge (880 m). Choose Free Roam on the same course to keep descending past the finish. |
-| [Escape](https://michael-baker-us.github.io/wildline/?mode=escape) | Outrun an avalanche on Frostline Pass or a rockslide on Granite Plunge. Dodge the debris and reach the green flares. |
-| [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore any of the ten courses without a career objective. |
-| [Survival](https://michael-baker-us.github.io/wildline/?mode=survival) | Chase checkpoints on all ten courses with shrinking time bonuses. One crash or a missed deadline ends the run. Copper Ridge loops at the finish. |
+| [All](https://michael-baker-us.github.io/wildline/) | Pick a mountain. The featured event follows your ride. |
+| [Races](https://michael-baker-us.github.io/wildline/?mode=races) | Take on three snowmobiles in the 5.4 km Glacier Grand Prix. |
+| [Downhill Rush](https://michael-baker-us.github.io/wildline/?mode=downhill) | Beat the clock on the 480 m Frostline descent. |
+| [Escape](https://michael-baker-us.github.io/wildline/?mode=escape) | Stay ahead of the avalanche and reach the green flares. |
+| [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore all three snow courses at your own pace. |
+| [Survival](https://michael-baker-us.github.io/wildline/?mode=survival) | Chase checkpoints with shrinking time bonuses. One crash or a missed deadline ends your run. |
+
+**Extras** opens a folder with seven more courses. Surf [Reef Break](https://michael-baker-us.github.io/wildline/?home=surf), take a boat to North Sound, Tsunami or Breaker Strait, or drive Copper Ridge, Timberline or Granite Plunge. Choosing a course switches Events, Garage and records to Extras. Tap **← Snow** to return. Existing links open the right collection automatically. Both collections share XP, credits, team colors and control preferences.
 
 **Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** on the event briefing or in Pause. The browser saves your choice across all ten courses. In Free Roam, use Pause or the course settings.
 
@@ -42,15 +44,15 @@ Use `?level=pass&event=slalom&style=painterly` to try a look without changing th
 
 **Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
 
-**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable lets you inspect all ten models. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
+**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates between the three snow courses at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable shows the three snow riders on the mountain and seven more rides in Extras. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
 
-**Profile** lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Car courses offer a slow-motion replay of the last five seconds. Escape runs have no ghosts or replay. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
+Tap your level and credits to open **Profile**. It lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Car courses offer a slow-motion replay of the last five seconds. Escape runs have no ghosts or replay. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
 Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave`, `?level=surf`, `?level=rally`, `?level=timber`, `?level=strait` and `?level=plunge` start Free Roam. Add `&event=sprint` or `&event=survival` for a competitive run.
 
 ## Discipline events
 
-Open [Events](https://michael-baker-us.github.io/wildline/?tab=events) for the activity list. Use the selector to browse by activity or course. The list includes ski racing, freestyle, fishing, time trials, score attack and clean runs alongside the five modes on Play. The following events are available from the start. The game equips the right ride for the event and preserves your Garage selection for Free Roam.
+Open [Events](https://michael-baker-us.github.io/wildline/?tab=events) for the activity list. Use the selector to browse by activity or course. Snow opens with ski racing and freestyle. Open [Extras events](https://michael-baker-us.github.io/wildline/?home=sea&tab=events) for driving, boat racing, fishing and surfing. The following events are available from the start. The game equips the right ride for the event and preserves your Garage selection for Free Roam.
 
 | Destination | Event links | How to play |
 | --- | --- | --- |
@@ -69,7 +71,9 @@ Choose **Escape** on Play for two downhill chases. The slide accelerates even wh
 
 Choose **Races** on Play to enter a Grand Prix. The field runs without contact, as on Glacier Run. Position tracks crossing order. Missed gates add five seconds to your medal time and impacts add two. Choose a car or boat in the Garage. Breaker Strait defaults to the Marlin 24 if you have no boat selected.
 
-**Wildline Cup** combines Shakedown, Giant Slalom, Board Slopestyle, Deadliest Waters, Over the Edge and Glacier Grand Prix. Open **Cup** to choose a round. Your best medal in each round counts, including runs started through Career. The lowest of the six medals sets your cup tier. Each new tier pays 500 CR once.
+**Snow Cup** takes you through Slalom, Giant slalom, Board slopestyle, Superpipe, Avalanche and the Glacier Grand Prix. You can earn every tier entirely on snow.
+
+In Extras, the original [Wildline Cup](https://michael-baker-us.github.io/wildline/?home=rally&tab=cup) combines Shakedown, Giant Slalom, Board Slopestyle, Deadliest Waters, Over the Edge and Glacier Grand Prix. Both Cups use your existing event records. Your lowest medal across the six rounds sets the tier for that Cup. Each new tier pays 500 CR once per Cup.
 
 ## Garage and ride selection
 
@@ -87,80 +91,9 @@ These are approximate speeds in the simulation. Tsunami adds gravity down the fa
 
 On gravel, **Apex 17** is the balanced hatchback. The [Strada 05 coupe](https://michael-baker-us.github.io/wildline/?level=rally&car=strada) has faster turn-in and more grip on the racing line. The [Bison 64 trophy truck](https://michael-baker-us.github.io/wildline/?level=rally&car=bison) has larger tyres, more suspension travel and less drag on the shoulder.
 
-## Granite Plunge · Mountain descent
-
-[Drop into Free Roam](https://michael-baker-us.github.io/wildline/?level=plunge) or [choose a car and art style](https://michael-baker-us.github.io/wildline/?home=plunge). The mountain continues past each crest. Orange posts follow the main trail. Take a narrower fork or cut across the open slope to avoid rocks and trees. Tall pennants mark the jump crests. Straighten before takeoff and brake early for a shorter landing.
-
-The car rolls downhill under gravity. Hold W or ↑ to accelerate. On touch, swipe sideways to steer and down to brake. The drop meter shows how far you have descended. Race the 880 m **Fall line** sprint, bank jumps and drifts in **Air time**, or drive 2.2 km clean in **Rock garden**. [Survival](https://michael-baker-us.github.io/wildline/?level=plunge&event=survival) gives you a new checkpoint every 440 m.
-
-## Copper Ridge · Dirt Rally
-
-[Watch the opening turns and bridge crossing](docs/copper-ridge.mp4) · [See the gravel spray](docs/copper-ridge.jpg) · [Before and after](docs/rendering.md#asset-review) · [Road and lighting notes](docs/rendering.md#copper-ridge)
-
-Choose **Dirt Rally** or open `?level=rally`. Race your car down a 2.64 km gravel stage through 20 turns. Follow the arrow and watch the distance to each bend. A 2 is tight and a 6 is fast. Brake before a sharp corner, turn in and briefly pull the handbrake to rotate the rear. Loose shoulders slow the car and reduce grip.
-
-| Control | iPhone | Keyboard |
-| --- | --- | --- |
-| Accelerate | Automatic, swipe up for full power | W or ↑ |
-| Steer | Swipe sideways, or use the steering pad in Joystick mode | Tap A / D or ← / → to correct, hold to turn harder |
-| Brake | Swipe down or hold Brake | S or ↓ |
-| Handbrake | Hold Drift | Space |
-| Chase, Hood or Isometric | Camera button | C |
-| Sound | Speaker button | M |
-| Pause or resume | Pause or Resume | Esc or P |
-| Recover or restart | Pause menu | F or R |
-
-Adjust **Steering sensitivity** in Pause. This setting is saved separately from the snow controls. The front wheels steer more gradually at speed. The handbrake locks the rear wheels, so release it and countersteer as the car rotates.
-
-Impacts add two seconds. Returning to the road adds four. The finish panel shows four sector times and the total including penalties. Your best time is saved in this browser when local storage is available.
-
-The [Blender source](art/Apex.blend) and runtime glTF are generated by `.venv/bin/python art/rally.py` using the Blender setup below. The built stage runs from static files with local [CC0 materials](public/licenses.txt).
-
-## Reef Break · Surfing
-
-[Surf in Free Roam](https://michael-baker-us.github.io/wildline/?level=surf&mode=free) or [start Ride the reef](https://michael-baker-us.github.io/wildline/?level=surf&event=sprint). Ride a shortboard along a continuous breaking wave. Swipe up once or hold W to pump. Carve left up the face, then cut right to carry speed down the wave. Short turns help you stay high under the curling lip. Turn too far out into the flats and you lose the wave.
-
-Hold **Jump** or J and release to pop. Swipe or press a direction in the air to spin or flip, just as on snow. Ride the lip at speed for an automatic launch. Chain bottom turns, cutbacks, barrel rides and aerials for points. Earn bronze in the 480 m trial to open **Surf jam**, then medal in that 45-second score attack to unlock **Unbroken**, a 1,060 m clean run.
-
-## Tsunami
-
-[Watch the descent](docs/tsunami.mp4) · [View the drop from the chase camera](docs/tsunami.jpg)
-
-Choose **Tsunami** or open `?level=wave`. Take your boat over the crest and down an endless wall of water in a thunderstorm. Steer around flashing buoys and wrecked freighters. A warning shows the distance to obstacles in your path. Thread consecutive gaps to build a streak. Hits break it and cost speed, especially if you clip a wreck. **M DROP** shows your cumulative descent in meters.
-
-Swipe sideways or use **A / D**. Swipe up or press **W** to add power, and swipe down or press **S** to slow down. Gravity still pulls the boat downhill in neutral. Tap **Chase** or press **C** for the view over the bow. All three sea courses share the controls below. Switch between them from the pause menu.
-
-The wave is fictional. Long rolling swells travel over a continuous slope, so you can cross each ridge and keep descending. The water shader, hull probes and floating obstacles sample the same shape. Rebuild the [Blender wreck and buoy](art/Adrift.blend) and their runtime mesh with `.venv/bin/python art/adrift.py` using the Blender setup below.
-
-## North Sound
-
-[Watch afternoon turn to moonlight](docs/north-sound-sky.mp4) · [Golden hour](docs/north-sound-sunset.jpg) · [Moonlight](docs/north-sound-moon.jpg)
-
-[See the cliffs from the water](docs/north-sound-cliffs.jpg) · [Watch the channel in clear and stormy weather](docs/north-sound-coast.mp4)
-
-[Compare the updated sea with the original](docs/north-sound-comparison.mp4) · [Ocean rendering notes](docs/rendering.md#north-sound)
-
-Choose **North Sound** on the course selector or add `?level=sea` to the game URL. You start underway in your selected boat. The default is Kestrel, a 22 m rescue cutter. Try running past the lighthouse, turning across the swell, then cutting back through your wake. The channel opens into unrestricted water beyond the islands.
-
-| Control | iPhone | Keyboard |
-| --- | --- | --- |
-| Steer | Swipe sideways. Tap to center the rudder. | A / D or ← / → |
-| Set power | Swipe vertically or use the right slider. Below the white line is reverse. | W / S or ↑ / ↓, Space for neutral |
-| Change view | Tap Chase, Deck, Orbit or Isometric | C |
-| Look around | Drag in Orbit. Steer on the small horizontal scale. | Shift-drag or right-drag |
-| Lightning | Tap the bolt | T |
-| Sound | Tap the speaker | M |
-| Pause or reset | Tap pause, then Resume or Reset boat | P / R |
-
-In Joystick mode, drag to steer and slide up or down to change power. Releasing the helm centers the rudder and keeps the throttle set. **Steering sensitivity** in Sea conditions is shared by all boat courses and saved independently of rally and snow.
-
-Open **Sea conditions** to change swell, rain, time of day and camera distance while sailing. Clear, Fog and Storm each set a starting time. Use **Time of day** to move the sun or moon and **Day cycle** to set the speed. Frozen holds the lighting while the clouds and waves keep moving. Try Clear at 16:30 with a 30-second day to see sunset and moonrise. The pause button opens the same panel with simulation time stopped. The course name returns to the home screen.
-
-The [Blender cutter and lighthouse](art/Kestrel.blend) and the runtime glTF can be rebuilt with `.venv/bin/python art/cutter.py` using Blender's bpy 4.3 package. With NumPy installed, run `.venv/bin/python art/chop.py` for the ripple and foam texture and `.venv/bin/python art/windsea.py` for the WebGL 2 and Lite wind-wave volume. WebGPU computes wind waves at runtime. The built game uses local assets and requires no server beyond static hosting.
-
 ## Snow courses
 
-Choose a course before you drop in. **Frostline Pass** winds through alpine trees, gates, lodges and lifts. **Summit Park** is a competition-style jump line with numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. Both are endless sandboxes for snowmobiles, skis and snowboards.
+Choose a course before you drop in. **Frostline Pass** winds through alpine trees, gates, lodges and lifts. **Summit Park** is a competition-style jump line with numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. Both are endless sandboxes for snowmobiles, skis and snowboards. **Glacier Run** uses a dedicated snowmobile. Switch between all three on the Free Roam start screen.
 
 [Watch Summit Park at sunrise and under the lights](docs/summit-park.mp4) · [Opening jump](docs/summit-dawn.jpg) · [Night run](docs/summit-night.jpg)
 
@@ -244,6 +177,77 @@ To test the wind, watch the flags and low sheets of blowing snow as a gust cross
 | R | Return to the launch |
 | M | Toggle sound |
 
+## Granite Plunge · Mountain descent
+
+[Drop into Free Roam](https://michael-baker-us.github.io/wildline/?level=plunge) or [choose a car and art style](https://michael-baker-us.github.io/wildline/?home=plunge). The mountain continues past each crest. Orange posts follow the main trail. Take a narrower fork or cut across the open slope to avoid rocks and trees. Tall pennants mark the jump crests. Straighten before takeoff and brake early for a shorter landing.
+
+The car rolls downhill under gravity. Hold W or ↑ to accelerate. On touch, swipe sideways to steer and down to brake. The drop meter shows how far you have descended. Race the 880 m **Fall line** sprint, bank jumps and drifts in **Air time**, or drive 2.2 km clean in **Rock garden**. [Survival](https://michael-baker-us.github.io/wildline/?level=plunge&event=survival) gives you a new checkpoint every 440 m.
+
+## Copper Ridge · Dirt Rally
+
+[Watch the opening turns and bridge crossing](docs/copper-ridge.mp4) · [See the gravel spray](docs/copper-ridge.jpg) · [Before and after](docs/rendering.md#asset-review) · [Road and lighting notes](docs/rendering.md#copper-ridge)
+
+Choose **Dirt Rally** or open `?level=rally`. Race your car down a 2.64 km gravel stage through 20 turns. Follow the arrow and watch the distance to each bend. A 2 is tight and a 6 is fast. Brake before a sharp corner, turn in and briefly pull the handbrake to rotate the rear. Loose shoulders slow the car and reduce grip.
+
+| Control | iPhone | Keyboard |
+| --- | --- | --- |
+| Accelerate | Automatic, swipe up for full power | W or ↑ |
+| Steer | Swipe sideways, or use the steering pad in Joystick mode | Tap A / D or ← / → to correct, hold to turn harder |
+| Brake | Swipe down or hold Brake | S or ↓ |
+| Handbrake | Hold Drift | Space |
+| Chase, Hood or Isometric | Camera button | C |
+| Sound | Speaker button | M |
+| Pause or resume | Pause or Resume | Esc or P |
+| Recover or restart | Pause menu | F or R |
+
+Adjust **Steering sensitivity** in Pause. This setting is saved separately from the snow controls. The front wheels steer more gradually at speed. The handbrake locks the rear wheels, so release it and countersteer as the car rotates.
+
+Impacts add two seconds. Returning to the road adds four. The finish panel shows four sector times and the total including penalties. Your best time is saved in this browser when local storage is available.
+
+The [Blender source](art/Apex.blend) and runtime glTF are generated by `.venv/bin/python art/rally.py` using the Blender setup below. The built stage runs from static files with local [CC0 materials](public/licenses.txt).
+
+## Reef Break · Surfing
+
+[Surf in Free Roam](https://michael-baker-us.github.io/wildline/?level=surf&mode=free) or [start Ride the reef](https://michael-baker-us.github.io/wildline/?level=surf&event=sprint). Ride a shortboard along a continuous breaking wave. Swipe up once or hold W to pump. Carve left up the face, then cut right to carry speed down the wave. Short turns help you stay high under the curling lip. Turn too far out into the flats and you lose the wave.
+
+Hold **Jump** or J and release to pop. Swipe or press a direction in the air to spin or flip, just as on snow. Ride the lip at speed for an automatic launch. Chain bottom turns, cutbacks, barrel rides and aerials for points. Earn bronze in the 480 m trial to open **Surf jam**, then medal in that 45-second score attack to unlock **Unbroken**, a 1,060 m clean run.
+
+## Tsunami
+
+[Watch the descent](docs/tsunami.mp4) · [View the drop from the chase camera](docs/tsunami.jpg)
+
+Choose **Tsunami** or open `?level=wave`. Take your boat over the crest and down an endless wall of water in a thunderstorm. Steer around flashing buoys and wrecked freighters. A warning shows the distance to obstacles in your path. Thread consecutive gaps to build a streak. Hits break it and cost speed, especially if you clip a wreck. **M DROP** shows your cumulative descent in meters.
+
+Swipe sideways or use **A / D**. Swipe up or press **W** to add power, and swipe down or press **S** to slow down. Gravity still pulls the boat downhill in neutral. Tap **Chase** or press **C** for the view over the bow. All three sea courses share the controls below. Switch between them from the pause menu.
+
+The wave is fictional. Long rolling swells travel over a continuous slope, so you can cross each ridge and keep descending. The water shader, hull probes and floating obstacles sample the same shape. Rebuild the [Blender wreck and buoy](art/Adrift.blend) and their runtime mesh with `.venv/bin/python art/adrift.py` using the Blender setup below.
+
+## North Sound
+
+[Watch afternoon turn to moonlight](docs/north-sound-sky.mp4) · [Golden hour](docs/north-sound-sunset.jpg) · [Moonlight](docs/north-sound-moon.jpg)
+
+[See the cliffs from the water](docs/north-sound-cliffs.jpg) · [Watch the channel in clear and stormy weather](docs/north-sound-coast.mp4)
+
+[Compare the updated sea with the original](docs/north-sound-comparison.mp4) · [Ocean rendering notes](docs/rendering.md#north-sound)
+
+Choose **North Sound** on the course selector or add `?level=sea` to the game URL. You start underway in your selected boat. The default is Kestrel, a 22 m rescue cutter. Try running past the lighthouse, turning across the swell, then cutting back through your wake. The channel opens into unrestricted water beyond the islands.
+
+| Control | iPhone | Keyboard |
+| --- | --- | --- |
+| Steer | Swipe sideways. Tap to center the rudder. | A / D or ← / → |
+| Set power | Swipe vertically or use the right slider. Below the white line is reverse. | W / S or ↑ / ↓, Space for neutral |
+| Change view | Tap Chase, Deck, Orbit or Isometric | C |
+| Look around | Drag in Orbit. Steer on the small horizontal scale. | Shift-drag or right-drag |
+| Lightning | Tap the bolt | T |
+| Sound | Tap the speaker | M |
+| Pause or reset | Tap pause, then Resume or Reset boat | P / R |
+
+In Joystick mode, drag to steer and slide up or down to change power. Releasing the helm centers the rudder and keeps the throttle set. **Steering sensitivity** in Sea conditions is shared by all boat courses and saved independently of rally and snow.
+
+Open **Sea conditions** to change swell, rain, time of day and camera distance while sailing. Clear, Fog and Storm each set a starting time. Use **Time of day** to move the sun or moon and **Day cycle** to set the speed. Frozen holds the lighting while the clouds and waves keep moving. Try Clear at 16:30 with a 30-second day to see sunset and moonrise. The pause button opens the same panel with simulation time stopped. The course name returns to the home screen.
+
+The [Blender cutter and lighthouse](art/Kestrel.blend) and the runtime glTF can be rebuilt with `.venv/bin/python art/cutter.py` using Blender's bpy 4.3 package. With NumPy installed, run `.venv/bin/python art/chop.py` for the ripple and foam texture and `.venv/bin/python art/windsea.py` for the WebGL 2 and Lite wind-wave volume. WebGPU computes wind waves at runtime. The built game uses local assets and requires no server beyond static hosting.
+
 ## Run locally
 
 Use Node 22.13 or a newer compatible release. The game, tests and browser tools use strict TypeScript. Vite bundles the game for browsers, and Node runs the tests and scripts with type stripping. Keep local imports explicit, such as `./physics.ts`, and use `import type` for type-only imports. The Blender generators remain Python scripts.
@@ -266,7 +270,7 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 | Change | Start here |
 | --- | --- |
 | Game | [Home](src/game/home.ts) uses portrait and landscape captures from the game. The [Garage](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Each simulation feeds its own physics samples into the shared [session](src/game/session.ts). |
-| Handling | [Steering](src/shared/steering.ts) tracks keyboard holds and missed taps. [Touch controls](src/game/touch.ts) connect the mode picker and canvas gestures to [Swipes](src/shared/swipes.ts). [PhysicsClock](src/shared/physicsClock.ts) runs snow and rally at 120 Hz and boats at 90 Hz. Tune response curves and touch gestures in [snow controls](src/snow/controls.ts), [rally controls](src/rally/controls.ts) and the [helm](src/sea/helm.ts). |
+| Handling | [Steering](src/shared/steering.ts) tracks keyboard holds and missed taps. [Touch controls](src/game/touch.ts) connect the mode picker and canvas gestures to [Swipes](src/shared/swipes.ts). [PhysicsClock](src/shared/physicsClock.ts) runs snow, surfing and rally at 120 Hz and boats at 90 Hz. Tune response curves and touch gestures in [snow controls](src/snow/controls.ts), [rally controls](src/rally/controls.ts) and the [helm](src/sea/helm.ts). |
 | Vehicles | [Vehicles](src/game/vehicles.ts) defines selectable rides and car and boat tuning. [Vehicle assets](src/game/vehicleAssets.ts) maps these IDs to Blender exports for both the renderer and the Garage bake. [Chassis](src/rally/chassis.ts) attaches the wheels at the same mounts used by the suspension. |
 | Rally | [Drive](src/rally/drive.ts) handles vehicle dynamics. [Recording](src/rally/recording.ts) stores and interpolates poses for ghosts and replays. |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. |

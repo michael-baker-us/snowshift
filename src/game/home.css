@@ -228,6 +228,22 @@ nav [aria-pressed='true']::after {
   background: var(--hot);
   transform: skewX(-16deg);
 }
+#collection {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+}
+#collection svg {
+  color: var(--hot);
+  width: 1.3em;
+}
+#account svg:first-child {
+  width: 1.25em;
+}
+#account[aria-pressed='true'] svg:first-child {
+  color: var(--hot);
+}
 .wallet {
   gap: 12px;
 }
@@ -1362,5 +1378,14 @@ body[data-page='Garage'] #panel {
   }
   #play small {
     font-size: 10px;
+  }
+}
+
+@media (max-width: 359px), (orientation: landscape) and (max-width: 760px) {
+  #account svg:first-child {
+    display: none;
+  }
+  #collection {
+    gap: 3px;
   }
 }

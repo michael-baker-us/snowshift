@@ -8,6 +8,7 @@ import {
   disciplines,
   escapeFor,
   cup,
+  collectionOf,
   courses,
   eventKey,
   level,
@@ -105,14 +106,18 @@ export function session(course: Course) {
   const key = eventKey(course, e)
   document.body.dataset.event = course
   if (e.kind === 'escape') document.body.dataset.escape = e.id
+  // Older links used cup=1 for the original Wildline Cup.
+  const tour = query.get('cup') === 'snow' ? 'snow' : 'extras'
   const touring = query.has('cup')
   const hub = touring
-    ? link({ home: course, tab: 'cup' })
+    ? link({ home: collectionOf(course) === tour ? course : 'rally', tab: 'cup' })
     : home + '&tab=events&group=' + activityFor(course, e)
   let run = new Run(course, e)
   let phase: 'brief' | 'play' | 'results' = 'brief'
   let begin: () => void
-  const nodes = [...document.body.children].filter((n): n is HTMLElement => n instanceof HTMLElement)
+  const nodes = [...document.body.children].filter(
+    (n): n is HTMLElement => n instanceof HTMLElement,
+  )
   function block(active: boolean) {
     for (const node of nodes) node.inert = active
   }
@@ -229,11 +234,11 @@ export function session(course: Course) {
     const reward = record(p, run)
     const saved = saveProfile(p)
     const next = index >= 0 && run.medal ? events[index + 1] : undefined
-    const rounds = cup(p).rounds
+    const rounds = cup(p, tour).rounds
     const round = rounds.findIndex((r) => r.course === course && r.event === e)
     const onward = touring && round >= 0 && run.medal ? rounds[round + 1] : undefined
     const nextLink = onward
-      ? playLink(onward.course, onward.event.id) + '&cup=1'
+      ? playLink(onward.course, onward.event.id) + '&cup=' + tour
       : next && !touring
         ? playLink(course, next.id)
         : undefined
@@ -245,7 +250,7 @@ export function session(course: Course) {
    <p>${metric(e, run.value)} · ${e.kind === 'score' ? Math.floor(run.distance) + ' m' : run.detail || run.bank + ' Adrenaline'}</p>
    <p>${reward.improved ? 'Personal best' : reward.best !== undefined ? 'Best ' + metric(e, reward.best) : 'Attempt ended'}${run.penalty && timed(e) ? ' · +' + run.penalty + ' s included' : ''}</p>
    <div class="wl-goals">${goals}</div>
-   ${reward.promotion ? '<p>Wildline Cup · ' + medals[cup(p).tier] + ' · +' + reward.promotion * 500 + ' CR included</p>' : ''}<p class="wl-reward">+${reward.xp} XP　 +${reward.credits} CR ${reward.bonus ? '· Daily bonus' : ''}${oldLevel !== level(p) ? ' · Level ' + level(p) : ''}</p>
+   ${reward.promotions.map(({ title, tier, credits }) => '<p>' + title + ' · ' + medals[tier] + ' · +' + credits + ' CR included</p>').join('')}<p class="wl-reward">+${reward.xp} XP　 +${reward.credits} CR ${reward.bonus ? '· Daily bonus' : ''}${oldLevel !== level(p) ? ' · Level ' + level(p) : ''}</p>
    ${saved ? '' : '<p>Storage unavailable. Run could not be saved.</p>'}
    <button id="wl-go">Run again　›</button>
    <div class="wl-options">${goHome}<a href="${hub}">${touring ? 'Cup' : 'Events'}</a>${nextLink && saved ? `<a href="${nextLink}">Next ${touring ? 'round' : 'event'} ›</a>` : ''}</div>`

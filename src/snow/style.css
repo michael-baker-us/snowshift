@@ -847,17 +847,13 @@ body[data-state='running'] #airLabel:not(:empty) {
 @media (max-width: 690px) and (min-height: 551px) {
   body[data-state='ready'] #levels {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    width: min(94vw, 366px);
+    grid-template-columns: repeat(3, 1fr);
+    width: min(94vw, 390px);
   }
   #levels button {
     justify-content: center;
-    grid-column: span 2;
     padding: 0;
     font-size: clamp(12px, 3.3vw, 14px);
-  }
-  #levels [data-level] {
-    grid-column: span 3;
   }
   #levels svg {
     display: none;
