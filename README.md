@@ -4,17 +4,15 @@
 
 Explore five mountains on skis, a snowboard or a snowmobile. Ride anywhere, from open powder to the jumps at Summit Park.
 
-![The same sunset turn on Cinder Chute in Original, Painterly, Pixel art, Miniature and Poly, from left to right](docs/runs/styles.jpg)
+![The same turn on Cinder Chute in Original, Painterly, Pixel art, Miniature and Poly, from left to right](docs/runs/styles.jpg)
 
-**[Painterly · Cinder Chute][cinder]** — Tap any clip to ride.
+Tap any clip to ride with the same settings.
 
-[![A skier links deep turns and sprays powder in the sunset light](docs/runs/cinder.gif)][cinder]
-
-| [Original][pass]<br>Frostline Pass | [Miniature][cloudbreak]<br>Cloudbreak |
-| :---: | :---: |
-| [![A skier cuts twin tracks through the trees](docs/runs/pass.gif)][pass] | [![A snowboarder changes edges and throws powder past a spruce](docs/runs/cloudbreak.gif)][cloudbreak] |
-| **[Pixel art][aurora]<br>Aurora Vale** | **[Poly][park]<br>Summit Park** |
-| [![A snowmobile weaves between trees under the northern lights](docs/runs/aurora.gif)][aurora] | [![A snowboarder lands a 360 with a grab and carves toward the next jump](docs/runs/park.gif)][park] |
+[![Pixel art on Cinder Chute. A skier carves through powder and crosses sunlit ice at sunset.](docs/runs/cinder.gif)][cinder]
+[![Painterly on Cloudbreak. A skier spins over a ridge above the clouds.](docs/runs/cloudbreak.gif)][cloudbreak]
+[![Miniature on Aurora Vale. A snowboarder weaves between snow-covered cabins in the evening sun.](docs/runs/aurora.gif)][aurora]
+[![Original on Frostline Pass. A skier cuts twin tracks through the trees in golden light.](docs/runs/pass.gif)][pass]
+[![Poly at Summit Park. A snowboarder lands a 360 with a grab and carves toward the next jump.](docs/runs/park.gif)][park]
 
 ## How to ride
 
@@ -42,8 +40,8 @@ npm run dev
 
 [Source layout](docs/development.md#source-layout) · [Testing](docs/development.md#verify) · [Rendering](docs/rendering.md) · [Artwork](art/style-prompts.md) · [Sound credits](docs/foley.md) · [Wildline Extras](https://github.com/michael-baker-us/wildline-extras)
 
-[cinder]: https://michael-baker-us.github.io/wildline/?level=cinder&rider=skier&style=painterly&lighting=sunset&weather=flurry&camera=chase
+[cinder]: https://michael-baker-us.github.io/wildline/?level=cinder&rider=skier&style=pixel&lighting=sunset&weather=clear&camera=chase
+[cloudbreak]: https://michael-baker-us.github.io/wildline/?level=cloudbreak&rider=skier&style=painterly&lighting=day&weather=clear&camera=chase
+[aurora]: https://michael-baker-us.github.io/wildline/?level=aurora&rider=snowboarder&style=miniature&lighting=sunset&weather=clear&camera=chase
 [pass]: https://michael-baker-us.github.io/wildline/?level=pass&rider=skier&style=original&lighting=golden&weather=clear&camera=chase
-[cloudbreak]: https://michael-baker-us.github.io/wildline/?level=cloudbreak&rider=snowboarder&style=miniature&lighting=day&weather=clear&camera=chase
-[aurora]: https://michael-baker-us.github.io/wildline/?level=aurora&rider=snowmobile&style=pixel&lighting=night&weather=clear&camera=chase
-[park]: https://michael-baker-us.github.io/wildline/?level=park&rider=snowboarder&style=poly&lighting=golden&weather=clear&camera=chase
+[park]: https://michael-baker-us.github.io/wildline/?level=park&rider=snowboarder&style=poly&lighting=day&weather=clear&camera=chase
