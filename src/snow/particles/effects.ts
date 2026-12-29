@@ -1,4 +1,4 @@
-import { style } from '../../shared/renderer.ts'
+import type { Display } from '../../shared/renderer.ts'
 import type { SnowHeight } from '../renderTypes.ts'
 import type { SnowWake } from '../wake.ts'
 import type { Air } from '../atmosphere/weather.ts'
@@ -15,8 +15,7 @@ import { clumps } from './clumps.ts'
 
 interface EffectOptions {
   snowHeight: SnowHeight
-  renderer: T.WebGPURenderer
-  phone: boolean
+  display: Display
   spindrift: T.Texture
   mistScene: T.Scene
   depth?: T.Texture
@@ -63,10 +62,11 @@ export function effects(
   wake: SnowWake,
   options: EffectOptions,
 ) {
-  const { renderer, phone, mistScene, ice, spindrift, depth } = options
+  const { display, mistScene, ice, spindrift, depth } = options
+  const { style, mobile: phone } = display
   const dust = mist(mistScene, spindrift, weather, depth, phone, style !== 'original')
   const fragments = clumps(scene, wake, ice, dust.shed, style !== 'original')
-  const grains = crystals(scene, renderer, weather, phone, options.snowHeight)
+  const grains = crystals(scene, display, weather, options.snowHeight)
   let impact = 0
   let trackSide = 0
   const stamp = document.createElement('canvas')

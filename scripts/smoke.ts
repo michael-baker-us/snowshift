@@ -1,6 +1,6 @@
 // Run the same checks against the local build or the published Pages site.
 import { preview } from 'vite'
-import { webkit, chromium } from 'playwright'
+import { webkit, chromium, type Frame } from 'playwright'
 import assert from 'node:assert/strict'
 
 const competition = process.argv.includes('--competition')
@@ -88,6 +88,19 @@ try {
         })
         assert.deepEqual(clipped, [], 'Clipped or undersized pause controls')
       }
+      const switchStyle = async (scene: Frame, style: string) => {
+        const metrics = async () =>
+          Promise.all(['#meters', '#speed', '#localTime'].map((id) => scene.textContent(id)))
+        const before = await metrics()
+        await scene.selectOption('#art-style', style)
+        await scene.waitForSelector('#pause[aria-busy=false]')
+        assert.equal(await scene.isVisible('#style-error'), false)
+        assert.equal(await scene.getAttribute('body', 'data-state'), 'paused')
+        assert.equal(await scene.getAttribute('#game', 'data-style'), style)
+        assert.equal(await scene.locator('#slope canvas').count(), 1)
+        assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), style)
+        assert.deepEqual(await metrics(), before)
+      }
       const waitForRide = async () => {
         await page.waitForSelector('#' + startRide)
         if (!competition) {
@@ -162,6 +175,22 @@ try {
         assert.equal(await scene.inputValue('#rider'), 'snowboarder')
         assert.equal(await scene.inputValue('#weather'), 'clear')
         assert.equal(await scene.inputValue('#lighting'), 'alpine')
+        await scene.waitForFunction(
+          () => Number(document.querySelector('#meters')!.textContent) > 5,
+        )
+        await scene.click('#hold')
+        assert.equal(await scene.inputValue('#art-style'), 'original')
+        assert.equal(await scene.locator('#art-style option').count(), 5)
+        await switchStyle(scene, 'miniature')
+        assert.equal(await scene.inputValue('#rider'), 'snowboarder')
+        assert.equal(await scene.inputValue('#weather'), 'clear')
+        assert.equal(await scene.inputValue('#lighting'), 'alpine')
+        const distance = Number(await scene.textContent('#meters'))
+        await scene.click('#resume')
+        await scene.waitForFunction(
+          (d) => Number(document.querySelector('#meters')!.textContent) > d + 1,
+          distance,
+        )
         await scene.click('#hold')
         await scene.click('[data-settings=sky]')
         await scene.selectOption('#weather', 'snow')
@@ -170,8 +199,17 @@ try {
         await scene.click('#wl-links a')
         await page.waitForSelector('body[data-state=home]')
         assert.match(await page.innerText('#report'), /17:36/)
+        assert.equal(
+          await page.getAttribute('#style-list [aria-pressed=true]', 'data-style'),
+          'miniature',
+        )
+        assert.equal(new URL(page.url()).searchParams.has('style'), false)
+        await scene.waitForSelector('#game[data-style=miniature][data-weather=snow]')
         await press('play')
         assert.ok((await drop()) === scene)
+        await scene.click('#hold')
+        await switchStyle(scene, 'original')
+        await scene.click('#resume')
         await scene.click('#again')
         await scene.waitForFunction(
           () => Number(document.querySelector('#meters')?.textContent) > 1,
@@ -457,6 +495,10 @@ try {
       await page.selectOption('#wind', 'left')
       await page.click('[data-settings=run]')
       await page.selectOption('#rider', 'snowboarder')
+      await switchStyle(page.mainFrame(), 'pixel')
+      assert.equal(await page.inputValue('#weather'), 'thunder')
+      assert.equal(await page.inputValue('#rider'), 'snowboarder')
+      await switchStyle(page.mainFrame(), 'original')
       const value = await page.textContent('#meters')
       await page.waitForTimeout(220)
       assert.equal(await page.textContent('#meters'), value)

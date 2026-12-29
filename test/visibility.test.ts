@@ -122,3 +122,26 @@ test('gondolas fade before wrapping around the cable and their glazing follows',
   assert.ok(cabins.some((v) => v === 0))
   assert.ok(cabins.some((v) => v === 0.7))
 })
+
+test('rebuilding graphics preserves impacted objects without keeping the old scenery', () => {
+  const build = () =>
+    streamCourse(
+      function* (i, items) {
+        yield
+        return { i, items }
+      },
+      () => {},
+      () => {},
+    )
+  const first = build()
+  first.follow(0)
+  const flags = first.live.get(0)!.items
+  flags.find((p) => p.type === 'Flag')!.broken = true
+  const second = build()
+  second.follow(0, new Map([[0, flags]]))
+  assert.notEqual(first.live.get(0), second.live.get(0))
+  assert.ok(second.live.get(0)!.items.some((p) => p.broken))
+  second.clear()
+  second.follow(0)
+  assert.ok(!second.live.get(0)!.items.some((p) => p.broken))
+})

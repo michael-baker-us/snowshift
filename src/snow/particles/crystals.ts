@@ -1,4 +1,4 @@
-import { usesWebGPU, style as art } from '../../shared/renderer.ts'
+import type { Display } from '../../shared/renderer.ts'
 import type { SnowHeight } from '../renderTypes.ts'
 import type { Emission } from './spray.ts'
 import type { Air } from '../atmosphere/weather.ts'
@@ -30,17 +30,21 @@ import {
 const slots = 256
 export function crystals(
   scene: T.Object3D,
-  renderer: T.WebGPURenderer,
+  { renderer, style: art, gpu, mobile }: Display,
   air: Air,
-  mobile: boolean,
   snowHeight: SnowHeight,
 ) {
-  const gpu = usesWebGPU(renderer)
   const miniature = art === 'miniature'
   const illustrated = art !== 'original'
   const batch = gpu ? (mobile ? 48 : 80) : 24
   const count = slots * batch
-  const launches = new T.DataTexture(new Float32Array(slots * 16), 4, slots, T.RGBAFormat, T.FloatType)
+  const launches = new T.DataTexture(
+    new Float32Array(slots * 16),
+    4,
+    slots,
+    T.RGBAFormat,
+    T.FloatType,
+  )
   launches.needsUpdate = true
   const clock = uniform(0)
   const sledDistance = uniform(0)

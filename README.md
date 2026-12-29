@@ -25,7 +25,7 @@ Wildline is a free-roam snow sandbox. Pick a mountain, choose a rider and explor
 - The Glacier Run snowmobile cruises automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
 - **Joystick** keeps continuous drag steering, including two-thumb steering and speed control. Adjust **Steering sensitivity** in either mode.
 
-**Style** shows five views of your selected mountain. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all six courses. The Gear screen keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Style** shows five views of your selected mountain. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. To change the look mid-run, open **Pause → Ride → Art style**. The run stays paused while the graphics load. Tap **Resume** to continue from the same spot. Your choice is saved on this device for all six courses. The Gear screen keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 

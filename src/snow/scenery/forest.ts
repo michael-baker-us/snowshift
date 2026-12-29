@@ -686,6 +686,9 @@ export function forest(
   const trees: Prop[] = []
   return {
     syncWake,
+    // Keep impacts and tree movement, never the old style's meshes.
+    snapshot: () => new Map(Array.from(lists, ([id, part]) => [id, part.items])),
+    restore: stream.follow,
     // Start fading the fabric just before it crosses the rider. Keep
     // gates at the sides solid until the camera passes through them.
     gateMask: overhead.greaterThan(0).select(

@@ -1,12 +1,12 @@
 import type { SnowAudio } from '../snow/audio.ts'
-import type { CameraChoice } from './art.ts'
+import type { ArtStyle, CameraChoice } from './art.ts'
 
 // A same-origin frame owns one complete Three.js world. The menu can change
 // its starting pose and hand it input without navigating or copying a canvas.
 export interface RideStage {
   preview(search: string, camera: CameraChoice, angle?: number): void
   ride(search: string): void
-  stop(): string
+  stop(): string | null
 }
 
 export interface RideHost {
@@ -14,6 +14,7 @@ export interface RideHost {
   readonly visible: boolean
   ready(stage: RideStage): void
   failed(error?: unknown): void
+  styleChanged(style: ArtStyle, search: string): void
   home(): void
 }
 

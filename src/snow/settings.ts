@@ -1,3 +1,4 @@
+import { artStyles, isStyle, saveStyle, type ArtStyle } from '../shared/art.ts'
 import { query } from '../game/links.ts'
 import { selectedRider, saveRider } from '../game/riders.ts'
 import { el } from '../shared/dom.ts'
@@ -104,6 +105,50 @@ export function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' |
   return preferences
 }
 
+// Keep the paused run frozen until the new graphics have drawn their first frame.
+export function bindArtStyle(
+  dialog: HTMLDialogElement,
+  current: () => ArtStyle,
+  apply: (style: ArtStyle) => Promise<void>,
+  saved: (style: ArtStyle) => void,
+) {
+  const select = el<HTMLSelectElement>('#art-style')
+  for (const [id, label] of Object.entries(artStyles)) select.add(new Option(label, id))
+  select.value = current()
+  const resume = el<HTMLButtonElement>('#resume')
+  const close = el<HTMLButtonElement>('#close')
+  const error = el('#style-error')
+  dialog.oncancel = (event) => {
+    if (dialog.ariaBusy === 'true') event.preventDefault()
+  }
+  select.onchange = async () => {
+    const next = select.value
+    if (!isStyle(next) || current() === next || dialog.ariaBusy === 'true') return
+    error.hidden = true
+    const label = resume.textContent
+    resume.textContent = 'Applying ' + artStyles[next] + '…'
+    dialog.ariaBusy = 'true'
+    close.disabled = resume.disabled = true
+    el('#pause-content').inert = el('.pause-tabs').inert = true
+    try {
+      await apply(next)
+      saveStyle(next, query)
+      saved(next)
+    } catch (reason) {
+      console.warn('Could not apply art style', reason)
+      error.textContent = 'Couldn’t load ' + artStyles[next] + '. Try again.'
+      error.hidden = false
+    } finally {
+      select.value = current()
+      close.disabled = resume.disabled = false
+      el('#pause-content').inert = el('.pause-tabs').inert = false
+      resume.textContent = label
+      dialog.ariaBusy = 'false'
+      if (dialog.open) select.focus({ preventScroll: true })
+    }
+  }
+}
+
 // Leave the tabs and Resume anchored even when the viewport is short.
 export function pauseMenu(dialog: HTMLDialogElement) {
   const tabs = [...dialog.querySelectorAll<HTMLButtonElement>('[data-settings]')]
@@ -117,7 +162,12 @@ export function pauseMenu(dialog: HTMLDialogElement) {
   }
   for (const tab of tabs) tab.onclick = () => select(tab)
   dialog.onclick = (event) => {
-    if (event.target !== dialog || dialog.classList.contains('wl-photo')) return
+    if (
+      event.target !== dialog ||
+      dialog.classList.contains('wl-photo') ||
+      dialog.ariaBusy === 'true'
+    )
+      return
     const box = dialog.getBoundingClientRect()
     if (
       event.clientY < box.top ||

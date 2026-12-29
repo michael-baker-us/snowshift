@@ -19,7 +19,7 @@
   </symbol>
   <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0" /></symbol>
 </svg>
-<canvas id="game" aria-label="Wildline snow sandbox"></canvas>
+<div id="slope"><canvas id="game" aria-label="Wildline snow sandbox"></canvas></div>
 <div class="shade"></div>
 <header>
   <div class="brand">
@@ -115,6 +115,8 @@
           <option value="snowboarder">Snowboarder</option>
         </select>
       </label>
+      <label for="art-style">Art style <select id="art-style"></select></label>
+      <p id="style-error" role="alert" hidden></p>
       <div id="wl-links">
         <button id="wl-look">Look back</button>
         <button id="wl-photo">Photo mode</button>

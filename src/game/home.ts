@@ -214,6 +214,7 @@ const mount = competition
       () => course,
       () => {
         rememberMenu()
+        styles.update(posterFor(course, mode === 'escape'))
         showVehicle()
         setup.report(course)
         showSound()

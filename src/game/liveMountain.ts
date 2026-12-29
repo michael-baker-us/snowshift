@@ -77,7 +77,8 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   function leave() {
     if (!riding()) return
     const saved = stage?.stop()
-    if (saved) restoreSettings(saved)
+    if (saved === null) release()
+    else if (saved) restoreSettings(saved)
     if (frame) frame.inert = true
     document.title = title
     document.body.dataset.state = 'home'
@@ -94,7 +95,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   function restoreSettings(search: string) {
     // Also preserve in-run edits when preferences cannot be stored locally.
     const next = new URLSearchParams(search)
-    for (const name of ['lighting', 'weather', 'rider']) {
+    for (const name of ['lighting', 'weather', 'rider', 'style']) {
       const value = next.get(name)
       if (value === null) query.delete(name)
       else query.set(name, value)
@@ -134,6 +135,11 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
       home,
       get visible() {
         return !pane.hasAttribute('data-browsing')
+      },
+      styleChanged(style, search) {
+        if (frame !== pane || !riding()) return
+        key = level() + '/' + style
+        history.replaceState(history.state, '', '?' + search)
       },
       ready(scene) {
         if (frame !== pane) return

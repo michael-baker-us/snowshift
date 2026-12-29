@@ -35,8 +35,7 @@ interface Lighting {
   shadowFade: (shadow?: T.Node<'float'>) => T.Node<'float'>
 }
 export type Air = ReturnType<typeof weather>
-export function weather() {
-  const conditions = new Conditions()
+export function weather(conditions = new Conditions()) {
   const cover = uniform(0),
     clear = uniform(0),
     haze = uniform(0),

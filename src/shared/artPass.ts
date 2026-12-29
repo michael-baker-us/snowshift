@@ -16,7 +16,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
-import { style } from './renderer.ts'
+import type { Display } from './renderer.ts'
 
 type RGB = T.Node<'vec3'>
 type Scalar = T.Node<'float'>
@@ -159,7 +159,7 @@ function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar) {
 
 // Replace the standard display transform, rather than stacking effects or
 // keeping multiple renderers alive. Only the selected shader is constructed.
-export function artPass(renderer: T.WebGPURenderer, scene: T.Scene, camera: T.PerspectiveCamera) {
+export function artPass({ renderer, style }: Display, scene: T.Scene, camera: T.PerspectiveCamera) {
   if (style === 'original') return
   const beauty = pass(scene, camera)
   const image = beauty.getTextureNode('output')

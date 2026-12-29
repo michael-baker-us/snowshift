@@ -16,7 +16,7 @@ export function bindRide(
   settings: () => void,
 ) {
   const dialog = el<HTMLDialogElement>('dialog')
-  const canvas = el<HTMLCanvasElement>('#game')
+  const surface = el('#slope')
   const keys = new Set<string>()
   const controls = new RideControls()
   const stick = el('#stick')
@@ -111,7 +111,7 @@ export function bindRide(
     }
     if (tricks && cue !== 'center') input.trick = swipeTricks[cue]
   }
-  canvas.onpointerdown = (e) => {
+  surface.onpointerdown = (e) => {
     if (state() !== 'running' || (controls.stick && controls.speed) || e.button !== 0) return
     if (fallen) {
       if (canRise) input.jump = true
@@ -125,7 +125,7 @@ export function bindRide(
       !swipes.press(pointerId, clientX, clientY, innerWidth, innerHeight, preferences.sensitivity)
     )
       return
-    canvas.setPointerCapture(pointerId)
+    surface.setPointerCapture(pointerId)
     if (!controls.stick && !controls.speed) jump.press(e, touch.tricks)
     if (swipes) return
     controls.press(pointerId, clientX, clientY, innerWidth, innerHeight, preferences.sensitivity)
@@ -151,10 +151,10 @@ export function bindRide(
     const point = controls.move(e.pointerId, e.clientX, e.clientY)
     if (point) drawStick(point === controls.stick ? stick : speedStick, point)
   }
-  canvas.onpointermove = move
-  canvas.onlostpointercapture =
-    canvas.onpointerup =
-    canvas.onpointercancel =
+  surface.onpointermove = move
+  surface.onlostpointercapture =
+    surface.onpointerup =
+    surface.onpointercancel =
       (e) => {
         if (e.type === 'pointerup') move(e)
         const held = jump.release(e)
@@ -162,7 +162,7 @@ export function bindRide(
         if (touch.swipes) return touch.release(e)
         releaseStick(e.pointerId, e.type !== 'pointerup')
       }
-  canvas.oncontextmenu = (e) => e.preventDefault()
+  surface.oncontextmenu = (e) => e.preventDefault()
 
   function sampleDrive(
     s: Pick<Sled, 'v' | 'vx' | 'ground' | 'air' | 'fallen' | 'canRise'>,

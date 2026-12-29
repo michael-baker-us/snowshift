@@ -111,6 +111,16 @@ body #pause[open]:not(.wl-photo) {
   clip-path: none;
   box-shadow: 0 3px #ad360e;
 }
+#pause[aria-busy='true'] #resume {
+  background: #193954;
+  color: #f1f7ff;
+  box-shadow: none;
+}
+#style-error {
+  color: #ffb590;
+  font-size: 15px;
+  margin: 6px 0;
+}
 #pause #resume:focus-visible {
   outline-offset: -5px;
 }

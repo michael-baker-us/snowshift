@@ -7,15 +7,21 @@ import { road } from './glacier.ts'
 import { grade, height } from './terrain.ts'
 import { approach } from '../shared/math.ts'
 
+export interface ContestProgress {
+  tape?: Replay
+  riders: Sled[]
+}
+
 export function contest(
   scene: T.Scene,
   createMachine: () => ReturnType<typeof snowmobile>,
   createRival: (group: T.Group) => ReturnType<typeof createRider>,
   key?: string,
+  progress?: ContestProgress,
 ) {
   const racing = key === 'glacier.race'
   const ghost = key?.startsWith('pass.')
-  let tape: Replay | undefined
+  let tape = progress?.tape
   const field = Array.from({ length: racing ? 3 : ghost ? 1 : 0 }, (_, i) => {
     const group = new T.Group()
     scene.add(group)
@@ -35,7 +41,13 @@ export function contest(
       if (ghost || o.name === 'Helmet' || o.name === 'Pack') o.material = material
       o.castShadow = false
     })
-    return { group, machine, pose, rider: new Sled(), lane: [-3.5, 3.5, -1.8][i] }
+    return {
+      group,
+      machine,
+      pose,
+      rider: progress?.riders[i] ?? new Sled(),
+      lane: [-3.5, 3.5, -1.8][i],
+    }
   })
   let place = 1
   return {
@@ -49,6 +61,9 @@ export function contest(
         if (ghost) r.rider.setRider('skier')
         r.rider.d = -2 - i * 3.4
       }
+    },
+    progress() {
+      return { tape, riders: field.map((entry) => entry.rider) }
     },
     save() {
       tape?.save()

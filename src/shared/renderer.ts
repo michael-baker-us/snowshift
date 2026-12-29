@@ -1,10 +1,10 @@
 import { compact, mobile, recovery, loadFailed } from './launch.ts'
-import { readStyle } from './art.ts'
+import { readStyle, type ArtStyle } from './art.ts'
 import { artResolution, renderRatio } from './quality.ts'
 import * as T from 'three/webgpu'
 
 // Level modules are imported after the startup recovery check.
-export const style = recovery ? 'original' : readStyle(new URLSearchParams(location.search))
+export const initialStyle = recovery ? 'original' : readStyle(new URLSearchParams(location.search))
 
 export function usesWebGPU(renderer: T.WebGPURenderer) {
   return 'isWebGPUBackend' in renderer.backend && renderer.backend.isWebGPUBackend === true
@@ -12,7 +12,7 @@ export function usesWebGPU(renderer: T.WebGPURenderer) {
 
 // All levels support the same URL switches. Pick the actual backend
 // after init, since Three can fall back even when navigator.gpu exists.
-export async function createRenderer(canvas: HTMLCanvasElement, exposure: number) {
+export async function createRenderer(canvas: HTMLCanvasElement, exposure: number, style: ArtStyle) {
   const params = new URLSearchParams(location.search)
   const renderer = new T.WebGPURenderer({
     canvas,
@@ -21,16 +21,29 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
     powerPreference: 'high-performance',
     forceWebGL: recovery || params.has('webgl') || !navigator.gpu,
   })
+  let retired = false
   const lost = renderer.onDeviceLost.bind(renderer)
   renderer.onDeviceLost = (info) => {
+    if (retired) return
     lost(info)
     loadFailed()
   }
   await renderer.init()
-  addEventListener('pagehide', (event) => {
-    if (!event.persisted) void renderer.dispose()
-  })
   const gpu = usesWebGPU(renderer)
+  function hide(event: PageTransitionEvent) {
+    if (!event.persisted) void dispose()
+  }
+  addEventListener('pagehide', hide)
+  async function dispose() {
+    if (retired) return
+    retired = true
+    removeEventListener('pagehide', hide)
+    // Three leaves caller-supplied WebGL canvases alive on disposal. Free
+    // this context before starting another, especially on mobile Safari.
+    const gl = !gpu ? canvas.getContext('webgl2') : undefined
+    await renderer.dispose()
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
   canvas.dataset.style = style
   if (style === 'pixel') canvas.style.imageRendering = 'pixelated'
   canvas.dataset.renderer = gpu ? 'WebGPU' : 'WebGL2'
@@ -38,6 +51,8 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
   renderer.toneMappingExposure = exposure
   return {
     renderer,
+    style,
+    dispose,
     artQuality:
       style !== 'original' && style !== 'pixel'
         ? artResolution(mobile && gpu && devicePixelRatio > 1.25 && !params.has('lite'))
@@ -51,7 +66,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
 
 export type Display = Awaited<ReturnType<typeof createRenderer>>
 
-export function pixelRatio(maxRatio: number, pixelBudget: number, scale = 1) {
+export function pixelRatio(style: ArtStyle, maxRatio: number, pixelBudget: number, scale = 1) {
   if (style === 'pixel') return Math.min(0.31, 380 / Math.max(innerWidth, innerHeight))
   // Leave room for the extra color and depth surfaces on phones.
   const ratio = renderRatio(

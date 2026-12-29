@@ -54,7 +54,7 @@ export function streamCourse<Part>(
       live.clear()
       props.clear()
     },
-    follow(d: number) {
+    follow(d: number, resume?: ReadonlyMap<number, Prop[]>) {
       const first = Math.floor((d - (inGlacier ? 180 : inPark ? retain : 72)) / length)
       const last = Math.floor((d + preload) / length)
       for (const [i, part] of live) {
@@ -69,7 +69,7 @@ export function streamCourse<Part>(
         if (pending?.i !== i) {
           // Don't keep impacts, felled gates or wind state in the cache
           // used for the snow drifts of a neighbouring section.
-          const objects = items(i).map((p) => ({ ...p }))
+          const objects = resume?.get(i) ?? items(i).map((p) => ({ ...p }))
           const nearby = [...items(i - 1), ...objects, ...items(i + 1)]
           pending = { i, builder: prepare(i, objects, nearby) }
         }

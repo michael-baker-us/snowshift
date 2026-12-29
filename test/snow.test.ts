@@ -138,3 +138,20 @@ test('compressing raised banks keeps the cut depth and the deposited mass intact
   assert.equal(wake.offset(x, d), bankScale / (1 + wake.bankCompression) - cutScale)
   assert.equal(wake.data[1], 255)
 })
+
+test('style changes retain tracks at the same world coordinates across both snow grids', () => {
+  const { wake } = sample(0.82)
+  wake.follow(7, 4)
+  const before = wake.data.slice()
+  assert.ok(before.some((value) => value !== 0))
+  const mini = SnowWake.forStyle('miniature', wake)
+  assert.ok(mini.density > wake.density)
+  assert.equal(mini.x, wake.x)
+  assert.equal(mini.d, wake.d)
+  assert.equal(mini.elapsed, wake.elapsed)
+  const restored = SnowWake.forStyle('original', mini)
+  assert.ok(restored.data.every((value, i) => value === before[i]))
+  restored.changed = false
+  assert.equal(SnowWake.forStyle('pixel', restored), restored)
+  assert.equal(restored.changed, true)
+})

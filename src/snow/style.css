@@ -27,6 +27,7 @@ body {
   touch-action: none;
   overflow: hidden;
 }
+#slope,
 #game {
   -webkit-touch-callout: none;
 }
@@ -847,7 +848,7 @@ body #trail-sheet[open] {
 }
 
 /* The same canvas is the backdrop of the mountain picker. */
-body[data-summit] > :not(#game) {
+body[data-summit] > :not(#slope) {
   visibility: hidden;
 }
 

@@ -43,7 +43,7 @@ export class ChaseLens {
   }
 }
 
-export function chaseCamera(camera: PerspectiveCamera, styled = false) {
+export function chaseCamera(camera: PerspectiveCamera) {
   const lens = new ChaseLens()
   let lag = 0,
     anchorY = 0,
@@ -72,6 +72,7 @@ export function chaseCamera(camera: PerspectiveCamera, styled = false) {
     reduced: boolean,
     time: number,
     dt: number,
+    styled = false,
   ) {
     const human = !s.motor
     // Follow the path of the mass. A small look into the next turn

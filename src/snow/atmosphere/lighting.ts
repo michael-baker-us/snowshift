@@ -16,7 +16,6 @@ import {
   smoothstep,
   mix as blend,
 } from 'three/tsl'
-import { style } from '../../shared/renderer.ts'
 import type { Display } from '../../shared/renderer.ts'
 import type { Air } from './weather.ts'
 import type { Sky } from '../renderTypes.ts'
@@ -24,7 +23,7 @@ import type { Sled } from '../physics.ts'
 import { shadowRig, shadowRange } from '../shadows.ts'
 
 export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: Air) {
-  const { renderer, mobile: phone, gpu } = display
+  const { renderer, style, mobile: phone, gpu } = display
   const manualDepth = phone && !gpu
   const facing = normalize(positionWorld.sub(cameraPosition)).dot(sky.sun)
   const haze = smoothstep(0.81, 1, facing).pow(3)

@@ -1,7 +1,7 @@
 @import '@fontsource/barlow-condensed/latin-800-italic.css';
 @import '@fontsource/barlow/latin-700.css';
-html[data-preview] body > *:not(canvas),
-body.wl-photo > *:not(canvas, dialog),
+html[data-preview] body > *:not(#slope),
+body.wl-photo > *:not(#slope, dialog),
 body.wl-photo dialog > *,
 body[data-event] :is(#intro, #levels, #other, #rides, #timing),
 #wl-overlay[hidden],

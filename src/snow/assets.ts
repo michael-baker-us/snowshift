@@ -3,7 +3,7 @@ import aurora from '../assets/ranges/aurora.webp'
 import cinder from '../assets/ranges/cinder.webp'
 import cloudbreak from '../assets/ranges/cloudbreak.webp'
 import { snowKits } from './models.ts'
-import { style } from '../shared/renderer.ts'
+import type { ArtStyle } from '../shared/art.ts'
 import { loadCloudDeck, illustrated, textures as loader } from '../shared/textures.ts'
 import { compact } from '../shared/launch.ts'
 import reflection from '../assets/mobile/reflection.jpg'
@@ -36,7 +36,7 @@ async function loadSurfaces() {
   return { rock, rockNormal, timber, bark, barkNormal }
 }
 
-export async function loadAssets(includePark: boolean) {
+export async function loadAssets(includePark: boolean, style: ArtStyle) {
   const glb = new GLTFLoader()
   const miniature = style === 'miniature'
   const [

@@ -13,7 +13,7 @@ import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
 import { preview, homeLink, query } from '../game/links.ts'
 import markup from './menu.html?raw'
-import { bindSettings, pauseMenu } from './settings.ts'
+import { bindArtStyle, bindSettings, pauseMenu } from './settings.ts'
 import { createHud } from './hud.ts'
 import { el } from '../shared/dom.ts'
 import { bindRide } from '../game/rideInputs.ts'
@@ -225,9 +225,10 @@ function animate(t: number) {
     if (summit.visible && !document.hidden) {
       world.frame(dt, false, input, menuAngle)
       if (dirty) {
-        canvas.dataset.rider = input.rider
-        canvas.dataset.weather = input.weather
-        canvas.dataset.lighting = input.lighting
+        const { dataset } = world.canvas
+        dataset.rider = input.rider
+        dataset.weather = input.weather
+        dataset.lighting = input.lighting
         dirty = false
       }
     }
@@ -285,6 +286,15 @@ world = await createWorld(
   game.escape,
   sound.hit,
 )
+bindArtStyle(
+  dialog,
+  () => world.style,
+  (style) => world.changeStyle(style, input),
+  (style) => {
+    updateHomeLinks()
+    rideHost?.styleChanged(style, query.toString())
+  },
+)
 await world.prepare(input)
 change('ready')
 dirty = true
@@ -324,6 +334,9 @@ if (rideHost) {
         start()
       },
       stop() {
+        // Back during a style rebuild retires this frame. A new preview can
+        // start with the last successfully saved style.
+        if (dialog.ariaBusy === 'true') return null
         change('ready')
         document.body.dataset.summit = ''
         dialog.close()

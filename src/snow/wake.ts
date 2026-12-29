@@ -1,3 +1,4 @@
+import type { ArtStyle } from '../shared/art.ts'
 import type { WindField } from './atmosphere/wind.ts'
 import type { Sled } from './physics.ts'
 import { approach, clamp } from '../shared/math.ts'
@@ -40,6 +41,34 @@ export class SnowWake {
     this.pairs = new Uint32Array(this.data.buffer)
     this.shift = new Int16Array(this.width)
     this.clear()
+  }
+  // Miniature samples the same patch of snow at a higher density. Carry
+  // both the cut and the displaced snow across the change of grid.
+  static forStyle(style: ArtStyle, previous?: SnowWake) {
+    const miniature = style === 'miniature'
+    const samples = miniature ? 28 : density
+    if (previous?.density === samples) {
+      previous.changed = true
+      return previous
+    }
+    const next = new SnowWake(miniature ? 1.34 : 0, samples)
+    if (!previous) return next
+    next.x = previous.x
+    next.d = previous.d
+    next.elapsed = previous.elapsed
+    next.snowfall = previous.snowfall
+    next.downhill = previous.downhill
+    const scale = previous.density / samples
+    for (let y = 0; y < next.rows; y++) {
+      const row = Math.round(y * scale) * previous.stride
+      for (let x = 0; x < next.width; x++) {
+        const from = row + Math.round(x * scale) * 2
+        const to = y * next.stride + x * 2
+        next.data[to] = previous.data[from]
+        next.data[to + 1] = previous.data[from + 1]
+      }
+    }
+    return next
   }
   clear() {
     this.data.fill(0)
