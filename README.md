@@ -4,7 +4,7 @@
 
 Free roam on skis, a snowboard or a snowmobile. Switch between five art styles on any mountain.
 
-<img src="docs/runs/styles.jpg" width="760" alt="The same carve in Original, Painterly, Pixel art, Miniature and Poly, from left to right">
+<img src="docs/runs/styles.jpg" width="760" alt="A skier in red carves beneath a gondola in Original, past a blue peak in Painterly, into a Pixel art sunset, beside a glowing cabin in Miniature and through sunlit peaks in Poly.">
 
 Tap a clip to try that style with the same rider, weather and light.
 
