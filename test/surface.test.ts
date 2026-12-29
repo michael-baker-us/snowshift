@@ -4,7 +4,12 @@ import { center, surfaceIce, powderDepth } from '../src/snow/terrain/heightfield
 import { length, pisteColumns } from '../src/snow/terrain/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DynamicDrawUsage, InterleavedBufferAttribute } from 'three/webgpu'
+import {
+  type BufferAttribute,
+  DynamicDrawUsage,
+  type InterleavedBuffer,
+  InterleavedBufferAttribute,
+} from 'three/webgpu'
 import { surface } from '../src/snow/surface/surface.ts'
 import { piste } from '../src/snow/surface/piste.ts'
 
@@ -92,6 +97,15 @@ test('exposed blue ice matches contact coordinates and stays off deep snow and t
   }
 })
 
+// Three consumes the queued ranges on a draw, including any accumulated offscreen.
+function upload(attribute: BufferAttribute | InterleavedBuffer, gpu: typeof attribute.array) {
+  if (!attribute.updateRanges.length) gpu.set(attribute.array)
+  for (const { start, count } of attribute.updateRanges)
+    gpu.set(attribute.array.subarray(start, start + count), start)
+  attribute.clearUpdateRanges()
+  assert.deepEqual(gpu, attribute.array)
+}
+
 test('rolling strips upload only new rows and reproduce a fresh surface across wraps', () => {
   const sections = new Map(
     [-1, 0, 1].map((i) => [i, { mesh: piste(undefined, i * length, (i + 1) * length, []) }]),
@@ -112,17 +126,14 @@ test('rolling strips upload only new rows and reproduce a fresh surface across w
     for (const d of [
       0, 3, 6, 9, 12, 15, 18, 21, 24, 30, 42, 48, 54, 57, 60, 63, 66, 69, 72, 75, 78, 3, 0,
     ]) {
+      const back = layer.back
       layer.follow(d, sections)
-      if (buffer.updateRanges.length) {
+      if (layer.back - back === 3) {
         const written = buffer.updateRanges.reduce((sum, r) => sum + r.count, 0)
-        if (d === 3) assert.ok(written < gpu.length / 6)
-        for (const { start, count } of buffer.updateRanges)
-          gpu.set(buffer.array.subarray(start, start + count), start)
-      } else gpu.set(buffer.array)
-      for (const { start, count } of index!.updateRanges)
-        topology.set(index!.array.subarray(start, start + count), start)
-      assert.deepEqual(gpu, buffer.array)
-      assert.deepEqual(topology, index!.array)
+        assert.ok(written > 0 && written < gpu.length / 6)
+      }
+      upload(buffer, gpu)
+      upload(index!, topology)
       if (![21, 69, 75, 0].includes(d)) continue
       const fresh = surface(undefined, refine, limited)
       fresh.follow(d, sections)
@@ -139,6 +150,39 @@ test('rolling strips upload only new rows and reproduce a fresh surface across w
         max = Math.max(max, Math.abs(position.getZ(topology[k]) - position.getZ(topology[k + 2])))
       assert.ok(max > 0 && max <= 0.25)
     }
+  }
+})
+
+test('a preloaded style keeps every snow row and only one gap after several undrawn advances', () => {
+  const sections = new Map(
+    [-1, 0, 1].map((i) => [i, { mesh: piste(undefined, i * length, (i + 1) * length, []) }]),
+  )
+  for (const refine of [false, true]) {
+    const layer = surface(undefined, refine)
+    layer.follow(0, sections)
+    const geometry = layer.mesh.geometry
+    const buffer = (geometry.attributes.position as InterleavedBufferAttribute).data
+    const index = geometry.index!
+    const vertices = buffer.array.slice()
+    const triangles = index.array.slice()
+    function draw() {
+      upload(index, triangles)
+      upload(buffer, vertices)
+    }
+    draw()
+    // Switch after a short pause in drawing, then after a full turn of the ring.
+    layer.follow(3, sections)
+    layer.follow(6, sections)
+    draw()
+    for (let d = 9; d <= 30; d += 3) layer.follow(d, sections)
+    draw()
+    for (let d = 33; d <= 60; d += 3) {
+      layer.follow(d, sections)
+      draw()
+    }
+    // A lateral regrid needs a full upload even if another strip rolls first.
+    for (let d = 63; d <= 84; d += 3) layer.follow(d, sections, center(d) + 12)
+    draw()
   }
 })
 

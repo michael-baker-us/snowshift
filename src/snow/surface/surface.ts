@@ -13,6 +13,20 @@ const span = 18,
 const fields = { position: 3, normal: 3, powder: 1, ice: 1, ao: 1, lateral: 1 }
 const stride = 10
 
+// Three merges and clears ranges on upload. A standby style may advance many
+// times between draws. Dropping a pending index patch leaves a second gap
+// that rolls through the visible snow on every lap of the ring.
+function queueUpload(target: T.BufferAttribute | T.InterleavedBuffer, start: number, count: number) {
+  const ranges = target.updateRanges
+  const size = target.array.length
+  if (ranges[0]?.count === size) return
+  // Bound the queue for a long hidden run (six seam patches per advance).
+  if (count === size || ranges.length >= 6 * (span / advance)) {
+    target.clearUpdateRanges()
+    target.addUpdateRange(0, size)
+  } else target.addUpdateRange(start, count)
+}
+
 export function surface(material?: T.Material, refine = false, limited = false) {
   // Spend the extra vertices on the track, not the entire 430 m face.
   // Miniature needs a denser grid for the individually displaced fibres.
@@ -64,10 +78,9 @@ export function surface(material?: T.Material, refine = false, limited = false) 
   for (let j = 0; j < rows; j++) connect(j, 'plain')
 
   function moveSeams(shift: number) {
-    index.clearUpdateRanges()
     function patch(j: number, seam: Parameters<typeof connect>[1]) {
       connect(j, seam)
-      index.addUpdateRange(j * strip, strip)
+      queueUpload(index, j * strip, strip)
     }
     if (shift) {
       patch(row(rows - 2), 'plain')
@@ -167,12 +180,14 @@ export function surface(material?: T.Material, refine = false, limited = false) 
     const rolling = shift > 0 && shift < rows - 1
     const first = rolling ? rows - shift : 0
     moveSeams(rolling ? shift : 0)
-    buffer.clearUpdateRanges()
     if (rolling) {
       const offset = row(first)
       const count = Math.min(rows - offset, shift)
-      buffer.addUpdateRange(offset * pitch, count * pitch)
-      if (count < shift) buffer.addUpdateRange(0, (shift - count) * pitch)
+      queueUpload(buffer, offset * pitch, count * pitch)
+      if (count < shift) queueUpload(buffer, 0, (shift - count) * pitch)
+    } else if (buffer.version) {
+      // A regrid supersedes every strip. Initial creation already copies all rows.
+      queueUpload(buffer, 0, data.length)
     }
     origin = start
     const end = start + span
