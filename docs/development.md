@@ -1,0 +1,131 @@
+# Developing Wildline
+
+[Play](https://michael-baker-us.github.io/wildline/) · [README](../README.md) · [Source layout](#source-layout) · [Tests](#verify) · [Blender](#rebuild-the-models)
+
+## Run locally
+
+Use Node.js 22.13 or newer. Run commands from the repository root. The game ships with the generated assets, so you can play and test without installing Blender.
+
+```sh
+npm ci
+npm run dev -- --host 0.0.0.0
+```
+
+Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Open `?level=pass&stats` to display the backend and frame rate. Try `?level=pass&webgl&stats` to force fallback or `?level=pass&lite&stats` to test the reduced graphics settings on desktop.
+
+Vite bundles the TypeScript app. Node runs the tests and tools by stripping types, so include the `.ts` extension in local imports and use `import type` for types.
+
+### Mobile rendering
+
+Phones start with smaller baked textures and no multisampling. Original has a 680,000-pixel ceiling and skips post-processing. Painterly, Miniature and Poly start at up to 520,000 pixels and hold that resolution at a steady 30 fps. High-density WebGPU phones can rise to 1.02 million pixels after sustained performance at 51 fps or higher. Lite and WebGL 2 launches stay within the startup budget. Pixel art uses a lower resolution with a 380-pixel cap on the long edge. WebGPU stays enabled where available. Mobile runs use a smaller shadow map. After a mobile tab reopens an interrupted level load within two minutes, the game tries WebGL 2 at up to 400,000 pixels if the browser retained tab storage. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` to request this recovery profile directly.
+
+Run `python3 art/mobile.py` with Pillow installed after changing source textures. The smaller copies in `src/assets/mobile/` ship with the site so phones can request them directly without decoding the originals.
+
+## Source layout
+
+[Entry](../src/entry.ts) opens either [the menu](../src/menu/home.ts) or [a ride](../src/snow/main.ts). Both use [game](../src/game/) for launch, links and saved selections. The menu can hand off its [live mountain preview](../src/menu/liveMountain.ts) to the rider. Keep the [course catalog](../src/snow/terrain/levels.ts) lightweight so selecting a mountain doesn't load the renderer into the menu.
+
+Within a ride, [main](../src/snow/main.ts) owns the UI and run state, [world](../src/snow/world.ts) advances the simulation and [scene](../src/snow/scene.ts) assembles the rendered mountain. Use the feature directories below to change one part of that flow.
+
+| Change | Start here |
+| --- | --- |
+| Mountain picker and Gear | [Home carousel](../src/menu/homeCarousel.ts), [weather and rider preview](../src/menu/mountainPreview.ts), [showroom](../src/menu/showroom.ts) and [turntable](../src/menu/turntable.ts). The [garage bake](../scripts/garage.ts) builds previews from the same [model URLs](../src/snow/rendering/kits.ts) as a ride. |
+| Controls and on-screen UI | [Input](../src/snow/input/) maps gestures and keys to commands. [Ride UI](../src/snow/ui/) owns the HUD, settings, photo mode and trail map. |
+| Handling and impacts | [Sled.step](../src/snow/physics/sled.ts) runs at 120 Hz. Follow it into [takeoff and landing](../src/snow/physics/flight.ts), [velocity and drag](../src/snow/physics/integration.ts), [collisions](../src/snow/physics/collisions.ts) and [ski, board and track contact](../src/snow/physics/runners.ts). |
+| Rider appearance and movement | [Rig](../src/snow/rider/rig.ts) builds the model and [materials](../src/snow/rider/riderMaterials.ts) once. [Rider](../src/snow/rider/rider.ts) samples [stance](../src/snow/rider/stance.ts) and poses the [body](../src/snow/rider/body.ts), [legs](../src/snow/rider/legs.ts) and [arms](../src/snow/rider/arms.ts). [Snowmobile](../src/snow/rider/snowmobile.ts) handles the machine. |
+| Mountain shape and routes | [Terrain](../src/snow/terrain/) defines the height field, trails, park features and obstacle placement. The simulation, trail map and scenery share these coordinates. |
+| Snow and tracks | [Surface](../src/snow/surface/) builds [distant tiles](../src/snow/surface/piste.ts) and the [close surface](../src/snow/surface/surface.ts). [Wake](../src/snow/surface/wake.ts) records displaced snow. [Particles](../src/snow/particles/) handle airborne snow and spray. |
+| Trees, buildings and lifts | [Forest](../src/snow/scenery/forest.ts) streams scenery. [Crowns](../src/snow/scenery/crowns.ts), [materials](../src/snow/scenery/forestMaterials.ts) and [instance batches](../src/snow/scenery/forestBatches.ts) control geometry, shading and drawing. |
+| Weather and lighting | [Atmosphere](../src/snow/atmosphere/) owns the clock, climate presets, sky, wind and light. The [cloud shadow cache](../src/snow/atmosphere/cloudShadows.ts) shares the layer dimensions and speeds with the [sky shader](../src/snow/atmosphere/sky.ts). |
+| Camera, rendering and sound | [Camera](../src/snow/camera/) handles chase and isometric views. [Rendering](../src/snow/rendering/) loads models and textures and sets up the renderer, shadows and passes. [Audio](../src/snow/audio/) mixes wind, impacts and surface sounds. |
+
+Keep feature-specific code next to its callers. [Shared](../src/shared/) holds small utilities used across features. [Art scripts](../art/) produce the checked-in [runtime assets](../src/assets/). The [tests](../test/) and [offline tools](../scripts/) import feature modules directly.
+
+## Maintaining a mountain
+
+1. Keep the level ID consistent across [course types](../src/snow/terrain/levels.ts), [climate](../src/snow/atmosphere/climate.ts) and [trails](../src/snow/terrain/trails.ts).
+2. Check the course in Free Roam with both cameras. Use [the capture script](../scripts/styles.ts) to update its wide, tall and tile images. Rebuild before running the browser tests.
+3. Run the [snow benchmark](../scripts/snowBench.ts) after changing terrain, weather, materials or draw distance. Run the garage bake check when models or poses change.
+
+## Publish on GitHub Pages
+
+The [workflow](../.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, live rider and weather preview, Gear, all five courses and a Miniature free-roam start.
+
+## Verify
+
+Run `npm run typecheck` for a standalone check of the game, tests and tools. The development server and `npm test` strip types for speed. The production build runs the full check before bundling, including during GitHub Pages deployment.
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+For automated browser tests, run the following separately after building. Both scripts start their own temporary preview server.
+
+```sh
+npx playwright install chromium webkit
+npm run smoke
+npm run bench
+npm run bench -- --snow
+npm run bench -- --load
+npm run bench -- --menu
+npm run bench -- --garage
+npm run bench -- --carve --blizzard
+npm run bench -- --park
+```
+
+The snow benchmark rides all five courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records the median and 95th-percentile frame interval after warmup. It also logs the render size, distance and, on WebGPU, the average draw calls and estimated triangles submitted per frame across all passes. Compare runs on the same hardware at the same render size.
+
+To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. WebKit emulation helps compare builds on the same machine. Check sustained performance on an iPhone separately.
+
+| Benchmark | What it measures |
+| --- | --- |
+| `--load` | Startup on every mountain at 440 × 956 CSS pixels and 3× density. Includes asset sizes, time through four frames and estimated WebGPU allocations, excluding browser and driver overhead. |
+| `--menu` | Frame gaps, network requests and 3D loads while changing mountains, opening Gear and changing colors. Also checks the handoff from preview to ride. |
+| `--garage` | Time to first model draw, paint changes and reopening Gear. |
+
+## Art styles and mountain scenery
+
+Use `?level=pass&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](../src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](../art/style-prompts.md) for the texture sources and menu capture workflow.
+
+With NumPy and Pillow installed, run `.venv/bin/python art/ranges.py` for Original and `.venv/bin/python art/illustrated_ranges.py` for Painterly, Miniature and Pixel art. [Landscape selection](../src/snow/atmosphere/landscape.ts) picks the art for each mountain. Poly builds its ridges from geometry at runtime. [The sky shader](../src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](../src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
+
+Run `npm run build`, then `npm run bake:styles -- aurora` to capture the mountain previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Run `npm run bake:styles -- vista` to capture rider-free trail views for the mountain carousel. Build again to include the new previews.
+
+## Rider sound and art
+
+See the [recording credits and asset guide](foley.md) for the seven snow and engine clips, audio rebuild instructions, and open tools and gear models for new variants.
+
+## Rebuild the models
+
+After changing the Blender vehicle exports or the base rider in `art/rider.py`, run `npm run pack:kits` and then `npm run bake:garage` to regenerate the three checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files. Run `npm run bake:garage -- --check` to compare a fresh bake with those files without writing changes.
+
+The [Miniature rider](../art/figurine.py) uses the shared rider script to build `src/assets/figurine.glb`. Run it again after changes to the shared shapes. The [Miniature clothing and rig](../art/style-prompts.md#miniature-rider) are specific to this style. Changes confined to the figurine do not require a Gear bake.
+
+The browser loads the checked-in `src/assets/alpine.glb`. The editable Blender scene is [art/Alpine.blend](../art/Alpine.blend). To regenerate both files from the procedural model definitions, run `blender -b -P art/model.py` from the repository root using Blender 4.3, or use Blender's Python package.
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/pip install bpy==4.3.0 'numpy<2'
+.venv/bin/python art/model.py
+.venv/bin/python art/rider.py
+.venv/bin/python art/figurine.py
+npm run pack:kits
+npm run bake:garage
+.venv/bin/python art/park.py
+.venv/bin/python art/spindrift.py
+.venv/bin/python art/clouds.py
+```
+
+[The park generator](../art/park.py) builds [Summit.blend](../art/Summit.blend) and `src/assets/summit.glb`. Keep the Floodlight and Gallery mesh origins, vertex colours and UVs when editing. The shader reads the material ID and spectator animation phase from UV.x and the movement weight from UV.y. [The venue renderer](../src/snow/scenery/venue.ts) uses the jump dimensions to place the flags, paint and tracks. The [floodlight shader](../src/snow/scenery/stands.ts) uses the same tower locations as the mesh instances. Each pair lights the snow, rider and vehicle without extra shadow maps. To see the effect, select Summit Park and set Start time to Moonlight.
+
+The model script replaces the scene and export. It loads [art/scenery.py](../art/scenery.py) to build the lodge, lift, trees, rocks, and course markers. Most scenery carries baked occlusion in the vertex colors and a surface ID in the first UV coordinate. Rocks use the original UVs from the simplified [boulder mesh](../art/boulder.glb). The generator stores snow cover, height and ridge variation in the red, green and blue channels. Keep these attributes when editing the scenery. The bark, timber and stone maps in `src/assets/surfaces/` ship with the build.
+
+The rider script builds both outfits and their equipment in `src/assets/rider.glb`, baking occlusion into vertex colors. At runtime, the [rider rig](../src/snow/rider/rider.ts) bends the clothing around the hips, knees, and elbows and keeps the boots aligned with the bindings.
+
+The spindrift script separately rebuilds the snow clump and powder atlas in `src/assets/aggregate.glb` and `src/assets/spindrift.png`. Keep hand-edited variants in separate files.
+
+The [cloud generator](../art/clouds.py) bakes the local density maps `src/assets/clouds.bin` and `src/assets/cirrus.bin`. The sky renderer projects the moving layers above a distant mountain panorama. The snow texture and evergreen atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party asset, font and Three.js notices ship in [licenses.txt](../public/licenses.txt).
