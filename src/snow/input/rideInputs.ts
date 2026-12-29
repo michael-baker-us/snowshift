@@ -171,7 +171,7 @@ export function bindRide(
   surface.oncontextmenu = (e) => e.preventDefault()
 
   function sampleDrive(
-    s: Pick<Sled, 'v' | 'vx' | 'ground' | 'air' | 'fallen' | 'canRise'>,
+    s: Pick<Sled, 'v' | 'vx' | 'ground' | 'air' | 'fallen' | 'canRise' | 'grind'>,
     dt: number,
   ) {
     if (s.fallen && !fallen) clearContact()
@@ -192,7 +192,9 @@ export function bindRide(
     controls.read(input, keys, preferences.sensitivity, dt, speed, s.vx)
     controls.applyTricks(input, inJump ? s.air.airtime : 0, dt, keys.has('Space'), s.air.duration)
     const swipes = touch.swipes
-    if (swipes) swipeRide(swipes, input, keys, speed, inJump, dt)
+    if (swipes) swipeRide(swipes, input, keys, speed, inJump, dt, !!s.grind)
+    if (s.grind && input.jump && jump.lateral) input.turn = jump.lateral
+    jump.lateral = 0
   }
 
   return { reset, sampleDrive }

@@ -1,7 +1,8 @@
+import { landingSurface } from './grind.ts'
 import { airCoast, gravityAcceleration } from './integration.ts'
 import { approach, clamp } from '../../shared/math.ts'
 import type { DriveCommand } from '../types.ts'
-import { inPark, parkHeight, pastLip } from '../terrain/park.ts'
+import { inPark, parkGrade, parkHeight, pastLip } from '../terrain/park.ts'
 import { height, grade } from '../terrain/heightfield.ts'
 import { tick } from './physicsClock.ts'
 import type { Sled } from './sled.ts'
@@ -15,7 +16,7 @@ export function prepareTakeoff(sled: Sled, input: DriveCommand, slope: number[])
     lipDistance > 0 &&
     sled.v > 3 &&
     lipDistance < sled.v * 0.37 &&
-    parkHeight(sled.x, sled.d + lipDistance) + 0.315 * (sled.d + lipDistance) > 1
+    parkHeight(sled.x, sled.d + lipDistance) + parkGrade * (sled.d + lipDistance) > 1
   const toLip = onRamp ? lipDistance / sled.v : Infinity
   if (sled.air.prepare(sled, input, tick, toLip)) {
     sled.ground = false
@@ -118,7 +119,7 @@ export function updateFlight(sled: Sled, gx: number, input: DriveCommand) {
   if (!sled.ground && !sled.fallen) {
     if (!sled.air.airtime) {
       sled.grabTime = 0
-      sled.air.start(sled, height, airCoast, tick)
+      sled.air.start(sled, inPark ? landingSurface(sled) : height, airCoast, tick)
     }
     sled.air.fly(sled, tick, input)
   }

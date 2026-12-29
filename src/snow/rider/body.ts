@@ -2,11 +2,12 @@ import type { Sled } from '../physics/sled.ts'
 import type { RiderRig } from './rig.ts'
 import type { RiderStance } from './stance.ts'
 import * as T from 'three/webgpu'
-import { clamp } from '../../shared/math.ts'
+import { clamp, mix } from '../../shared/math.ts'
 import { align } from './limbs.ts'
 import { grip } from './snowmobile.ts'
 
 const angles = new T.Euler()
+const anglesToBank = new T.Quaternion()
 const axis = new T.Vector3()
 const shoulder = new T.Vector3()
 
@@ -93,6 +94,15 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
     hips.x -= 0.129 * stance.transfer + 0.038 * stance.step
     hips.z -= 0.088 * stance.push + 0.055 * stance.rise
   }
+  if (s.rail.weight) {
+    // Pressure moves across the *trail*, even after the bindings turn
+    // ninety degrees. Flex the leading knee and keep the bases level.
+    const side = stance.stanceSign * Math.sin(s.rail.angle)
+    const across = stance.stanceSign * Math.cos(s.rail.angle)
+    const shift = 0.19 * stance.railLean
+    hips.x += shift * across + s.rail.weight * side * 0.063
+    hips.z = mix(hips.z, board ? -0.029 * stance.lead : 0.098, s.rail.weight) + shift * side
+  }
   // Lean along the chest's local forward axis, then bank across the piste.
   chest.setFromEuler(
     angles.set(
@@ -123,6 +133,13 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
       'ZYX',
     ),
   )
+  if (s.rail.weight) {
+    chest.multiply(anglesToBank.setFromAxisAngle(axis.set(0, 0, 1), -stance.railLean * 0.19))
+    if (!board)
+      pelvis.multiply(
+        anglesToBank.setFromAxisAngle(axis.set(0, 1, 0), 0.21 * stance.railLook * s.rail.weight),
+      )
+  }
   if (stance.fall.weight) stance.fall.body(rig, s)
   if (motor) {
     // A hard turn moves the outside grip away. Shift the pelvis and
@@ -189,7 +206,7 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
       0.1 * stance.flex +
       (miniature ? -0.024 : 0.14) * stance.tuck +
       0.37 * air.look,
-    clamp(headYaw, stance.twist - 1.44, stance.twist + 1.44),
+    clamp(mix(headYaw, stance.railLook, s.rail.weight), stance.twist - 1.44, stance.twist + 1.44),
     -0.09 * stance.follow + stance.correction * 0.51,
     'YXZ',
   )

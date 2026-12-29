@@ -86,6 +86,12 @@ export function poseEquipment(
         cant - stance.edge * 0.49 + side * 0.56 * taken - side * 0.73 * foot,
         'YXZ',
       )
+      if (s.rail.weight) {
+        const spread = Math.abs(Math.sin(s.rail.angle))
+        ski.position.x += side * 0.071 * spread * s.rail.weight
+        ski.position.z = mix(ski.position.z, side * 0.038 * spread, s.rail.weight)
+        if (s.grind) ski.position.y = 0
+      }
       if (loose) {
         // Keep the loaded edge down while the outside tail kicks up,
         // drifts across the slope, then comes parallel for the push.

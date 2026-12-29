@@ -2,6 +2,7 @@ import type { ArtStyle } from '../../shared/art.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Sled } from '../physics/sled.ts'
 import type * as T from 'three/webgpu'
+import { railSlope } from '../terrain/park.ts'
 import { grade } from '../terrain/heightfield.ts'
 import { buildRig } from './rig.ts'
 import { RiderStance } from './stance.ts'
@@ -23,7 +24,7 @@ export function createRider(
   const stance = new RiderStance()
 
   return function pose(s: Sled, time: number, motion: number, dt: number, vehicle?: T.Object3D) {
-    const [gx, gd] = grade(s.x, s.d, s.ground && !s.motor)
+    const [gx, gd] = s.grind ? railSlope : grade(s.x, s.d, s.ground && !s.motor)
     stance.update(s, motion, dt, gx, gd, style)
     const bed = placeRider(rig, s, motion, gx, gd, stance.landing, vehicle)
 

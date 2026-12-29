@@ -324,6 +324,7 @@ export function swipeRide(
   speed: number,
   flying: boolean,
   dt: number,
+  grinding = false,
 ) {
   if (flying) {
     swipes.takeoff()
@@ -333,7 +334,9 @@ export function swipeRide(
   // carry that bearing after the turn instead of unwinding immediately.
   // Allow a little more time for the skier and boarder to load the
   // new edge so small one-thumb corrections still cover the intended arc.
-  const turn = swipes.sample(dt, input.rider === 'snowmobile' ? 0.64 : 0.7)
+  // A rail flick shifts weight briefly. Only holding the thumb out
+  // should sustain a lean all the way to a wipeout.
+  const turn = swipes.sample(dt, grinding ? 0.26 : input.rider === 'snowmobile' ? 0.64 : 0.7)
   if (!flying && swipes.slash) input.slash = swipes.slash
   if (turn) input.turn = turn * (1 - 0.22 * smooth((speed - 13) / 15) * (1 - Math.abs(turn)))
   input.brakeTurn = 0

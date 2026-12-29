@@ -3,7 +3,7 @@ import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { approach, clamp, mix, smooth } from '../../shared/math.ts'
 import { frameIsometric } from './isometric.ts'
 import { height } from '../terrain/heightfield.ts'
-import { inPark } from '../terrain/park.ts'
+import { feature, inPark, parkLength } from '../terrain/park.ts'
 import type { Sled } from '../physics/sled.ts'
 
 // Ease into the faster lens over the speeds reached on a normal run. Use
@@ -66,6 +66,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
     lead = 0,
     orbit = 0,
     trickFocus = 0,
+    railView = 0,
     look = 0.297,
     camRoll = 0,
     skim = 0,
@@ -75,7 +76,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
   function reset(s: Sled) {
     lens.reset()
     shake = skim = dip = touchdown = lag = lead = orbit = trickFocus = camRoll = 0
-    direction = 0
+    direction = railView = 0
     anchorY = s.y
     look = 0.297
   }
@@ -191,15 +192,28 @@ export function chaseCamera(camera: PerspectiveCamera) {
       dt,
     )
     if (isometric) return overhead(s, zoom, portrait, time, reduced)
+    // On an aligned approach, look just past the rider's shoulder.
+    // Otherwise the entire narrow rail can hide behind a pair of skis.
+    let line = 0
+    if (human && inPark && !reduced && !s.fallen && Math.abs(s.x) > 7.5) {
+      const deck = s.rail.deck ?? feature(Math.floor(s.d / parkLength), Math.sign(s.x))
+      line =
+        smooth((s.d - deck.start + 14) / 9) *
+        smooth((deck.end - s.d + 3) / 5) *
+        smooth((2.6 - Math.abs(s.x - deck.x)) / 1.7)
+    }
+    railView = approach(railView, line, 5.2, dt)
     const framing =
       (inPark ? 1.02 + 0.065 * lens.lift : 1) * zoom * (1 - close * 0.036 - 0.19 * trickFocus)
     const reach = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
     const back = reach * Math.cos(orbit)
     const up =
-      framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion)
+      framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion) +
+      0.31 * railView * zoom
     // A small over-the-shoulder offset keeps both bindings visible on a glide.
     const shoulder =
-      (s.board ? -0.84 * motion * zoom : 0) + (reduced ? 0 : 0.54 * s.fall * s.tumble.side)
+      -mix(s.board ? 0.84 : 0, 1.31, railView) * motion * zoom +
+      (reduced ? 0 : 0.54 * s.fall * s.tumble.side)
     const camX = s.x - lag + shoulder - reach * Math.sin(orbit) - 0.16 * skim
     const camY = Math.max(
       anchorY + up - (human ? 0.19 * dip : 0.16 * touchdown),
@@ -211,7 +225,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
       -s.d + back,
     )
     camera.rotation.set(
-      -look + close * 0.017 - (reduced ? 0 : 0.1 * s.fall),
+      -look - railView * 0.044 + close * 0.017 - (reduced ? 0 : 0.1 * s.fall),
       -Math.atan2(s.x - camX + shoulder, back) - lead + Math.atan2(shoulder, back) * 0.81,
       camRoll - skim * 0.036,
       'YXZ',

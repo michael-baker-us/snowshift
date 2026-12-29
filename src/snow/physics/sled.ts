@@ -4,7 +4,8 @@ import { Revert } from './revert.ts'
 import { Stride } from './stride.ts'
 import { Wipeout } from './wipeout.ts'
 import { Aerial } from './aerial.ts'
-import { feature, parkLength, inPark } from '../terrain/park.ts'
+import { Grind } from './grind.ts'
+import { railSlope, inPark } from '../terrain/park.ts'
 import { height, grade, powderDepth, surfaceIce } from '../terrain/heightfield.ts'
 import { tick } from './physicsClock.ts'
 import { rides, runner, type Contact } from './contact.ts'
@@ -28,8 +29,13 @@ export class Sled {
   // A rolling drop-in gives the first kicker a useful approach.
   v = inPark ? 8 : 0
   vy = 0
-  grind = 0
-  balance = 0
+  readonly rail = new Grind()
+  get grind() {
+    return this.rail.distance
+  }
+  get balance() {
+    return this.rail.balance
+  }
   grab = 0
   grabTime = 0
   grabSide = 1
@@ -115,6 +121,7 @@ export class Sled {
   setRider(name: Rider) {
     const ride = rides[name] ?? rides.snowmobile
     if (ride === this.ride) return
+    this.rail.reset(this)
     this.ride = ride
     this.stride.reset()
     this.revert.reset()
@@ -178,15 +185,18 @@ export class Sled {
       }
       input = {}
     } else this.tumble.stand(tick)
-    const slope = grade(this.x, this.d)
+    const slope = this.grind ? railSlope : grade(this.x, this.d)
     prepareTakeoff(this, input, slope)
-    const contact = this.updateControls(input)
+    const pressure = clamp(Number(input.brake ?? 0), 0, 1)
+    const turn = this.updateControls(input, pressure)
+    if (this.grind && this.rail.advance(this, input)) return
+    const contact = this.snowContact(input, turn, pressure)
     integrate(this, slope, contact, input)
     this.passBy = 0
     checkFence(this, impact)
-    if (inPark && !this.motor && this.railContact()) {
-      this.stride.reset()
-      this.grab = 0
+    if (inPark && !this.motor && this.rail.contact(this, input, impact)) {
+      this.stopSide = this.slide = this.slideRate = this.brakeEdge = this.wedgePressure = 0
+      this.turnRate = this.pivotRate = this.yaw = this.contactYaw = 0
       return
     }
     updateGrab(this, input)
@@ -196,59 +206,6 @@ export class Sled {
     this.stride.update(this, !!contact.pressure, tick)
     updateRunners(this, contact)
     if (landed) impact(null, this.compression)
-  }
-
-  private railContact() {
-    const f = feature(Math.floor(this.d / parkLength), this.x < 0 ? -1 : 1)
-    const top = -0.315 * this.d + 0.123 + f.rise
-    const entering =
-      this.d >= f.start &&
-      this.d < f.start + 1.2 &&
-      this.v > 3 &&
-      !this.fallen &&
-      Math.abs(this.x - f.x) < (f.box ? 1.06 : 0.72) &&
-      Math.abs(this.vx) < 4 &&
-      this.y <= top + 0.4 &&
-      this.y >= top - 0.5
-    if (!this.grind && !entering) return false
-    if (
-      this.d > f.end ||
-      this.v < 2 ||
-      this.fallen ||
-      (!this.ground && this.vy > -0.315 * this.v + 1)
-    ) {
-      this.grind = 0
-      if (this.ground) {
-        this.ground = false
-        this.vy = -0.315 * this.v
-      }
-      return false
-    }
-    if (!this.grind) {
-      this.revert.reset()
-      this.balance = this.vx * 0.13
-      if (this.air.airtime) this.air.land(this, 1)
-    }
-    this.balance += tick * (this.steer * 2.6 + this.balance * 1.24 + 0.28 * Math.sin(f.start))
-    if (Math.abs(this.balance) > 1) {
-      this.crash('Lost balance', this.balance)
-      this.grind = 0
-      return false
-    }
-    // Riding sideways on a rail should not drive the snow edge into
-    // the deck. Yaw the rendered board independently from its velocity.
-    this.grind += this.v * tick
-    this.x = approach(this.x, f.x, 18, tick)
-    this.y = top
-    this.ground = true
-    this.unload = this.vx = 0
-    this.vy = -0.315 * this.v
-    this.stopSide = this.slide = this.slideRate = this.brakeEdge = this.wedgePressure = 0
-    this.turnRate = this.pivotRate = this.yaw = this.contactYaw = 0
-    this.pitch = -0.305
-    this.roll = this.balance * 0.25
-    this.travel += this.v * tick
-    return true
   }
 
   private setBrakeEdge(pressure: number, turn: number, speed: number, bearing: number) {
@@ -290,18 +247,11 @@ export class Sled {
     this.brakeEdge = Math.sign(this.slide) * smooth((Math.abs(this.slide) - 0.14) / 0.79)
   }
 
-  private updateControls(input: DriveCommand): Contact {
+  private updateControls(input: DriveCommand, pressure: number) {
     const ride = this.ride
     const speed = Math.hypot(this.v, this.vx)
-    const engaged = clamp(speed / 3, 0, 1)
     const pivot = this.revert
     pivot.update(this, !!input.switchStance, tick)
-    const pressure = clamp(Number(input.brake ?? 0), 0, 1)
-    // Tucking into a park lip carries more speed over the table.
-    // Once launched only aerodynamic resistance acts along the flight path.
-    const highSpeedDrag = inPark
-      ? (0.052 - 0.013 * this.tuck) * sq(Math.max(0, speed - 15.1))
-      : 0.017 * sq(Math.max(0, speed - 19))
     const turn = clamp(input.turn ?? 0, -1, 1) * (1 - pivot.release)
     // Roll onto an edge progressively. Unweighting is quicker than
     // loading the new outside ski. Integrate the spring at the physics rate.
@@ -350,6 +300,19 @@ export class Sled {
     this.tuck = clamp(this.tuck + tick * this.tuckRate, 0, 1)
     const gas = this.motor && !pressure ? clamp(input.throttle ?? 0, 0, 1) : 0
     this.throttle = approach(this.throttle, gas, gas > this.throttle ? 10 : 19, tick)
+    return turn
+  }
+
+  private snowContact(input: DriveCommand, turn: number, pressure: number): Contact {
+    const ride = this.ride
+    const speed = Math.hypot(this.v, this.vx)
+    const engaged = clamp(speed / 3, 0, 1)
+    const pivot = this.revert
+    // Tucking into a park lip carries more speed over the table.
+    // Once launched only aerodynamic resistance acts along the flight path.
+    const highSpeedDrag = inPark
+      ? (0.052 - 0.013 * this.tuck) * sq(Math.max(0, speed - 15.1))
+      : 0.017 * sq(Math.max(0, speed - 19))
     const previousYaw = pivot.active ? this.yaw : this.contactYaw
     const bearing = Math.atan2(this.vx, inPark ? Math.max(0.1, this.v) : this.v)
     // The sidecut bends the path. The tips lead it slightly, with the

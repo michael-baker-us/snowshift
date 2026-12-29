@@ -406,7 +406,10 @@ export class Aerial {
     this.remaining = Math.max(0, this.duration - this.airtime)
   }
 
-  land(s: AirBody, impact: number) {
+  land(s: AirBody, impact: number, surface: 'snow' | 'rail' = 'snow') {
+    // A flat base can touch down across steel. Only pitch and the
+    // impact normal matter until the rider meets snow again.
+    const snow = surface === 'snow'
     this.popped = false
     const spin = this.spinMove
     const yaw = wrap(this.spin + this.shift)
@@ -415,13 +418,13 @@ export class Aerial {
     const switched = !s.motor && spin && Math.abs(yaw) > Math.PI - 0.84
     const residual = switched ? wrap(yaw + Math.PI) : yaw
     const pitch = wrap(this.flip + this.tip)
-    const across = Math.abs(Math.sin(s.contactYaw + Math.atan2(s.vx, s.v)))
-    const error = Math.hypot(residual, pitch * 1.55)
+    const across = snow ? Math.abs(Math.sin(s.contactYaw + Math.atan2(s.vx, s.v))) : 0
+    const error = Math.hypot(snow ? residual : 0, pitch * 1.55)
     if (switched && spin) spin.target = Math.abs(this.spin) > tau ? 1.5 : 0.5
     const missed = this.moves.some(
       (move) => Math.abs(Math.abs(this[move.axis]) - tau * move.target) > 0.51,
     )
-    const crossed = Math.abs(Math.sin(s.contactYaw + Math.atan2(s.vx, s.v) + residual))
+    const crossed = snow ? Math.abs(Math.sin(s.contactYaw + Math.atan2(s.vx, s.v) + residual)) : 0
     const caught =
       (crossed > 0.83 && Math.hypot(s.v, s.vx) > 6) ||
       Math.abs(pitch) > 0.91 ||
@@ -462,7 +465,8 @@ export class Aerial {
       )
       return
     }
-    if (missed || error > 0.56 || across > 0.74) this.result = 'Off balance'
+    if (missed && !snow) this.result = ''
+    else if (missed || error > 0.56 || across > 0.74) this.result = 'Off balance'
     else if (this.moves.length || s.heldGrab) {
       const name = this.activeTrick
       const hold = s.heldGrab

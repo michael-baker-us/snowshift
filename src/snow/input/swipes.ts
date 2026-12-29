@@ -18,9 +18,11 @@ const holdMs = 180
 type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'timeStamp'>
 
 export class JumpSwipe {
+  lateral = 0
   private start?: Pointer & { air: boolean; trick: boolean }
 
   press({ pointerId, clientX, clientY, timeStamp }: Pointer, airborne: boolean) {
+    this.lateral = 0
     this.start = { pointerId, clientX, clientY, timeStamp, air: airborne, trick: false }
   }
 
@@ -44,7 +46,12 @@ export class JumpSwipe {
       return false
     }
     this.reset()
-    return !p.air && !airborne && cue === 'up' && e.timeStamp - p.timeStamp >= holdMs
+    if (p.air || airborne || cue !== 'up' || e.timeStamp - p.timeStamp < holdMs) return false
+    // On steel, an upstroke angled to one side directs the pop. Read
+    // its slope so the gesture works at different touch sample rates.
+    const slope = (e.clientX - p.clientX) / (p.clientY - e.clientY)
+    this.lateral = Math.sign(slope) * smooth((Math.abs(slope) - 0.15) / 0.47)
+    return true
   }
 
   release(e: Pointer) {
@@ -57,6 +64,7 @@ export class JumpSwipe {
   }
 
   reset() {
+    this.lateral = 0
     this.start = undefined
   }
 }

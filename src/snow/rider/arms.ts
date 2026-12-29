@@ -179,6 +179,18 @@ export function poseArms(
         glove.position.y = blend(glove.position.y, wrist, anchor)
       }
     }
+    if (s.rail.weight) {
+      // Open the hands across the line of travel. The high arm
+      // catches a lean before the hips return over the feet.
+      axis
+        .set(
+          0.48 * side,
+          -0.14 - side * (0.24 * stance.railLean + 0.065) + wave,
+          -0.15 + side * 0.11 * Math.sin(s.rail.angle),
+        )
+        .applyAxisAngle(up, stance.twist)
+      glove.position.lerp(axis, s.rail.weight)
+    }
     const fall = stance.fall
     const plant = fall.hand(rig, s, i, shoulder, clearance)
     glove.position.clampLength(0, 0.562).add(shoulder)
@@ -233,6 +245,13 @@ export function poseArms(
         side * 0.12,
         'YXZ',
       )
+      if (s.rail.weight) {
+        axis
+          .set(0.29 * side, -0.45, 1)
+          .normalize()
+          .applyAxisAngle(up, stance.railLook)
+        pole.quaternion.slerp(spin.setFromUnitVectors(down, axis), s.rail.weight)
+      }
       if (s.fallen) {
         // Let the released shaft trail along the snow, clear of
         // the wrist that supports the rider during the push.

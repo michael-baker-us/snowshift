@@ -1,4 +1,4 @@
-import { smooth } from '../../shared/math.ts'
+import { mix, smooth } from '../../shared/math.ts'
 import { mountainCourse, type Mountain } from './levels.ts'
 import type { Level } from '../types.ts'
 // The streamer, suspension, snow particles and collision probes sample
@@ -12,6 +12,9 @@ export function selectLevel(level: Level) {
 
 export const parkFence = 13.6
 export const parkLength = 72
+export const parkGrade = 0.315
+export const railPitch = -Math.atan(parkGrade)
+export const railSlope = [0, -parkGrade]
 export const towers = [
   { x: -14.9, d: 45 },
   { x: 14.9, d: 24 },
@@ -123,16 +126,18 @@ export function parkHeight(x: number, d: number) {
   const bank = Math.max(0, a - 8.8)
   const wall = Math.max(0, a - 11)
   let base =
-    -0.315 * d +
+    -parkGrade * d +
     (bank * bank * 0.65) / (11 + bank) +
     Math.min(2.8, 0.42 * wall * wall) * smooth((15 - a) / 2)
   if (a > 8.35) {
     const f = feature(Math.floor(d / parkLength), x < 0 ? -1 : 1)
-    const kicker =
-      smooth((d - f.start + 5) / 5) *
-      smooth(f.start + 1 - d) *
-      smooth((2 - Math.abs(x - f.x)) / 1.5)
-    base += f.rise * kicker
+    // Pack a level runway across the bank. The old short convex lip
+    // launched fast riders over the metal even on a dead straight line.
+    const runway =
+      smooth((d - f.start + 13) / 12) *
+      smooth((f.start + 1.9 - d) / 1.4) *
+      smooth((2 - Math.abs(x - f.x)) / 0.89)
+    base = mix(base, railHeight(f, d) - 0.066, runway)
     if (a >= landingWidth + 2.35) return base
   }
   const local = wrap(d)
@@ -165,5 +170,19 @@ export function galleries(index: number) {
 export function feature(index: number, side: number) {
   const box = (index + (side > 0 ? 1 : 0)) % 2 === 0
   const start = index * parkLength + (side < 0 ? 20 : 31)
-  return { box, x: side * 10.35, start, end: start + (box ? 20 : 15), rise: box ? 0.54 : 0.72 }
+  return {
+    box,
+    x: side * 10.35,
+    start,
+    end: start + (box ? 25 : 22),
+    rise: box ? 0.54 : 0.72,
+    width: box ? 1.51 : 0.27,
+  }
+}
+
+export type ParkFeature = ReturnType<typeof feature>
+
+// Top of the wearing surface at a given downhill coordinate, in metres.
+export function railHeight(f: ParkFeature, d: number) {
+  return 0.153 + f.rise - parkGrade * d
 }

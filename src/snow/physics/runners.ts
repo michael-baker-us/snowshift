@@ -1,5 +1,6 @@
 import { approach, clamp, mix, smooth } from '../../shared/math.ts'
-import { inPark } from '../terrain/park.ts'
+import { spotsRail } from './grind.ts'
+import { inPark, railSlope } from '../terrain/park.ts'
 import { grade, height, powderDepth } from '../terrain/heightfield.ts'
 import { tick } from './physicsClock.ts'
 import type { Contact } from './contact.ts'
@@ -15,9 +16,12 @@ export function alignToTerrain(sled: Sled, { cosine, sine }: Contact) {
   // Start an airborne pose from the same plane as the planted gear,
   // including a steep takeoff or a turn on a bank.
   if (!sled.motor && !sled.ground && !sled.fallen && sled.air.airtime <= tick) {
-    const [gx, gd] = inPark
-      ? grade(sled.x - sled.vx * tick, sled.d - sled.v * tick, true)
-      : sled.slope!
+    const [gx, gd] =
+      sled.slope === railSlope
+        ? railSlope
+        : inPark
+          ? grade(sled.x - sled.vx * tick, sled.d - sled.v * tick, true)
+          : sled.slope!
     const c = Math.cos(sled.contactYaw),
       t = Math.sin(sled.contactYaw)
     sled.pitch = Math.atan(gd * c - gx * t)
@@ -31,7 +35,9 @@ export function alignToTerrain(sled: Sled, { cosine, sine }: Contact) {
   const reach = Math.min(0.31, sled.air.remaining)
   const [bank, fall] = sled.ground
     ? sled.slope!
-    : grade(sled.x + reach * sled.vx, sled.d + reach * sled.v)
+    : inPark && !sled.motor && !sled.fallen && spotsRail(sled, reach)
+      ? railSlope
+      : grade(sled.x + reach * sled.vx, sled.d + reach * sled.v)
   const surfacePitch = Math.atan(fall * Math.cos(yaw) - bank * Math.sin(yaw))
   const ballistic = Math.atan2(sled.vy, Math.max(4, sled.v))
   // Cancelling a trick clears its landing prediction. Use the actual

@@ -1,5 +1,5 @@
 import type { ArtStyle } from '../../shared/art.ts'
-import { approach, clamp, smooth } from '../../shared/math.ts'
+import { approach, clamp, mix, smooth } from '../../shared/math.ts'
 import type { Sled } from '../physics/sled.ts'
 import { FallPose } from './fallPose.ts'
 import { RiderMotion } from './riderMotion.ts'
@@ -47,11 +47,14 @@ export class RiderStance {
   tweak = 0
   unwind = 0
   twist = 0
+  railLook = 0
+  railLean = 0
 
   update(s: Sled, motion: number, dt: number, gx: number, gd: number, style: ArtStyle) {
     this.fall.update(s)
     const motor = s.motor
     const board = s.board
+    const { weight, angle } = s.rail
     this.pace = clamp(s.v / 17, 0, 1)
     const air = s.air
     // Legs tip the skis first. The pelvis rolls through the turn and
@@ -67,7 +70,8 @@ export class RiderStance {
       (s.edge * 0.48 + s.steer * 0.52) *
       (1 - 0.78 * this.airborne) *
       (1 - smooth(this.skid / 0.65)) *
-      (1 - this.pivoting)
+      (1 - this.pivoting) *
+      (s.grind ? 0 : 1 - weight)
     const coil = s.coil ?? 0
     this.counter = air.windup * 0.35 + air.lead * 0.28 - air.shift * 0.85
 
@@ -114,6 +118,7 @@ export class RiderStance {
     // held forward still extends at release and reaches for the landing.
     const downhill =
       s.tuck *
+      (1 - weight) *
       (1 - this.push) *
       (1 - crouch) *
       (1 - s.fall) *
@@ -174,6 +179,11 @@ export class RiderStance {
       0,
       1,
     )
+    this.flex = mix(
+      this.flex,
+      0.64 + 0.23 * this.landing + 0.11 * Math.abs(s.balance) + 0.17 * coil,
+      weight,
+    )
     const hand = s.grabSide
     this.hold = smooth(s.grab)
     this.tweak = -hand * 0.96 * this.hold
@@ -197,5 +207,13 @@ export class RiderStance {
         0.51 * this.unwind +
         this.tweak * (board ? 0.59 : 0.2) +
         (board ? -0.34 * this.transfer + 0.18 * this.step : 0.31 * this.step - 0.11 * this.transfer)
+    // Spot the end of the feature while the feet rotate beneath
+    // the hips. Stay on the same shoulder when coming in switch.
+    this.railLean = weight * (s.balance * (1.55 - 0.55 * Math.abs(s.balance)) + 0.17 * s.steer)
+    this.railLook = (board ? -Math.PI * this.switched : -Math.PI * this.open) - angle
+    if (weight) {
+      const shoulder = board ? -Math.PI / 2 + 0.52 * this.lead - 0.34 * angle : 0.61 * this.railLook
+      this.twist = mix(this.twist, shoulder - 0.14 * this.railLean, weight)
+    }
   }
 }

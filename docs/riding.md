@@ -72,6 +72,23 @@ For a short hop, hold still for about a quarter of a second before swiping up. H
 
 Start turning as you leave the lip. Hold to spin faster, release to ease off or steer against the spin to slow down. A half turn changes stance. Tap early during a 360 to aim for a 180, then tap again to ask for the full turn. Your speed and remaining airtime determine how much rotation you can finish. A sideways landing can catch an edge.
 
+### Rails and boxes
+
+From the Summit Park gate, aim left for the first wide box or right for the narrow rail. Line up early and release the turn. On skis or a board, the rider hops sideways onto the narrow rail. You can also jump onto the middle of a feature.
+
+- **Ride a box** straight for a 50-50. To turn sideways on the box, hook a sideways swipe down or press **Shift**.
+- **Balance** with short left or right flicks or taps of **A / D**. Watch the hips. If they drift right, correct left. Holding a turn too long can tip you off.
+- **Exit** by riding off the end, or hold briefly and swipe diagonally up toward the side you want. On a keyboard, release **J** while steering. A straight hop can land back on the same rail.
+
+<details>
+<summary>How the slide works</summary>
+
+The [grind simulation](../src/snow/physics/grind.ts) carries speed along the deck and measures the landing against its top. [DankNooner](https://github.com/ssebs/DankNooner/blob/ccffbe921ddfc5031c9b6532b8d7689708d0da47/v2/player/controllers/movement_controller.gd#L374-L452) informed momentum and directed exits. [Skate Park](https://github.com/StarKnightt/skate-park/blob/5215314c86de30a16f5a6d027f8f84c171852293/src/player/physics.ts#L1107-L1294) and [Whiteout](https://github.com/ErikBurdett/whiteout/blob/56744209860294721184a1c37bf9fbcb41acd1f3/src/features/snowboarding/systems/simulation.ts#L132-L165) informed balance, contact and release.
+
+The poses draw on [Stomp It Camps’ ski progression](https://stompitcamps.com/blogs/boxes-and-rails/how-to-slide-rails-on-skis-an-intermediate-skiers-progression) and [Snowboard Addiction’s boardslide tips](https://snowboardaddiction.com/en-gb/blogs/training-education/58592964-improve-your-backside-boardslides). The [grind tests](../test/grind.test.ts) check how the bases meet the deck and how the rider moves through touchdown.
+
+</details>
+
 <details>
 <summary>Summit Park dimensions</summary>
 
@@ -83,7 +100,7 @@ Start turning as you leave the lip. Hold to spin faster, release to ease off or 
 | Step Up | 266 m | 20 m | 48 m |
 | Big Air | 363 m | 23 m | 53 m |
 
-The lip positions measure horizontal distance down the course. The odometer includes vertical and sideways travel. See the [park tests](../test/park.test.ts) for takeoffs, landings and rail behavior.
+The lip positions measure horizontal distance down the course. The odometer includes vertical and sideways travel. See the [park tests](../test/park.test.ts) for takeoffs and landings.
 
 The [Aspen park crew interview](https://www.snowboarder.com/snowboarders/building-behemoth-behind-scenes-x-games-2015-course) informed the variation between takeoffs and the separate rail lines. [Terrain park jump research](https://d-nb.info/1150473444/34) helped guide the landing curves. The simulation measures impact perpendicular to the snow. The dimensions above are for the game.
 

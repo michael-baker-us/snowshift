@@ -32,7 +32,11 @@ export function snowMix(s: Sled) {
     edge: rub * (0.017 + 0.31 * cut) * (1 - 0.68 * soft) * (1 + s.ice * 0.37),
     powder:
       load * (1 - s.ice * 0.89) * (0.06 + soft * 0.32 + plow * 0.29 + 0.21 * cut + s.fall * 0.64),
-    rail: s.grind ? 0.04 + 0.08 * pace : 0,
+    rail: s.grind
+      ? (0.062 + 0.135 * pace) *
+        (s.rail.deck?.box ? 0.72 : 1) *
+        (1 + 0.34 * Math.abs(s.balance) + 0.19 * s.brake)
+      : 0,
     belt: s.motor ? load * (0.15 + s.throttle * 0.08) : 0,
   }
 }
@@ -170,8 +174,13 @@ function snowMixer(ctx: BaseAudioContext) {
       play('snow', (s.board ? 0.21 : 0.13) * effort, s.board ? 0 : -0.35 * plant, t, true)
     }
     lastPlant = plant
-    if (onSnow && !s.ground && s.air.jumping) play('release', 0.48 + 0.31 * m.pace, m.pan, t)
-    if (!grinding && s.grind) play('metal', 0.63, 0, t)
+    if (onSnow && !grinding && !s.ground && s.air.jumping)
+      play('release', 0.48 + 0.31 * m.pace, m.pan, t)
+    if (!grinding && s.grind) {
+      const strike = s.rail.deck?.box ? 0.22 : 0.45
+      play('metal', strike + 0.34 * s.compression, m.pan, t)
+    }
+    if (grinding && !s.grind) play('metal', s.fallen ? 0.56 : 0.12, m.pan, t)
     grinding = !!s.grind
     onSnow = s.ground
     const gust = unit(Math.abs(s.wind) / 13)
@@ -220,7 +229,19 @@ function snowMixer(ctx: BaseAudioContext) {
       } else play('snow', m.edge * 1.16, m.pan, t)
       lastEdge = m.cut
     } else if (m.cut < 0.4) lastEdge = m.cut
-    steel(m.rail * grit, 1480 + 1030 * m.pace, t)
+    // The hollow box gives a lower scrape, steel rings as the skis
+    // cross each welded support. Keep the pulse locked to metres.
+    const deck = s.rail.deck
+    const weld =
+      deck && !deck.box
+        ? smooth(1 - Math.abs(Math.sin(((s.d - deck.start - 1.7) * Math.PI) / 3.5)) * 3.6)
+        : 0
+    steel(
+      m.rail * grit * (1 + 0.42 * weld),
+      (deck?.box ? 640 : 1310) + 1150 * m.pace + 270 * Math.abs(s.balance),
+      t,
+      0.022,
+    )
     const throttle = s.motor && !s.fallen ? s.throttle : 0
     engine.frequency.setTargetAtTime(24 + motor.rev * 49 + 0.68 * Math.sin(19 * t), t, 0.092)
     exhaust.frequency.setTargetAtTime(215 + m.pace * 204 + throttle * 493, t, 0.1)

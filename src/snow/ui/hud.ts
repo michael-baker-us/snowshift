@@ -7,6 +7,7 @@ import { clockLabel } from '../atmosphere/day.ts'
 function motion(s: Sled, input: GameInput) {
   if (s.fallen) return 'fallen'
   if (s.air.preload > 0) return s.air.preload >= 1 ? 'charged' : 'charging'
+  if (s.grind) return s.rail.deck?.box ? 'box' : 'rail'
   if (input.brake) return 'brake'
   if (input.throttle) return 'throttle'
   return input.tuck ? 'tuck' : 'glide'

@@ -1,5 +1,6 @@
 import { smooth } from '../../shared/math.ts'
 import { inPark } from '../terrain/park.ts'
+import { baseLift } from '../physics/grind.ts'
 import type { Sled } from '../physics/sled.ts'
 import { rotateTrick } from './trickRotation.ts'
 import * as T from 'three/webgpu'
@@ -34,15 +35,18 @@ export function placeRider(
     s.ice,
   )
   shovel.value =
-    s.skiing && s.ground ? 0.012 + s.brake * 0.047 + Math.abs(s.edge) * 0.019 + s.powder * 0.035 : 0
-  const bed = s.ground ? blanket(powderDepth(s.x, s.d)) - Math.min(pressed * 0.74, s.travel) : 0.062
-  root.position.set(s.x, s.y + bed + 0.005, -s.d)
-  root.rotation.set(
-    pitch,
-    yaw + (s.grind && s.board ? 0.94 : 0),
-    roll + (s.grind ? s.balance * 0.21 : 0),
-    'YXZ',
-  )
+    s.skiing && s.ground && !s.grind
+      ? 0.012 + s.brake * 0.047 + Math.abs(s.edge) * 0.019 + s.powder * 0.035
+      : 0
+  const bed =
+    s.ground && !s.grind
+      ? blanket(powderDepth(s.x, s.d)) - Math.min(pressed * 0.74, s.travel)
+      : baseLift
+  root.position.set(s.x, s.y + bed + 0.003, -s.d)
+  root.rotation.set(pitch, yaw, roll, 'YXZ')
+  // Turn about the local support normal. Rotating about world up
+  // would drive one end of a sideways ski through the metal.
+  if (s.rail.angle) root.rotateY(s.rail.angle)
   // Over a crest the pivot continues about the takeoff normal.
   if (!s.ground && s.revert.active) root.rotateY(s.revert.angle)
   if (!motor) rotateTrick(root, s)
@@ -101,11 +105,7 @@ export function supportFall(rig: RiderRig, s: Sled, gx: number, gd: number, bed:
         edgeDepth(rig.sides[0].ski, localUp, 0.059, 0.82),
         edgeDepth(rig.sides[1].ski, localUp, 0.059, 0.82),
       )
-  const support = Math.max(
-    gear,
-    0.15 - hips.dot(localUp),
-    0.17 - helmet.position.dot(localUp),
-  )
+  const support = Math.max(gear, 0.15 - hips.dot(localUp), 0.17 - helmet.position.dot(localUp))
   const lift = (support + bed * groundNormal.y - clearance) * smooth(s.fall * 2)
   root.position.addScaledVector(groundNormal, lift)
   return clearance + lift
