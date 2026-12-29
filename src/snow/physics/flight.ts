@@ -110,7 +110,7 @@ export function updateFlight(sled: Sled, gx: number, input: DriveCommand) {
         landed = true
       }
       if (sled.air.airtime) sled.air.land(sled, landing)
-      sled.grab = 0
+      if (!sled.fallen) sled.grab = 0
     }
     sled.ground = true
     sled.y = floor

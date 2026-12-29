@@ -147,20 +147,6 @@ export function poseArms(
       glove.position.y -= 0.057 * polePlant
       glove.position.z -= 0.105 * polePlant
     }
-    // Fold the downhill elbow to break the fall. The free arm swings
-    // across the chest, then reaches out while the feet settle.
-    if (s.fallen) {
-      const low = side * stance.sprawl < 0
-      // Catch the low side, then press down into the slope while
-      // drawing the knees underneath. The other arm swings forward.
-      if (low) {
-        axis.set(side * 0.06, -0.19 - 0.16 * crouch, -0.235)
-        axis.addScaledVector(localUp, -0.29 - 0.21 * crouch + 0.14 * stance.flinch)
-      } else {
-        axis.set(side * 0.26, -0.14 - 0.21 * crouch, -0.33 + 0.28 * stance.flinch)
-      }
-      glove.position.lerp(axis, s.fall)
-    }
     if (board) {
       if (side * stance.lead < 0) {
         glove.position.lerp(axis.set(-0.29, -0.46, side * 0.19), stance.heelSide)
@@ -193,13 +179,8 @@ export function poseArms(
         glove.position.y = blend(glove.position.y, wrist, anchor)
       }
     }
-    // Keep the target within reach even during a hard reversal.
-    if (s.fallen) {
-      // The bracing palm stops at the snow. Solve the elbow against
-      // that contact before extending the legs to rise.
-      const height = clearance + shoulder.dot(localUp) + glove.position.dot(localUp)
-      if (height < 0.125) glove.position.addScaledVector(localUp, 0.125 - height)
-    }
+    const fall = stance.fall
+    const plant = fall.hand(rig, s, i, shoulder, clearance)
     glove.position.clampLength(0, 0.562).add(shoulder)
     limb(
       arm,
@@ -208,10 +189,10 @@ export function poseArms(
       0.3,
       0.27,
       board
-        ? -0.8
+        ? -0.8 + 0.62 * plant
         : side *
             (0.32 + (miniature ? 0.201 : 0.35) * stance.tuck + 3.4 * stance.tuck * stance.push),
-      board ? side * 0.62 : 1,
+      board ? side * (0.62 + fall.brace * 0.55) : 1 - plant * 0.78,
       stance.twist,
       miniature && !board ? 0.041 * stance.tuck : 0,
     )
@@ -221,6 +202,17 @@ export function poseArms(
     // reach, roll the wrist to match the base before placing the pole.
     if (board || miniature)
       glove.quaternion.slerp(arm.skeleton.bones[2].quaternion, board ? 0.78 : 0.65 * stance.tuck)
+    if (board && plant) {
+      // Roll the mitten onto the snow as the wrist takes weight. Keep
+      // its forearm twist and let the fingers lead on the toe edge.
+      const contact = clearance + glove.position.dot(localUp)
+      const pressure = plant * smooth((0.32 - contact) / 0.17)
+      axis.set(fall.side < 0 ? 0.86 : -0.42, 0, side * 0.56)
+      axis.addScaledVector(localUp, -axis.dot(localUp) - 0.45).normalize()
+      const fingers = poleTip.copy(down).applyQuaternion(glove.quaternion)
+      spin.setFromUnitVectors(fingers, axis).multiply(glove.quaternion)
+      glove.quaternion.slerp(spin, pressure)
+    }
     if (stance.hold && side === hand) glove.quaternion.slerp(heldGear.quaternion, stance.hold)
     if (!board) {
       pole.position.copy(glove.position)
@@ -244,9 +236,9 @@ export function poseArms(
       if (s.fallen) {
         // Let the released shaft trail along the snow, clear of
         // the wrist that supports the rider during the push.
-        axis.set(side * 0.18, -0.36, 1)
+        axis.set(side * (0.32 + 0.42 * fall.kick), -0.36, 1)
         axis.addScaledVector(localUp, -axis.dot(localUp)).normalize()
-        pole.quaternion.slerp(spin.setFromUnitVectors(down, axis), s.fall)
+        pole.quaternion.slerp(spin.setFromUnitVectors(down, axis), fall.brace)
       }
       if (stance.push) {
         // Lift the basket behind the skier on recovery. Keep the

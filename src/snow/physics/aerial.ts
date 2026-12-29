@@ -169,10 +169,11 @@ export class Aerial {
     this.moves.length = 0
     this.tweak = null
     this.queueTime = this.preload = this.pop = this.airtime = this.remaining = 0
-    this.tuck = this.lead = this.look = this.extension = this.windup = this.resultTime = 0
+    this.extension = this.resultTime = 0
     this.consumed = true
     this.cooldown = 0.35
-    this.shift = this.tip = 0
+    // Keep a shifty and its shoulder counter-rotation through contact.
+    // The usual ground damping releases both along with the tuck.
     this.spin = wrap(this.spin)
     this.flip = wrap(this.flip)
   }
@@ -188,6 +189,7 @@ export class Aerial {
     const press = input.jump && !this.heldJump
     this.heldJump = !!input.jump
     if (!s.ground) return false
+    if (this.tuck) this.tuck = s.fallen ? this.tuck * Math.exp(-12 * h) : 0
     this.recovery *= Math.exp(-7 * h)
     this.lead *= Math.exp(-10 * h)
     this.look *= Math.exp(-14 * h)
@@ -448,7 +450,9 @@ export class Aerial {
       this.spin = yaw
       this.flip = pitch
     }
+    // The residuals already include the tweak on this landing.
     if (caught || impact > 14) {
+      this.shift = this.tip = 0
       const reason =
         Math.abs(pitch) > 0.91 ? 'Missed flip' : caught ? 'Caught edge' : 'Hard landing'
       s.crash(

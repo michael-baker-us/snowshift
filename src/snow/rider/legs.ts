@@ -2,11 +2,14 @@ import type { Sled } from '../physics/sled.ts'
 import type { RiderRig } from './rig.ts'
 import type { RiderStance } from './stance.ts'
 import * as T from 'three/webgpu'
+import { mix } from '../../shared/math.ts'
 import { limb } from './limbs.ts'
 
 const hip = new T.Vector3()
 const ankle = new T.Vector3()
 const knee = new T.Vector3()
+const equipment = new T.Quaternion()
+const angles = new T.Euler()
 
 export function poseEquipment(
   rig: RiderRig,
@@ -46,6 +49,18 @@ export function poseEquipment(
     deck.position.x -= 0.084 * stance.rise
     deck.position.z -= 0.056 * stance.step
   }
+  const fall = stance.fall
+  const loose = fall.weight * (1 - fall.load)
+  if (board && loose) {
+    // A board rolls about its cutting edge. Both boot transforms below
+    // use this same rigid deck, including the toe-side kneeling pose.
+    const cant =
+      fall.side *
+      fall.buckle *
+      ((fall.side > 0 ? 1.02 : 1.51) + 0.16 * fall.kick - 0.24 * fall.press - 0.08 * fall.gather)
+    deck.quaternion.slerp(equipment.setFromEuler(angles.set(0, 0, cant)), loose)
+    deck.position.y = mix(deck.position.y, 0.15 * Math.abs(Math.sin(cant)), loose)
+  }
   if (!board && !motor) {
     for (const { side, ski } of sides) {
       const taken = side === hand ? stance.hold : 0
@@ -61,16 +76,34 @@ export function poseEquipment(
           0.14 * taken +
           foot,
         side * (s.stagger - 0.093 * stance.load) +
-          side * (0.081 * air.tuck + 0.18 * stance.sprawl) -
+          side * 0.081 * air.tuck -
           0.115 * taken +
           motion * stride.skateBack(side),
       )
       ski.rotation.set(
         0.12 * fold - 0.32 * taken + 0.55 * foot,
-        side * (s.wedge + 0.19 * s.fall) + 0.2 * stance.tweak + motion * stride.skateYaw(side),
+        side * s.wedge + 0.2 * stance.tweak + motion * stride.skateYaw(side),
         cant - stance.edge * 0.49 + side * 0.56 * taken - side * 0.73 * foot,
         'YXZ',
       )
+      if (loose) {
+        // Keep the loaded edge down while the outside tail kicks up,
+        // drifts across the slope, then comes parallel for the push.
+        const high = side === fall.side
+        const swing = high ? fall.kick * (0.48 + 0.52 * s.tumble.energy) : 0
+        const tip = 0.22 * swing
+        const yaw = side * (high ? 0.21 * fall.buckle + 0.32 * swing : 0.075 * fall.buckle)
+        const bank = fall.side * (fall.buckle * (high ? 0.82 : 0.54) + 0.34 * swing)
+        ski.quaternion.slerp(equipment.setFromEuler(angles.set(tip, yaw, bank, 'YXZ')), loose)
+        const fold = fall.buckle * (1 - 0.63 * fall.press)
+        ski.position.x -= loose * fall.side * fold * (high ? 0.21 : 0.045)
+        ski.position.y = mix(
+          ski.position.y,
+          0.059 * Math.abs(Math.sin(bank)) + (high ? 0.096 * fold + 0.32 * swing : 0),
+          loose,
+        )
+        ski.position.z += loose * ((high ? -0.16 : 0.16) * fold - 0.16 * swing)
+      }
     }
   }
   const heldGear = board ? deck : sides[hand > 0 ? 1 : 0].ski

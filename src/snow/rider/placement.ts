@@ -75,6 +75,12 @@ const groundNormal = new T.Vector3()
 const axis = new T.Vector3()
 const spin = new T.Quaternion()
 
+// Height of the lowest edge, including a lifted tail or a rolled deck.
+function edgeDepth(gear: T.Object3D, normal: T.Vector3, width: number, length: number) {
+  axis.copy(normal).applyQuaternion(spin.copy(gear.quaternion).invert())
+  return width * Math.abs(axis.x) + length * Math.abs(axis.z) - gear.position.dot(normal)
+}
+
 export function supportFall(rig: RiderRig, s: Sled, gx: number, gd: number, bed: number) {
   if (!s.fallen || s.motor) return 0
   const {
@@ -89,8 +95,14 @@ export function supportFall(rig: RiderRig, s: Sled, gx: number, gd: number, bed:
   const clearance = axis
     .set(root.position.x - s.x, root.position.y - s.y, root.position.z + s.d)
     .dot(groundNormal)
+  const gear = s.board
+    ? edgeDepth(rig.deck, localUp, 0.15, 0.76)
+    : Math.max(
+        edgeDepth(rig.sides[0].ski, localUp, 0.059, 0.82),
+        edgeDepth(rig.sides[1].ski, localUp, 0.059, 0.82),
+      )
   const support = Math.max(
-    (s.board ? 0.15 : 0.28) * Math.abs(localUp.x) + 0.8 * Math.abs(localUp.z),
+    gear,
     0.15 - hips.dot(localUp),
     0.17 - helmet.position.dot(localUp),
   )

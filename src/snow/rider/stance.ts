@@ -1,6 +1,7 @@
 import type { ArtStyle } from '../../shared/art.ts'
 import { approach, clamp, smooth } from '../../shared/math.ts'
 import type { Sled } from '../physics/sled.ts'
+import { FallPose } from './fallPose.ts'
 import { RiderMotion } from './riderMotion.ts'
 
 // One per rig. All joints read the same filtered motion, even when the
@@ -8,6 +9,7 @@ import { RiderMotion } from './riderMotion.ts'
 export class RiderStance {
   private previous?: Sled
   private extension = 0
+  readonly fall = new FallPose()
   response = new RiderMotion()
   airborne = 0
   load = 0
@@ -43,11 +45,11 @@ export class RiderStance {
   flex = 0
   hold = 0
   tweak = 0
-  sprawl = 0
   unwind = 0
   twist = 0
 
   update(s: Sled, motion: number, dt: number, gx: number, gd: number, style: ArtStyle) {
+    this.fall.update(s)
     const motor = s.motor
     const board = s.board
     this.pace = clamp(s.v / 17, 0, 1)
@@ -97,7 +99,7 @@ export class RiderStance {
       dt,
     )
     const crouch = s.tumble.crouch
-    this.flinch = (motor ? s.tumble.strike : s.tumble.fold) * s.fall
+    this.flinch = s.tumble.fold * s.fall
     this.spread = this.extension + this.response.recovery + 0.51 * this.flinch
     this.load = approach(this.load, this.edge, motor ? 15 : board ? 8.7 : 10.2, dt)
     this.follow = approach(this.follow, this.load, motor ? 6.5 : 5.7, dt)
@@ -167,7 +169,7 @@ export class RiderStance {
         0.78 * this.landing +
         0.56 * coil +
         (motor ? 0.23 : 0.42) * s.fall +
-        0.88 * crouch +
+        0.29 * crouch +
         0.84 * this.flinch,
       0,
       1,
@@ -175,8 +177,7 @@ export class RiderStance {
     const hand = s.grabSide
     this.hold = smooth(s.grab)
     this.tweak = -hand * 0.96 * this.hold
-    this.sprawl = s.fall * s.tumble.side * (air.switchStance ? -1 : 1)
-    this.unwind = s.slash * this.load - 0.91 * this.sprawl
+    this.unwind = s.slash * this.load
     this.twist = motor
       ? -0.1 * this.load + this.counter * 0.24
       : (board

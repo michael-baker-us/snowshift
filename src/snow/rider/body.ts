@@ -17,7 +17,6 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
   const { response } = stance
   const { lift, absorb, look, guard, crosswind } = response
   const coil = s.coil ?? 0
-  const crouch = s.tumble.crouch
   const brace = Math.abs(guard)
   const miniatureSkier = miniature && s.skiing
   const breathe = 0.006 * Math.sin(time * 2.3) + stance.pace * 0.004 * Math.sin(s.travel * 0.71)
@@ -64,15 +63,9 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
     (board ? stance.lead : 1) *
     (0.082 * s.slash - 0.066 * air.look + 0.065 * (stance.heelSide - stance.toeSide))
   hips.y -= response.flex
-  hips.z -= 0.12 * crouch
-  hips.y -= 0.05 * crouch
   hips.y += (0.59 - hips.y) * stance.hold
   hips.z += ((board ? 0.019 : 0.13) - hips.z) * stance.hold
-  // Settle the loaded hip onto the shoulder side, independent of
-  // the boarder's normal stance offset.
-  hips.x *= 1 - s.fall
-  hips.x +=
-    -(board ? 0.066 : 0.14) * stance.sprawl + 0.085 * response.recovery * Math.sign(air.spin)
+  hips.x += 0.085 * response.recovery * Math.sign(air.spin)
   if (motor)
     hips.set(
       0.146 * stance.load,
@@ -106,18 +99,31 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
       -lean -
         0.21 * stance.hold -
         0.12 * brace -
-        0.18 * crouch -
         (motor ? 0.13 * absorb : 0) -
         (board ? 0.15 * stance.step : 0.19 * stance.rise),
       stance.twist - 0.092 * look + 0.16 * guard,
       incline +
         stance.correction -
         hand * stance.hold * 0.32 +
-        (board ? 0.22 : 0.12) * stance.transfer -
-        stance.sprawl * (0.13 + 0.36 * crouch),
+        (board ? 0.22 : 0.12) * stance.transfer,
       'ZYX',
     ),
   )
+  pelvis.setFromEuler(
+    angles.set(
+      -0.035 - 0.12 * stance.tuck,
+      board
+        ? -Math.PI / 2 + 0.14 * stance.lead + stance.tweak * 0.86 + 0.13 * stance.transfer
+        : 0.06 * stance.load +
+            stance.tweak * 0.27 -
+            0.21 * stance.step -
+            0.34 * stance.hockey * (1 - stance.switched) -
+            0.52 * stance.open,
+      -0.09 * stance.load + lift * 1.45 + 0.064 * stance.transfer,
+      'ZYX',
+    ),
+  )
+  if (stance.fall.weight) stance.fall.body(rig, s)
   if (motor) {
     // A hard turn moves the outside grip away. Shift the pelvis and
     // shoulders together before solving either arm, keeping both hands
@@ -155,20 +161,6 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
     pack.position.add(axis.set(0, 0.009 + response.flex * 0.11, 0.017).applyQuaternion(chest))
   pack.quaternion.copy(chest)
   pack.rotateZ(stance.swing * 0.053 + response.crosswind * 0.023)
-  pelvis.setFromEuler(
-    angles.set(
-      -0.035 - 0.12 * stance.tuck,
-      board
-        ? -Math.PI / 2 + 0.14 * stance.lead + stance.tweak * 0.86 + 0.13 * stance.transfer
-        : 0.06 * stance.load +
-            stance.tweak * 0.27 -
-            0.21 * stance.step -
-            0.34 * stance.hockey * (1 - stance.switched) -
-            0.52 * stance.open,
-      -0.09 * stance.load + lift * 1.45 + 0.064 * stance.transfer,
-      'ZYX',
-    ),
-  )
   axis.set(0, 0.035, 0).applyQuaternion(chest).add(hips)
   align(outfit.torso, axis, chest, pelvis)
   helmet.position
@@ -201,6 +193,7 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
     -0.09 * stance.follow + stance.correction * 0.51,
     'YXZ',
   )
+  if (stance.fall.weight) stance.fall.head(helmet, s)
   guardShell.visible = motor
   guardShell.position.copy(helmet.position)
   guardShell.quaternion.copy(helmet.quaternion)

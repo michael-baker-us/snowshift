@@ -22,19 +22,11 @@ export function rotateTrick(object: T.Object3D, s: AirBody) {
     : Math.min(0.7 * Math.abs(Math.sin(air.flip)), Math.max(0, Math.cos(air.flip)) * 0.5) *
       (s.ground ? 1 : smooth(1 - air.remaining / 0.115))
   if (s.fallen && !s.motor) {
-    // Drop the shoulder about the edge. A missed flip retains its
-    // orientation as the body rolls, instead of unwinding upright first.
+    // Slide the feet out from under the rider. Roll each ski or the
+    // bound deck separately so the shoulder can stay on the snow.
     const fall = s.tumble
-    const roll = fall.roll * fall.down
-    const pitch = -(0.095 + 0.25 * fall.fold) * s.fall
-    const width = s.skiing ? 0.28 : 0.15
-    const gear = width * Math.sin(roll) + Math.abs(Math.cos(roll) * Math.sin(pitch)) * 0.82
-    const shoulder = 0.24 * Math.sin(roll) - 1.1 * Math.cos(roll)
-    object.translateY(Math.max(gear, shoulder))
     object.rotateY(fall.twist * fall.down)
-    object.translateX(fall.side * Math.sin(roll) * 0.53)
-    object.rotateZ(fall.side * roll)
-    object.rotateX(pitch)
+    object.translateX(fall.side * s.fall * (0.12 + 0.12 * fall.energy))
   }
   object.translateY(pivot + catchHeight)
   object.rotateY(air.spin + air.shift)
@@ -43,12 +35,17 @@ export function rotateTrick(object: T.Object3D, s: AirBody) {
   if (air.switchStance && !s.motor) object.rotateY(Math.PI)
   if (s.fallen && s.motor) {
     const fall = s.tumble
-    const roll = fall.roll * fall.down
-    const pitch = -0.08 * s.fall
-    object.translateY(0.57 * Math.sin(roll) + Math.abs(Math.cos(roll) * Math.sin(pitch)) * 0.82)
+    // The suspension gives on impact and rocks back under the driver.
+    const elapsed = Math.max(0, fall.age - fall.dropTime)
+    const rebound = Math.sin(18 * elapsed) ** 2 * Math.exp(-7 * elapsed)
+    const roll = s.fall * (1.02 - (0.13 + 0.15 * fall.energy) * rebound)
+    // The outboard ski is wider than the rear track. Pitch the nose
+    // up as the machine banks so both contact points carry its weight.
+    const tilt = Math.sin(roll)
+    object.translateY(0.445 * tilt)
     object.rotateY(fall.twist * fall.down * 0.38)
-    object.translateX(fall.side * Math.sin(roll) * 0.23)
+    object.translateX(fall.side * tilt * 0.23)
+    object.rotateX(0.174 * tilt)
     object.rotateZ(fall.side * roll)
-    object.rotateX(pitch)
   }
 }
