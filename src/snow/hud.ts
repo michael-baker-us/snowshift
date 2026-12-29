@@ -20,39 +20,15 @@ function statusLabel(s: Sled, input: GameInput) {
 }
 
 export function createHud() {
-  const jumpButton = el('#jump')
-  const jumpText = el('#jumpText')
-  const airLabel = el('#airLabel')
-  const speed = el('#speed')
-  const meters = el('#meters')
-  const length = el('#length')
-  const status = el('#status')
-  const ticks = el('.ticks')
-  const face = el('#localTime')
-  let shownPower: number, shownCharge: number, shownMinute: number
-  return function hud(s: Sled, input: GameInput, metric: boolean) {
-    const minute = Math.floor(input.hour * 60)
-    if (shownMinute !== minute) {
-      face.textContent = clockLabel(input.hour)
-      shownMinute = minute
-    }
+  const show = createRideHud()
+  return (s: Sled, input: GameInput, metric: boolean) => {
     const flying = !s.ground && !s.fallen
-    if (jumpButton.dataset.airborne !== String(flying)) {
-      jumpButton.dataset.airborne = String(flying)
-    }
-    const loading = s.air.preload
-    const action = actionLabel(s)
-    if (jumpText.textContent !== action) {
-      jumpText.textContent = action
-      jumpButton.setAttribute('aria-label', action)
-    }
-    const charge = Math.round(loading * 360)
-    if (charge !== shownCharge) {
-      jumpButton.style.setProperty('--charge', charge + 'deg')
-      shownCharge = charge
-    }
-    setText(
-      airLabel,
+    show(
+      s,
+      input.hour,
+      metric,
+      actionLabel(s),
+      statusLabel(s, input),
       s.grind
         ? (s.balance < -0.15 ? '→  ' : '') +
             'Balance ' +
@@ -67,6 +43,48 @@ export function createHud() {
               ? s.air.activeTrick
               : s.air.label,
     )
+  }
+}
+
+export function createRideHud() {
+  const jumpButton = el('#jump')
+  const jumpText = el('#jumpText')
+  const airLabel = el('#airLabel')
+  const speed = el('#speed')
+  const meters = el('#meters')
+  const length = el('#length')
+  const status = el('#status')
+  const ticks = el('.ticks')
+  const face = el('#localTime')
+  let shownPower: number, shownCharge: number, shownMinute: number
+  return function hud(
+    s: Pick<Sled, 'ground' | 'fallen' | 'air' | 'v' | 'vx' | 'vy' | 'travel'>,
+    hour: number,
+    metric: boolean,
+    action: string,
+    label: string,
+    message: string,
+  ) {
+    const minute = Math.floor(hour * 60)
+    if (shownMinute !== minute) {
+      face.textContent = clockLabel(hour)
+      shownMinute = minute
+    }
+    const flying = !s.ground && !s.fallen
+    if (jumpButton.dataset.airborne !== String(flying)) {
+      jumpButton.dataset.airborne = String(flying)
+    }
+    const loading = s.air.preload
+    if (jumpText.textContent !== action) {
+      jumpText.textContent = action
+      jumpButton.setAttribute('aria-label', action)
+    }
+    const charge = Math.round(loading * 360)
+    if (charge !== shownCharge) {
+      jumpButton.style.setProperty('--charge', charge + 'deg')
+      shownCharge = charge
+    }
+    setText(airLabel, message)
     const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
     setText(speed, Math.round(v * (metric ? 1 : 0.621371)))
     const value = s.travel * (metric ? 1 : 3.28084)
@@ -78,7 +96,6 @@ export function createHud() {
       ticks.style.setProperty('--power', power + '%')
       shownPower = power
     }
-    const label = statusLabel(s, input)
     setText(status, label)
     status.style.display = label ? 'block' : 'none'
   }

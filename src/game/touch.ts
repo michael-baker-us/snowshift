@@ -26,6 +26,7 @@ function help(course: Course, swipe: boolean) {
   if (carCourse(course)) return turn + 'Auto throttle · ↑ Full power · ↓ Brake'
   if (boatCourse(course))
     return turn + '↑ More power · ↓ Less power\nIn Orbit, steer on the rudder scale.'
+  if (course === 'surf') return turn + '↑ Pump for speed · ↓ Stall'
   if (course === 'glacier') return turn + '↑ Full power · ↓ Brake and hold to reverse'
   return turn + '↑ Hold speed · ↓ Brake'
 }
@@ -130,6 +131,7 @@ export class TouchControls {
     if (this.tricks) return horizontal ? 'Spin' : 'Flip'
     if (horizontal) return 'Turn'
     if (boatCourse(this.course)) return 'Power'
+    if (this.course === 'surf') return cue === 'down' ? 'Stall' : 'Pump'
     if (cue === 'down') return 'Brake'
     const rider = document.body.dataset.vehicle
     return rider === 'skier' || rider === 'snowboarder' ? 'Tuck' : 'Power'

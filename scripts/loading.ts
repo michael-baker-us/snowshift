@@ -55,6 +55,7 @@ export async function measureLoads(page: Page, url: string) {
     wave: 'sprint',
     rally: 'sprint',
     plunge: 'sprint',
+    surf: 'sprint',
     timber: 'race',
     strait: 'race',
   }

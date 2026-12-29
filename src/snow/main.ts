@@ -2,19 +2,16 @@ import { Judge } from './judging.ts'
 import { center, height } from './terrain.ts'
 import { GateRun, setGates, gates } from './race.ts'
 import { selectLevel } from './park.ts'
-import type { Sled } from './physics.ts'
 import type { GameInput } from './types.ts'
-import type { Stick } from './controls.ts'
 import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
 import { preview, homeLink, query } from '../game/links.ts'
 import markup from './menu.html?raw'
 import { bindSettings } from './settings.ts'
 import { createHud } from './hud.ts'
-import { el, onInterrupt } from '../shared/dom.ts'
+import { el } from '../shared/dom.ts'
+import { bindRide } from '../game/rideInputs.ts'
 import './style.css'
-import { flick, trickKeys } from './aerial.ts'
-import { RideControls, swipeRide } from './controls.ts'
 import { advanceHour, startHours } from './atmosphere/day.ts'
 import { createWorld } from './world.ts'
 import { clamp } from '../shared/math.ts'
@@ -69,21 +66,9 @@ if (preview) {
 }
 const hud = createHud()
 const sound = new SnowAudio()
-const keys = new Set<string>()
-const controls = new RideControls()
-const stick = el('#stick')
-const speedStick = el('#speedStick')
 let world: Awaited<ReturnType<typeof createWorld>>,
   state: GameState = 'loading',
   last: number
-let jumpTouch: {
-  start: number
-  id: number
-  x: number
-  y: number
-  inAir: boolean
-  sent?: boolean
-} | null = null
 const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
 if (level === 'glacier') {
   el('#levelName').textContent = 'Glacier Run'
@@ -127,16 +112,7 @@ for (const button of levels)
   }
 function change(next: GameState) {
   state = document.body.dataset.state = next
-  controls.reset()
-  game.touch.reset()
-  jumpTouch = null
-  input.jumpHeld = false
-  input.jump = false
-  input.trick = null
-  stick.style.display = speedStick.style.display = 'none'
-  keys.clear()
-  input.turn = input.tuck = input.throttle = 0
-  input.brake = 0
+  ride.reset()
   el('#status').style.display = 'none'
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
@@ -181,138 +157,7 @@ el('#audio').onclick = () => {
   el('#audio').setAttribute('aria-label', on ? 'Mute sound' : 'Enable sound')
   el('#audio').blur()
 }
-window.addEventListener('keydown', (e) => {
-  if (!world || dialog.open || e.metaKey || e.altKey || e.ctrlKey) return
-  if (e.target instanceof HTMLButtonElement && ['Enter', 'Space'].includes(e.code)) return
-  if (e.repeat) return
-  keys.add(e.code)
-  if (state === 'running') {
-    controls.keyDown(e.code)
-    if (e.code === 'KeyJ') input.jumpHeld = true
-    const trick = trickKeys[e.code]
-    if (trick) input.trick = trick
-  }
-  if (e.code === 'KeyC') el('#camera').click()
-  if (e.code === 'KeyM') el('#audio').click()
-  if (e.code === 'KeyR') restart()
-  if (state === 'ready' && ['Space', 'Enter', 'ArrowUp', 'KeyW'].includes(e.code)) {
-    e.preventDefault()
-    start()
-    // Starting clears the old controls. Keep a held forward key for the drop.
-    if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.add(e.code)
-  } else if (state === 'running' && ['Escape', 'KeyP'].includes(e.code)) {
-    e.preventDefault()
-    settings()
-  }
-})
-window.addEventListener('keyup', (e) => {
-  if (e.code === 'KeyJ' && keys.has(e.code) && state === 'running') {
-    input.jumpHeld = false
-    input.jump = true
-  }
-  keys.delete(e.code)
-})
-onInterrupt(() => {
-  if (state === 'running') settings()
-})
-const jumpButton = el('#jump')
-jumpButton.onpointerdown = (e) => {
-  if (state !== 'running' || jumpTouch || e.button !== 0) return
-  e.preventDefault()
-  jumpButton.setPointerCapture(e.pointerId)
-  const inAir = jumpButton.dataset.airborne === 'true'
-  jumpTouch = { start: performance.now(), id: e.pointerId, x: e.clientX, y: e.clientY, inAir }
-  input.jumpHeld = true
-}
-jumpButton.onpointermove = (e) => {
-  if (jumpTouch?.id !== e.pointerId || jumpTouch.sent) return
-  const move = flick(e.clientX - jumpTouch.x, e.clientY - jumpTouch.y)
-  if (move) {
-    input.trick = move
-    if (!jumpTouch.inAir) {
-      input.jumpHeld = false
-      input.jump = true
-    }
-    jumpTouch.sent = true
-  }
-}
-jumpButton.onpointerup = (e) => {
-  if (jumpTouch?.id !== e.pointerId) return
-  const move = flick(e.clientX - jumpTouch.x, e.clientY - jumpTouch.y)
-  if (!jumpTouch.sent && (move || (jumpTouch.inAir && performance.now() - jumpTouch.start < 180)))
-    input.trick = move ?? 'back'
-  if (!jumpTouch.inAir && !jumpTouch.sent) input.jump = true
-  input.jumpHeld = false
-  jumpTouch = null
-}
-jumpButton.onlostpointercapture = jumpButton.onpointercancel = (e) => {
-  if (jumpTouch?.id === e.pointerId) {
-    input.jumpHeld = false
-    jumpTouch = null
-  }
-}
-jumpButton.oncontextmenu = (e) => e.preventDefault()
-jumpButton.onclick = (e) => {
-  if (e.detail !== 0 || state !== 'running' || ('pointerType' in e && e.pointerType)) return
-  if (jumpButton.dataset.airborne === 'true') input.trick = 'back'
-  else input.jump = true
-}
-function drawStick(el: HTMLElement, point: Stick | null) {
-  el.style.display = point ? 'block' : 'none'
-  if (!point) return
-  const steeringOnly = point === controls.stick && !!controls.speed
-  const verticalOnly = point === controls.speed
-  const rx = verticalOnly ? 0 : Math.min(64, point.rangeX)
-  const ry = steeringOnly ? 0 : Math.min(56, point.rangeY)
-  el.style.transform = `translate3d(${point.x}px, ${point.y}px, 0) translate(-50%, -50%)`
-  el.classList.toggle('split', steeringOnly || verticalOnly)
-  el.style.width = 2 * rx + 38 + 'px'
-  el.style.height = 2 * ry + 38 + 'px'
-  const radius = Math.max(1, Math.hypot(point.turn, point.drive))
-  const x = (point.turn * rx) / radius
-  const y = (-point.drive * ry) / radius
-  el.style.setProperty('--length', Math.hypot(x, y) + 'px')
-  el.style.setProperty('--angle', Math.atan2(y, x) + 'rad')
-  el.style.setProperty('--pressure', point.drive < 0 ? '#ff622c' : '#fff')
-  const thumb = el.firstElementChild as HTMLElement
-  thumb.style.transform = `translate3d(${x}px, ${y}px, 0)`
-}
-game.touch.onGesture = (cue, tricks) => {
-  if (tricks && cue !== 'center') input.trick = cue === 'up' ? 'front' : cue === 'down' ? 'back' : cue
-}
-canvas.onpointerdown = (e) => {
-  if (state !== 'running' || (controls.stick && controls.speed) || e.button !== 0) return
-  if (input.jump && level !== 'glacier') game.touch.tricks = true
-  if (game.touch.press(e, preferences.sensitivity)) return
-  canvas.setPointerCapture(e.pointerId)
-  controls.press(e.pointerId, e.clientX, e.clientY, innerWidth, innerHeight, preferences.sensitivity)
-  drawStick(stick, controls.stick)
-  drawStick(speedStick, controls.speed)
-}
-canvas.onpointermove = (e) => {
-  const point = controls.move(e.pointerId, e.clientX, e.clientY)
-  if (point) drawStick(point === controls.stick ? stick : speedStick, point)
-}
-canvas.onlostpointercapture =
-  canvas.onpointerup =
-  canvas.onpointercancel =
-    (e) => {
-      controls.release(e.pointerId, e.type !== 'pointerup')
-      drawStick(stick, controls.stick)
-      drawStick(speedStick, controls.speed)
-    }
-canvas.oncontextmenu = (e) => e.preventDefault()
-
-function sampleDrive(s: Sled, dt: number) {
-  const speed = Math.hypot(s.v, s.vx)
-  const flying = level !== 'glacier' && !s.ground && s.air.jumping
-  controls.read(input, keys, preferences.sensitivity, dt, speed)
-  if (level !== 'glacier')
-    controls.applyTricks(input, flying ? s.air.airtime : 0, dt, keys.has('Space'))
-  const swipes = game.touch.swipes
-  if (swipes) swipeRide(swipes, input, keys, speed, flying, dt)
-}
-
+const ride = bindRide(input, game.touch, preferences, () => state, start, restart, settings)
 function animate(t: number) {
   if (state === 'ready' && t - last < 31) {
     requestAnimationFrame(animate)
@@ -362,7 +207,7 @@ world = await createWorld(
   input.level,
   gates.length ? game.key : undefined,
   !!game.event,
-  sampleDrive,
+  ride.sampleDrive,
   game.escape,
 )
 await world.prepare(input)

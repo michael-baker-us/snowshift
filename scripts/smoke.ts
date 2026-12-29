@@ -100,6 +100,7 @@ try {
         'timber',
         'strait',
         'plunge',
+        'surf',
         'rally',
       ]) {
         await press('next-course')
@@ -152,21 +153,23 @@ try {
       assert.equal(await page.getAttribute('[data-mode=downhill]', 'aria-pressed'), 'true')
       await chooseMode('survival', 'wave', 'Survival')
       await press('course-list')
-      assert.equal(await page.locator('#grid button').count(), 9)
+      assert.equal(await page.locator('#grid button').count(), 10)
       await page.click('#grid [data-course=rally]')
       await chooseMode('all', 'rally', 'Shakedown')
       await page.click('[data-page=Events]')
       await page.waitForFunction(() => {
         const photos = Array.from(document.querySelectorAll<HTMLImageElement>('.schedule img'))
         return (
-          new Set(photos.map((img) => img.src)).size === 11 &&
+          new Set(photos.map((img) => img.src)).size === 12 &&
           photos.every((img) => img.naturalWidth > 0)
         )
       })
-      assert.equal(await page.locator('[data-activity]').count(), 59)
-      assert.equal(await page.locator('[data-event]:not([data-event=survival])').count(), 41)
+      assert.equal(await page.locator('[data-activity]').count(), 64)
+      assert.equal(await page.locator('[data-event]:not([data-event=survival])').count(), 44)
       await page.selectOption('#picker', 'plunge')
       assert.equal(await page.locator('[data-activity][data-preview=plunge]').count(), 6)
+      await press('next-option')
+      assert.equal(await page.inputValue('#picker'), 'surf')
       await press('next-option')
       assert.equal(await page.inputValue('#picker'), 'all')
       await press('next-option')
@@ -726,6 +729,36 @@ try {
         await press('wl-go')
         await page.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 5)
       }
+      await page.goto(url + '?home=surf&style=original')
+      await page.waitForSelector('#scene img[data-course=surf]')
+      assert.equal(await page.textContent('#play strong'), 'Ride the reef')
+      await press('machine')
+      await page.waitForSelector('#turntable[data-model=surfer]')
+      await press('close')
+      await press('play')
+      await page.waitForSelector('body[data-event=surf]')
+      if (mobile) await page.tap('#wl-card [data-control=swipes]')
+      await press('wl-go')
+      if (mobile) {
+        await page.mouse.move(181, 402)
+        await page.mouse.down()
+        await page.mouse.move(182, 316)
+        await page.mouse.up()
+        assert.equal(await page.getAttribute('#swipe-cue', 'data-gesture'), 'up')
+      } else await page.keyboard.down('w')
+      await page.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 4)
+      if (mobile) await press('jump')
+      else await page.keyboard.press('j')
+      await page.waitForSelector('#jump[data-airborne=true]')
+      await page.waitForSelector('#jump[data-airborne=false]')
+      if (!mobile) await page.keyboard.up('w')
+      await press('camera')
+      assert.equal(await page.getAttribute('#camera', 'data-view'), 'Isometric')
+      await press('hold')
+      await press('reset')
+      await page.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) < 4)
+      await press('hold')
+      await press('resume')
       for (const [course, event] of [
         ['pass', 'avalanche'],
         ['plunge', 'rockslide'],

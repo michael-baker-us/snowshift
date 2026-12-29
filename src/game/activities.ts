@@ -1,4 +1,4 @@
-import { boatCourse, carCourse } from '../shared/courseKinds.ts'
+import { waterCourse, carCourse } from '../shared/courseKinds.ts'
 import { calendar, eventsFor, order, survival, type Course, type EventSpec } from './career.ts'
 import type { Model } from './vehicles.ts'
 
@@ -60,7 +60,7 @@ export function modeCourse(mode: Mode, current?: Course) {
   const choices = coursesFor(mode)
   if (!current) return choices[0]
   if (choices.includes(current)) return current
-  const family = (id: Course) => (carCourse(id) ? 'car' : boatCourse(id) ? 'boat' : 'snow')
+  const family = (id: Course) => (carCourse(id) ? 'car' : waterCourse(id) ? 'boat' : 'snow')
   return choices.find((id) => family(id) === family(current)) ?? choices[0]
 }
 

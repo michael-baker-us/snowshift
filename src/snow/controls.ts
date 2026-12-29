@@ -4,6 +4,11 @@ import type { Drive, GameInput } from './types.ts'
 import { comboWindow } from './aerial.ts'
 import { axis, clamp, smooth } from '../shared/math.ts'
 
+export type RideInput = Drive & {
+  level: GameInput['level'] | 'surf'
+  rider: GameInput['rider'] | 'surfer'
+}
+
 const push = 0.32
 function crossed(previous: number, current: number) {
   return Math.abs(current) >= push && previous * Math.sign(current) < push
@@ -174,7 +179,7 @@ export class RideControls {
   }
 
   read(
-    input: Pick<GameInput, 'turn' | 'turnResponse' | 'tuck' | 'brake' | 'throttle' | 'rider'>,
+    input: Pick<RideInput, 'turn' | 'turnResponse' | 'tuck' | 'brake' | 'throttle' | 'rider'>,
     keys: ReadonlySet<string>,
     sensitivity: number,
     dt = 0,
@@ -207,7 +212,7 @@ export class RideControls {
 // approach must never start a rotation on takeoff.
 export function swipeRide(
   swipes: Swipes,
-  input: Pick<GameInput, 'turn' | 'throttle' | 'brake' | 'tuck' | 'rider' | 'level'>,
+  input: Pick<RideInput, 'turn' | 'throttle' | 'brake' | 'tuck' | 'rider' | 'level'>,
   keys: ReadonlySet<string>,
   speed: number,
   flying: boolean,

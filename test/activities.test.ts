@@ -12,7 +12,7 @@ import {
   startEvent,
 } from '../src/game/activities.ts'
 import { calendar, eventKey, eventsFor, order } from '../src/game/career.ts'
-import { boatCourse, carCourse } from '../src/shared/courseKinds.ts'
+import { waterCourse, carCourse } from '../src/shared/courseKinds.ts'
 
 test('browsing by activity and by course reaches every event exactly once', () => {
   const all = activityKeys.flatMap(activityEntries)
@@ -32,14 +32,14 @@ test('browsing by activity and by course reaches every event exactly once', () =
       ['Races', 3],
       ['Downhill Rush', 3],
       ['Escape', 2],
-      ['Free Roam', 9],
-      ['Survival', 9],
+      ['Free Roam', 10],
+      ['Survival', 10],
       ['Ski racing', 5],
       ['Freestyle', 3],
       ['Fishing', 1],
-      ['Time trials', 6],
-      ['Score attack', 9],
-      ['Clean runs', 9],
+      ['Time trials', 7],
+      ['Score attack', 10],
+      ['Clean runs', 10],
     ],
   )
 })
@@ -63,6 +63,7 @@ test('Play launches the right run for each course in the selected mode', () => {
   assert.equal(startEvent('all', 'pass', 'snowboarder')?.id, 'sprint')
   assert.equal(startEvent('all', 'park', 'snowboarder')?.id, 'slopestyle')
   assert.equal(startEvent('all', 'sea', 'kestrel')?.id, 'pots')
+  assert.equal(startEvent('all', 'surf', 'surfer')?.id, 'sprint')
   assert.equal(startEvent('all', 'sea', 'orca')?.id, 'sprint')
 })
 
@@ -77,8 +78,8 @@ test('changing mode keeps compatible courses and switches between matching ride 
       assert.ok(available.includes(next))
       if (available.includes(course)) assert.equal(next, course)
       assert.equal(carCourse(next), carCourse(course))
-      if (mode === 'escape' && boatCourse(course)) assert.equal(next, 'pass')
-      else assert.equal(boatCourse(next), boatCourse(course))
+      if (mode === 'escape' && waterCourse(course)) assert.equal(next, 'pass')
+      else assert.equal(waterCourse(next), waterCourse(course))
     }
   }
   for (const invalid of [null, '', 'constructor', 'unknown', '__proto__']) {

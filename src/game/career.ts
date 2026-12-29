@@ -73,6 +73,14 @@ export const courses = {
     speed: 29,
     sector: 440,
   },
+  surf: {
+    name: 'Reef Break',
+    sport: 'Surfing',
+    detail: 'Surfing · Reef wave · Aerials',
+    ride: 'Shortboard',
+    speed: 13.5,
+    sector: 185,
+  },
 }
 export type Course = keyof typeof courses
 export type Poster = Course | (typeof escapes)[keyof typeof escapes]['id']
@@ -183,6 +191,14 @@ export const calendar: Record<Course, EventSpec[]> = {
     [900, 2350, 4300],
     2200,
     [155, 103, 77],
+  ),
+  surf: series(
+    ['Ride the reef', 'Surf jam', 'Unbroken'],
+    480,
+    [50, 38, 32],
+    [750, 1900, 3750],
+    1060,
+    [102, 85, 74],
   ),
 }
 export const haulLimit = 300
@@ -322,11 +338,13 @@ export const timed = (e: EventSpec) =>
 export function objective(course: Course, e: EventSpec) {
   if (e.brief) return e.brief
   const route =
-    course === 'sea' || course === 'strait'
-      ? ' north'
-      : course === 'wave' || course === 'plunge'
-        ? ' down the face'
-        : ''
+    course === 'surf'
+      ? ' along the wave'
+      : course === 'sea' || course === 'strait'
+        ? ' north'
+        : course === 'wave' || course === 'plunge'
+          ? ' down the face'
+          : ''
   if (e.kind === 'survival')
     return (
       'Reach each ' +
@@ -335,7 +353,8 @@ export function objective(course: Course, e: EventSpec) {
       route +
       ' before time runs out. One crash ends the run.'
     )
-  if (e.kind === 'score') return 'Bank as much Adrenaline as you can in ' + scoreDuration + ' seconds.'
+  if (e.kind === 'score')
+    return 'Bank as much Adrenaline as you can in ' + scoreDuration + ' seconds.'
   return (
     'Cover ' +
     e.distance +
@@ -562,7 +581,8 @@ export function record(p: Profile, run: Run, now = Date.now()) {
   const ranked = run.end === 'Finished' || e.kind === 'survival'
   const improved =
     ranked && (!entry.top.length || (timed(e) ? value < entry.top[0] : value > entry.top[0]))
-  if (ranked) entry.top = [...entry.top, value].sort((a, b) => (timed(e) ? a - b : b - a)).slice(0, 5)
+  if (ranked)
+    entry.top = [...entry.top, value].sort((a, b) => (timed(e) ? a - b : b - a)).slice(0, 5)
   const oldTier = cup(p).tier
   const gain = Math.max(0, medal - entry.medal)
   entry.medal = Math.max(medal, entry.medal)

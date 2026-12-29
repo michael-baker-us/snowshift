@@ -6,7 +6,6 @@ import { startHours, rateLabel } from './atmosphere/day.ts'
 import type { GameInput } from './types.ts'
 
 export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
-  const preferences = { sensitivity: 1, metric: true }
   const rides = document.querySelectorAll<HTMLButtonElement>('[data-ride]')
   function bindSetting<K extends 'rider' | 'weather' | 'wind' | 'lighting'>(name: K) {
     const select = el<HTMLSelectElement>('#' + name)
@@ -26,7 +25,13 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
         for (const hint of document.querySelectorAll('.forward')) {
           const keys = hint.parentElement!.querySelector('kbd')
           hint.textContent =
-            input.rider === 'snowmobile' ? (keys ? 'Throttle' : 'accelerate') : keys ? 'Tuck' : 'tuck'
+            input.rider === 'snowmobile'
+              ? keys
+                ? 'Throttle'
+                : 'accelerate'
+              : keys
+                ? 'Tuck'
+                : 'tuck'
         }
         for (const button of rides)
           button.setAttribute('aria-pressed', String(button.dataset.ride === input.rider))
@@ -44,6 +49,14 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
       button.blur()
     }
   }
+  return rideSettings(input)
+}
+
+export function rideSettings(
+  input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'>,
+  surf = false,
+) {
+  const preferences = { sensitivity: 1, metric: true }
   savedSlider('cloudSpeed', (value) => {
     input.cloudSpeed = value / 100
     el('#cloudRate').textContent = input.cloudSpeed + '×'
@@ -53,7 +66,7 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
     el('#timeRate').textContent = rateLabel(value)
     el('#timeSpeed').setAttribute('aria-valuetext', rateLabel(value))
   })
-  savedSlider('sensitivity', (value) => {
+  savedSlider(surf ? 'surf-sensitivity' : 'sensitivity', (value) => {
     preferences.sensitivity = value / 100
     el('#percent').textContent = value + '%'
   })

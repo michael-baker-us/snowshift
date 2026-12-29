@@ -81,7 +81,12 @@ export const riders = {
   snowboarder: { name: 'Snowboarder', role: 'Single board · Carves and tricks' },
 } satisfies Record<Rider, { name: string; role: string }>
 
-export const machines = { ...cars, ...riders, ...boats }
+export const machines = {
+  ...cars,
+  ...riders,
+  ...boats,
+  surfer: { name: 'Shortboard', role: 'Surfing · Rail turns and aerials' },
+}
 export type Model = keyof typeof machines
 const groups = { boat: boats, car: cars, rider: riders }
 const keys = { boat: 'wildline.boat', car: 'wildline.car', rider: 'downhill.rider' }

@@ -14,7 +14,9 @@ import skier from '../assets/garage/skier.bin?url'
 import snowboarder from '../assets/garage/snowboarder.bin?url'
 import snowmobile from '../assets/garage/snowmobile.bin?url'
 
+import surfer from '../assets/garage/surfer.bin?url'
 const previews = {
+  surfer: { url: surfer, angle: 130 },
   apex: { url: apex, angle: 55 },
   strada: { url: strada, angle: 52 },
   bison: { url: bison, angle: 54 },
@@ -31,7 +33,10 @@ const meshes = new Map<Model, Promise<Mesh>>()
 function prepare(model: Model, module: Promise<typeof import('./turntable.ts')>) {
   let cached = meshes.get(model)
   if (!cached) {
-    cached = Promise.all([module, fetch(previews[model].url, { signal: AbortSignal.timeout(15000) })])
+    cached = Promise.all([
+      module,
+      fetch(previews[model].url, { signal: AbortSignal.timeout(15000) }),
+    ])
       .then(([studio, response]) => studio.decode(response))
       .catch((error) => {
         meshes.delete(model)

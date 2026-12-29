@@ -22,3 +22,4 @@ export const snowKits = {
   rider: new URL('../assets/rider.glb', import.meta.url),
   figurine: new URL('../assets/figurine.glb', import.meta.url),
 }
+export const surfKit = new URL('../assets/surfer.glb', import.meta.url)

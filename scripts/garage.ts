@@ -7,10 +7,12 @@ import * as T from 'three/webgpu'
 import { readModel } from './readModel.ts'
 import { modelMesh } from '../src/shared/models.ts'
 import { riders, type Car, type Boat, type Model } from '../src/game/vehicles.ts'
-import { carKits, boatKits, snowKits } from '../src/game/vehicleAssets.ts'
+import { carKits, boatKits, snowKits, surfKit } from '../src/game/vehicleAssets.ts'
 import { assembleCar } from '../src/rally/chassis.ts'
 import { createRider } from '../src/snow/rider.ts'
 import { snowmobile } from '../src/snow/snowmobile.ts'
+import { Surfer } from '../src/surf/physics.ts'
+import { surferRig, teamPanel } from '../src/surf/rider.ts'
 import { Sled } from '../src/snow/physics.ts'
 import type { Rider } from '../src/snow/types.ts'
 
@@ -94,6 +96,7 @@ function collect(name: Model, root: T.Object3D) {
           kind === 0 &&
           color &&
           !apex &&
+          (name !== 'surfer' || teamPanel(c.r, c.g, c.b)) &&
           m.name !== 'Wheel' &&
           Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 0.15
         )
@@ -212,7 +215,12 @@ async function bake(name: Model, object: T.Object3D) {
   const f = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(indices.buffer), indices.length, 4)
   const header = new Uint32Array([count, indices.length, v.length])
   const dimensions = new Float32Array(size.toArray())
-  const data = Buffer.concat([new Uint8Array(header.buffer), new Uint8Array(dimensions.buffer), v, f])
+  const data = Buffer.concat([
+    new Uint8Array(header.buffer),
+    new Uint8Array(dimensions.buffer),
+    v,
+    f,
+  ])
   const path = 'src/assets/garage/' + name + '.bin'
   if (check) {
     const original = await readFile(path)
@@ -233,3 +241,9 @@ for (const id of Object.keys(boatKits) as Boat[]) {
   await bake(id, modelMesh(await readModel(file), mesh))
 }
 for (const ride of Object.keys(riders) as Rider[]) await bake(ride, await alpine(ride))
+
+const surf = surferRig(await readModel(surfKit))
+const surfer = new Surfer()
+surfer.pitch = surfer.roll = 0
+surf.draw(surfer)
+await bake('surfer', surf.root)

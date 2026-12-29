@@ -7,7 +7,7 @@ const level = params.get('level')
 if (params.has('preview')) document.documentElement.dataset.preview = 'true'
 else if (
   level &&
-  (carCourse(level) || boatCourse(level) || ['pass', 'glacier', 'park'].includes(level))
+  (carCourse(level) || boatCourse(level) || ['pass', 'glacier', 'park', 'surf'].includes(level))
 ) {
   const html = document.documentElement
   html.dataset.trip = level
@@ -20,6 +20,8 @@ else if (
 }
 if (!level) {
   void import('./game/home.ts')
+} else if (level === 'surf') {
+  void launch(() => import('./surf/main.ts'))
 } else if (carCourse(level)) {
   void launch(() => import('./rally/main.ts'))
 } else if (boatCourse(level)) {

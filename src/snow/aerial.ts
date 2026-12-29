@@ -2,6 +2,34 @@ import { smooth, unit } from '../shared/math.ts'
 import type { Sled } from './physics.ts'
 import type { DriveCommand } from './types.ts'
 import type * as T from 'three/webgpu'
+// A board supplies its own surface, takeoff and crash response. Once airborne
+// the rider shares the same inertia, rotation limits and landing checks.
+export type AirBody = Pick<
+  Sled,
+  | 'x'
+  | 'd'
+  | 'y'
+  | 'v'
+  | 'vx'
+  | 'vy'
+  | 'ground'
+  | 'motor'
+  | 'board'
+  | 'skiing'
+  | 'powder'
+  | 'brake'
+  | 'contactYaw'
+  | 'steer'
+  | 'edge'
+  | 'compression'
+  | 'skid'
+  | 'air'
+  | 'crash'
+  | 'fallen'
+  | 'fallSide'
+  | 'fall'
+>
+
 const turns = {
   left: { name: 'Left 360', axis: 'spin', sign: 1 },
   right: { name: 'Right 360', axis: 'spin', sign: -1 },
@@ -37,7 +65,7 @@ function wrap(angle: number) {
 
 // Forecast once at release. This informs the rider's wind-up and when
 // to extend the legs. It never changes the trajectory or snaps a turn.
-function flight(s: Sled, height: Trajectory, drag: Trajectory, h: number) {
+function flight(s: AirBody, height: Trajectory, drag: Trajectory, h: number) {
   let x = s.x,
     d = s.d,
     y = s.y,
@@ -116,7 +144,7 @@ export class Aerial {
     this.flip = wrap(this.flip)
   }
 
-  prepare(s: Sled, input: DriveCommand, h: number, toLip: number) {
+  prepare(s: AirBody, input: DriveCommand, h: number, toLip: number) {
     this.cooldown = Math.max(0, this.cooldown - h)
     this.resultTime = Math.max(0, this.resultTime - h)
     this.queueTime = Math.max(0, this.queueTime - h)
@@ -158,17 +186,18 @@ export class Aerial {
 
   // Push against the snow, along the local normal. A loaded suspension
   // releases much less energy per kilogram than a skier's legs.
-  push(s: Sled, gx: number, gd: number, lip: boolean) {
+  push(s: AirBody, gx: number, gd: number, lip: boolean) {
     this.popped = true
     const power = s.motor ? 1.42 + 0.51 * this.preload : 2.23 + 1.04 * this.preload
     const force =
-      (power * (1 - 0.38 * s.brake) * (1 - 0.26 * s.powder) * (lip ? 0.34 : 1)) / Math.hypot(1, gx, gd)
+      (power * (1 - 0.38 * s.brake) * (1 - 0.26 * s.powder) * (lip ? 0.34 : 1)) /
+      Math.hypot(1, gx, gd)
     s.vx -= gx * force
     s.v = Math.max(0, s.v - gd * force)
     s.vy += force
   }
 
-  start(s: Sled, height: Trajectory, drag: Trajectory, h: number) {
+  start(s: AirBody, height: Trajectory, drag: Trajectory, h: number) {
     this.moves.length = 0
     this.spin = this.flip = this.shift = this.tip = 0
     this.pop = this.preload = this.resultTime = 0
@@ -178,7 +207,7 @@ export class Aerial {
     this.tuck = 0
   }
 
-  throw(s: Sled, move: Move) {
+  throw(s: AirBody, move: Move) {
     if (this.tweak) return
     const spin = move.axis === 'spin'
     const inertia = s.motor ? 1.3 : s.board ? 0.96 : 1
@@ -225,7 +254,7 @@ export class Aerial {
     this.tweak = null
   }
 
-  fly(s: Sled, h: number) {
+  fly(s: AirBody, h: number) {
     if (this.queueTime > 0 && this.queued) {
       this.throw(s, this.queued)
       this.queueTime = 0
@@ -256,7 +285,7 @@ export class Aerial {
     this.remaining = Math.max(0, this.duration - this.airtime)
   }
 
-  land(s: Sled, impact: number) {
+  land(s: AirBody, impact: number) {
     this.popped = false
     const spin = this.moves.find((move) => move.axis === 'spin')
     const yaw = wrap(this.spin + this.shift)
@@ -327,7 +356,7 @@ export class Aerial {
 
 // Rotate about the combined centre of mass. A shifty counter-rotates
 // the legs and shoulders without sending the whole body around.
-export function rotateTrick(object: T.Object3D, s: Sled) {
+export function rotateTrick(object: T.Object3D, s: AirBody) {
   const air = s.air
   if (
     !air ||

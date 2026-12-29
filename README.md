@@ -10,22 +10,23 @@ On **Play**, choose a mode, then swipe or use the arrows to change course. Tap t
 
 | Play mode | Courses |
 | --- | --- |
-| [All](https://michael-baker-us.github.io/wildline/) | All nine courses with a featured event for your ride. Try Copper Ridge → Shakedown for a short rally sprint. |
+| [All](https://michael-baker-us.github.io/wildline/) | All ten courses with a featured event for your ride. Try Copper Ridge → Shakedown for a short rally sprint. |
 | [Races](https://michael-baker-us.github.io/wildline/?mode=races) | Race three rivals on Glacier Run by snowmobile, Timberline by car or Breaker Strait by boat. |
 | [Downhill Rush](https://michael-baker-us.github.io/wildline/?mode=downhill) | Beat the clock on Frostline Pass (480 m), Tsunami (600 m) or Granite Plunge (880 m). Choose Free Roam on the same course to keep descending past the finish. |
 | [Escape](https://michael-baker-us.github.io/wildline/?mode=escape) | Outrun an avalanche on Frostline Pass or a rockslide on Granite Plunge. Dodge the debris and reach the green flares. |
-| [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore any of the nine courses without a career objective. |
-| [Survival](https://michael-baker-us.github.io/wildline/?mode=survival) | Chase checkpoints on all nine courses with shrinking time bonuses. One crash or a missed deadline ends the run. Copper Ridge loops at the finish. |
+| [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore any of the ten courses without a career objective. |
+| [Survival](https://michael-baker-us.github.io/wildline/?mode=survival) | Chase checkpoints on all ten courses with shrinking time bonuses. One crash or a missed deadline ends the run. Copper Ridge loops at the finish. |
 
-**Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** on the event briefing or in Pause. The browser saves your choice across all nine courses. In Free Roam, use Pause or the course settings.
+**Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** on the event briefing or in Pause. The browser saves your choice across all ten courses. In Free Roam, use Pause or the course settings.
 
 - Flick sideways anywhere on the course and lift. A short flick trims your line. Swipe farther for a stronger turn, keep your thumb down to sustain it, or tap to end the turn early. You can also swipe back the other way without lifting.
 - On snow, swipe up once to tuck or apply throttle. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
 - Cars and the Glacier Run snowmobile cruise automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
-- On water, each vertical swipe moves the throttle one step. It stops at neutral before changing direction. The slider still gives fine control.
-- **Joystick** keeps continuous drag steering, the rally steering pad and the two-thumb snow controls. Each sport has its own **Steering sensitivity** for both modes.
+- On a surfboard, swipe left to climb the face and right to drop back down. Swipe up to pump or down to stall.
+- In a boat, each vertical swipe moves the throttle one step. It stops at neutral before changing direction. The slider still gives fine control.
+- **Joystick** keeps continuous drag steering, the rally steering pad and the two-thumb controls for snow and surfing. Each sport has its own **Steering sensitivity** for both modes.
 
-**Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all nine courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all ten courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
@@ -41,11 +42,11 @@ Use `?level=pass&event=slalom&style=painterly` to try a look without changing th
 
 **Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
 
-**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable lets you inspect all nine models. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
+**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable lets you inspect all ten models. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
 
 **Profile** lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Car courses offer a slow-motion replay of the last five seconds. Escape runs have no ghosts or replay. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
-Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave`, `?level=rally`, `?level=timber`, `?level=strait` and `?level=plunge` start Free Roam. Add `&event=sprint` or `&event=survival` for a competitive run.
+Direct links such as `?level=pass`, `?level=park`, `?level=glacier`, `?level=sea`, `?level=wave`, `?level=surf`, `?level=rally`, `?level=timber`, `?level=strait` and `?level=plunge` start Free Roam. Add `&event=sprint` or `&event=survival` for a competitive run.
 
 ## Discipline events
 
@@ -114,6 +115,12 @@ Adjust **Steering sensitivity** in Pause. This setting is saved separately from 
 Impacts add two seconds. Returning to the road adds four. The finish panel shows four sector times and the total including penalties. Your best time is saved in this browser when local storage is available.
 
 The [Blender source](art/Apex.blend) and runtime glTF are generated by `.venv/bin/python art/rally.py` using the Blender setup below. The built stage runs from static files with local [CC0 materials](public/licenses.txt).
+
+## Reef Break · Surfing
+
+[Surf in Free Roam](https://michael-baker-us.github.io/wildline/?level=surf&mode=free) or [start Ride the reef](https://michael-baker-us.github.io/wildline/?level=surf&event=sprint). Ride a shortboard along a continuous breaking wave. Swipe up once or hold W to pump. Carve left up the face, then cut right to carry speed down the wave. Short turns help you stay high under the curling lip. Turn too far out into the flats and you lose the wave.
+
+Hold **Jump** or J and release to pop. Swipe or press a direction in the air to spin or flip, just as on snow. Ride the lip at speed for an automatic launch. Chain bottom turns, cutbacks, barrel rides and aerials for points. Earn bronze in the 480 m trial to open **Surf jam**, then medal in that 45-second score attack to unlock **Unbroken**, a 1,060 m clean run.
 
 ## Tsunami
 
@@ -264,6 +271,7 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 | Rally | [Drive](src/rally/drive.ts) handles vehicle dynamics. [Recording](src/rally/recording.ts) stores and interpolates poses for ghosts and replays. |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. |
 | Snow rendering | [World](src/snow/world.ts) connects the [camera](src/snow/chase.ts), [lighting](src/snow/atmosphere/lighting.ts), [render passes](src/snow/passes.ts), [scenery](src/snow/scenery/) and [particles](src/snow/particles/). |
+| Reef Break | The [wave surface](src/surf/wave.ts) drives both the [board physics](src/surf/physics.ts) and the [water mesh](src/surf/water.ts). Surfing and snow share [controls](src/game/rideInputs.ts) and [aerials](src/snow/aerial.ts). |
 | North Sound | [Navigation](src/sea/navigation.ts) advances the cutter. The [chart](src/sea/chart.ts) supplies the shoreline for both collisions and [rendering](src/sea/render.ts). |
 | Common code | [Shared modules](src/shared/) handle renderer setup, cloud textures, model lookup, math and DOM updates. They have no dependencies on either sandbox. |
 | Models and textures | [Art scripts](art/) write runtime files into [src/assets](src/assets/). See the rebuild instructions below. |
@@ -272,7 +280,7 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 
 The [workflow](.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, garage, all nine courses and a Miniature slalom start.
+After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, garage, all ten courses and a Miniature slalom start.
 
 ## Verify
 
@@ -297,13 +305,13 @@ npm run bench -- --carve --blizzard
 npm run bench -- --park
 ```
 
-Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens all nine event briefings at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
+Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens all ten event briefings at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
 
 ## Rebuild the models
 
 Run `.venv/bin/python art/fleet.py` after generating Apex to rebuild [the two offshore racers, coupe and trophy truck](art/Fleet.blend) and their runtime assets.
 
-After changing the Blender vehicle exports or the base rider in `art/rider.py`, run `npm run bake:garage` to regenerate the nine checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files. Run `npm run bake:garage -- --check` to compare a fresh bake with those files without writing changes.
+After changing the Blender vehicle exports or the base rider in `art/rider.py`, run `npm run bake:garage` to regenerate the ten checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files. Run `npm run bake:garage -- --check` to compare a fresh bake with those files without writing changes.
 
 The [Miniature rider](art/figurine.py) uses the shared rider script to build `src/assets/figurine.glb`. Run it again after changes to the shared shapes. The [Miniature clothing and rig](art/style-prompts.md#miniature-rider) are specific to snow events in this style. Changes confined to the figurine do not require a Garage bake.
 
@@ -314,6 +322,7 @@ python3.11 -m venv .venv
 .venv/bin/pip install bpy==4.3.0 'numpy<2'
 .venv/bin/python art/model.py
 .venv/bin/python art/rider.py
+.venv/bin/python art/surf.py
 .venv/bin/python art/figurine.py
 .venv/bin/python art/park.py
 .venv/bin/python art/spindrift.py

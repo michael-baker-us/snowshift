@@ -28,6 +28,7 @@ import { activityFor } from './activities.ts'
 import { TouchControls } from './touch.ts'
 
 const tips: Record<Course, string> = {
+  surf: 'A / D carve · W pump · S stall · Release J to jump, then steer to spin or flip',
   timber: 'W power · A / D steer · S brake · Space drift',
   strait: 'W power · A / D steer · S reduce thrust',
   glacier: 'W power · A / D steer · Hold S to reverse',
@@ -39,6 +40,7 @@ const tips: Record<Course, string> = {
   wave: 'W for thrust · A / D dodge wrecks and buoys',
 }
 const skills: Record<Course, string> = {
+  surf: 'Link cutbacks, barrel rides and aerials',
   timber: 'Drift through the forest bends',
   strait: 'Skim the headlands',
   glacier: 'Carve through the bends',
@@ -289,6 +291,10 @@ export function session(course: Course) {
         instructions += touch.mobile
           ? 'Hold Look back to check your lead.'
           : ' · Hold V to look back'
+      else if (course === 'surf')
+        instructions =
+          'Climb left, then turn right for speed. ' +
+          (touch.mobile ? 'Release Jump and swipe in the air for tricks.' : instructions)
       else if (touch.mobile && (course === 'park' || course === 'pass'))
         instructions = 'Release Jump, then swipe in the air to spin or flip.'
       if (e.kind === 'haul')

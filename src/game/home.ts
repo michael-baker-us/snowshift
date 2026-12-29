@@ -309,6 +309,7 @@ function configure() {
   stage.configure(model, swatch)
 }
 function garageVehicle(): Model {
+  if (course === 'surf') return 'surfer'
   if (carCourse(course)) return selected('car', query)
   if (boatCourse(course)) return selected('boat', query, course === 'strait' ? 'marlin' : 'kestrel')
   return course === 'glacier' ? 'snowmobile' : selected('rider', query, course === 'park')
@@ -381,7 +382,8 @@ function background(): Poster {
   }
   return posterFor(course, page === 'Home' && mode === 'escape')
 }
-function garageCourse(model: string) {
+function garageCourse(model: string): Course {
+  if (model === 'surfer') return 'surf'
   const type = category(model)
   if (type === 'boat' && !boatCourse(course)) return 'sea'
   if (type === 'car' && !carCourse(course)) return 'rally'
@@ -401,6 +403,7 @@ function openPage(next: Page, group?: string) {
       // Glacier Run only supports snowmobiles.
       if (mode === 'races' && (id === 'pass' || id === 'park')) mode = 'all'
       if (mode === 'escape' && boatCourse(id)) mode = 'all'
+      if (id === 'surf' && !coursesFor(mode).includes(id)) mode = 'all'
       select(modeCourse(mode, id))
     } else showVehicle()
   }
