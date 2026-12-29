@@ -10,7 +10,8 @@
     "bake:garage": "node --experimental-strip-types scripts/garage.ts",
     "bake:styles": "node --experimental-strip-types scripts/styles.ts",
     "bench": "node --experimental-strip-types scripts/bench.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "pack:kits": "node --experimental-strip-types scripts/packKits.ts"
   },
   "description": "Wildline — ski, snowboard and snowmobile across six alpine courses",
   "type": "module",
@@ -21,6 +22,8 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
     "@types/node": "^22.20.8",
     "@types/three": "^0.188.0",
     "playwright": "^1.66.1",

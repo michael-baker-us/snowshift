@@ -33,6 +33,10 @@ for (const style of ['original', 'miniature'] as const)
         const arms = pair(type + 'Arm')
         const boots = pair(s.board ? 'BoardBoot' : 'Boot')
         const gloves = pair('Glove')
+        const [helmet] = pair('Helmet')
+        const [lens] = pair('Lens')
+        const guards = pair('MotorGuard')
+        assert.equal(guards.length, s.motor ? 1 : 0)
         for (const parts of [legs, arms, boots, gloves]) assert.equal(parts.length, 2)
         for (let frame = 0; frame < 300; frame++) {
           const turn = Math.sin(frame * 0.048)
@@ -49,6 +53,11 @@ for (const style of ['original', 'miniature'] as const)
             compression: frame === 162 ? 1 : 0,
           })
           pose(s, t, 1, 1 / 60)
+          for (const attachment of [lens, ...guards]) {
+            assert.ok(attachment.position.equals(helmet.position))
+            assert.ok(attachment.quaternion.equals(helmet.quaternion))
+            assert.ok(attachment.scale.equals(helmet.scale))
+          }
           for (let i = 0; i < 2; i++) {
             const ankle = new T.Vector3(0, 0.148, 0.018)
               .applyQuaternion(boots[i].quaternion)

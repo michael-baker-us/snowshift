@@ -1,3 +1,4 @@
+import { fieldAudio, loadFoley, Powertrain } from './foley.ts'
 import type { Sled } from './physics.ts'
 import type { Conditions } from './atmosphere/conditions.ts'
 import type { Impact } from './types.ts'
@@ -94,14 +95,28 @@ export function snowMixer(ctx: BaseAudioContext) {
   engine.connect(exhaust).connect(volume).connect(master)
   engine.start()
 
+  const motor = new Powertrain()
+  let field: ReturnType<typeof fieldAudio> | undefined
+  function install(bank: AudioBuffer) {
+    field ??= fieldAudio(ctx, bank, master, pan)
+  }
   const sounds = new Map<ContactSound, AudioBuffer>()
-  function play(name: ContactSound, force: number, side: number, t: number) {
+  function play(name: ContactSound, force: number, side: number, t: number, contact = false) {
+    const impact = contact && field && (name === 'snow' || name === 'body')
+    if (field && impact && force > 0.08) {
+      field.strike(
+        force > 0.57 || name === 'body' ? 'slam' : 'touch',
+        0.81 * unit(force) ** 0.67,
+        1.08 - force * 0.21 + rand() * 0.09,
+        t,
+      )
+    }
     if (!sounds.has(name)) sounds.set(name, contactBuffer(ctx, name))
     const source = ctx.createBufferSource()
     source.buffer = sounds.get(name)!
     source.playbackRate.value = 1.12 - 0.21 * force + rand() * 0.1
     const gain = ctx.createGain()
-    gain.gain.value = unit(force) ** 0.72
+    gain.gain.value = unit(force) ** 0.72 * (impact ? 0.6 : 1)
     const at = ctx.createStereoPanner()
     at.pan.value = clamp(side, -0.76, 0.76)
     source.connect(gain).connect(at).connect(master)
@@ -110,7 +125,11 @@ export function snowMixer(ctx: BaseAudioContext) {
   let running = false,
     grinding = false,
     onSnow = true,
-    lastEdge = 0
+    lastEdge = 0,
+    reaching = false,
+    lastStroke = 0,
+    lastTime = 0,
+    nextSweep = 0
   function silence() {
     if (!running) return
     master.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
@@ -118,13 +137,35 @@ export function snowMixer(ctx: BaseAudioContext) {
   }
   function update(s: Sled, weather: Conditions, slide = 0, t = ctx.currentTime) {
     const m = snowMix(s)
+    const dt = running ? clamp(t - lastTime, 0, 0.12) : 1 / 60
+    lastTime = t
+    motor.update(s, m.pace, dt)
+    field?.update(s, m, motor, t)
+    // The synthesized layers also work offline if a browser won't
+    // decode the recording, or while the first packet is in flight.
+    const texture = field ? 0.42 : 1
     if (!running) {
       master.gain.setTargetAtTime(0.61, t, 0.023)
       running = true
       onSnow = s.ground
       grinding = !!s.grind
       lastEdge = 0
+      reaching = s.grab >= 0.85
+      lastStroke = s.poleStroke
     }
+    if (!reaching && !s.ground && s.grab >= 0.85) {
+      play('grab', s.board ? 0.58 : 0.39, s.grabSide * 0.47, t)
+      reaching = true
+    } else if (s.grab < 0.4) reaching = false
+    // Follow the downstroke of the same push that moves the pole hands.
+    if (s.skiing && lastStroke > 0 && s.poleStroke <= 0 && s.ground && !s.grind && !s.fallen) {
+      const push = s.tuck * unit(1 - m.pace * 2.6)
+      if (push > 0.12) {
+        play('pole', 0.52 * push, -0.52, t)
+        play('pole', 0.48 * push, 0.52, t + 0.024)
+      }
+    }
+    lastStroke = s.poleStroke
     if (onSnow && !s.ground && s.air.jumping) play('release', 0.48 + 0.31 * m.pace, m.pan, t)
     if (!grinding && s.grind) play('metal', 0.63, 0, t)
     grinding = !!s.grind
@@ -142,35 +183,43 @@ export function snowMixer(ctx: BaseAudioContext) {
     const chatter =
       1 +
       m.cut * (1 - m.soft) * (0.24 * Math.sin(s.travel * 2.6) + 0.17 * Math.sin(s.travel * 5.23))
-    base(m.base * grit, (s.board ? 840 : 1160) + 650 * m.pace - 310 * m.soft, t, 0.025)
+    base(m.base * texture * grit, (s.board ? 840 : 1160) + 650 * m.pace - 310 * m.soft, t, 0.025)
     edge(
-      m.edge * chatter,
+      m.edge * texture * chatter,
       (s.board ? 2050 : 2570) + 2510 * m.cut - 1280 * m.soft + s.ice * 1410,
       t,
       0.017,
     )
-    powder(m.powder * grit, 290 + 490 * m.soft + 220 * m.cut, t, 0.034)
+    powder(m.powder * grit * (field ? 0.7 : 1), 290 + 490 * m.soft + 220 * m.cut, t, 0.034)
     pan.pan.setTargetAtTime(m.pan, t, 0.035)
     // A short bite at the start of a skid, with hysteresis between turns.
     if (m.cut > 0.72 && lastEdge < 0.45 && m.edge > 0.045) {
-      play('snow', m.edge * 1.16, m.pan, t)
+      if (field && !s.motor && t >= nextSweep) {
+        field.strike(
+          'sweep',
+          m.edge * (s.skiing ? 1.15 : 0.54),
+          (s.skiing ? 1.12 : 0.74) + rand() * 0.14,
+          t,
+        )
+        nextSweep = t + 0.39
+      } else play('snow', m.edge * 1.16, m.pan, t)
       lastEdge = m.cut
     } else if (m.cut < 0.4) lastEdge = m.cut
     steel(m.rail * grit, 1480 + 1030 * m.pace, t)
     const throttle = s.motor && !s.fallen ? s.throttle : 0
-    engine.frequency.setTargetAtTime(
-      27 + m.pace * 49 + throttle * 63 + 0.74 * Math.sin(19 * t),
-      t,
-      0.092,
-    )
+    engine.frequency.setTargetAtTime(24 + motor.rev * 49 + 0.68 * Math.sin(19 * t), t, 0.092)
     exhaust.frequency.setTargetAtTime(215 + m.pace * 204 + throttle * 493, t, 0.1)
-    volume.gain.setTargetAtTime(s.motor ? 0.039 + 0.042 * m.pace + 0.081 * throttle : 0, t, 0.06)
+    volume.gain.setTargetAtTime(
+      s.motor ? (field ? 0.39 : 1) * (0.039 + 0.042 * motor.rev + 0.081 * motor.load) : 0,
+      t,
+      0.06,
+    )
     track(m.belt * grit, 430 + 650 * m.pace, t)
     const thunder = Math.max(weather.rumble, slide * 0.86)
     rumble(thunder * 1.45, 82 + 86 * thunder, t)
     crack(0.42 * weather.crack, 218 + 840 * weather.crack, t, 0.012)
   }
-  return { update, silence, play }
+  return { update, silence, play, install }
 }
 
 export class SnowAudio {
@@ -201,12 +250,19 @@ export class SnowAudio {
     window.clearTimeout(this.idle)
     try {
       this.ctx ??= new AudioContext({ latencyHint: 'interactive' })
-      this.mixer ??= snowMixer(this.ctx)
+      if (!this.mixer) {
+        const mixer = (this.mixer = snowMixer(this.ctx))
+        // Fetch after an audio gesture only. Never gate a level on sound.
+        void loadFoley(this.ctx)
+          .then(mixer.install)
+          .catch(() => {})
+      }
       void this.ctx.resume().catch(() => {})
     } catch {
       // If Safari refuses an audio session the run must still start.
       void this.ctx?.close()
       this.ctx = undefined
+      this.mixer = undefined
       this.enabled = false
     }
   }
@@ -231,7 +287,7 @@ export class SnowAudio {
   hit = (s: Sled, ...[p, force, kind]: Parameters<Impact>) => {
     if (!this.enabled || !this.mixer || !this.ctx) return
     const side = p ? p.x - s.x : kind === 'tumble' ? -s.tumble.side * 0.43 : -s.edge * 0.33
-    this.mixer.play(contactSound(p, kind), force, side, this.ctx.currentTime)
+    this.mixer.play(contactSound(p, kind), force, side, this.ctx.currentTime, true)
   }
   update(s: Sled, conditions: Conditions, slide?: number) {
     if (this.enabled) this.mixer?.update(s, conditions, slide)

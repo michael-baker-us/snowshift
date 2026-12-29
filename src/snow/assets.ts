@@ -7,6 +7,7 @@ import { loadCloudDeck, textureURL, textures as loader } from '../shared/texture
 import { compact } from '../shared/launch.ts'
 import reflection from '../assets/mobile/reflection.jpg'
 import * as T from 'three/webgpu'
+import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import parkKit from '../assets/summit.glb?url'
 import diorama from '../assets/miniature.glb?url'
@@ -36,7 +37,7 @@ async function loadSurfaces() {
 
 export async function loadAssets(includePark: boolean, style: ArtStyle, level: SnowLevel) {
   const terrain = landscape(level, style)
-  const glb = new GLTFLoader()
+  const glb = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const miniature = style === 'miniature'
   const poly = style === 'poly'
   const [

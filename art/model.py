@@ -36,6 +36,7 @@ iron = material("Graphite", "2b3849", 0.55, 0.29)
 glass = material("Canopy", "142539", 0.61, 0.12)
 steel = material("Steel", "acbcc9", 0.86, 0.21)
 lamp = material("Tail", "ff2512")
+led = material("Projector", "e2f5ff")
 allparts = []
 
 
@@ -172,6 +173,24 @@ for s in [-1, 1]:
     box(tire, (s * 0.108, -1.052, 0.567), (0.049, 0.54, 0.117), 0.026)
     box(steel, (s * 0.108, -1.275, 0.613), (0.055, 0.055, 0.014), 0.005)
     box(tire, (s * 0.108, -1.275, 0.622), (0.033, 0.032, 0.005), 0.002)
+# Rear rescue roll, compression webbing and D-ring lash points. The
+# lid, straps and silver hardware remain legible at chase distance.
+rod(gold, (-.213,-1.087,.683), (.213,-1.087,.683), .093, 24)
+for s in (-1,1):
+    rod(iron, (s*.205,-1.087,.683),(s*.22,-1.087,.683),.083,20)
+    rod(tire, (s*.219,-1.087,.683),(s*.224,-1.087,.683),.06,20)
+    rod(tire, (s*.1,-1.087,.683),(s*.135,-1.087,.683),.098,24)
+    box(tire,(s*.119,-1.208,.609),(.037,.029,.199),.006,(-.32,0,0))
+    box(steel,(s*.119,-1.208,.65),(.051,.018,.042),.005,(-.32,0,0))
+    box(iron,(s*.119,-1.217,.65),(.032,.012,.023),.004)
+    rod(iron,(s*.193,-1.328,.484),(s*.23,-1.328,.542),.015)
+    rod(steel,(s*.231,-1.328,.542),(s*.231,-.931,.542),.012)
+    rod(iron,(s*.231,-.931,.542),(s*.193,-.931,.484),.015)
+    box(lamp,(s*.215,-1.452,.477),(.028,.11,.029),.009,(0,0,s*.22))
+    box(pearl,(s*.145,-1.538,.208),(.062,.018,.021),.005,(-.28,0,0))
+box(iron,(0,-1.181,.683),(.117,.01,.062),.006)
+for s in (-1,1):
+    rod(pearl,(s*.038,-1.19,.67),(0,-1.19,.702),.006)
 # Narrow saddle and sculpted hood with side intakes and racing graphics.
 hull(
     paint,
@@ -260,8 +279,37 @@ for s in [-1, 1]:
             0.02 if not j else 0.013,
         )
     rod(pearl, (s * 0.443, 0.604, 0.626), (s * 0.344, 0.979, 0.714), 0.023)
-    rod(iron, (s * 0.282, 0.873, 0.819), (s * 0.113, 1.18, 0.664), 0.057)
-    rod(pearl, (s * 0.286, 0.881, 0.853), (s * 0.115, 1.195, 0.686), 0.033)
+    # Recessed twin projectors with a blade of running light above.
+    a = Vector((s*.269,.89,.833))
+    b = Vector((s*.106,1.18,.692))
+    rod(iron,a,b,.073,10)
+    rod(glass,a+Vector((0,.028,.019)),b+Vector((0,.028,.019)),.06,12)
+    for i in range(3):
+        q = a.lerp(b,.24+i*.255) + Vector((s*.026,.034,.04))
+        rod(steel,q,q+Vector((0,.035,.028)),.036,16)
+        rod(led,q+Vector((0,.033,.026)),q+Vector((0,.043,.035)),.029,14)
+    rod(led,a+Vector((s*.032,.021,.069)),b+Vector((s*.018,.028,.064)),.011,8)
+    # Side fairing, recessed vent fins and swept race panels.
+    hull(iron,[(.293,.025,.387,.586),(.45,.055,.389,.7),(.605,.058,.419,.753),
+               (.754,.041,.498,.703),(.832,.015,.546,.616)],.56,s*.393)
+    for i in range(5):
+        y=.426+i*.052
+        x=s*(.46-.009*abs(i-2))
+        box(tire,(x,y,.538+i*.019),(.029,.029,.167),.005,(-.52,0,0))
+    rod(gold,(s*.439,.38,.486),(s*.46,.704,.687),.014,8)
+    rod(pearl,(s*.455,.42,.462),(s*.46,.677,.62),.009,8)
+    rod(iron,(s*.39,.789,.66),(s*.33,.947,.65),.042,10)
+    rod(pearl,(s*.405,.795,.674),(s*.344,.967,.658),.016,10)
+    rod(gold,(s*.388,.814,.571),(s*.317,1.012,.557),.012,8)
+    # Engine guard and skid plate fasteners.
+    rod(iron,(s*.427,.54,.337),(s*.29,1.102,.433),.028,10)
+    rod(steel,(s*.29,1.102,.433),(s*.145,1.229,.489),.021,10)
+    for y in (.542,.632,.722):
+        rod(steel,(s*.428,y,.367),(s*.451,y,.367),.009,6)
+    # Adjustable windshield rim and lower anchors.
+    rod(iron,(s*.235,.362,1.299),(s*.288,.497,1.095),.013,10)
+    rod(iron,(s*.288,.497,1.095),(s*.219,.697,.931),.013,10)
+    rod(steel,(s*.264,.456,.948),(s*.253,.48,1.09),.014,10)
     rod(iron, (s * 0.308, 0.934, 0.424), (s * 0.243, 1.298, 0.476), 0.025)
     # Double wishbones, dampers and helical springs.
     x = s * 0.575
@@ -288,6 +336,16 @@ for s in [-1, 1]:
     part(coil, gold, (0, 0, 0), (0, 0, 0))
 rod(iron, (-0.243, 1.298, 0.476), (0.243, 1.298, 0.476), 0.025)
 rod(steel, (0, 0.381, 0.863), (0, 0.305, 1.051), 0.034)
+# Throat grille and embossed skid ribs.
+box(iron,(0,1.264,.598),(.245,.068,.092),.021,(-.41,0,0))
+for i in range(-4,5):
+    box(tire,(i*.022,1.301,.592),(.011,.017,.076),.003,(-.41,0,0))
+for s in (-1,1):
+    rod(paint,(s*.236,1.297,.478),(s*.103,1.353,.531),.022,12)
+    rod(pearl,(s*.042,1.135,.763),(0,1.072,.797),.01,8)
+# Insulated tail pipe and heat shield.
+rod(steel,(.209,-.34,.375),(.254,-.713,.389),.043,18)
+rod(tire,(.254,-.713,.389),(.256,-.721,.389),.032,16)
 group("Snowmobile")
 # Moving steering yoke with switch housings, levers and handguards.
 box(tire, (0, 0.305, 1.054), (0.17, 0.095, 0.076))
@@ -300,6 +358,10 @@ for s in [-1, 1]:
     rod(iron, (s * 0.24, 0.347, 1.12), (s * 0.407, 0.371, 1.144), 0.012)
     box(paint, (s * 0.364, 0.387, 1.154), (0.2, 0.058, 0.102), 0.026, (0.24, 0, -s * 0.22))
     box(pearl, (s * 0.366, 0.413, 1.16), (0.146, 0.013, 0.023), 0.005, (0.24, 0, -s * 0.22))
+box(iron,(0,.407,1.105),(.217,.087,.119),.015,(-.43,0,0))
+box(glass,(0,.362,1.125),(.192,.012,.091),.006,(-.43,0,0))
+for i in range(5):
+    box(gold,(-.065+.021*i,.352,1.141),(.014,.008,.009),.001)
 group("Handlebar", (0, 0.305, 0))
 # Reuse one ski and one cleat on both sides of the chassis.
 hull(

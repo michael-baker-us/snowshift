@@ -239,9 +239,13 @@ With NumPy and Pillow installed, run `.venv/bin/python art/ranges.py` for Origin
 
 Run `npm run build`, then `npm run bake:styles -- aurora` to capture the mountain previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Run `npm run bake:styles -- vista` to capture rider-free trail views for the mountain carousel. Build again to include the new previews.
 
+## Rider sound and art
+
+See the [recording credits and asset guide](docs/foley.md) for the seven snow and engine clips, audio rebuild instructions, and open tools and gear models for new variants.
+
 ## Rebuild the models
 
-After changing the Blender vehicle exports or the base rider in `art/rider.py`, run `npm run bake:garage` to regenerate the three checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files. Run `npm run bake:garage -- --check` to compare a fresh bake with those files without writing changes.
+After changing the Blender vehicle exports or the base rider in `art/rider.py`, run `npm run pack:kits` and then `npm run bake:garage` to regenerate the three checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files. Run `npm run bake:garage -- --check` to compare a fresh bake with those files without writing changes.
 
 The [Miniature rider](art/figurine.py) uses the shared rider script to build `src/assets/figurine.glb`. Run it again after changes to the shared shapes. The [Miniature clothing and rig](art/style-prompts.md#miniature-rider) are specific to this style. Changes confined to the figurine do not require a Gear bake.
 
@@ -253,6 +257,8 @@ python3.11 -m venv .venv
 .venv/bin/python art/model.py
 .venv/bin/python art/rider.py
 .venv/bin/python art/figurine.py
+npm run pack:kits
+npm run bake:garage
 .venv/bin/python art/park.py
 .venv/bin/python art/spindrift.py
 .venv/bin/python art/clouds.py

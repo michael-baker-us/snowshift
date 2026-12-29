@@ -74,7 +74,11 @@ export function snow(
   const wedge = uniform(0)
   const focus = uniform(5)
   const gate = uniform(new T.Vector4())
-  const syncWake = (sled: Sled, distance = 5) => {
+  const lamps = uniform(new T.Vector3())
+  const syncWake = (sled: Sled, distance = 5, heading = sled.yaw) => {
+    // Match the actual nose in both riding and turntable poses.
+    const aim = heading + sled.steering * 0.32
+    lamps.value.set(Math.cos(aim), Math.sin(aim), sled.motor ? 1 : 0)
     focus.value = distance
     if (style === 'miniature') {
       wedge.value = Math.tan(sled.wedge)
@@ -351,9 +355,25 @@ export function snow(
     )
     .add(air.solar.add(0.66).mul(glint))
   const bounce = style === 'poly' ? vec3(0) : frost
+  // Project the headlight cutoff onto the actual curved piste. Reuse
+  // contact coordinates so there is no extra light pass or shadow map.
+  const ahead = relative.dot(vec2(lamps.y.negate(), lamps.x))
+  const across = relative.dot(lamps.xy).abs()
+  const beamWidth = ahead.max(0).mul(0.225).add(0.74)
+  const side = across.div(beamWidth)
+  const pool = smoothstep(1.32, 3.4, ahead)
+    .mul(smoothstep(6, 23, ahead).oneMinus())
+    .mul(smoothstep(0.18, 1.18, side).oneMinus())
+  const beam = vec3(0.65, 0.83, 1)
+    .mul(pool)
+    .mul(lamps.z)
+    .mul(contact.z)
+    .mul(air.lampStrength.pow(2))
+    .mul((material.colorNode as T.Node<'vec3'>).mul(0.39))
   material.emissiveNode = bounce
     .add(rimLight)
     .mul(air.night.mul(-0.8).add(1))
+    .add(beam)
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))
     .add(floodLight(air).mul(material.colorNode as T.Node<'vec3'>))

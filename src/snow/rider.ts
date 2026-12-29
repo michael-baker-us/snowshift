@@ -265,10 +265,10 @@ export function createRider(
   equipment.roughnessNode = weave.r.mul(0.13).add(0.172).add(packed.mul(0.63))
   if (style !== 'original') {
     const tip = smoothstep(0.21, 0.26, p.z).mul(smoothstep(0.632, 0.679, p.z).oneMinus())
-    equipment.colorNode = mix(equipment.colorNode, vec3(0.98, 0.91, 0.86), tip)
+    equipment.colorNode = mix(equipment.colorNode, vec3(0.98, 0.91, 0.86), tip.mul(0.16))
     const skiLight = mix(
       base.mul(miniature ? 0.047 : 0.21),
-      miniature ? vec3(0.164, 0.093, 0.067) : vec3(0.38, 0.33, 0.32),
+      miniature ? vec3(0.164, 0.093, 0.067) : vec3(0.25, 0.23, 0.21),
       smoothstep(0.29, 0.67, base.b).max(tip),
     )
     equipment.emissiveNode = skiLight
@@ -326,11 +326,15 @@ export function createRider(
     roughness: 0.115,
     metalness: 0.86,
     envMap: environment,
-    envMapIntensity: miniature ? 0.92 : 2.2,
+    envMapIntensity: miniature ? 0.92 : 1.21,
   })
   mirror.colorNode = miniature
     ? mix(vec3(0.39, 0.074, 0.018), vec3(0.057, 0.17, 0.36), rim)
-    : mix(vec3(1, 0.23, 0.038), vec3(0.13, 0.57, 0.94), rim)
+    : mix(
+        mix(vec3(0.75, 0.055, 0.009), vec3(1, 0.29, 0.029), smoothstep(0.072, 0.145, p.y)),
+        vec3(0.076, 0.186, 0.46),
+        smoothstep(0.128, 0.181, p.y).max(rim),
+      )
   const geometry = (name: string) => {
     const source = modelMesh(kit, name).geometry
     return miniature && role === 'player' ? miniatureKit(name, source) : source
@@ -385,6 +389,9 @@ export function createRider(
   }
   helmet.material = enamel
   const lens = part('Lens', mirror)
+  lens.scale.copy(helmet.scale)
+  const guardShell = part('MotorGuard', hard)
+  guardShell.scale.copy(helmet.scale)
   const deck = part('Board', equipment)
   const outfits = ['Ski', 'Board'].map((type, i) => {
     // A higher waist blend lets the coat drape over the seat. Each
@@ -466,7 +473,7 @@ export function createRider(
     const { absorb, lift, guard, balance, crosswind, look, push } = response
     const brace = Math.abs(guard)
     const correction = stanceSign * (0.12 * crosswind + 0.16 * guard + 0.095 * balance)
-    const plant = Math.sin(s.travel * 1.38) * push
+    const plant = s.poleStroke * push
     extension = approach(extension, air.extension, air.extension > extension ? 24 : 10, dt)
     const flinch = s.tumble.strike * s.fall
     const spread = extension + air.recovery + 0.51 * flinch
@@ -726,6 +733,9 @@ export function createRider(
       -0.09 * follow + correction * 0.51,
       'YXZ',
     )
+    guardShell.visible = motor
+    guardShell.position.copy(helmet.position)
+    guardShell.quaternion.copy(helmet.quaternion)
     lens.position.copy(helmet.position)
     lens.quaternion.copy(helmet.quaternion)
     for (let i = 0; i < 2; i++) {

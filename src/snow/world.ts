@@ -288,7 +288,7 @@ export async function createWorld(
         camera.position.z + s.d,
         camera.position.y - s.y,
       )
-    course.syncWake(s, focusDistance)
+    course.syncWake(s, focusDistance, machine.rotation.y)
     course.sightLine(s, camera, isometric)
     arrangeCourse(s, dt)
     signs?.(s.d)

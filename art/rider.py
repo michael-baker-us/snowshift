@@ -100,13 +100,14 @@ def cord(color,a,b,r):
 
 # Tailored cross sections. Each knot specifies height, half-width, depth,
 # fore/aft offset, and optionally a fabric panel starting at this seam.
-def cloth(rows, fabric, fold, seed, count=28):
-    prev = None
+def cloth(rows, fabric, fold, seed, count=28, paneling=None):
+    prev = previous_colors = None
     for j, row in enumerate(rows):
         z, w, h, center, *panel = row
         if panel:
             fabric = panel[0]
         ring = []
+        palette = []
         for i in range(count):
             a = tau*i/count
             # Local diagonal tension and long loose folds between seams.
@@ -120,13 +121,30 @@ def cloth(rows, fabric, fold, seed, count=28):
             # Stitched side seams and recessed fabric at the folds.
             seam = i % (count//2) == 0
             shade = (.67 if seam else 1) * (1+grain*2+gather*fold*2.6)
-            ring.append(vertex((w*r*cos(a),center+h*r*sin(a),z+dz),fabric,shade))
+            color = paneling(fabric, a, z) if paneling else fabric
+            palette.append(color)
+            ring.append(vertex((w*r*cos(a),center+h*r*sin(a),z+dz),color,shade))
         if not prev:
             face(ring[::-1],True)
         else:
+            # Closely spaced seam loops stop the dye bleeding across an
+            # entire sleeve panel. Both sides take the same skin weights.
+            if sum(a!=b for a,b in zip(previous_colors,palette)) >= count//3:
+                upper = []
+                lower = []
+                for a,b,below,above in zip(prev,ring,previous_colors,palette):
+                    centerpoint = Vector(verts[a]).lerp(Vector(verts[b]),.5)
+                    step=(Vector(verts[b])-Vector(verts[a])).normalized()*.00085
+                    lower.append(vertex(centerpoint-step,below,.91))
+                    upper.append(vertex(centerpoint+step,above,.91))
+                for i in range(count):
+                    face((prev[i-1],prev[i],lower[i],lower[i-1]))
+                    face((lower[i-1],lower[i],upper[i],upper[i-1]))
+                prev=upper
             for i in range(count):
                 face((prev[i-1],prev[i],ring[i],ring[i-1]))
         prev = ring
+        previous_colors = palette
     face(prev,True)
 
 def line(color, points, thickness):
@@ -136,6 +154,34 @@ def line(color, points, thickness):
 # The two riders share the same armature but have different cuts of clothing.
 red, wine, saffron, ochre, petrol = 'fb481c','a62b18','ffb51c','c47912','164556'
 trouser, knee = '364455','263546'
+def shell_panel(fabric, a, z):
+    # Dark stretch fabric at the sides and weather-sealed centre zip.
+    if .02 < z < .46 and abs(cos(a)) < .05 and sin(a)>0:
+        return ink
+    if .07 < z < .36 and abs(cos(a)) > .887+z*.26:
+        return deep if z>.14 else graphite
+    if .239 < z < .249:
+        return snow
+    return fabric
+
+def sleeve_panel(fabric, a, z):
+    if -.265 < z < -.225 or -.545 < z < -.522:
+        return ink
+    if -.223 < z < -.2 or -.479 < z < -.462:
+        return snow
+    if z < -.32 and sin(a)<-.52:
+        return deep
+    return fabric
+
+def pants_panel(fabric, a, z):
+    if -.78 < z < -.52 and cos(a)<-.78:
+        return ink
+    if -.514 < z < -.49 and sin(a) > .42:
+        return slate
+    if -.85 < z < -.83 and cos(a)>.43:
+        return silver
+    return fabric
+
 def jacket(board):
     outer = saffron if board else red
     yoke = petrol if board else wine
@@ -154,7 +200,7 @@ def jacket(board):
            (.326,.223,.16,0,yoke),(.332,.224,.161,0),
            (.39,.233,.151,0),(.429,.234,.134,0),
            (.462,.197,.112,0),(.488,.147,.102,0),(.5,.088,.085,0)],
-          ochre if board else wine,.76,1.52,40)
+          ochre if board else wine,.69,1.52,40,shell_panel)
     line(ink,[(0,.15,.04),(0,.152,.22),(0,.166,.315),(0,.142,.415),(0,.105,.5)],.005)
     # Hood lies in stacked pleats behind the collar.
     cloth([(.326,.052,.026,-.161),(.351,.113,.052,-.164),
@@ -175,6 +221,15 @@ def jacket(board):
             line(ink,[(.2*side,-.083,-.101),(.203*side,-.093,-.171),
                       (.197*side,-.089,-.127)],.004)
             pad(graphite,.204*side,-.089,-.14,.009,.008,.012)
+    # Bonded zip guard, storm pockets and drawcord toggles.
+    line(ink,[(0,.174,.129),(0,.172,.319),(0,.157,.43),(0,.147,.524)],.007)
+    pad(silver,0,.16,.438,.009,.008,.017)
+    for side in (-1,1):
+        line(deep,[(side*.139,.132,.113),(side*.114,.143,.225)],.009)
+        pad(ember,side*.115,.148,.226,.008,.008,.019)
+        line(ink,[(side*.105,.115,.436),(side*.119,.12,.378),(side*.093,.154,.334)],.005)
+        pad(rubber,side*.093,.155,.338,.01,.01,.016)
+        pad(ice,side*.093,.166,.333,.007,.003,.003)
     # The skirt covers the seat and rises towards the knees.
     for i,(x,y,z) in enumerate(verts):
         if z < .104:
@@ -210,6 +265,25 @@ for s in (-1,1):
     for z in (.15,.21):
         cord(slate,(s*.093,-.269,z),(-s*.088,-.289,z+.057),.0035)
 cord(ember,(.083,-.27,.357),(.091,-.28,.303),.006)
+# Tensioned shock cord over a separate rescue pocket. Straps wrap
+# around the pack so they remain visible from the chase camera.
+pad(deep,0,-.255,.169,.108,.036,.07,.67)
+pad(ink,0,-.29,.201,.099,.005,.009)
+for side in (-1,1):
+    line(ocean,[(side*.123,-.232,.126),(side*.138,-.24,.237),
+                (side*.118,-.247,.36),(side*.072,-.253,.418)],.009)
+    for i in range(3):
+        z=.122+i*.05
+        x=.089*(1 if i%2 else -1)
+        cord(ember,(side*x,-.295,z),(-side*x,-.295,z+.05),.0036)
+        pad(ink,side*x,-.292,z,.012,.007,.013)
+    for z in (.166,.329):
+        line(slate,[(side*.164,-.103,z),(side*.16,-.21,z),(side*.104,-.27,z)],.013)
+        pad(rubber,side*.143,-.237,z,.018,.015,.021)
+        pad(ember,side*.145,-.25,z,.014,.005,.009)
+    line(snow,[(0,-.294,.369),(side*.051,-.287,.313)],.008)
+pad(ink,0,-.279,.274,.046,.007,.009)
+pad(ember,0,-.289,.274,.024,.003,.005)
 part('Pack')
 
 # Curved polycarbonate shell with a rolled lower edge, helmet retention
@@ -232,10 +306,64 @@ pad(graphite,0,-.156,.13,.011,.005,.032)
 pad(ember,0,-.163,.139,.008,.003,.004)
 pad(ink,.066,-.129,.126,.021,.01,.023)
 pad(silver,.068,-.137,.127,.011,.005,.014)
-pad(ink,0,.132,.115,.124,.045,.063,.77)
+# A tapered neck gaiter tucks into the shell, with a raised nose guard.
+loft(ink,[(-.044,.069,.076),(.013,.092,.098),(.041,.098,.109,.023),
+          (.079,.103,.123,.024),(.12,.104,.119,.022)],curve=.88,count=28)
+for side in (-1,1):
+    line(graphite,[(side*.106,.025,.086),(side*.077,.105,.041),(0,.142,.042)],.009)
+    for j in range(3):
+        cord(slate,(side*.019,.149,.05+j*.011),(side*.053,.139,.055+j*.011),.003)
+    # Lower retention band, vent rails and a raised strap buckle.
+    pad(ink,side*.122,-.038,.126,.009,.031,.021)
+    pad(ice,side*.131,-.04,.128,.002,.016,.012)
+    line(rubber,[(side*.065,-.058,.234),(side*.058,.014,.252),
+                 (side*.065,.064,.231)],.007)
+    line(silver,[(side*.095,-.097,.169),(side*.114,-.066,.17),
+                 (side*.123,.009,.166)],.004)
+    pad(ember,side*.065,-.138,.129,.021,.005,.009)
+loft(ink,[(.158,.121,.142),(.164,.126,.152),(.169,.124,.148)],count=32)
+
+# Toric lens, flexible gasket and metal trim share the nose cut-out.
+def goggles(color,width,height,offset):
+    prev=None
+    for j in range(31):
+        u=j/15-1
+        x=u*width
+        span=math.sqrt(1-.97*abs(u)**5)
+        y=.164-.086*(x/.135)**2+offset
+        top=.127+span*height
+        low=.127-span*height+height*.48*max(0,1-abs(u)*3.4)
+        ring=[vertex((x,y+d,low+v*(top-low)),color)
+              for v,d in [(0,0),(.12,.008),(.46,.014),(.83,.011),(1,0),(1,-.019),(0,-.019)]]
+        if prev:
+            for i in range(len(ring)):
+                face((prev[i-1],prev[i],ring[i],ring[i-1]))
+        else:
+            face(ring[::-1],True)
+        prev=ring
+    face(prev,True)
+goggles(rubber,.141,.067,-.004)
+goggles(slate,.136,.061,.003)
 part('Helmet')
-oval('ff7b16',0,.133,.119,.125,.056,.057)
+goggles('ff7b16',.131,.055,.011)
 part('Lens')
+
+# Removable peak and jaw piece for the powered rider. Shares the head
+# pivot and the goggle clearance of the open snow helmet.
+loft(ink,[(.191,.096,.076),(.199,.137,.114),(.209,.134,.106),
+          (.22,.096,.062)],y=.113,curve=.57,count=24)
+loft(shell,[(.198,.135,.112),(.204,.142,.116),(.211,.135,.109)],
+     y=.114,curve=.57,count=24)
+for side in (-1,1):
+    line(ink,[(side*.109,.01,.122),(side*.112,.024,.062),
+              (side*.084,.128,.029),(side*.037,.179,.025)],.026)
+    line(shell,[(side*.125,.018,.087),(side*.118,.068,.057),
+                (side*.082,.149,.031),(side*.02,.184,.019)],.012)
+    pad(silver,side*.132,.022,.077,.006,.013,.012)
+pad(graphite,0,.164,.028,.063,.028,.044,.72)
+for j in range(3):
+    pad(ink,0,.192,.011+j*.015,.042,.003,.004)
+part('MotorGuard')
 
 # One unbroken sleeve and pant leg per side. The runtime rig blends
 # through a third bone at the elbow/knee to preserve cloth volume.
@@ -253,10 +381,17 @@ for board in (False,True):
            (-.109,.09,.092,0),(-.045,.095,.099,0),
            (-.017,.096,.098,0),(.021,.093,.092,0),
            (.049,.078,.079,0),(.07,.053,.055,0),(.078,.018,.021,0)],
-           rubber,.88,1.16)
+           rubber,.78,1.16,paneling=sleeve_panel)
     pad(ink,.062,-.057,-.122,.027,.017,.036)
     pad(ice,.071,-.071,-.114,.014,.005,.006)
     pad(slate,.046,-.048,-.54,.017,.009,.013)
+    # Cuff adjuster and waterproof upper-arm pass pocket.
+    pad(graphite,.088,-.018,-.107,.016,.054,.054,.64)
+    pad(ink,.104,-.018,-.108,.005,.048,.041)
+    pad(ice,.11,-.014,-.096,.003,.033,.008)
+    pad(ember,.11,-.034,-.128,.003,.012,.006)
+    pad(ink,.07,-.01,-.496,.014,.043,.019)
+    pad(silver,.082,-.011,-.498,.005,.019,.007)
     part('BoardArm' if board else 'SkiArm')
     # Stacked gaiter and a continuous seat-to-calf taper.
     flare = .018 if board else 0
@@ -277,10 +412,13 @@ for board in (False,True):
            (-.082,.104,.124,-.01),(-.05,.096,.112,-.004),
            (-.018,.083,.094,0),(.002,.074,.086,0),
            (.016,.065,.078,0),(.029,.046,.054,.006)],
-          ink,.92,3.24,32)
+          ink,.91,3.24,32,pants_panel)
     pad(knee,.1+flare,-.01,-.246,.024,.081,.081,.63)
     pad(slate,.119+flare,-.014,-.172,.006,.062,.006)
     pad(ink,.122+flare,-.066,-.183,.006,.007,.021)
+    cord(slate,(.117+flare,-.081,-.204),(.117+flare,.054,-.199),.006)
+    pad(ember,.122+flare,-.057,-.222,.006,.008,.021)
+    pad(graphite,.11+flare,-.005,-.731,.006,.013,.083)
     part('BoardLeg' if board else 'SkiLeg')
 
 loft(ink,[(-.123,.025,.027),(-.099,.045,.054),(-.049,.053,.058),
@@ -300,6 +438,11 @@ for z in (.129,.17,.216):
     pad(ember,0,-.022,z,.074,.094,.01,.87)
 pad(ink,0,-.115,.106,.049,.029,.08)
 pad(silver,0,-.137,.108,.038,.011,.014)
+for side in (-1,1):
+    for q in (0,.045):
+        pad(silver,side*.073,-.042,.128+q,.008,.04,.011)
+        pad(ink,side*.081,-.04,.129+q,.004,.019,.008)
+    cord(ice,(side*.059,-.084,.11),(side*.051,.119,.092),.005)
 part('Boot')
 
 # Board boot with padded highback, ratchet straps and heel cup.
@@ -318,6 +461,12 @@ for s in (-1,1):
     line(ink,[(s*.074,.106,.056),(s*.064,.123,.123),(0,.125,.14)],.016)
     pad(mint,s*.082,.041,.14,.009,.021,.012)
 pad(mint,0,-.151,.213,.033,.004,.006)
+for side in (-1,1):
+    line(mint,[(0,-.155,.157),(side*.041,-.151,.194),(side*.047,-.149,.211)],.006)
+    cord(silver,(side*.083,.105,.084),(side*.086,.065,.12),.009)
+    pad(ink,side*.084,.029,.137,.008,.025,.013)
+pad(rubber,0,-.149,.118,.019,.008,.026)
+pad(silver,0,-.158,.116,.009,.004,.011)
 part('BoardBoot')
 
 cord(ink,(0,0,.078),(0,0,-1.15),.011)
@@ -337,32 +486,70 @@ part('Pole')
 # Sidecut, cambered tips and graphic inlays on a laminated base.
 def deck(board):
     half=.815 if board else .91
-    waist=.139 if board else .058
+    waist=.139 if board else .055
+    accent=mint if board else shell
     prev=None
-    for i in range(65):
-        u=i/32-1
-        tip=max(0,(abs(u)-.76)/.24)
-        w=(waist+.017*u*u)*math.sqrt(1-max(0,(abs(u)-.89)/.111)**2)
-        z=tip*tip*(.107 if u>0 else .068)
-        top=(mint if board else shell) if abs(u)>.69 else ink
-        if i in (13,15,48,49): top=ice
-        if i in (9,10,54,56): top=ink
+    seams=[.411,.451,.47,.49,.52,.63,.71,.719,.741,.77,.96]
+    knots=set([i/32-1 for i in range(65) if all(abs(abs(i/32-1)-m)>.004 for m in seams)])
+    knots.update(side*(m+delta) for m in seams for side in (-1,1) for delta in (-.001,.001))
+    def camber(u):
+        nose=board or u>0
+        lift=max(0,(abs(u)-(.737 if nose else .83))/(.263 if nose else .17))
+        return lift*lift*(.096 if u>0 else .079 if board else .033)
+    for u in sorted(knots):
+        end=abs(u)
+        nose=board or u>0
+        w=waist+(.017 if board else .015)*u*u
+        if nose: w*=math.sqrt(1-max(0,(end-.887)/.114)**2)
+        elif end>.95: w-=.008*(end-.95)/.05
+        z=camber(u)
+        # Anodized sidewalls and a dyed wood core beneath the topsheet.
         ring=[vertex((x*w,u*half,z+h),col) for x,h,col in
-              [(-1,0,ink),(1,0,ink),(1,.017,ice),(.91,.023,top),
-               (.72,.024,top),(.67,.024,graphite),(-.67,.024,top),(-.91,.023,top),(-1,.017,ice)]]
+              [(-1,0,ink),(1,0,ink),(1,.005,silver),(.99,.016,accent),(.948,.022,ink)]]
+        # Alpine chevrons are vertex inlays. They survive the garage bake
+        # and bend with the shovel, without an extra draw or decal atlas.
+        for x in [.87,.64,.36,0,-.36,-.64,-.87]:
+            # Sweep the panel boundary inwards. Taper the offset away
+            # before the curved end of the shovel.
+            sweep=min(1,max(0,(end-.22)/.18),max(0,(.91-end)/.15))
+            forward=u-math.copysign(.113*sweep*(.948-abs(x)),u)
+            mark=end
+            top = (ocean if board else ink) if mark<.52 else accent
+            if .411<mark<.451 or .63<mark<.71: top=snow
+            if .47<mark<.49 or .719<mark<.741: top=ember
+            if .741<mark<.77 or end>.96: top=ink
+            if x==0 and mark<.41: top=deep
+            ring.append(vertex((x*w,forward*half,camber(forward)+.024+.002*(1-x*x)),top))
+        ring.extend(vertex((x*w,u*half,z+h),col) for x,h,col in
+                    [(-.948,.022,ink),(-.99,.016,accent),(-1,.005,silver)])
         if prev:
             for j in range(len(ring)):
-                face((prev[j-1],ring[j-1],ring[j],prev[j]),True)
+                face((prev[j-1],ring[j-1],ring[j],prev[j]),j<=4 or j>=12)
         else:
             face(ring,True)
         prev=ring
     face(prev[::-1],True)
+
 deck(False)
+# Independent toe wings and a sprung heel jaw with a ski brake.
 for y in (-.146,.205):
-    pad(ink,0,y,.055,.055,.055,.03)
-    pad(shell,0,y,.082,.04,.034,.016)
+    pad(ink,0,y,.042,.051,.068,.018)
+    pad(silver,0,y,.068,.048,.042,.017)
+    pad(shell,0,y,.088,.043,.031,.014)
+    for side in (-1,1):
+        pad(graphite,side*.047,y,.082,.011,.041,.022)
+        cord(ice,(side*.046,y-.019,.086),(side*.046,y+.016,.086),.006)
+for side in (-1,1):
+    line(silver,[(side*.042,-.092,.066),(side*.069,-.142,.072),(side*.071,-.251,.042)],.006)
+    pad(ink,side*.07,-.253,.042,.009,.019,.009)
+pad(ink,0,-.192,.12,.042,.022,.012)
+pad(shell,0,-.207,.127,.031,.024,.006)
 part('Ski')
 deck(True)
+for side in (-1,1):
+    for x in (-.02,.02):
+        for d in (.201,.24,.36,.397):
+            pad(silver,x,d*side,.026,.005,.005,.0015)
 part('Board')
 
 def export(filename):

@@ -169,8 +169,21 @@ try {
         assert.match(await page.innerText('#report'), /Clear/i)
         assert.equal(await page.textContent('#machine span'), 'Snowboarder')
         await category('time')
+        // Verify an actual decoded recording reaches the mixer. A successful
+        // request can still lead to silent fallback on a mobile decoder.
+        await page.evaluate(() => {
+          const start = AudioBufferSourceNode.prototype.start
+          AudioBufferSourceNode.prototype.start = function (...args) {
+            start.apply(this, args)
+            if (this.loop && this.buffer && this.buffer.duration > 12 && this.loopStart > 0) {
+              document.documentElement.dataset.foley = 'ready'
+              AudioBufferSourceNode.prototype.start = start
+            }
+          }
+        })
         await dragPreview(0, -110)
         assert.ok((await drop()) === scene, 'Launch must reuse the live mountain')
+        await page.waitForSelector('html[data-foley=ready]')
         assert.ok(await canvas.evaluate((c) => c === document.querySelector('#game')))
         assert.equal(await scene.inputValue('#rider'), 'snowboarder')
         assert.equal(await scene.inputValue('#weather'), 'clear')

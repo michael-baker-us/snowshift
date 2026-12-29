@@ -196,6 +196,9 @@ export class Sled {
   get skiing() {
     return this.ride === rides.skier
   }
+  get poleStroke() {
+    return Math.sin(this.travel * 1.38)
+  }
   get spacing() {
     return this.ride.spacing + (this.skiing ? 0.082 * this.brake : 0)
   }

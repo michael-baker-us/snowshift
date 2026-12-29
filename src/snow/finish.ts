@@ -60,6 +60,11 @@ export function finish(
     m.castShadow = m.receiveShadow = true
     const base = m.material as T.MeshStandardMaterial
     const id = base.name
+    if (id === 'Projector') {
+      m.material = base.clone()
+      m.material.emissive.setRGB(2.3, 3.2, 4.1)
+      return
+    }
     if (id === 'Tail') {
       m.material = base.clone()
       brake = m.material.emissive

@@ -154,3 +154,22 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Snow and engine recordings
+--------------------------
+All five Freesound recordings below are CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+The game uses edited, filtered and resampled excerpts in foley.flac.
+
+Snowboard_Slide_Loop_Mono_01.wav and Snowboard_Slide_Loop_Mono_04.wav by Nox_Sound
+https://freesound.org/people/Nox_Sound/sounds/612665/
+https://freesound.org/people/Nox_Sound/sounds/612662/
+
+Ski passby by cribbler
+https://freesound.org/people/cribbler/sounds/592379/
+
+Hard Impact on Snow by Elements-Library
+https://freesound.org/people/Elements-Library/sounds/683786/
+
+Snowmobile pull up stop engine shut off good detail by kyles
+https://freesound.org/people/kyles/sounds/450943/
