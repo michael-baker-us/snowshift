@@ -3,14 +3,18 @@ import type { Sled } from './physics.ts'
 import { blanket, height, penetration } from './terrain.ts'
 import type { Runner } from './types.ts'
 
-function bootHeight(r: Runner) {
-  return blanket(r.depth) - penetration(r.depth, r.load, r.churn)
+function bootHeight(r: Runner, ice: number) {
+  return blanket(r.depth) - penetration(r.depth, r.load, r.churn, ice)
 }
 
 // Secondary motion follows the same contact patch that cuts the tracks.
 // These filters never feed back into the fixed-step handling model.
 export class RiderMotion {
   absorb = 0
+  flex = 0
+  private flexRate = 0
+  private lastRise = 0
+  private planted: boolean | undefined
   crosswind = 0
   guard = 0
   lift = 0
@@ -23,6 +27,23 @@ export class RiderMotion {
     const speed = Math.hypot(s.v, s.vx)
     const riding = s.ground && !s.grind && !s.fallen
     const pace = riding ? unit(speed / 10) : 0
+    // Follow the change in vertical velocity, so the knees yield to a
+    // bump but settle on a constant slope. Catch the landing once, then
+    // let the body rebound independently of the board and pole hands.
+    if (dt > 0) {
+      const rise = riding && this.planted ? (s.vy - this.lastRise) / dt : 0
+      const target = pace * clamp(rise * 0.003, -0.04, 0.061)
+      if (riding && this.planted === false) this.flexRate += 2.45 * s.compression
+      this.lastRise = s.vy
+      this.planted = riding
+      const span = Math.min(dt, 0.1)
+      const steps = Math.ceil(span * 120)
+      const h = span / steps
+      for (let i = 0; i < steps; i++) {
+        this.flexRate += (210 * (target - this.flex) - 17 * this.flexRate) * h
+        this.flex = clamp(this.flex + this.flexRate * h, -0.042, 0.085)
+      }
+    }
     // Read about one ski length ahead at normal pace. Compare with the
     // tangent, so a steep but straight descent doesn't compress the legs.
     let bump = 0
@@ -36,7 +57,9 @@ export class RiderMotion {
     const pressure = clamp(3.8 * bump + 0.32 * plow - 0.22 * s.unload, -0.64, 1)
     this.absorb = approach(this.absorb, pace * pressure, pressure > this.absorb ? 22 : 10, dt)
     // Independent leg lengths on split surfaces. Don't tilt a rigid deck.
-    const split = s.skiing ? clamp((bootHeight(right) - bootHeight(left)) * 0.5, -0.046, 0.046) : 0
+    const split = s.skiing
+      ? clamp((bootHeight(right, s.ice) - bootHeight(left, s.ice)) * 0.5, -0.046, 0.046)
+      : 0
     this.lift = approach(this.lift, split * pace, 28, dt)
     const drag = 0.55 * (right.plow - left.plow) + 1.8 * (right.depth - left.depth)
     const skid = clamp((right.slip + left.slip) * 0.09, -1, 1)

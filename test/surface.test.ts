@@ -1,3 +1,5 @@
+import { selectLevel } from '../src/snow/park.ts'
+import { surfaceIce, powderDepth } from '../src/snow/terrain.ts'
 import { pisteColumns } from '../src/snow/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -58,4 +60,27 @@ test('distant snow uses fewer triangles and preserves the full-width seams at bo
   assert.equal(geo.drawRange.count, full)
   const pos = layer.mesh.geometry.attributes.position
   assert.ok(pos.count < 55000)
+})
+
+test('exposed blue ice matches contact coordinates and stays off deep snow and the park', () => {
+  selectLevel('cinder')
+  try {
+    const geo = piste(undefined, 62, 74, []).geometry
+    const { position, ice } = geo.attributes
+    let exposed = 0
+    for (let i = 0; i < position.count; i += 7) {
+      const x = position.getX(i),
+        d = -position.getZ(i)
+      const depth = powderDepth(x, d)
+      assert.ok(Math.abs(ice.getX(i) - surfaceIce(x, d, depth)) < 0.0001)
+      if (depth > 0.33) assert.equal(ice.getX(i), 0)
+      if (ice.getX(i) > 0.9) exposed++
+    }
+    assert.ok(exposed > 10)
+    geo.dispose()
+    selectLevel('park')
+    assert.equal(surfaceIce(0, 68, 0), 0)
+  } finally {
+    selectLevel('pass')
+  }
 })

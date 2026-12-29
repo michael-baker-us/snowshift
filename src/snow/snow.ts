@@ -7,7 +7,6 @@ import { snowArt } from './snowArt.ts'
 import type { ArtStyle } from '../shared/art.ts'
 import { sleeveInset } from './scenery/felt.ts'
 import { gates } from './race.ts'
-import { lake } from './glacier.ts'
 import { pisteOffsets } from './course.ts'
 import type { Sled } from './physics.ts'
 import type { SnowWake } from './wake.ts'
@@ -15,9 +14,9 @@ import type { Air } from './atmosphere/weather.ts'
 import type { Prop } from './types.ts'
 import { floodLight } from './scenery/stands.ts'
 import { trailGap } from './trails.ts'
-import { mountain, inGlacier, lines, parkLength } from './park.ts'
+import { mountain, lines, parkLength } from './park.ts'
 import { cutScale, bankScale } from './wake.ts'
-import { blanket, center, height, powderDepth } from './terrain.ts'
+import { blanket, center, height, powderDepth, surfaceIce } from './terrain.ts'
 import * as T from 'three/webgpu'
 import {
   attribute,
@@ -74,12 +73,10 @@ export function snow(
   const shear = uniform(0)
   const wedge = uniform(0)
   const focus = uniform(5)
-  const cover = uniform(new T.Vector2(1, 1))
   const gate = uniform(new T.Vector4())
   const syncWake = (sled: Sled, distance = 5) => {
     focus.value = distance
     if (style === 'miniature') {
-      if (inGlacier) cover.value.set(1 - lake(sled.d - 6), 1 - lake(sled.d + 5))
       wedge.value = Math.tan(sled.wedge)
       shear.value = Math.min(1, Math.abs(sled.edge) + sled.skid + sled.brake)
       const pushed = (sled.runners[0].plow + sled.runners[1].plow) * 5.5
@@ -144,7 +141,11 @@ export function snow(
     .clamp(-0.86, 0.86)
   const vertexUV = positionLocal.xz.mul(vec2(1, -1)).sub(origin).mul(texel).mul(density)
   const powder = attribute('powder', 'float')
-  const ice = attribute('ice', 'float')
+  const frozen = attribute('ice', 'float')
+  // A wind-frayed boundary around the blue, polished centre. Reuse
+  // the existing snow maps to bring thin streaks of frost across it.
+  const edgeNoise = scoured.r.sub(0.5).mul(0.29).add(crust.mul(0.35))
+  const ice = smoothstep(0.07, 0.76, frozen.add(edgeNoise.mul(frozen.mul(5).clamp())))
   const ripple = texture(map, positionLocal.xz.mul(vec2(0.18, 0.36)))
     .level(float(4))
     .g.sub(0.82)
@@ -160,7 +161,7 @@ export function snow(
     .add(dunes.mul(powder.mul(0.079).add(0.014)))
     .mul(local.r.mul(5).oneMinus().max(0))
   const roughBank = bankHeight(local.g).mul(ripple.mul(2.15).add(1))
-  let lifted = bed.add(roughBank).sub(local.r.mul(cutScale))
+  let lifted = bed.mul(frozen.oneMinus()).add(roughBank).sub(local.r.mul(cutScale))
   if (style === 'miniature') {
     // Snow piled against the gate sleeve is cut away when a ski clips it.
     const delta = positionLocal.xz.sub(gate.xy)
@@ -175,7 +176,7 @@ export function snow(
         .mul(dunes.mul(0.055).add(0.013))
         .add(softCrust)
         .mul(local.r.mul(5).oneMinus().clamp())
-        .mul(ice.oneMinus()),
+        .mul(frozen.oneMinus()),
     )
   }
   material.positionNode = positionLocal.add(vec3(0, lifted, 0))
@@ -250,10 +251,12 @@ export function snow(
     .mul(pressed.mul(-0.84).add(1))
     .mul(old.mul(-0.38).add(1))
     .clamp()
+  const frostLine = smoothstep(0.75, 0.94, scoured.r.add(fine.mul(0.7)))
+  const blue = mix(vec3(0.116, 0.405, 0.61), vec3(0.77, 0.94, 1), frostLine.mul(0.72))
   material.colorNode = material.colorNode
     .mul(mix(vec3(1), vec3(0.007, 0.26, 0.77), ink))
     .mul(old.mul(-0.155).add(1))
-    .mul(mix(vec3(1), vec3(0.39, 0.64, 0.78), ice.mul(scoured.r.mul(0.35).add(0.64))))
+    .mul(mix(vec3(1), blue, ice))
   const driftUV = point.mul(vec2(0.18, 0.36))
   const h = texture(map, driftUV).level(float(4)).g
   const rippleNormal = vec3(
@@ -308,7 +311,7 @@ export function snow(
       .sub(old.mul(0.13))
       .add(drift.mul(0.55))
       .clamp(0.46, 1),
-    float(0.17),
+    frostLine.mul(0.26).add(0.145),
     ice,
   )
   // A sparse glint appears only at a matching view angle. Minification
@@ -367,7 +370,7 @@ export function snow(
       focus,
     })
   }
-  const flockLayer = (ground: SnowHeight, phone: boolean) => {
+  const flockLayer = (ground: SnowHeight, bedIce: SnowHeight, phone: boolean) => {
     return flock(
       air,
       phone,
@@ -378,9 +381,7 @@ export function snow(
         return vec3(f.r, f.g, bankHeight(f.g).sub(f.r.mul(cutScale)))
       },
       (p) => {
-        // The lake mask changes gradually along the course. Interpolate it
-        // across the patch so the transition stays fixed as we cross it.
-        const snowCover = mix(cover.x, cover.y, p.y.sub(contact.y).add(6).div(11).clamp())
+        const snowCover = bedIce(p.x, p.y).oneMinus()
         if (!air.dye) return snowCover
         const mark = texture(
           air.dye,
@@ -417,7 +418,6 @@ export function* buildPiste(
   for (let j = 0; j < rows; j++) {
     if (j && j % 10 === 0) yield
     const d = start + j / 2
-    const frozen = inGlacier ? lake(d) : 0
     const mid = center(d)
     pillows.fill(0)
     contacts.fill(0)
@@ -482,6 +482,7 @@ export function* buildPiste(
         0.12 * Math.sin(x * 2 + d) * Math.cos(1.76 * d - x * 0.83) +
         0.14 * Math.sin(x * 0.82 + 0.38 * d)
       const depth = powderDepth(x, d)
+      const frozen = surfaceIce(x, d, depth)
       points[3 * k] = x
       points[3 * k + 1] =
         height(x, d) +

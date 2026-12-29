@@ -1,3 +1,4 @@
+import { launch } from '../src/snow/particles/spray.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { selectLevel } from '../src/snow/park.ts'
@@ -150,6 +151,31 @@ test('a sliding snowmobile on glacier ice unloads the steering skis', () => {
       assert.ok(Math.abs(s.edge) <= 0.7)
     }
     assert.ok(s.canRise && Math.abs(s.edge) < 0.01)
+  } finally {
+    selectLevel('pass')
+  }
+})
+
+test('a carve over blue ice carries farther, scrapes brighter and throws less snow', () => {
+  selectLevel('cinder')
+  function cut(d: number) {
+    const s = new Sled()
+    s.setRider('snowboarder')
+    s.v = 17
+    s.d = d
+    s.y = height(s.x, s.d)
+    for (let i = 0; i < 16; i++) s.step({ turn: 1, brake: 0.5 }, [], () => {})
+    return s
+  }
+  try {
+    const ice = cut(68),
+      packed = cut(40)
+    assert.ok(ice.ice > 0.9 && packed.ice === 0)
+    assert.ok(ice.vx > 0 && ice.vx < packed.vx * 0.85)
+    assert.ok(ice.v > packed.v && ice.drag < packed.drag * 0.8)
+    assert.ok(snowMix(ice).edge > snowMix(packed).edge)
+    assert.ok(snowMix(ice).powder < snowMix(packed).powder * 0.2)
+    assert.ok(launch(ice, ice.runners[1]).flux < launch(packed, packed.runners[1]).flux * 0.2)
   } finally {
     selectLevel('pass')
   }

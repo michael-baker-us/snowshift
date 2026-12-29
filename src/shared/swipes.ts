@@ -18,18 +18,18 @@ const holdMs = 180
 type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'timeStamp'>
 
 export class JumpSwipe {
-  private start?: Pointer & { air: boolean }
+  private start?: Pointer & { air: boolean; trick: boolean }
 
   press({ pointerId, clientX, clientY, timeStamp }: Pointer, airborne: boolean) {
-    this.start = { pointerId, clientX, clientY, timeStamp, air: airborne }
+    this.start = { pointerId, clientX, clientY, timeStamp, air: airborne, trick: false }
   }
 
-  held(airborne: boolean) {
+  held(airborne: boolean, now = performance.now()) {
     const p = this.start
     if (!p) return false
     // A stationary thumb can grab in flight, but never reload on landing.
     if (airborne) p.air = true
-    return (airborne || !p.air) && performance.now() - p.timeStamp >= holdMs
+    return (airborne || !p.air) && now - p.timeStamp >= holdMs
   }
 
   move(e: Pointer, airborne: boolean) {
@@ -37,6 +37,12 @@ export class JumpSwipe {
     if (p?.pointerId !== e.pointerId) return false
     const cue = direction(e.clientX - p.clientX, e.clientY - p.clientY)
     if (!cue) return false
+    // Holding the end of an airborne trick swipe closes the hand. Keep
+    // the stroke spent through landing so it cannot charge another pop.
+    if (p.air && airborne) {
+      p.trick = true
+      return false
+    }
     this.reset()
     return !p.air && !airborne && cue === 'up' && e.timeStamp - p.timeStamp >= holdMs
   }
@@ -45,7 +51,9 @@ export class JumpSwipe {
     const p = this.start
     if (p?.pointerId !== e.pointerId) return false
     this.reset()
-    return e.timeStamp - p.timeStamp >= holdMs
+    // Only discard a stationary hold. Releasing a joystick flick must
+    // leave the queued rotation intact until the next simulation tick.
+    return !p.trick && e.timeStamp - p.timeStamp >= holdMs
   }
 
   reset() {

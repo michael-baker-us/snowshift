@@ -297,3 +297,39 @@ test('a sideways collision with the safety net catches a fast traverse', () => {
   assert.equal(s.crashReason, 'Safety net')
   assert.ok(s.fallen && s.vx < 0 && s.x < 13.6)
 })
+
+test('an early spin on a short hop rides away switch, a late cue only tweaks the board', () => {
+  for (const rider of ['snowboarder', 'skier'] as const) {
+    for (const cue of [3, 37]) {
+      const s = new Sled()
+      s.setRider(rider)
+      s.v = 14
+      step(s, { jump: true })
+      fly(s, (i) => ({ trick: i === cue ? 'left' : null }))
+      assert.equal(s.air.label, cue === 3 ? 'Landed · Left 180' : 'Shifty')
+      assert.equal(s.air.switchStance, cue === 3)
+      assert.ok(s.v > 12 && !s.fallen)
+    }
+  }
+})
+
+test('only sustained grabs count, with the takeoff hand locked through the spin', () => {
+  for (const [rider, trick, grab] of [
+    ['snowboarder', 'left', 'Melon'],
+    ['snowboarder', 'right', 'Indy'],
+    ['skier', 'right', 'Safety'],
+  ] as const) {
+    const s = takeoff(rider)
+    fly(s, (i) => ({ trick: i === 1 ? trick : null, grab: true }))
+    assert.equal(s.grab, 0)
+    assert.equal(s.heldGrab, grab)
+    assert.equal(
+      s.air.label,
+      'Landed · ' + (trick === 'left' ? 'Left' : 'Right') + ' 360 + ' + grab,
+    )
+    const tap = takeoff(rider)
+    fly(tap, (i) => ({ grab: i < 27 }))
+    assert.equal(tap.heldGrab, '')
+    assert.ok(!tap.air.label.includes(grab))
+  }
+})

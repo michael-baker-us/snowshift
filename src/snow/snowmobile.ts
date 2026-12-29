@@ -105,7 +105,7 @@ export function snowmobile(
     const [gx, gd] = grade(s.x, s.d)
     const pitch = Math.atan(gd * Math.cos(yaw) - gx * Math.sin(yaw))
     const roll = Math.atan((gx * Math.cos(yaw) + gd * Math.sin(yaw)) * Math.cos(pitch))
-    const bed = blanket(powderDepth(s.x, s.d)) - 0.046 * Math.min(s.travel * 4, 1)
+    const bed = blanket(powderDepth(s.x, s.d)) - 0.046 * (1 - s.ice) * Math.min(s.travel * 4, 1)
     body.position.set(s.x, s.y + bed - 0.025 * s.compression - 0.043 * (s.coil ?? 0), -s.d)
     body.rotation.set(
       s.ground ? pitch : s.pitch,
@@ -121,7 +121,7 @@ export function snowmobile(
       part.position.set(blade.side * s.spacing, 0, -s.ride.axle)
       probe.copy(part.position).applyQuaternion(body.quaternion).add(body.position)
       const depth = powderDepth(probe.x, -probe.z)
-      const cut = penetration(depth, blade.load, blade.churn) * Math.min(1, s.travel * 4)
+      const cut = penetration(depth, blade.load, blade.churn, s.ice) * Math.min(1, s.travel * 4)
       part.position.y = s.ground
         ? clamp(height(probe.x, -probe.z) + blanket(depth) - cut - probe.y, -0.13, 0.13)
         : -0.072

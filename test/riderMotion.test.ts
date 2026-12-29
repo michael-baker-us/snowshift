@@ -63,3 +63,22 @@ test('tucking reduces the lateral impulse of a gust without cancelling it', () =
   const low = drift(1, 12) - drift(1, 0)
   assert.ok(low > 0 && low < 0.7 * standing)
 })
+
+test('the knees catch one landing impulse and settle at the same rate across refresh rates', () => {
+  for (const hz of [30, 60, 120]) {
+    const s = new Sled()
+    const pose = new RiderMotion()
+    s.setRider('skier')
+    s.v = 15
+    s.vy = -7
+    s.ground = false
+    pose.update(s, 0, -0.2, 1 / hz)
+    s.ground = true
+    s.compression = 1
+    s.vy = -3
+    for (let i = 0; i < hz / 10; i++) pose.update(s, 0, -0.2, 1 / hz)
+    assert.ok(pose.flex > 0.07 && pose.flex <= 0.085)
+    for (let i = 0; i < hz; i++) pose.update(s, 0, -0.2, 1 / hz)
+    assert.ok(Math.abs(pose.flex) < 0.0001)
+  }
+})

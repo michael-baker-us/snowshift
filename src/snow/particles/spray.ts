@@ -39,13 +39,16 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
   const drive = Math.min(1, speed / 4)
   const load = (0.61 + 0.39 * blade.load) * (blade.plow * 0.38 + blade.churn * 0.61)
   const outside = Math.max(0, -blade.side * s.steer) * s.slash
-  const power = clamp(
-    impact +
-      outside * 0.42 +
-      (s.skiing ? 0.76 : s.board ? 0.84 : 1) * drive * (load + 0.24 * blade.depth),
-    0,
-    1.22,
-  )
+  const snow = 1 - s.ice * 0.86
+  const power =
+    snow *
+    clamp(
+      impact +
+        outside * 0.42 +
+        (s.skiing ? 0.76 : s.board ? 0.84 : 1) * drive * (load + 0.24 * blade.depth),
+      0,
+      1.22,
+    )
   const bias = Math.tanh(blade.slip * 0.44)
   const side = blade.side
   const [gx, gd] = grade(blade.x, blade.d)
@@ -64,6 +67,7 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
     gx,
     gd,
     speed,
+    snow,
     power,
     side,
     depth: blade.depth,
@@ -74,7 +78,7 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
         Math.min(2.3, Math.abs(blade.slip) * 0.28)) *
       (0.54 + pace * 0.59),
     rise: (0.46 * drive + 3.94 * power) * (0.51 + 0.55 * pace),
-    flux: clamp((0.028 + 0.57 * power * power + blade.depth * 0.13) * pace + impact, 0, 1),
+    flux: snow * clamp((0.028 + 0.57 * power * power + blade.depth * 0.13) * pace + impact, 0, 1),
   }
 }
 
@@ -88,7 +92,7 @@ export function trackSpray(s: Sled, side: number, impact = 0) {
   e.side = side
   e.reach = 0.115
   e.offset = 0.086
-  e.power = Math.min(1.15, e.power + 0.094 + s.throttle * 0.27)
+  e.power = Math.min(1.15, e.power + e.snow * (0.094 + s.throttle * 0.27))
   e.jet *= 0.54
   e.rise *= 0.77 + 0.48 * s.throttle
   e.flux = clamp(e.flux + e.power * 0.46, 0, 1)
@@ -172,7 +176,8 @@ export function powderCloud(capacity: number, trailSlots = 0) {
     },
     emit(e: Emission, i: number, dt: number, impact = 0) {
       flow.inject(e, i, impact)
-      budget[i] += dt * (e.speed * (1.8 + e.power * 5.2) + e.flux * 85) + impact * 23
+      budget[i] +=
+        dt * (e.speed * (1.8 * e.snow + e.power * 5.2) + e.flux * 85) + impact * 23 * e.snow
       while (budget[i] >= 1) {
         budget[i]--
         puff(e)
@@ -246,7 +251,7 @@ export function powderFan(
   const outside = clamp((s.board ? 1 : -1) * s.edge * e.side, 0, 1)
   const cut = clamp(s.skid * 0.7 + s.brake * 0.58 + outside * 0.85, 0, 1)
   const loose = 0.48 + 0.52 * e.depth
-  const force = moving * loose * (0.189 + 0.645 * cut) + impact * 0.42
+  const force = e.snow * (moving * loose * (0.189 + 0.645 * cut) + impact * 0.42)
   e.flux = clamp(e.flux + force, 0, 1)
   e.rise += force * 1.74
   e.jet = e.jet * (0.69 + 0.31 * cut) + force * (s.motor ? 1.32 : 2.1)

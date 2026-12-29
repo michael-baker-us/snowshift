@@ -220,3 +220,57 @@ test('riding switch keeps the loaded snowboard edge on the same side of the trai
     assert.ok(up.x > 0.38)
   }
 })
+
+test('grabs plant the glove on the moving edge and keep the knees above the base', async () => {
+  for (const style of ['original', 'miniature'] as const) {
+    const kit = await readModel(style === 'original' ? snowKits.rider : snowKits.figurine)
+    const scene = new T.Scene()
+    const map = new T.Texture()
+    const pose = createRider(scene, kit, map, map, undefined, undefined, style)
+    const parts = (name: string) =>
+      scene.children[0].children.filter((m) => m.visible && m.name === name)
+    for (const rider of ['snowboarder', 'skier'] as const) {
+      for (const hand of [-1, 1]) {
+        const s = new Sled()
+        s.setRider(rider)
+        s.v = 14
+        s.step({ jump: true }, [], () => {})
+        let grips = 0
+        for (let frame = 0; frame < 130 && !s.ground; frame++) {
+          s.step(
+            { grab: true, trick: frame === 1 ? (hand === 1 ? 'right' : 'left') : null },
+            [],
+            () => {},
+          )
+          pose(s, frame / 120, 1, 1 / 120)
+          if (s.grab !== 1) continue
+          const index = hand === 1 ? 1 : 0
+          const gear = s.board ? parts('Board')[0] : parts('Ski')[index]
+          const local = (p: T.Vector3) =>
+            p
+              .clone()
+              .sub(gear.position)
+              .applyQuaternion(gear.quaternion.clone().invert())
+              .divide(gear.scale)
+          const glove = local(parts('Glove')[index].position)
+          assert.ok(Math.abs(glove.x * hand - (s.board ? 0.149 : 0.069)) < 0.001)
+          assert.ok(glove.y > 0.04 && glove.y < 0.09)
+          assert.ok(s.board ? Math.abs(glove.z) < 0.1 : glove.z > 0.15)
+          if (s.board) {
+            for (const leg of parts('BoardLeg')) {
+              assert.ok(leg instanceof T.SkinnedMesh)
+              assert.ok(local(leg.skeleton.bones[2].position).y > 0.1)
+            }
+            for (const boot of parts('BoardBoot')) {
+              const binding = local(boot.position)
+              assert.ok(Math.hypot(binding.x, binding.y) < 0.001)
+              assert.ok(Math.abs(Math.abs(binding.z) - 0.298) < 0.001)
+            }
+          }
+          grips++
+        }
+        assert.ok(grips > 10)
+      }
+    }
+  }
+})

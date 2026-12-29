@@ -22,8 +22,8 @@ function actionLabel(s: Sled, flying: boolean) {
     return cue + 'Balance ' + Math.round(Math.abs(s.balance) * 100) + '%'
   }
   const label = flying ? s.air.activeTrick : s.air.label
-  const grabbed = flying ? s.grab > 0.5 : s.grabTime > 0.17 && label.startsWith('Landed')
-  return grabbed ? (label ? label + ' + Grab' : 'Grab') : label
+  if (!flying || s.grab < 0.85) return label
+  return label ? label + ' + ' + s.grabName : s.grabName
 }
 
 export function createHud() {

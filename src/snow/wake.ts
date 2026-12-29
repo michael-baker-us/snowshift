@@ -300,7 +300,7 @@ export class SnowWake {
           ? 0.51
           : 0.33
         : (track ? 0.203 : narrow ? 0.059 : s.ride.width) * (1 + 0.428 * churn + 0.263 * depth)
-      const dig = (255 * penetration(depth, load, churn)) / cutScale
+      const dig = (255 * penetration(depth, load, churn, s.ice)) / cutScale
       const cx = ((single ? s.x : runner.x) - this.x) * density - 0.5
       const cy = ((single ? s.d : runner.d) - this.d) * density - 0.5
       const reach = sliding ? (s.motor ? 1.12 : 0.61) : track ? 0.71 : s.ride.reach

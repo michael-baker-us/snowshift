@@ -1,3 +1,4 @@
+import { inPark } from './park.ts'
 import { RiderMotion } from './riderMotion.ts'
 import { miniatureKit } from './miniatureKit.ts'
 import type { ArtStyle } from '../shared/art.ts'
@@ -25,7 +26,7 @@ import {
   vec3,
 } from 'three/tsl'
 import { blanket, grade, penetration, powderDepth } from './terrain.ts'
-import { clamp, approach } from '../shared/math.ts'
+import { clamp, approach, smooth } from '../shared/math.ts'
 
 const down = new T.Vector3(0, -1, 0)
 const up = new T.Vector3(0, 1, 0)
@@ -300,6 +301,27 @@ export function createRider(
       ).add(crystals.mul(vec3(0.845, 0.91, 1.05)))
     }
   }
+  // Racing chevrons on the running surface. Keep the steel edges,
+  // curved tips and painted topsheets clear of the base print.
+  const print = smoothstep(0.002, 0.012, p.y)
+    .oneMinus()
+    .mul(smoothstep(0.55, 0.61, p.z.abs()).oneMinus())
+  const chevron = p.z.sub(p.x.abs().mul(0.89)).add(0.17)
+  const stripe = smoothstep(0.048, 0.059, chevron.abs())
+    .oneMinus()
+    .max(smoothstep(0.019, 0.03, chevron.add(0.15).abs()).oneMinus())
+  const color = mix(
+    vec3(0.016, 0.07, 0.125),
+    vec3(0.01, 0.61, 0.59),
+    smoothstep(0.07, 0.08, chevron),
+  )
+  const graphic = mix(color, vec3(1, 0.7, 0.19), stripe)
+  equipment.colorNode = mix(equipment.colorNode, graphic, print)
+  equipment.emissiveNode = mix(
+    (equipment.emissiveNode as T.Node<'vec3'> | null) ?? vec3(0),
+    graphic.mul(0.19),
+    print,
+  )
   const mirror = new T.MeshStandardNodeMaterial({
     roughness: 0.115,
     metalness: 0.86,
@@ -323,6 +345,7 @@ export function createRider(
   const pack = part('Pack', fabric)
   if (miniature) pack.scale.set(0.942, 1.015, 0.922)
   else if (style !== 'original') pack.scale.set(0.96, 0.79, 0.85)
+  const packFit = pack.scale.clone()
   const helmet = part('Helmet')
   if (style !== 'original' && !miniature) helmet.scale.setScalar(1.08)
   const helmetTint = uniform(0)
@@ -402,7 +425,9 @@ export function createRider(
   }
   const hip = new T.Vector3(),
     ankle = new T.Vector3(),
-    shoulder = new T.Vector3()
+    shoulder = new T.Vector3(),
+    gripPoint = new T.Vector3(),
+    knee = new T.Vector3()
   const hips = new T.Vector3(),
     chest = new T.Quaternion()
   const pelvis = new T.Quaternion(),
@@ -453,12 +478,18 @@ export function createRider(
     // held forward still extends at release and reaches for the landing.
     const tuck = s.tuck * (1 - airborne) * (1 - 0.73 * landing) + air.tuck * 0.83
     const swing = load - follow
+    // Toe turns reach down the fall line. On heels, sit back over the
+    // highbacks and lower the leading glove towards the snow.
+    const carve = board ? pace * (1 - airborne) * (1 - s.fall) : 0
+    const toeSide = carve * smooth((load - 0.22) / 0.74)
+    const heelSide = carve * smooth((-load - 0.22) / 0.74)
     const stance =
       0.32 * pace +
       0.19 * absorb +
       0.14 * brace +
       0.06 * Math.abs(crosswind) +
       0.35 * Math.abs(load) +
+      0.13 * heelSide +
       0.36 * s.slash +
       0.37 * s.brake +
       (style === 'original' || board ? 0.48 : 0.58) * s.tuck
@@ -482,6 +513,7 @@ export function createRider(
       s.powder,
       1 + s.compression * 0.69,
       Math.max(s.runners[0].churn, s.runners[1].churn),
+      s.ice,
     )
     shovel.value =
       s.skiing && s.ground
@@ -502,7 +534,7 @@ export function createRider(
       root.position.copy(vehicle.position)
       root.quaternion.copy(vehicle.quaternion)
     }
-    const spray = s.powder * 0.34 + s.skid * 0.18 + landing * 0.34
+    const spray = (s.powder * 0.34 + s.skid * 0.18 + landing * 0.34) * (1 - s.ice)
     coating.value.set(
       Math.min(1, s.coating[0] + spray + 0.25 * s.runners[0].churn),
       Math.min(1, s.coating[1] + spray + 0.25 * s.runners[1].churn),
@@ -514,24 +546,70 @@ export function createRider(
       for (const limb of outfits[i].sides) limb.leg.visible = limb.arm.visible = visible
     }
     const outfit = outfits[Number(board)]
-    pack.visible = !board
+    // A compact backcountry pack sits below the anorak hood. Keep
+    // park riders unencumbered and restore the ski fit on kit changes.
+    pack.visible = !board || !inPark
+    pack.scale.copy(packFit)
+    if (board) pack.scale.multiply(axis.set(1.03, 0.86, 1.03))
     helmetTint.value = board || motor || style !== 'original' ? 1 : 0
     deck.visible = board
     const heel = stanceSign * s.heel
-    deck.rotation.z = -0.51 * edge * (1 - Math.abs(heel)) + heel * 0.46
-    deck.position.y = 0.128 * Math.abs(Math.sin(deck.rotation.z))
-
+    // Move the equipment first. Both bindings, the grabbing wrist and
+    // the knee bend all use the same local frame, even riding switch.
+    const hand = s.grabSide
+    const hold = smooth(s.grab)
+    const fold = air.tuck * airborne
+    const rollEdge = -0.51 * edge * (1 - Math.abs(heel)) + heel * 0.46
+    const tweak = -hand * 1.23 * hold
+    deck.rotation.set(
+      0.12 * hold + 0.088 * fold,
+      tweak,
+      rollEdge * (1 - hold) + hand * 1.02 * hold,
+      'YXZ',
+    )
+    deck.position.set(
+      hand * 0.11 * hold,
+      0.128 * Math.abs(Math.sin(rollEdge)) + 0.155 * hold + 0.086 * fold,
+      0.32 * hold,
+    )
     const sprawl = s.fall * s.tumble.side * stanceSign
     const unwind = s.slash * load - 0.91 * sprawl
+    if (!board && !motor) {
+      for (const { side, ski } of sides) {
+        const taken = side === hand ? hold : 0
+        ski.position.set(
+          (s.spacing - 0.082 * air.tuck + 0.061 * hold) * side,
+          0.024 * Math.abs(edge) + side * lift + 0.078 * fold + 0.088 * hold + 0.14 * taken,
+          -0.093 * load * side + side * (0.081 * air.tuck + 0.18 * sprawl) - 0.115 * taken,
+        )
+        ski.rotation.set(
+          0.12 * fold - 0.32 * taken,
+          side * (s.wedge + 0.19 * s.fall) + 0.2 * tweak,
+          -edge * 0.49 + side * 0.56 * taken,
+          'YXZ',
+        )
+      }
+    }
+    const heldGear = board ? deck : sides[hand > 0 ? 1 : 0].ski
+    if (hold) {
+      // Wrist just above the steel edge, between the bindings on a
+      // board or outside and behind the heel piece for a ski safety.
+      if (board) gripPoint.set(hand * 0.149, 0.061, hand * 0.05)
+      else gripPoint.set(hand * 0.069, 0.075, 0.2)
+      gripPoint.multiply(heldGear.scale).applyQuaternion(heldGear.quaternion).add(heldGear.position)
+    }
     const twist = motor
       ? -0.1 * load + counter * 0.24
-      : (board ? -0.71 - 0.15 * follow - 0.22 * s.brake : 0.18 * load + 0.13 * follow) +
+      : (board
+          ? -0.71 - 0.15 * follow - 0.22 * s.brake - 0.17 * heelSide + 0.12 * toeSide
+          : 0.18 * load + 0.13 * follow) +
         counter +
-        0.51 * unwind
+        0.51 * unwind +
+        tweak * (board ? 0.59 : 0.2)
     const lean = motor
       ? 0.36 + 0.13 * pace + 0.13 * s.throttle + 0.085 * landing + 0.115 * coil - 0.11 * air.look
       : board
-        ? 0.36 + 0.18 * flex + 0.34 * tuck - 0.17 * air.look
+        ? 0.36 + 0.18 * flex + 0.16 * toeSide - 0.074 * heelSide + 0.34 * tuck - 0.17 * air.look
         : 0.33 + 0.51 * flex + (miniature ? 0.311 : 0.27) * tuck - 0.18 * air.look
     const incline = motor
       ? -0.24 * load
@@ -544,10 +622,10 @@ export function createRider(
       board ? -0.02 + 0.091 * s.brake : 0.124 + 0.12 * flex,
     )
     hips.z += 0.082 * s.slash - 0.066 * air.look
-    if (s.grab) {
-      hips.y -= s.grab * 0.25
-      hips.z += s.grab * 0.09
-    }
+    hips.z += 0.065 * heelSide - 0.065 * toeSide
+    hips.y -= response.flex
+    hips.y += (0.59 - hips.y) * hold
+    hips.z += ((board ? 0.019 : 0.13) - hips.z) * hold
     // Settle the loaded hip onto the shoulder side, independent of
     // the boarder's normal stance offset.
     hips.x *= 1 - s.fall
@@ -572,9 +650,9 @@ export function createRider(
     // Lean along the chest's local forward axis, then bank across the piste.
     chest.setFromEuler(
       angles.set(
-        -lean - 0.12 * brace - 0.089 * plant - (motor ? 0.13 * absorb : 0),
+        -lean - 0.21 * hold - 0.12 * brace - 0.089 * plant - (motor ? 0.13 * absorb : 0),
         twist - 0.092 * look + 0.16 * guard,
-        incline + correction,
+        incline + correction - hand * hold * 0.32,
         'ZYX',
       ),
     )
@@ -597,16 +675,28 @@ export function createRider(
       hips.y -= 0.032 * tuck
       hips.z -= 0.082 * tuck
     }
+    if (hold) {
+      shoulder
+        .set(hand * (miniatureSkier ? 0.153 : 0.204), miniatureSkier ? 0.448 : 0.413, 0)
+        .applyQuaternion(chest)
+        .add(hips)
+      axis.copy(gripPoint).sub(shoulder)
+      const reach = axis.length()
+      if (reach > 0.55) hips.addScaledVector(axis, hold * (1 - 0.55 / reach))
+    }
     pack.position.copy(hips)
     if (style !== 'original')
       pack.position.add(
         axis.set(0, miniature ? -0.099 : 0.021, miniature ? -0.015 : 0.022).applyQuaternion(chest),
       )
+    if (board)
+      pack.position.add(axis.set(0, 0.009 + response.flex * 0.11, 0.017).applyQuaternion(chest))
     pack.quaternion.copy(chest)
+    pack.rotateZ(swing * 0.053 + response.crosswind * 0.023)
     pelvis.setFromEuler(
       angles.set(
         -0.035 - 0.12 * tuck,
-        board ? -1.43 : 0.06 * load,
+        board ? -1.43 + tweak * 0.86 : 0.06 * load + tweak * 0.27,
         -0.09 * load + lift * 1.45,
         'ZYX',
       ),
@@ -650,15 +740,13 @@ export function createRider(
         boot.position.set(side * 0.327, 0.308, 0.052)
         boot.rotation.set(0, -side * 0.066, 0)
       } else if (board) {
-        boot.position.set(0, deck.position.y, side * 0.298)
-        boot.rotation.set(0, -Math.PI / 2 - side * 0.27, deck.rotation.z, 'ZXY')
+        boot.position
+          .set(0, 0, side * 0.298)
+          .applyQuaternion(deck.quaternion)
+          .add(deck.position)
+        boot.rotation.set(0, -Math.PI / 2 - side * 0.27, 0)
+        boot.quaternion.premultiply(deck.quaternion)
       } else {
-        ski.position.set(
-          (s.spacing - 0.082 * air.tuck) * side,
-          0.024 * Math.abs(edge) + side * lift,
-          -0.093 * inside + side * (0.081 * air.tuck + 0.18 * sprawl),
-        )
-        ski.rotation.set(0, side * (s.wedge + 0.19 * s.fall), -edge * 0.49, 'YXZ')
         boot.position.copy(ski.position)
         boot.rotation.copy(ski.rotation)
       }
@@ -667,19 +755,25 @@ export function createRider(
         .applyQuaternion(pelvis)
         .add(hips)
       ankle.set(0, 0.148, 0.018).applyQuaternion(boot.quaternion).add(boot.position)
+      if (motor) knee.set(side * 0.35, 0, -1)
+      else if (board) {
+        knee
+          .set(1, 0.82 * hold, side * (0.56 + heelSide * 0.14 - toeSide * 0.11))
+          .applyQuaternion(deck.quaternion)
+      } else {
+        knee.set(side * (miniature ? -0.024 : 0.035) + edge * 0.41 + load * 0.1, 0, -1)
+        if (hold) knee.applyQuaternion(ski.quaternion)
+      }
       limb(
         leg,
         hip,
         ankle,
         0.45,
         0.43,
-        motor
-          ? side * 0.35
-          : board
-            ? 1
-            : side * (miniature ? -0.024 : 0.035) + edge * 0.41 + load * 0.1,
-        board ? side * 0.56 : -1,
-        board ? -1.45 - side * 0.16 : 0.08 * load,
+        knee.x,
+        knee.z,
+        board ? -1.45 - side * 0.16 + tweak : 0.08 * load + 0.2 * tweak,
+        knee.y,
       )
       const seat = leg.skeleton.bones[3]
       seat.position.copy(hip)
@@ -762,7 +856,22 @@ export function createRider(
           s.fall,
         )
       }
-      if (side > 0 && s.grab > 0) glove.position.lerp(axis.set(0.12, -0.55, 0.12), s.grab)
+      if (board) {
+        const lead = air.switchStance ? side > 0 : side < 0
+        if (lead) {
+          glove.position.lerp(axis.set(-0.29, -0.46, side * 0.19), heelSide)
+          glove.position.lerp(axis.set(0.21, -0.14, side * 0.49), toeSide)
+        } else {
+          glove.position.y += 0.16 * heelSide - 0.097 * toeSide
+          glove.position.z += side * (0.15 * heelSide - 0.12 * toeSide)
+        }
+      }
+      glove.position.y += response.flex * 0.85
+      if (hold) {
+        if (side === hand) axis.copy(gripPoint).sub(shoulder)
+        else axis.set(side * 0.455, 0.17, board ? side * 0.27 : -0.21)
+        glove.position.lerp(axis, hold)
+      }
       // Keep the target within reach even during a hard reversal.
       glove.position.clampLength(0, 0.562).add(shoulder)
       limb(
@@ -778,21 +887,24 @@ export function createRider(
       )
       glove.scale.x = -side
       glove.rotation.set(-0.38, twist, side * 0.29)
-      if (board) {
-        // Relax the fingers along the forearm instead of holding a pole grip.
-        glove.quaternion.slerp(arm.skeleton.bones[2].quaternion, 0.78)
-      } else {
+      // Relax the fingers along the forearm. Once the edge is in
+      // reach, roll the wrist to match the base before placing the pole.
+      if (board || miniature)
+        glove.quaternion.slerp(arm.skeleton.bones[2].quaternion, board ? 0.78 : 0.65 * tuck)
+      if (hold && side === hand) glove.quaternion.slerp(heldGear.quaternion, hold)
+      if (!board) {
         pole.position.copy(glove.position)
         if (miniature) {
           // Anchor the grip at the curled fingers, below the wrist pivot.
-          glove.quaternion.slerp(arm.skeleton.bones[2].quaternion, 0.65 * tuck)
           pole.position.add(axis.set(0, -0.077, -0.006).applyQuaternion(glove.quaternion))
         }
         const trail = Math.acos(clamp(pole.position.y / (1.15 * Math.cos(0.12)), 0.22, 0.996))
         const angle = trail + 0.121 * pace + 0.05 * inside + 0.09 * side * swing
+        const swingBack =
+          angle +
+          tuck * (1 - push) * ((style === 'original' ? 1.43 : miniature ? 1.373 : 1.36) - angle)
         pole.rotation.set(
-          -angle -
-            tuck * (1 - push) * ((style === 'original' ? 1.43 : miniature ? 1.373 : 1.36) - angle),
+          -swingBack - hold * (1.65 - swingBack),
           side * (0.15 + (style === 'original' ? 0.052 : miniature ? 0.162 : 0.121) * tuck) -
             0.23 * follow,
           side * 0.12,

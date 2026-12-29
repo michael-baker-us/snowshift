@@ -44,10 +44,27 @@ export function powderDepth(x: number, d: number) {
   )
 }
 
+// Wind strips shallow cover from exposed ribs. The same world-space
+// field drives the streamed piste, the loaded edges and their sound.
+export function surfaceIce(x: number, d: number, depth: number) {
+  if (inGlacier) return lake(d)
+  if (!mountain || d < 40 || depth >= 0.32) return 0
+  const shift =
+    mountain === 'cinder' ? 0 : mountain === 'pass' ? 38 : mountain === 'aurora' ? 17 : 63
+  const z = d - 68 - shift
+  const crest = Math.cos(0.059 * z + 0.042 * x + 0.62 * Math.sin(0.084 * x + 0.026 * z))
+  if (crest < 0.29) return 0
+  const strip = Math.cos(0.248 * x - 0.089 * z + 0.94 * Math.sin(0.071 * z))
+  const grain = 0.074 * Math.sin(0.33 * z + 0.72 * x)
+  const exposed = smooth((0.61 * crest + 0.39 * strip + grain - 0.65) / 0.29)
+  return exposed * smooth((0.32 - depth) / 0.2) * smooth((d - 40) / 12)
+}
+
 // Thickness over the hard base, in metres. The pressed floor always retains snow.
 export const blanket = (depth: number) => 0.085 + 0.115 * depth
-export function penetration(depth: number, load: number, churn: number) {
-  return Math.min(blanket(depth) - 0.012, (0.043 + 0.053 * depth) * load + 0.049 * churn)
+export function penetration(depth: number, load: number, churn: number, ice = 0) {
+  const pressed = Math.min(blanket(depth) - 0.012, (0.043 + 0.053 * depth) * load + 0.049 * churn)
+  return pressed * (1 - ice * 0.96)
 }
 
 export function height(x: number, d: number) {

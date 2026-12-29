@@ -279,7 +279,7 @@ export function forest(
   const lists = stream.live
   const layer = surface(ground, miniature)
   scene.add(layer.mesh)
-  if (miniature) scene.add(flockLayer(layer.bedHeight, phone))
+  if (miniature) scene.add(flockLayer(layer.bedHeight, layer.bedIce, phone))
   const {
     prop,
     coach,

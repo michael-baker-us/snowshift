@@ -24,9 +24,10 @@ export function snowMix(s: Sled) {
     soft,
     cut,
     pan: clamp(-(s.edge * 0.37 + s.steer * 0.15), -0.6, 0.6),
-    base: rub * (s.board ? 0.115 : 0.085) * (1 - soft * 0.47),
-    edge: rub * (0.017 + 0.31 * cut) * (1 - 0.68 * soft),
-    powder: load * (0.06 + soft * 0.32 + plow * 0.29 + 0.21 * cut + s.fall * 0.64),
+    base: rub * (s.board ? 0.115 : 0.085) * (1 - soft * 0.47) * (1 - 0.44 * s.ice),
+    edge: rub * (0.017 + 0.31 * cut) * (1 - 0.68 * soft) * (1 + s.ice * 0.37),
+    powder:
+      load * (1 - s.ice * 0.89) * (0.06 + soft * 0.32 + plow * 0.29 + 0.21 * cut + s.fall * 0.64),
     rail: s.grind ? 0.04 + 0.08 * pace : 0,
     belt: s.motor ? load * (0.15 + s.throttle * 0.08) : 0,
   }
@@ -142,7 +143,12 @@ export function snowMixer(ctx: BaseAudioContext) {
       1 +
       m.cut * (1 - m.soft) * (0.24 * Math.sin(s.travel * 2.6) + 0.17 * Math.sin(s.travel * 5.23))
     base(m.base * grit, (s.board ? 840 : 1160) + 650 * m.pace - 310 * m.soft, t, 0.025)
-    edge(m.edge * chatter, (s.board ? 2050 : 2570) + 2510 * m.cut - 1280 * m.soft, t, 0.017)
+    edge(
+      m.edge * chatter,
+      (s.board ? 2050 : 2570) + 2510 * m.cut - 1280 * m.soft + s.ice * 1410,
+      t,
+      0.017,
+    )
     powder(m.powder * grit, 290 + 490 * m.soft + 220 * m.cut, t, 0.034)
     pan.pan.setTargetAtTime(m.pan, t, 0.035)
     // A short bite at the start of a skid, with hysteresis between turns.

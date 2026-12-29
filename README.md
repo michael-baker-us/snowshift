@@ -22,6 +22,7 @@ Wildline is a free-roam snow sandbox. Pick a mountain, choose a rider and explor
 
 - Flick sideways anywhere on the course and lift. A short flick trims your line. Swipe farther for a stronger turn, keep your thumb down to sustain it, or tap to end the turn early. You can also swipe back the other way without lifting.
 - On downhill snow runs, lift to glide along your new line. Tap to point downhill again. Swipe up immediately to tuck or apply throttle. Hold still briefly, then swipe up to jump. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
+- Look for polished blue ice on exposed trails. Start turning and braking earlier there. A firmly set edge has more bite than a flat base. Deep drifts and the groomed park stay free of these patches.
 - The Glacier Run snowmobile cruises automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
 - **Joystick** keeps continuous drag steering, including two-thumb steering and speed control. Adjust **Steering sensitivity** in either mode.
 
@@ -80,6 +81,10 @@ In either touch mode, **hold still, then swipe up** on the slope to jump. Swipe 
 
 In **Swipes**, lift after jumping and make a fresh swipe as you leave the snow. Flick sideways to spin, up to frontflip or down to backflip. Swipe again to combine a spin and a flip. Your approach speed setting carries through the jump.
 
+For a **grab**, keep your thumb down at the end of a trick swipe or hold still in the air. On a keyboard, hold **Shift** or **J** in flight. A left spin on a snowboard reaches the heel edge for a **Melon**. A right spin or a straight jump reaches the toe edge for an **Indy**. Skiers reach behind one binding for a **Safety**. Hold contact to earn the name on landing. The rider lets go before touchdown.
+
+On a small jump, an early sideways swipe can land a **180** and leave you riding switch. A late cue gives a **Shifty**. On bigger jumps you can still check a spin by swiping the other way.
+
 With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways just before or after the lip to spin. For a flip, push up or down as you leave the snow. If you're already holding forward for speed, ease off and push again. A diagonal input combines both moves when the jump is big enough.
 
 | Move | iPhone | Keyboard |
@@ -91,7 +96,7 @@ With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways
 | Try a 180 on skis or a board | Start a spin, then swipe the other way early | Tap ← then →, or → then ← |
 | Try a 720 or double flip | Repeat the first swipe | Tap the same direction twice |
 | Open up to slow rotation | In Joystick mode, pull down late unless repeating a backflip | Space |
-| Grab on skis or a snowboard | Hold still in the air | Hold Shift or J in the air |
+| Grab on skis or a snowboard | Hold in the air or hold the end of a trick swipe | Hold Shift or J in the air |
 | Recover from a wipeout | Tap when **Tap to rise** appears | Tap J when prompted |
 
 You can also use Q / E to spin and F / B to flip.

@@ -22,6 +22,7 @@ export type AirBody = Pick<
   | 'steer'
   | 'edge'
   | 'compression'
+  | 'heldGrab'
   | 'skid'
   | 'air'
   | 'crash'
@@ -228,10 +229,19 @@ export class Aerial {
       }
       return
     }
+    // On a small lip there can be enough flight for switch but not
+    // a full spin. Only an early, deliberate cue can commit to a 180.
+    const half =
+      spin &&
+      !s.motor &&
+      !this.moves.length &&
+      this.airtime <= 0.24 &&
+      this.remaining >= minimum * 0.56 &&
+      this.remaining < minimum * 0.91
     const window = this.moves.length ? comboWindow : trickWindow
     if (
       this.airtime > window ||
-      this.remaining < minimum * 0.91 ||
+      (!half && this.remaining < minimum * 0.91) ||
       (this.moves.length && this.duration < 1.55)
     ) {
       if (this.moves.length || this.remaining < 0.14) return
@@ -243,12 +253,16 @@ export class Aerial {
     // Integrate only the portion of the tuck left at the actual release.
     const t = unit((this.airtime / this.duration - 0.05) / 0.26)
     const folded = this.duration * (0.59 - 0.26 * t * t * t * (1 - 0.5 * t))
-    const span = Math.max(this.remaining + compact * folded, minimum * (1 + 0.59 * compact))
+    const target = half ? 0.5 : 1
+    const span = Math.max(
+      this.remaining + compact * folded,
+      minimum * target * (1 + 0.59 * compact),
+    )
     // With angular momentum fixed, rate = L / I. Choose the initial
     // impulse for the expected flight and the integrated tuck below.
     const wind = spin ? 1 - 0.067 * move.sign * s.edge : 1 - 0.035 * Math.abs(s.steer)
-    const momentum = (move.sign * tau * wind) / span
-    this.moves.push({ ...move, compact, momentum, target: 1 })
+    const momentum = (move.sign * tau * target * wind) / span
+    this.moves.push({ ...move, compact, momentum, target })
     this.tweak = null
   }
 
@@ -327,8 +341,11 @@ export class Aerial {
       return
     }
     if (missed || error > 0.56 || across > 0.74) this.result = 'Off balance'
-    else if (this.moves.length) this.result = 'Landed · ' + this.activeTrick
-    else if (this.tweak?.axis === 'spin' && !s.motor) this.result = 'Shifty'
+    else if (this.moves.length || s.heldGrab) {
+      const name = this.activeTrick
+      const hold = s.heldGrab
+      this.result = 'Landed · ' + (name && hold ? name + ' + ' + hold : name || hold)
+    } else if (this.tweak?.axis === 'spin' && !s.motor) this.result = 'Shifty'
     else this.result = heavy > 0.55 ? 'Heavy landing' : ''
     this.resultTime = this.result ? 1.25 : 0
     this.cooldown = 0.13 + 0.17 * this.recovery

@@ -11,7 +11,7 @@ export class Judge {
     this.carve = s.ground && Math.abs(s.steer) > 0.48 && s.v > 9 ? this.carve + dt : 0
     const airtime = this.lastAir
     this.lastAir = s.air.airtime
-    const grab = s.grabTime > 0.17
+    const grab = s.heldGrab
     if (s.ground) s.grabTime = 0
     const grind = s.grindAward
     s.grindAward = 0
@@ -32,16 +32,17 @@ export class Judge {
     }
     if (grind) return this.award(s.grindName, grind)
     if (!landed) return {}
-    const name = label ? label + (grab ? ' + Grab' : '') : grab ? 'Grab' : 'Straight air'
-    const rotation = label.includes('+')
-      ? 580
-      : /720|flip|540/i.test(label)
-        ? 420
-        : label.startsWith('Landed')
-          ? 275
-          : label
-            ? 105
-            : 0
+    const name = label || grab || 'Straight air'
+    const rotation =
+      s.air.moves.length > 1
+        ? 580
+        : /720|flip|540/i.test(label)
+          ? 420
+          : s.air.moves.length > 0
+            ? 275
+            : label && !grab
+              ? 105
+              : 0
     const points = 95 + airtime * 98 + (grab ? 135 : 0) + rotation
     return this.award(name, points * (1 - 0.24 * s.compression))
   }

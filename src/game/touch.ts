@@ -18,7 +18,10 @@ function help(course: Course, swipe: boolean) {
   return (
     hook +
     '\nTap for downhill · ↑ Speed · ↓ Brake' +
-    '\nHold then swipe ↑ to jump. Hold in air to grab.'
+    '\nHold, then swipe ↑ to jump.' +
+    '\nIn air, ' +
+    steer.toLowerCase() +
+    ' to spin or flip. Hold to grab.'
   )
 }
 
@@ -124,7 +127,10 @@ export class TouchControls {
     node.textContent = text
     node.dataset.gesture = cue
     node.style.left = clamp(e.clientX, 60, innerWidth - 60) + 'px'
-    node.style.top = clamp(e.clientY - 70, 54, innerHeight - 50) + 'px'
+    // Keep trick feedback above the rider, including a long swipe
+    // across the centre of a portrait screen.
+    const ceiling = this.tricks ? innerHeight * 0.37 : innerHeight - 50
+    node.style.top = clamp(e.clientY - 70, 54, ceiling) + 'px'
     this.fade?.cancel()
     this.fade = node.animate([{ opacity: 1 }, { opacity: 1, offset: 0.48 }, { opacity: 0 }], 480)
   }

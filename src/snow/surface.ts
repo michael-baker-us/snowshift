@@ -78,8 +78,12 @@ export function surface(material?: T.Material, refine = false) {
   const halfSpan = 36,
     w = 4 * halfSpan + 1,
     h = span * 2 + 1
-  const heights = new Uint16Array(w * h)
-  const bed = new T.DataTexture(heights, w, h, T.RedFormat, T.HalfFloatType)
+  // Miniature also reads snow cover to keep individual fibres off the
+  // polished ice. Pack it beside height only when that layer is drawn.
+  const channels = refine ? 2 : 1
+  const iceIndex = geo.getAttribute('ice') as T.InterleavedBufferAttribute
+  const heights = new Uint16Array(w * h * channels)
+  const bed = new T.DataTexture(heights, w, h, refine ? T.RGFormat : T.RedFormat, T.HalfFloatType)
   bed.minFilter = bed.magFilter = T.LinearFilter
   const bounds = uniform(new T.Vector3())
   function updateBed(start: number, focusX: number) {
@@ -94,16 +98,29 @@ export function surface(material?: T.Material, refine = false) {
         const x = left + i * 0.5
         while (k < last && data[k + stride] < x) k += stride
         const f = T.MathUtils.clamp((x - data[k]) / (data[k + stride] - data[k]), 0, 1)
-        heights[j * w + i] = T.DataUtils.toHalfFloat(
+        const pixel = (j * w + i) * channels
+        heights[pixel] = T.DataUtils.toHalfFloat(
           data[k + 1] - base + f * (data[k + stride + 1] - data[k + 1]),
         )
+        if (refine) {
+          const at = k + iceIndex.offset
+          heights[pixel + 1] = T.DataUtils.toHalfFloat(
+            data[at] + f * (data[at + stride] - data[at]),
+          )
+        }
       }
     }
     bed.needsUpdate = true
   }
-  function bedHeight(x: T.Node<'float'>, d: T.Node<'float'>) {
+  function bedSample(x: T.Node<'float'>, d: T.Node<'float'>) {
     const coord = vec2(x, d).sub(bounds.xy).mul(2).add(0.5).div(vec2(w, h))
-    return texture(bed, coord).level(float(0)).r.add(bounds.z)
+    return texture(bed, coord).level(float(0))
+  }
+  function bedHeight(x: T.Node<'float'>, d: T.Node<'float'>) {
+    return bedSample(x, d).r.add(bounds.z)
+  }
+  function bedIce(x: T.Node<'float'>, d: T.Node<'float'>) {
+    return bedSample(x, d).g
   }
   let origin = NaN
   function regrid(next: number) {
@@ -184,6 +201,7 @@ export function surface(material?: T.Material, refine = false) {
     mesh,
     follow,
     bedHeight,
+    bedIce,
     reset() {
       if (focus) regrid(0)
       origin = NaN

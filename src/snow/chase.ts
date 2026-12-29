@@ -49,12 +49,13 @@ export function chaseCamera(camera: PerspectiveCamera) {
     anchorY = 0,
     lead = 0,
     orbit = 0,
+    trickFocus = 0,
     look = 0.297,
     camRoll = 0,
     shake = 0
   function reset(s: Sled) {
     lens.reset()
-    shake = lag = lead = orbit = camRoll = 0
+    shake = lag = lead = orbit = trickFocus = camRoll = 0
     anchorY = s.y
     look = 0.297
   }
@@ -108,7 +109,17 @@ export function chaseCamera(camera: PerspectiveCamera) {
     // Keep the skier and the converging tracks in the bottom half of a
     // portrait frame. Pull back for landings and aerial rotation.
     const close = styled && human && !inPark ? portrait * (1 - lens.lift) : 0
-    const framing = (inPark ? 1.14 : 1) * zoom * (1 - close * 0.036)
+    // Track the body, never the rotation. Start widening again while
+    // the legs extend, before the rider needs to read the landing.
+    const show =
+      !reduced && human && s.air.jumping && !s.ground && !s.fallen
+        ? Math.max(s.grab, s.air.moves.length ? 0.58 : 0) *
+          (1 - s.air.extension) *
+          clamp((s.air.duration - 0.55) / 0.48, 0, 1) *
+          motion
+        : 0
+    trickFocus = approach(trickFocus, show, show > trickFocus ? 7 : 5, dt)
+    const framing = (inPark ? 1.14 : 1) * zoom * (1 - close * 0.036 - 0.19 * trickFocus)
     const reach = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
     const back = reach * Math.cos(orbit)
     const up =
@@ -143,7 +154,8 @@ export function chaseCamera(camera: PerspectiveCamera) {
       camRoll,
       'YXZ',
     )
-    camera.fov = lens.fov - (reduced ? 0 : 5 * s.fall) - close * (3.4 + lens.rush * 11.5)
+    camera.fov =
+      lens.fov - (reduced ? 0 : 5 * s.fall) - close * (3.4 + lens.rush * 11.5) - 4.2 * trickFocus
     camera.updateProjectionMatrix()
   }
   return { lens, reset, impact, follow }

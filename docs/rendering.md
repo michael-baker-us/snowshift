@@ -53,6 +53,14 @@ The near snow mesh changes once per three metres. Its 3.91 MB vertex buffer now 
 
 The renderer checks average frame intervals every 1.2 seconds during play. Above 24 ms it reduces pixel density. Three consecutive intervals below 18 ms allow a small increase. The contact simulation and touch coordinates stay independent of render resolution.
 
+## Edges, ice and grabs
+
+[Downhill’s simulation](https://github.com/ethanplusai/downhill/blob/16659cf39d66a906a7ee157b0d0cfb60c72664c5/src/Sim.h) and [rider rig](https://github.com/ethanplusai/downhill/blob/16659cf39d66a906a7ee157b0d0cfb60c72664c5/src/Rider.h) inspired the knee response, toe and heel poses, edge grabs and surface feedback. Wildline keeps its own 120 Hz contact model, original meshes and Three.js rendering.
+
+[The rig](../src/snow/rider.ts) positions each ski or board before solving the limbs. A wrist target in equipment coordinates travels with the edge through spins, flips and switch landings. The knee pole follows the deck normal so lifting the toe edge keeps both knees clear. A damped spring follows changes in vertical speed and takes one impulse on touchdown. This moves the rider without adding energy to the jump. [Rig tests](../test/pose.test.ts) measure wrists, knees and boots in the moving equipment frame.
+
+[The terrain](../src/snow/terrain.ts) samples exposure and loose snow at fixed world coordinates. The same icy patches change the lateral force limit, stopping distance, penetration, particle emission and edge sound. The near grid interpolates the streamed ice attribute. Miniature packs that attribute beside collision height in the existing local texture to suppress snow fibres over ice.
+
 ## Snowmobile
 
 [The snowmobile](snowmobile.jpg) replaces the [earlier racing pod](chalet.jpg). The [Blender model](../art/model.py) exports the chassis, steering yoke, ski, track lug and wheel spokes separately. The [vehicle rig](../src/snow/snowmobile.ts) moves both hand targets with the handlebar pivot. Belt travel drives the repeating paddles, wheel spokes and paired tread marks. The chassis follows a single ground constraint, with independent height sampling at each front ski.
