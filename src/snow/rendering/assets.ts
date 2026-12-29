@@ -33,57 +33,90 @@ async function loadSurfaces() {
   return { rock, rockNormal, timber, bark, barkNormal }
 }
 
-export async function loadAssets(includePark: boolean, style: ArtStyle, level: SnowLevel) {
-  const terrain = landscape(level, style)
+// Per mountain. Keep the decoded source meshes, never a renderer, scene or
+// style-specific panorama. The rig adds skin weights and the forest adds
+// instance attributes, so each scene needs its own attribute dictionary.
+export function mountainAssets(includePark: boolean, level: SnowLevel) {
   const glb = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const miniature = style === 'miniature'
-  const poly = style === 'poly'
-  const [alpine, rider] = rideKits(compact, miniature)
-  const loadKit = async (url: URL) => glb.parseAsync((await takeKit(url)).buffer, '')
-  const [
-    gltf,
-    peaks,
-    powder,
-    atlas,
-    spindrift,
-    lump,
-    kit,
-    maps,
-    parkModels,
-    reflectionMap,
-    cloudDeck,
-    village,
-  ] = await Promise.all([
-    loadKit(alpine),
-    loader.loadAsync(terrain.backdrop ? textureURL(terrain.backdrop) : reflection),
-    loader.loadAsync(grain),
-    terrain.trees ? loader.loadAsync(textureURL(terrain.trees)) : pineReflection(),
-    loader.loadAsync(densityAtlas),
-    glb.loadAsync(aggregate),
-    loadKit(rider),
-    style === 'original' ? loadSurfaces() : null,
-    includePark ? glb.loadAsync(snowKits.summit.href) : null,
-    !poly && (compact || miniature) ? loader.loadAsync(reflection) : null,
-    loadCloudDeck(terrain.clouds),
-    miniature ? glb.loadAsync(snowKits.miniature.href) : null,
-  ])
-  if (village) {
-    gltf.scene.add(village.scene)
-    // Only the first third of the sheet belongs in landscape reflections.
-    atlas.userData.treeSpan = 0.346
+  const models = new Map<string, Promise<T.Group>>()
+  async function model(url: URL | string) {
+    const key = String(url)
+    let source = models.get(key)
+    if (!source) {
+      const file =
+        typeof url === 'string'
+          ? glb.loadAsync(url)
+          : takeKit(url).then((data) => glb.parseAsync(data.buffer, ''))
+      source = file.then((asset) => asset.scene)
+      models.set(key, source)
+      source.catch(() => models.delete(key))
+    }
+    const scene = (await source).clone()
+    scene.traverse((part) => {
+      if (!(part instanceof T.Mesh)) return
+      const base = part.geometry
+      const geometry = new T.BufferGeometry()
+      geometry.setIndex(base.index)
+      geometry.attributes = { ...base.attributes }
+      geometry.groups = base.groups.slice()
+      part.geometry = geometry
+    })
+    return scene
   }
-  return {
-    terrain,
-    gltf,
-    peaks,
-    powder,
-    atlas,
-    spindrift,
-    lump,
-    kit,
-    maps,
-    parkModels,
-    reflectionMap,
-    cloudDeck,
+  const powder = loader.loadAsync(grain)
+  const spindrift = loader.loadAsync(densityAtlas)
+  return async function load(style: ArtStyle) {
+    const terrain = landscape(level, style)
+    const miniature = style === 'miniature'
+    const poly = style === 'poly'
+    const [alpine, rider] = rideKits(compact, miniature)
+    const [
+      gltf,
+      peaks,
+      atlas,
+      lump,
+      kit,
+      maps,
+      parkModels,
+      reflectionMap,
+      cloudDeck,
+      village,
+      grainMap,
+      driftMap,
+    ] = await Promise.all([
+      model(alpine),
+      loader.loadAsync(terrain.backdrop ? textureURL(terrain.backdrop) : reflection),
+      terrain.trees ? loader.loadAsync(textureURL(terrain.trees)) : pineReflection(),
+      model(aggregate),
+      model(rider),
+      style === 'original' ? loadSurfaces() : null,
+      includePark ? model(snowKits.summit.href) : null,
+      !poly && (compact || miniature) ? loader.loadAsync(reflection) : null,
+      loadCloudDeck(terrain.clouds),
+      miniature ? model(snowKits.miniature.href) : null,
+      powder,
+      spindrift,
+    ])
+    if (village) {
+      gltf.add(village)
+      // Only the first third of the sheet belongs in landscape reflections.
+      atlas.userData.treeSpan = 0.346
+    }
+    return {
+      terrain,
+      gltf,
+      peaks,
+      powder: grainMap.clone(),
+      atlas,
+      spindrift: driftMap.clone(),
+      lump,
+      kit,
+      maps,
+      parkModels,
+      reflectionMap,
+      cloudDeck,
+    }
   }
 }
+
+export type Assets = Awaited<ReturnType<ReturnType<typeof mountainAssets>>>

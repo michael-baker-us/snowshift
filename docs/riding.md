@@ -6,7 +6,8 @@ Swipe sideways to browse mountains or tap the mountain name to see all five. Cho
 
 - **Gear** lets you rotate a model and change its color.
 - **Style → Compare** shows two views of the same mountain. Drag the divider to compare them.
-- **Pause → Ride** lets you change rider or art style mid-run. Resume from the same spot.
+- Tap the **layers** icon or press **3** while riding to cycle Original → Painterly → Pixel art → Miniature → Poly. A ring appears while a look loads. Tap again to skip ahead.
+- **Pause → Ride** lets you pick a specific art style or change riders. Resume from the same spot.
 - **Pause → Mountains** takes you back to the picker. Restart returns to the top of the current run.
 
 ## Mountains
@@ -38,6 +39,7 @@ Green circles, blue squares and black diamonds mark easier, intermediate and exp
 | C | Switch between Chase and Isometric |
 | 1 | Cycle weather |
 | 2 | Skip to the next time of day |
+| 3 | Cycle art styles |
 | P or Escape | Pause |
 | R | Return to the launch |
 | M | Toggle sound |

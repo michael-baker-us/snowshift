@@ -1,9 +1,9 @@
-import { compact } from '../game/launch.ts'
+import { compact, limited, recovery } from '../game/launch.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { PhysicsClock, maxFrameTime, tick } from './physics/physicsClock.ts'
 import { center, height } from './terrain/heightfield.ts'
 import { preview, orbit, query } from '../game/links.ts'
-import { loadAssets } from './rendering/assets.ts'
+import { mountainAssets } from './rendering/assets.ts'
 import { isometricCamera } from './camera/isometric.ts'
 import { loadClouds } from './atmosphere/clouds.ts'
 import { chaseCamera, rideView } from './camera/chase.ts'
@@ -17,15 +17,17 @@ import { mountain, inPark, selectLevel } from './terrain/park.ts'
 import { createScene, yieldToBrowser } from './scene.ts'
 import { Conditions, weatherBank } from './atmosphere/conditions.ts'
 import { createRenderer, pixelRatio, initialStyle } from './rendering/renderer.ts'
-import type { ArtStyle } from '../shared/art.ts'
+import { styleSlot } from './rendering/styleSlot.ts'
+import { nextStyle, type ArtStyle } from '../shared/art.ts'
 
 export async function createWorld(
   canvas: HTMLCanvasElement,
-  initial: Level = 'pass',
+  input: GameInput,
   sampleDrive?: (player: Sled, dt: number) => void,
   sound?: (s: Sled, ...args: Parameters<Impact>) => void,
 ) {
   // The standalone picker can switch between the pass and park in place.
+  const initial = input.level
   const includePark = initial === 'park' || (!rideHost && initial === 'pass')
   const camera = new T.PerspectiveCamera(54, 1, 0.1, 410)
   const isoTarget = new T.Vector3()
@@ -34,30 +36,22 @@ export async function createWorld(
   const conditions = new Conditions()
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
   const clouds = loadClouds(compact)
-  let wake = SnowWake.forStyle(initialStyle)
-  async function build(
-    target: HTMLCanvasElement,
-    style: ArtStyle,
-    assets: ReturnType<typeof loadAssets>,
-  ) {
-    const [display, models, fields] = await Promise.all([
-      createRenderer(target, 1.04, style),
-      assets,
-      clouds,
-    ])
-    try {
-      return await createScene(display, models, fields, {
-        camera,
-        chase,
-        conditions,
-        wake,
-      })
-    } catch (error) {
-      await display.dispose()
-      throw error
-    }
-  }
-  let graphics = await build(canvas, initialStyle, loadAssets(includePark, initialStyle, initial))
+  const models = mountainAssets(includePark, initial)
+  const [display, assets, fields] = await Promise.all([
+    createRenderer(canvas, 1.04, initialStyle),
+    models(initialStyle),
+    clouds,
+  ])
+  const state = { camera, chase, conditions }
+  let graphics = await createScene(display, assets, fields, {
+    ...state,
+    wake: SnowWake.forStyle(initialStyle),
+  })
+  type Graphics = typeof graphics
+  const standby = styleSlot(stage, (scene) => scene.display.dispose())
+  let warmTime = 0,
+    warmFrames = 0,
+    predicted = false
   const physics = new PhysicsClock(tick)
   let player: Sled,
     view: ReturnType<typeof rideView>,
@@ -65,6 +59,7 @@ export async function createWorld(
     runTime = 0,
     portrait: number
   function reset(level: Level = 'pass') {
+    cancelStyle()
     const old = inPark
     selectLevel(level)
     const { fx, course } = graphics
@@ -74,7 +69,7 @@ export async function createWorld(
     chase.reset(player)
     conditions.reset()
     fx.reset()
-    wake.clear()
+    graphics.wake.clear()
     course.reset(old !== inPark)
     physics.reset()
     time = runTime = 0
@@ -84,14 +79,23 @@ export async function createWorld(
     sampleTimeSec = 0,
     sampleCount = 0
   function resize() {
-    const { display, sky } = graphics
     const w = innerWidth,
       h = innerHeight
     camera.aspect = w / h
     portrait = clamp((1.2 - camera.aspect) * 1.33, 0, 1)
-    sky.resize(portrait)
     camera.updateProjectionMatrix()
-    display.renderer.setDrawingBufferSize(w, h, pixelRatio(display.style, 2, 2800000, density))
+    size(graphics, density)
+  }
+  function size({ display, sky }: Graphics, scale = 1) {
+    sky.resize(portrait)
+    const ratio = pixelRatio(display.style, 2, 2800000, scale)
+    const renderer = display.renderer
+    if (
+      renderer.getPixelRatio() !== ratio ||
+      display.canvas.width !== Math.floor(innerWidth * ratio) ||
+      display.canvas.height !== Math.floor(innerHeight * ratio)
+    )
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   }
   resize()
   window.addEventListener('resize', resize)
@@ -138,21 +142,14 @@ export async function createWorld(
 
   // The poster baker frames the trail ahead, with the rider behind the camera.
   const vista = preview && query.has('vista')
-  let focusDistance = 5
-  function update(dt: number, playing: boolean, input: GameInput, riderAngle?: number | 'uphill') {
+  function update(dt: number, playing: boolean, riderAngle?: number | 'uphill') {
     const {
       display: { style },
       air,
       sky,
       course,
       fx,
-      drive,
-      pose,
-      machine,
-      signs,
-      updateLighting,
-      art,
-      pipeline,
+      wake,
     } = graphics
     time += dt
     player.setRider(input.rider)
@@ -182,15 +179,7 @@ export async function createWorld(
     // The angled presentation pose belongs to the menu. At the start
     // gate the feet and steering skis should already point down the line.
     const facing = preview ? 0 : 1
-    drive(s, facing, s.brake)
-    pose(
-      s,
-      time,
-      facing,
-      dt,
-      machine,
-      motionPreference.matches ? 'off' : playing ? 'riding' : 'summit',
-    )
+    place(graphics, s, facing, playing, dt)
     const isometric = input.isometric && riderAngle === undefined
     // Keep the chase rig warm so returning from overhead has no stale lag.
     chase.follow(
@@ -267,27 +256,54 @@ export async function createWorld(
       if (style === 'miniature' && !preview && !inPark && s.skiing)
         camera.rotation.x += portrait * 0.014 * (1 - lens.lift)
     }
-    if (art)
-      focusDistance = Math.hypot(
-        camera.position.x - s.x,
-        camera.position.z + s.d,
-        camera.position.y - s.y,
-      )
-    course.syncWake(s, focusDistance, machine.rotation.y)
+    return populate(graphics, s, dt, playing, isometric)
+  }
+  function place(
+    { drive, pose, machine }: Graphics,
+    s: Sled,
+    facing: number,
+    playing: boolean,
+    dt: number,
+  ) {
+    drive(s, facing, s.brake)
+    pose(
+      s,
+      time,
+      facing,
+      dt,
+      machine,
+      motionPreference.matches ? 'off' : playing ? 'riding' : 'summit',
+    )
+  }
+  function populate(target: Graphics, s: Sled, dt: number, playing: boolean, isometric: boolean) {
+    const { course, machine, signs, updateLighting, art, pipeline, fx } = target
+    const distance = art
+      ? Math.hypot(camera.position.x - s.x, camera.position.z + s.d, camera.position.y - s.y)
+      : 5
+    if (target === graphics) course.syncWake(s, distance, machine.rotation.y)
     course.sightLine(s, camera, isometric)
     signs(s.d)
-    graphics.arrangePark(s)
+    target.arrangePark(s)
     const sun = updateLighting(time, s, machine, camera, dt, isometric)
     course.update(player, time, dt, fx.release, camera, sun)
-    if (pipeline && playing) lens.project(camera, s)
-    else lens.flow.setScalar(0)
+    if (target === graphics) {
+      if (pipeline && playing) lens.project(camera, s)
+      else lens.flow.setScalar(0)
+    }
     fx.update(s, dt, time, playing, camera, lens.rush)
+    return distance
   }
-  async function prepare(input: GameInput, props?: ReadonlyMap<number, Prop[]>) {
-    const { scene, display, machine } = graphics
-    if (display.compact || rideHost || props)
-      await graphics.course.prime(player.d, yieldToBrowser, props)
-    update(0, false, input)
+  function draw({ art, pipeline, display, scene }: Graphics, distance: number) {
+    if (art) art.render(distance)
+    else if (pipeline) pipeline.render()
+    else display.renderer.render(scene, camera)
+  }
+  async function prepare() {
+    if (graphics.display.compact || rideHost) await graphics.course.prime(player.d, yieldToBrowser)
+    update(0, false)
+    await compile(graphics)
+  }
+  async function compile({ scene, display, machine, art, compilePasses }: Graphics) {
     // The first switch to the snowmobile otherwise compiles all its materials
     // on a riding frame. Include it in the existing preflight, without drawing it.
     const active = machine.visible
@@ -296,8 +312,11 @@ export async function createWorld(
       machine.position.set(player.x, player.y, -player.d)
     }
     try {
-      if (display.compact || rideHost) await display.renderer.compileAsync(scene, camera)
-      else if (!active) await display.renderer.compileAsync(machine, camera, scene)
+      if (display.compact || rideHost || display !== graphics.display) {
+        if (art) await art.compile()
+        else if (compilePasses) await compilePasses()
+        else await display.renderer.compileAsync(scene, camera)
+      } else if (!active) await display.renderer.compileAsync(machine, camera, scene)
     } finally {
       machine.visible = active
     }
@@ -309,13 +328,13 @@ export async function createWorld(
     const { aspect } = camera
     camera.setViewOffset(aspect, 1, 0, amount, aspect, 1)
   }
-  function menuFrame(dt: number, input: GameInput, angle?: number) {
+  function menuFrame(dt: number, angle?: number) {
     const tall = camera.aspect <= 1
     menuLift = tall && innerHeight <= 710 ? 0.12 : !tall && innerHeight <= 580 ? 0.04 : 0.08
     liftView(menuLift)
-    frame(dt, false, input, angle)
+    frame(dt, false, angle)
   }
-  function frame(elapsed: number, playing: boolean, input: GameInput, riderAngle?: number | 'uphill') {
+  function frame(elapsed: number, playing: boolean, riderAngle?: number | 'uphill') {
     // The simulation cap would make every frame slower than 75 ms look equally fast.
     updateResolution(elapsed, playing)
     const dt = Math.min(elapsed, maxFrameTime)
@@ -327,57 +346,142 @@ export async function createWorld(
         menuLift = 0
       }
     }
-    update(dt, playing, input, riderAngle)
-    const { art, pipeline, display, scene } = graphics
-    if (art) art.render(focusDistance)
-    else if (pipeline) pipeline.render()
-    else display.renderer.render(scene, camera)
+    draw(graphics, update(dt, playing, riderAngle))
+    if (playing && !preview && elapsed > 0) anticipate(elapsed)
     return player
   }
 
-  // A new style can need different geometry, render targets and antialiasing.
-  // Load its files first so a failed request leaves the paused world usable.
-  async function changeStyle(style: ArtStyle, input: GameInput) {
-    const previous = graphics.display.style
-    if (previous === style) return
+  // Do not add work to launch, the carousel, Lite or a struggling device.
+  // One likely next style, once per selection. The hidden scene never loops.
+  function anticipate(dt: number) {
+    if (standby.ready) {
+      standby.ready.course.advance(player)
+      return
+    }
+    if (predicted || limited || recovery || document.hidden) return
+    warmTime += dt
+    warmFrames++
+    if (warmTime < (runTime < 1 ? 0.8 : 0.35)) return
+    if (warmFrames / warmTime >= 42) {
+      predicted = true
+      standby.warm(nextStyle(graphics.display.style))
+    }
+    warmFrames = warmTime = 0
+  }
+  function cancelStyle() {
+    standby.clear()
+    predicted = false
+    warmFrames = warmTime = 0
+  }
+
+  // Build and compile against a detached canvas. The simulation, chase rig
+  // and weather keep running exclusively on the visible scene.
+  async function stage(style: ArtStyle, signal: AbortSignal) {
     let timeout = 0
     const deadline = new Promise<never>((_, reject) => {
       timeout = window.setTimeout(() => reject(new Error('Style download timed out')), 20000)
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
     })
-    const models = await Promise.race([
-      loadAssets(includePark, style, input.level),
-      deadline,
-    ]).finally(() => clearTimeout(timeout))
-    const priorModels = graphics.assets
-    const props = graphics.course.snapshot()
-    const tracks = wake
-    const motion = graphics.air.cloudMotion
-    const original = canvas
-    window.removeEventListener('resize', resize)
-    async function install(next: ArtStyle, assets: typeof models) {
-      await graphics.display.dispose()
-      wake = SnowWake.forStyle(next, tracks)
-      const target = document.createElement('canvas')
-      target.id = original.id
-      target.setAttribute('aria-label', original.getAttribute('aria-label')!)
-      graphics = await build(target, next, Promise.resolve(assets))
-      graphics.air.cloudMotion = motion
-      density = 1
-      sampleTimeSec = sampleCount = 0
-      resize()
-      await prepare(input, props)
-      frame(0, false, input)
-      original.replaceWith(target)
-      canvas = target
+    const assets = await Promise.race([models(style), deadline]).finally(() =>
+      clearTimeout(timeout),
+    )
+    signal.throwIfAborted()
+    const target = document.createElement('canvas')
+    target.id = canvas.id
+    target.setAttribute('aria-label', canvas.getAttribute('aria-label')!)
+    const display = await createRenderer(target, 1.04, style)
+    async function pause() {
+      // A scheduler.yield continuation can run ahead of the next paint.
+      // Spend at most one preparation slice between animation frames.
+      signal.throwIfAborted()
+      if (!document.hidden) await new Promise(requestAnimationFrame)
+      await yieldToBrowser()
+      signal.throwIfAborted()
     }
     try {
-      await install(style, models)
+      const next = await createScene(
+        display,
+        assets,
+        fields,
+        {
+          ...state,
+          wake: SnowWake.forStyle(style, undefined, graphics.wake.history),
+        },
+        pause,
+      )
+      size(next)
+      await pause()
+      await next.course.prime(player.d, pause)
+      await pause()
+      const sample: Sled = Object.create(player)
+      next.air.cloudMotion = graphics.air.cloudMotion
+      next.sky.setLighting(input.hour)
+      next.course.prepare(sample, time)
+      await pause()
+      place(next, sample, 1, false, 0)
+      const distance = populate(next, sample, 0, false, input.isometric)
+      await pause()
+      // Upload the large, already-configured images outside the first
+      // shader work item. Limit each batch to a few milliseconds.
+      let uploadUntil = performance.now() + 3
+      for (const map of [
+        assets.peaks,
+        assets.atlas,
+        assets.cloudDeck,
+        assets.powder,
+        assets.spindrift,
+      ]) {
+        if (!map) continue
+        display.renderer.initTexture(map)
+        if (performance.now() >= uploadUntil) {
+          await pause()
+          uploadUntil = performance.now() + 3
+        }
+      }
+      await pause()
+      await compile(next)
+      await pause()
+      // A real draw also warms shadow, compute and post-processing passes.
+      draw(next, distance)
+      await pause()
+      if (display.deviceLost) throw new Error('Standby graphics device lost')
+      return next
     } catch (error) {
-      await install(previous, priorModels)
+      await display.dispose()
       throw error
-    } finally {
-      window.addEventListener('resize', resize)
     }
+  }
+
+  async function changeStyle(style: ArtStyle) {
+    if (style === graphics.display.style) {
+      cancelStyle()
+      return false
+    }
+    const next = await standby.take(style)
+    if (!next) return false
+    const previous = graphics
+    try {
+      if (next.display.deviceLost) throw new Error('Standby graphics device lost')
+      // Reconcile at handoff, never at request time. Only the display changes.
+      size(next)
+      next.course.adopt(previous.course.snapshot())
+      next.wake.copyTracks(previous.wake)
+      next.air.cloudMotion = previous.air.cloudMotion
+      graphics = next
+      frame(0, false)
+      canvas.replaceWith(next.display.canvas)
+      canvas = next.display.canvas
+    } catch (error) {
+      graphics = previous
+      previous.wake.changed = previous.wake.history.changed = true
+      await next.display.dispose()
+      throw error
+    }
+    density = 1
+    sampleTimeSec = sampleCount = warmFrames = warmTime = 0
+    predicted = false
+    void previous.display.dispose().catch(console.warn)
+    return true
   }
   return {
     get canvas() {

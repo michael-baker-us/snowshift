@@ -28,5 +28,13 @@ export function createPasses(
     flow: flowVector,
     shafts: air.shafts(depth, phone),
   })
-  return { mistScene, depth: beauty.getTexture('depth'), pipeline }
+  return {
+    mistScene,
+    depth: beauty.getTexture('depth'),
+    pipeline,
+    async compilePasses() {
+      await beauty.compileAsync(renderer)
+      await hazePass.compileAsync(renderer)
+    },
+  }
 }

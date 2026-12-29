@@ -123,6 +123,7 @@ for (const button of levels)
     button.blur()
   }
 function change(next: GameState) {
+  if (state === 'running' && next !== 'running') cancelLiveStyle()
   state = document.body.dataset.state = next
   if (next !== 'running') sound.pause()
   ride.reset()
@@ -142,6 +143,7 @@ function settings() {
   openPause(state === 'paused', courses[input.level].name)
 }
 function restart() {
+  cancelLiveStyle()
   input.hour = startHours[input.lighting]
   world.reset(input.level)
   dialog.close()
@@ -193,7 +195,7 @@ function animate(t: number) {
   }
   if (summit) {
     if (summit.visible) {
-      world.menuFrame(dt, input, menuAngle)
+      world.menuFrame(dt, menuAngle)
       if (dirty) {
         const { dataset } = world.canvas
         dataset.rider = input.rider
@@ -206,7 +208,7 @@ function animate(t: number) {
     return
   }
   if (state === 'running') input.hour = advanceHour(input.hour, dt, input.timeSpeed)
-  const s = world.frame(elapsed, state === 'running', input)
+  const s = world.frame(elapsed, state === 'running')
   // A jump released just before the lip is already committed. Let the
   // player queue a trick during that short wait, without applying brakes.
   touch.tricks = s.air.pop > 0 || (!s.ground && s.air.jumping)
@@ -216,20 +218,20 @@ function animate(t: number) {
   requestAnimationFrame(animate)
 }
 el('#load').textContent = 'Loading ' + el('#levelName').textContent + '…'
-world = await createWorld(canvas, input.level, ride.sampleDrive, sound.hit)
+world = await createWorld(canvas, input, ride.sampleDrive, sound.hit)
 bindPhotoMode(dialog, (active) => {
-  if (state === 'paused') world.frame(0, true, input, active ? 'uphill' : undefined)
+  if (state === 'paused') world.frame(0, true, active ? 'uphill' : undefined)
 })
-bindArtStyle(
+const cancelLiveStyle = bindArtStyle(
   dialog,
   () => world.style,
-  (style) => world.changeStyle(style, input),
+  world.changeStyle,
   (style) => {
     updateHomeLinks()
     rideHost?.styleChanged(style, query.toString())
   },
 )
-await world.prepare(input)
+await world.prepare()
 change('ready')
 dirty = true
 animate((last = performance.now()))

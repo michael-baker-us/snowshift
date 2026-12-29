@@ -16,7 +16,7 @@ The current build is free roam only. Explore on skis, a snowboard or a snowmobil
 
 ## How to ride
 
-Swipe to pick a mountain. Use **Style → Compare** to see two styles side by side, then tap **Drop in**. To switch mid-run, open **Pause → Ride → Art style**.
+Swipe to pick a mountain. Use **Style → Compare** to see two styles side by side, then tap **Drop in**.
 
 | Action | Touch | Keys |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Swipe to pick a mountain. Use **Style → Compare** to see two styles side by si
 
 Tap the slope or press **X** to point downhill. Prefer a joystick? Choose **Pause → Controls**.
 
-Tap the camera, weather or clock icon while riding to cycle views, forecasts or time of day. The keyboard shortcuts are **C**, **1** and **2**.
+Tap the **layers** icon or press **3** to cycle art styles while riding. The camera (**C**), weather (**1**) and clock (**2**) controls work the same way.
 
 ## Run locally
 

@@ -213,3 +213,23 @@ test('a cross-slope traverse leaves both ski tracks, which fresh snowfall can bu
     assert.ok(!h.data.some(Boolean))
   }
 })
+
+test('a prebuilt style takes the newest tracks and marks both GPU maps dirty', () => {
+  const { wake, sled } = sample(0.45)
+  const next = SnowWake.forStyle('painterly', undefined, wake.history)
+  const miniature = SnowWake.forStyle('miniature', undefined, wake.history)
+  for (let i = 0; i < 90; i++) {
+    sled.step({ turn: -0.4 }, [], () => {})
+    wake.stamp(sled)
+  }
+  next.changed = wake.history.changed = false
+  next.copyTracks(wake)
+  assert.equal(next.changed, true)
+  assert.equal(next.history.changed, true)
+  assert.equal(next.d, wake.d)
+  assert.deepEqual(next.data, wake.data)
+  assert.notEqual(next.data, wake.data)
+  miniature.copyTracks(wake)
+  assert.equal(miniature.history, wake.history)
+  assert.deepEqual(miniature.data, SnowWake.forStyle('miniature', wake).data)
+})

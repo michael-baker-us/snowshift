@@ -1,7 +1,7 @@
 import { rideHost } from '../game/rideHost.ts'
 import { parkRails } from './scenery/rails.ts'
 import { wayfinding } from './scenery/wayfinding.ts'
-import type { loadAssets } from './rendering/assets.ts'
+import type { Assets } from './rendering/assets.ts'
 import { artPass } from './rendering/artPass.ts'
 import type { loadClouds } from './atmosphere/clouds.ts'
 import type { chaseCamera } from './camera/chase.ts'
@@ -38,15 +38,16 @@ interface SceneState {
 // All objects tied to one WebGL context or WebGPU device live in this view.
 export async function createScene(
   display: Display,
-  assets: Awaited<ReturnType<typeof loadAssets>>,
+  assets: Assets,
   [cloudData, highData]: Awaited<ReturnType<typeof loadClouds>>,
   { camera, chase, conditions, wake }: SceneState,
+  pause = rideHost ? yieldToBrowser : undefined,
 ) {
   const { style, gpu, compact } = display
   const { gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels } = assets
   // Give the menu a chance to paint and process a swipe between large
   // allocations, including the first build of the tree and rider geometry.
-  if (rideHost) await yieldToBrowser()
+  if (pause) await pause()
   const scene = new T.Scene()
   const detail = detailMap()
   const air = weather(conditions)
@@ -63,7 +64,7 @@ export async function createScene(
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
   const { body: machine, update: drive } = snowmobile(
-    gltf.scene,
+    gltf,
     environment,
     powder,
     atlas,
@@ -73,18 +74,25 @@ export async function createScene(
     style,
   )
   scene.add(machine)
-  const pose = createRider(scene, kit.scene, powder, environment, detail, air, style)
+  if (pause) await pause()
+  const pose = createRider(scene, kit, powder, environment, detail, air, style)
   const { lens } = chase
   const art = artPass(display, scene, camera)
-  const { mistScene, depth, pipeline } = createPasses(scene, camera, display, air, lens.flow)
+  const { mistScene, depth, pipeline, compilePasses } = createPasses(
+    scene,
+    camera,
+    display,
+    air,
+    lens.flow,
+  )
   if (parkModels) air.dye = courseDye()
   const stadium = new T.Group()
   scene.add(stadium)
   let arrange: ReturnType<typeof venue> | undefined
-  if (rideHost) await yieldToBrowser()
+  if (pause) await pause()
   const course = forest(
     scene,
-    gltf.scene,
+    gltf,
     powder,
     atlas,
     wake,
@@ -97,7 +105,7 @@ export async function createScene(
     compact,
     display.limited,
   )
-  if (rideHost) await yieldToBrowser()
+  if (pause) await pause()
   const signs = wayfinding(scene, air, mountain ?? 'pass', style, detail)
   const rails = parkModels ? parkRails(stadium, style, detail) : undefined
   const fx = effects(scene, powder, air, wake, {
@@ -106,19 +114,19 @@ export async function createScene(
     spindrift,
     mistScene,
     depth,
-    ice: modelMesh(lump.scene, 'SnowAggregate').geometry,
+    ice: modelMesh(lump, 'SnowAggregate').geometry,
   })
 
   function setMountain() {
     air.park.value = inPark ? 1 : 0
     stadium.visible = inPark
     if (inPark && parkModels && !arrange)
-      arrange = venue(stadium, air, parkModels.scene, environment, detail, style)
+      arrange = venue(stadium, air, parkModels, environment, detail, style)
   }
   setMountain()
   return {
     display,
-    assets,
+    wake,
     scene,
     sky,
     air,
@@ -131,6 +139,7 @@ export async function createScene(
     updateLighting,
     art,
     pipeline,
+    compilePasses,
     setMountain,
     arrangePark(s: Sled) {
       if (!inPark) return

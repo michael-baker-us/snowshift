@@ -1,3 +1,4 @@
+import { measureStyles } from './styleBench.ts'
 import { measureSnow } from './snowBench.ts'
 import { measureLoads } from './loading.ts'
 import { preview } from 'vite'
@@ -6,6 +7,7 @@ const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1',
 const url = server.resolvedUrls!.local[0]
 const menu = process.argv.includes('--menu')
 const loads = process.argv.includes('--load')
+const styles = process.argv.includes('--styles')
 const snow = process.argv.includes('--snow')
 const garage = process.argv.includes('--garage')
 const profile = new URLSearchParams()
@@ -131,6 +133,13 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
+      if (styles) {
+        console.log(name)
+        const address = new URL(url + path)
+        for (const [name, value] of profile) address.searchParams.set(name, value)
+        await measureStyles(page, address)
+        continue
+      }
       if (snow) {
         await measureSnow(page, url + '?' + profile)
         continue

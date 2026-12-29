@@ -22,11 +22,16 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
     forceWebGL: recovery || params.has('webgl') || !navigator.gpu,
   })
   let retired = false
+  let deviceLost = false
   const lost = renderer.onDeviceLost.bind(renderer)
   renderer.onDeviceLost = (info) => {
     if (retired) return
-    lost(info)
-    loadFailed()
+    deviceLost = true
+    // A lost standby context must not interrupt the working ride.
+    if (canvas.isConnected) {
+      lost(info)
+      loadFailed()
+    }
   }
   await renderer.init()
   const gpu = usesWebGPU(renderer)
@@ -50,7 +55,11 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = exposure
   return {
+    canvas,
     renderer,
+    get deviceLost() {
+      return deviceLost
+    },
     style,
     dispose,
     artQuality: artResolution(

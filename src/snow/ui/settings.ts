@@ -1,4 +1,4 @@
-import { artStyles, isStyle, saveStyle, type ArtStyle } from '../../shared/art.ts'
+import { artStyles, isStyle, nextStyle, saveStyle, type ArtStyle } from '../../shared/art.ts'
 import { query } from '../../game/links.ts'
 import { selectedRider, saveRider } from '../../game/riders.ts'
 import { el } from '../../shared/dom.ts'
@@ -100,16 +100,47 @@ function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'
   return preferences
 }
 
-// Keep the paused run frozen until the new graphics have drawn their first frame.
+// Both controls save only the style that reached the screen.
 export function bindArtStyle(
   dialog: HTMLDialogElement,
   current: () => ArtStyle,
-  apply: (style: ArtStyle) => Promise<void>,
+  apply: (style: ArtStyle) => Promise<boolean>,
   saved: (style: ArtStyle) => void,
 ) {
   const select = el<HTMLSelectElement>('#art-style')
   for (const [id, label] of Object.entries(artStyles)) select.add(new Option(label, id))
-  select.value = current()
+  const live = el<HTMLButtonElement>('#live-style')
+  let requested = current()
+  let sequence = 0
+  function sync() {
+    select.value = requested = current()
+    live.ariaBusy = 'false'
+    live.setAttribute('aria-label', artStyles[requested] + ' · Cycle art style')
+  }
+  sync()
+  async function change(next: ArtStyle) {
+    if (!await apply(next)) return
+    saveStyle(next, query)
+    saved(next)
+  }
+  live.onclick = async () => {
+    live.blur()
+    error.hidden = true
+    // Count from the requested look so tapping twice skips one, even
+    // when the first tap is still waiting for an asset.
+    const id = ++sequence
+    requested = nextStyle(requested)
+    const next = requested
+    live.ariaBusy = 'true'
+    live.setAttribute('aria-label', 'Loading ' + artStyles[next] + ' · Cycle art style')
+    try {
+      await change(next)
+    } catch (reason) {
+      console.warn('Could not apply art style', reason)
+    } finally {
+      if (id === sequence) sync()
+    }
+  }
   const resume = el<HTMLButtonElement>('#resume')
   const close = el<HTMLButtonElement>('#close')
   const error = el('#style-error')
@@ -126,20 +157,25 @@ export function bindArtStyle(
     close.disabled = resume.disabled = true
     el('#pause-content').inert = el('.pause-tabs').inert = true
     try {
-      await apply(next)
-      saveStyle(next, query)
-      saved(next)
+      await change(next)
     } catch (reason) {
       console.warn('Could not apply art style', reason)
       error.textContent = 'Couldn’t load ' + artStyles[next] + '. Try again.'
       error.hidden = false
     } finally {
-      select.value = current()
+      sync()
       close.disabled = resume.disabled = false
       el('#pause-content').inert = el('.pause-tabs').inert = false
       resume.textContent = label
       dialog.ariaBusy = 'false'
       if (dialog.open) select.focus({ preventScroll: true })
+    }
+  }
+  return () => {
+    if (live.ariaBusy === 'true') {
+      sequence++
+      void apply(current())
+      sync()
     }
   }
 }

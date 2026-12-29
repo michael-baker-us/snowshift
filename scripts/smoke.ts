@@ -755,10 +755,11 @@ try {
       assert.equal(await page.locator('#rear-view').count(), 0)
       assert.equal(await page.isVisible('#live-weather'), false)
       assert.equal(await page.isVisible('#live-lighting'), false)
+      assert.equal(await page.isVisible('#live-style'), false)
       await press('start')
       assert.deepEqual(
         await page.locator('.quick button:visible').evaluateAll(buttons => buttons.map(b => b.id)),
-        ['camera', 'live-weather', 'live-lighting'],
+        ['camera', 'live-weather', 'live-lighting', 'live-style'],
       )
       await page.keyboard.down('w')
       for (const [i, id] of ['weather', 'lighting'].entries()) {
@@ -772,7 +773,32 @@ try {
       const extra = page.locator('#wind, #rider, #zoom, #unit, #cloudSpeed, #timeSpeed, #sensitivity')
       const values = () => extra.evaluateAll(nodes => nodes.map(n => (n as HTMLInputElement).value))
       const saved = await values()
-      for (let n = 3; n <= 9; n++) await page.keyboard.press('Digit' + n)
+      const styles = await page.locator('#art-style option').evaluateAll(options =>
+        options.map(option => (option as HTMLOptionElement).value),
+      )
+      const current = styles.indexOf(await page.inputValue('#art-style'))
+      const next = styles[(current + 1) % styles.length]
+      const distance = await page.textContent('#meters')
+      if (mobile) await press('live-style')
+      else await page.keyboard.press('Digit3')
+      await page.waitForSelector('#game[data-style=' + next + ']')
+      await page.waitForSelector('#live-style[aria-busy=false]')
+      assert.equal(await page.inputValue('#art-style'), next)
+      assert.equal(await page.getAttribute('body', 'data-state'), 'running')
+      assert.equal(await page.locator('dialog[open]').count(), 0)
+      assert.equal(await page.locator('#slope canvas').count(), 1)
+      await page.waitForFunction(before => document.querySelector('#meters')?.textContent !== before, distance)
+      // A burst skips the intermediate style without committing it.
+      await page.evaluate(() => {
+        const style = document.querySelector<HTMLButtonElement>('#live-style')!
+        style.click()
+        style.click()
+      })
+      const skipped = styles[(current + 3) % styles.length]
+      await page.waitForSelector('#game[data-style=' + skipped + ']')
+      assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), skipped)
+      assert.equal(await page.inputValue('#art-style'), skipped)
+      for (let n = 4; n <= 9; n++) await page.keyboard.press('Digit' + n)
       assert.deepEqual(await values(), saved)
       await page.keyboard.up('w')
       await press('hold')

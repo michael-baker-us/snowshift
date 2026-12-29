@@ -71,6 +71,7 @@ export function bindRide(
     }
     if (state() === 'running' && e.code === 'Digit1') el('#live-weather').click()
     if (state() === 'running' && e.code === 'Digit2') el('#live-lighting').click()
+    if (state() === 'running' && e.code === 'Digit3') el('#live-style').click()
     if (e.code === 'KeyC') el('#camera').click()
     if (e.code === 'KeyM') el('#audio').click()
     if (e.code === 'KeyR') restart()

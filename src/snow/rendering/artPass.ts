@@ -157,8 +157,8 @@ function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar) {
     .add(0.36)
 }
 
-// Replace the standard display transform, rather than stacking effects or
-// keeping multiple renderers alive. Only the selected shader is constructed.
+// Build just this look's output transform. Precompile with the same target
+// format, samples and color space that the beauty pass draws into.
 export function artPass({ renderer, style }: Display, scene: T.Scene, camera: T.PerspectiveCamera) {
   if (style === 'original') return
   const beauty = pass(scene, camera)
@@ -175,6 +175,7 @@ export function artPass({ renderer, style }: Display, scene: T.Scene, camera: T.
   const pipeline = new T.RenderPipeline(renderer, vec4(color.clamp(), 1))
   pipeline.outputColorTransform = false
   return {
+    compile: () => beauty.compileAsync(renderer),
     render(distance: number) {
       focus.value = distance
       pipeline.render()

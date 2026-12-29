@@ -142,6 +142,26 @@ export function forest(
     // Keep impacts and tree movement, never the old style's meshes.
     snapshot: () => new Map(Array.from(lists, ([id, part]) => [id, part.items])),
     prime: stream.prime,
+    // Only stream the standby terrain. Do not run the wind, collision,
+    // particle or draw loops for a mountain that isn't on screen.
+    advance(sled: Sled) {
+      // Stagger the three-metre surface updates between the two views.
+      if (stream.follow(sled.d, undefined, performance.now() + 1))
+        layer.follow(sled.d - 1.5, lists, sled.x)
+    },
+    adopt(props: ReadonlyMap<number, Prop[]>) {
+      for (const [id, part] of lists) {
+        const items = props.get(id)
+        if (!items) continue
+        // The same deterministic section can have different silhouettes.
+        // Keep the new canopy geometry and take the live object state.
+        for (let i = 0; i < items.length; i++) {
+          const form = winterForms.get(part.items[i])
+          if (form) winterForms.set(items[i], form)
+        }
+        part.items = items
+      }
+    },
     sightLine(s: Sled, camera: T.PerspectiveCamera, isometric: boolean) {
       overhead.value = Number(isometric)
       rider.value.set(s.x, s.y + 0.98, -s.d)

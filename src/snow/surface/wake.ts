@@ -45,21 +45,32 @@ export class SnowWake {
   }
   // Miniature samples the same patch of snow at a higher density. Carry
   // both the cut and the displaced snow across the change of grid.
-  static forStyle(style: ArtStyle, previous?: SnowWake) {
+  static forStyle(style: ArtStyle, previous?: SnowWake, history = previous?.history) {
     const miniature = style === 'miniature'
     const samples = miniature ? 28 : density
     if (previous?.density === samples) {
       previous.changed = true
       return previous
     }
-    const next = new SnowWake(miniature ? 1.34 : 0, samples, previous?.history)
-    if (!previous) return next
+    const next = new SnowWake(miniature ? 1.34 : 0, samples, history)
+    if (previous) next.copyTracks(previous)
+    return next
+  }
+  // Copy only when the next style takes over. The rider may have travelled
+  // hundreds of metres since the shaders were prepared.
+  copyTracks(previous: SnowWake) {
+    const next = this
+    next.changed = next.history.changed = true
     next.x = previous.x
     next.d = previous.d
     next.elapsed = previous.elapsed
     next.snowfall = previous.snowfall
     next.downhill = previous.downhill
-    const scale = previous.density / samples
+    if (next.density === previous.density) {
+      next.data.set(previous.data)
+      return
+    }
+    const scale = previous.density / next.density
     for (let y = 0; y < next.rows; y++) {
       const row = Math.round(y * scale) * previous.stride
       for (let x = 0; x < next.width; x++) {
@@ -69,7 +80,6 @@ export class SnowWake {
         next.data[to + 1] = previous.data[from + 1]
       }
     }
-    return next
   }
   clear() {
     this.history.clear()

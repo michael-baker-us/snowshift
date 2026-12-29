@@ -9,6 +9,12 @@ export const artStyles = {
 }
 export type ArtStyle = keyof typeof artStyles
 export const defaultStyle: ArtStyle = 'original'
+const order = Object.keys(artStyles) as ArtStyle[]
+
+export function nextStyle(style: ArtStyle) {
+  return order[(order.indexOf(style) + 1) % order.length]
+}
+
 const storageKey = 'wildline.artStyle'
 
 export function isStyle(value: string | null): value is ArtStyle {

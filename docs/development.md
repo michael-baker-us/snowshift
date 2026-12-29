@@ -119,6 +119,16 @@ To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. WebKit emulatio
 
 Use `?level=pass&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](../src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](../art/style-prompts.md) for the texture sources and menu capture workflow.
 
+### Switching during a ride
+
+The [layers button](../src/snow/ui/settings.ts) and **3** cycle through the same catalog as the picker. [One standby slot](../src/snow/rendering/styleSlot.ts) prepares the next look once the ride is sustaining at least 42 FPS. The menu, Lite and recovery profiles skip speculative work. A direct selection still works while riding. Repeated taps supersede the pending request. Only a successful swap changes the saved choice.
+
+The [mountain loader](../src/snow/rendering/assets.ts) reuses decoded model buffers. Each style owns its instance attributes, materials and display. Preparation [yields between tasks](https://web.dev/articles/optimize-long-tasks), [compiles shaders asynchronously](https://threejs.org/docs/pages/Renderer.html#compileAsync) and draws once offscreen to warm the remaining passes. Only terrain streams while the spare view waits. At handoff the new view takes the current tracks, cloud motion and obstacle state. The old renderer releases its resources in line with [MDN’s WebGL memory guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices).
+
+After building, run `npm run bench -- --styles` for Chrome and touch WebKit. It allows 2.6 seconds of riding between presses and reports the time to replace the canvas, the next animation frame, requests and frame gaps during preparation. The frame measurement excludes display scanout. Add `--lite` to measure on-demand switches.
+
+### Preparing artwork
+
 With NumPy and Pillow installed, run `.venv/bin/python art/ranges.py` for Original and `.venv/bin/python art/illustrated_ranges.py` for Painterly, Miniature and Pixel art. [Landscape selection](../src/snow/atmosphere/landscape.ts) picks the art for each mountain. Poly builds its ridges from geometry at runtime. [The sky shader](../src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](../src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
 
 Run `npm run build`, then `npm run bake:styles -- aurora` to capture the mountain previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Run `npm run bake:styles -- vista` to capture rider-free trail views for the mountain carousel. Build again to include the new previews.
