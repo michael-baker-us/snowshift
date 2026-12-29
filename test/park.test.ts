@@ -413,3 +413,15 @@ test('a late cue can still start a spin on big air and an overshoot can miss the
     else assert.equal(s.crashReason, 'Hard landing')
   }
 })
+
+test('starting and doubling a rotation builds speed over several frames', () => {
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    const s = takeoff(rider, 17)
+    const frames = fly(s, (i) => ({ trick: i === 2 || i === 26 ? 'back' : null }))
+    const rate = (i: number) => (frames[i + 1].angle - frames[i].angle) / tick
+    assert.ok(rate(2) > 0 && rate(2) < 0.5 * rate(12))
+    assert.ok(rate(26) > rate(25) && rate(26) < rate(25) * 1.25)
+    assert.ok(rate(46) > rate(26) * 1.5)
+    assert.equal(s.air.label, 'Landed · Double Backflip')
+  }
+})

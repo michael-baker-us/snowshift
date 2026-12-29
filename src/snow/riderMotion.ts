@@ -20,10 +20,18 @@ export class RiderMotion {
   lift = 0
   balance = 0
   look = 0
+  switchLook = 0
+  stop = 0
+  recovery = 0
 
   update(s: Sled, gx: number, gd: number, dt: number) {
     const [left, right] = s.runners
     const speed = Math.hypot(s.v, s.vx)
+    // The legs start the speed check and the upper body braces
+    // behind them. A heavy touchdown spreads the arms progressively.
+    this.switchLook = approach(this.switchLook, s.air.switchStance ? 1 : 0, 8, dt)
+    this.stop = approach(this.stop, s.brake, s.brake > this.stop ? 15 : 9, dt)
+    this.recovery = approach(this.recovery, s.air.recovery, 12, dt)
     const riding = s.ground && !s.grind && !s.fallen
     const pace = riding ? unit(speed / 10) : 0
     // Follow the change in vertical velocity, so the knees yield to a
@@ -67,6 +75,6 @@ export class RiderMotion {
     this.crosswind = approach(this.crosswind, wind * (1 - 0.65 * s.tuck), 5, dt)
     const hit = s.brushSide * unit(s.brush * 2.8)
     this.guard = approach(this.guard, hit, Math.abs(hit) > Math.abs(this.guard) ? 42 : 9, dt)
-    this.look = approach(this.look, pace * clamp(s.steer - s.turnRate * 0.19, -1, 1), 24, dt)
+    this.look = approach(this.look, pace * clamp(s.steer - s.turnRate * 0.13, -1, 1), 14, dt)
   }
 }

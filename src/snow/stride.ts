@@ -31,7 +31,8 @@ export class Stride {
       ? (0.81 + 0.19 * s.tuck) *
         smooth((4.85 + 1.15 * s.tuck - speed) / 2.85) *
         smooth(1 - 1.45 * Math.abs(s.steer)) *
-        smooth(1 - 3 * Math.max(s.brake, s.coil, s.compression, s.slash))
+        smooth(1 - 3 * Math.max(s.brake, s.coil, s.compression, s.slash)) *
+        (1 - s.tumble.crouch)
       : 0
     this.effort = approach(this.effort, target, target ? 13 : 24, dt)
     if (this.effort < 0.002) {

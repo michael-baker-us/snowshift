@@ -203,3 +203,36 @@ test('fast near passes are sided but never push a rider or trigger an impact', (
     assert.equal(close.passBy, 0)
   }
 })
+
+test('a quick reversal unloads the old edge before carving back, even at high sensitivity', () => {
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    const s = run(rider, 1, 0)
+    const before = s.vx
+    for (let i = 0; i < 36; i++) {
+      const last = s.steer
+      s.step({ turn: -1, turnResponse: 1.6 }, [], () => {})
+      assert.ok(Math.abs(s.steer - last) < 14 * tick)
+      if (i === 5) assert.ok(s.steer > 0 && s.edge > 0.35)
+      if (i === 11) assert.ok(s.steer < 0 && Math.abs(s.edge) < 0.4)
+    }
+    assert.ok(s.edge < -0.7 && s.vx < before - 1)
+  }
+})
+
+test('early recovery returns control in a crouch before the rider stands', () => {
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    const s = new Sled()
+    s.setRider(rider)
+    s.v = 15
+    s.crash('Tree', -1)
+    for (let i = 0; i < 75; i++) s.step({}, [], () => {})
+    assert.ok(s.canRise && s.fall === 1)
+    s.step({ jump: true }, [], () => {})
+    for (let i = 0; i < 35; i++) s.step({}, [], () => {})
+    assert.ok(s.fallen && s.fall > 0.4 && s.fall < 0.65 && s.tumble.crouch > 0.6)
+    for (let i = 0; i < 46; i++) s.step({ turn: 1 }, [], () => {})
+    assert.ok(!s.fallen && s.ground && s.tumble.crouch > 0.85 && s.steer > 0.4)
+    for (let i = 0; i < 60; i++) s.step({}, [], () => {})
+    assert.equal(s.tumble.crouch, 0)
+  }
+})

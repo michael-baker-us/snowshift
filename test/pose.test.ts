@@ -4,7 +4,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readModel } from '../scripts/readModel.ts'
 import * as T from 'three/webgpu'
-import { Sled } from '../src/snow/physics.ts'
+import { Sled, tick } from '../src/snow/physics.ts'
+import { grade, height } from '../src/snow/terrain.ts'
+import { selectLevel } from '../src/snow/park.ts'
 import { createRider } from '../src/snow/rider.ts'
 
 for (const style of ['original', 'miniature'] as const)
@@ -281,5 +283,58 @@ test('grabs plant the glove on the moving edge and keep the knees above the base
         assert.ok(grips > 10)
       }
     }
+  }
+})
+
+test('a missed flip rolls through impact without snapping upright or burying the hands', async (t) => {
+  selectLevel('park')
+  t.after(() => selectLevel('pass'))
+  const scene = new T.Scene()
+  const tex = new T.Texture()
+  const pose = createRider(scene, await readModel(snowKits.rider), tex, tex)
+  const root = scene.children[0]
+  const helmet = root.getObjectByName('Helmet')!
+  const gloves = root.children.filter((part) => part.name === 'Glove')
+  const poles = root.children.filter((part) => part.name === 'Pole')
+  assert.equal(gloves.length, 2)
+  assert.equal(poles.length, 2)
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    const s = new Sled()
+    s.setRider(rider)
+    s.d = 28
+    s.v = 11
+    s.y = height(0, s.d)
+    let flight = 0
+    let braced = false
+    const last = new T.Quaternion()
+    const head = new T.Vector3()
+    for (let i = 0; i < 470; i++) {
+      if (!s.ground) flight++
+      s.step({ trick: flight === 2 || flight === 26 ? 'back' : null }, [], () => {})
+      pose(s, i * tick, 1, tick)
+      const origin = new T.Vector3(s.x, s.y, -s.d)
+      const now = helmet.getWorldPosition(new T.Vector3()).sub(origin)
+      if (i) {
+        assert.ok(root.quaternion.angleTo(last) < 0.12, rider + ' angle at ' + i)
+        assert.ok(now.distanceTo(head) < 0.13, rider + ' head at ' + i)
+      }
+      head.copy(now)
+      last.copy(root.quaternion)
+      if (!s.fallen) continue
+      const [gx, gd] = grade(s.x, s.d)
+      const up = new T.Vector3(-gx, 1, gd).normalize()
+      for (const glove of gloves) {
+        const clearance = glove.getWorldPosition(new T.Vector3()).sub(origin).dot(up)
+        assert.ok(clearance > 0.06)
+        if (clearance < 0.17) braced = true
+      }
+      for (const pole of poles) {
+        if (!pole.visible) continue
+        const tip = pole.localToWorld(new T.Vector3(0, -1.15, 0))
+        assert.ok(tip.sub(origin).dot(up) > 0.02)
+      }
+    }
+    assert.equal(s.crashReason, 'Missed flip')
+    assert.ok(braced && !s.fallen && s.ground)
   }
 })

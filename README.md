@@ -131,7 +131,9 @@ Flick to adjust your line or hold a turn to traverse the slope. Release to glide
 
 For a **slash**, steer sideways and hook down without lifting, or hold **Shift** as you turn. On the snowmobile this starts a drift. A deeper hook swings the tail farther out and scrubs more speed. Lift to glide on the new line. In Swipes, your previous tuck or throttle resumes. Start a separate downward stroke to brake.
 
-Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. The rider rebounds, hits the snow and slides. Tap the slope or press J when prompted to recover early, or wait for the rider to stand up. You resume where you fell.
+[Watch the skier and snowboarder turn, land a trick and recover from a fall](docs/rider-motion.mp4). Change edges and the rider rises a little before settling into the next turn. A quick brake checks your speed. Hold it to spread the ski tails or bring the board across the slope. In the air, the shoulders lead a spin and the legs draw in to speed it up. Leave time to open up for the landing.
+
+Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. On skis or a board the rider rolls onto a shoulder, slides, then plants a hand and pushes up. Tap the slope or press **J** when prompted to recover early, or wait for the rider to get up. You can steer again from a crouch before the legs fully straighten.
 
 [Watch both riders start and stop](docs/push-off.mp4). At low speed the skier steps from ski to ski and plants the opposite pole. The snowboarder shifts weight between the bindings to lift the nose and tail in turn. Release the brake to start again. Swipe up immediately or hold **W** to push harder and settle into a tuck as speed builds.
 

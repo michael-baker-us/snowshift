@@ -67,10 +67,11 @@ export function chaseCamera(camera: PerspectiveCamera) {
     camRoll = 0,
     skim = 0,
     touchdown = 0,
+    dip = 0,
     shake = 0
   function reset(s: Sled) {
     lens.reset()
-    shake = skim = touchdown = lag = lead = orbit = trickFocus = camRoll = 0
+    shake = skim = dip = touchdown = lag = lead = orbit = trickFocus = camRoll = 0
     anchorY = s.y
     look = 0.297
   }
@@ -113,6 +114,8 @@ export function chaseCamera(camera: PerspectiveCamera) {
     const trail = -s.yaw + (reduced ? 0 : 0.34 * Math.atan2(slip, Math.max(6, Math.abs(forward))))
     orbit = approach(orbit, inGlacier ? trail : bearing * motion * (reduced ? 0.3 : 0.57), 6.2, dt)
     skim = reduced ? 0 : approach(skim, s.passBy, 13, dt)
+    // Let the knees take the impact before the camera follows them.
+    dip = reduced ? 0 : approach(dip, touchdown, 17, dt)
     touchdown = reduced ? 0 : touchdown * Math.exp(-dt * 9)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
@@ -148,13 +151,13 @@ export function chaseCamera(camera: PerspectiveCamera) {
       (s.board ? -0.84 * motion * zoom : 0) + (reduced ? 0 : 0.54 * s.fall * s.tumble.side)
     const camX = s.x - lag + shoulder - reach * Math.sin(orbit) - 0.16 * skim
     const camY = Math.max(
-      anchorY + up - 0.16 * touchdown,
+      anchorY + up - (human ? 0.19 * dip : 0.16 * touchdown),
       height(camX, s.d - back) + 1.1 - 0.35 * lens.rush,
     )
     shake = reduced ? 0 : shake * Math.exp(-dt * 8)
     camera.position.set(
-      camX + shake * 0.1 * Math.sin(102 * time),
-      camY + shake * 0.14 * Math.cos(133 * time),
+      camX + shake * (human ? 0.046 * Math.sin(43 * time) : 0.1 * Math.sin(102 * time)),
+      camY + shake * (human ? 0.065 * Math.cos(57 * time) : 0.14 * Math.cos(133 * time)),
       -s.d + back,
     )
     // In flight follow the arc gently. Avoid pitching down at the

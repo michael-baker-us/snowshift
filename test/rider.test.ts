@@ -51,6 +51,13 @@ test('a ski wedge and a transverse board stop change both drag and spray directi
   assert.ok(ski.spacing > 0.3)
   assert.ok(launch(ski, ski.runners[0]).t < -0.2)
   assert.ok(launch(ski, ski.runners[1]).t > 0.2)
+  // First the tail starts to sweep. Only a sustained brake should
+  // send a full sheet of powder across the direction of travel.
+  for (const r of board.runners) {
+    const spray = launch(board, r).t
+    assert.ok(spray > 0.5 && spray < 0.75)
+  }
+  for (let i = 0; i < 17; i++) board.step({ brake: true }, [], () => {})
   assert.ok(board.runners.every((r) => launch(board, r).t > 0.8))
 })
 
@@ -152,16 +159,18 @@ test('snowmobile front skis steer together ahead of the chassis and the belt tra
 test('a snowboard speed check stays on the active edge and unwinds without snapping', () => {
   for (const turn of [-1, 1]) {
     const s = ride('snowboarder', turn).s
-    const check = (brake: boolean) => {
-      for (let i = 0; i < 42; i++) {
+    const check = (brake: boolean, ticks = 42) => {
+      for (let i = 0; i < ticks; i++) {
         s.step({ turn: brake ? turn : 0, brake }, [], () => {})
-        assert.ok(Math.abs(s.turnRate) < 5.6)
+        assert.ok(Math.abs(s.turnRate) < 4.8)
         for (const edge of s.runners) assert.equal(edge.yaw, s.contactYaw)
       }
     }
     check(true)
     assert.ok(s.contactYaw * turn < -1 && s.heel * turn < -0.5)
     check(false)
+    assert.ok(Math.abs(s.heel) < 0.08)
+    check(false, 23)
     assert.ok(Math.abs(s.heel) < 0.01)
   }
 })

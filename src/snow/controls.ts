@@ -265,7 +265,9 @@ export function swipeRide(
   else if (turnKeys(keys) !== undefined || (downhill && keys.has('KeyX'))) swipes.center()
   // A flick sets a new bearing. Keep its impulse short because the skis
   // carry that bearing after the turn instead of unwinding immediately.
-  const turn = swipes.sample(dt, glacier ? 1.12 : 0.64)
+  // Allow a little more time for the skier and boarder to load the
+  // new edge so small one-thumb corrections still cover the intended arc.
+  const turn = swipes.sample(dt, glacier ? 1.12 : input.rider === 'snowmobile' ? 0.64 : 0.7)
   if (!flying && swipes.slash) input.slash = swipes.slash
   if (turn) input.turn = turn * (1 - 0.22 * smooth((speed - 13) / 15) * (1 - Math.abs(turn)))
   // Only a deliberate hold can go into reverse once the sled stops.

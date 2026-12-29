@@ -40,7 +40,13 @@ const turns = {
 
 export type Trick = keyof typeof turns
 type Move = (typeof turns)[Trick]
-type Rotation = Move & { compact: number; momentum: number; target: number }
+type Rotation = Move & {
+  compact: number
+  momentum: number
+  target: number
+  start: number
+  twist: number
+}
 type Trajectory = (x: number, d: number) => number
 
 export const trickKeys: Partial<Record<string, Trick>> = {
@@ -162,8 +168,15 @@ export class Aerial {
     this.recovery *= Math.exp(-7 * h)
     this.lead *= Math.exp(-10 * h)
     this.look *= Math.exp(-14 * h)
-    this.spin *= Math.exp(-11 * h)
-    this.flip *= Math.exp(-15 * h)
+    // On a failed landing let the rider fold into the fall from the
+    // actual landing angle. Never replace an inverted pose with upright.
+    if (s.fallen && !s.motor) {
+      this.spin *= Math.exp(-(1 + 6 * s.fall) * h)
+      this.flip *= Math.exp(-(0.55 + 7 * s.fall ** 2) * h)
+    } else {
+      this.spin *= Math.exp(-11 * h)
+      this.flip *= Math.exp(-15 * h)
+    }
     this.shift *= Math.exp(-12 * h)
     this.tip *= Math.exp(-14 * h)
     this.extension = 0
@@ -270,7 +283,7 @@ export class Aerial {
     // impulse for the expected flight and the integrated tuck below.
     const wind = spin ? 1 - 0.067 * move.sign * s.edge : 1 - 0.035 * Math.abs(s.steer)
     const momentum = (move.sign * tau * target * wind) / span
-    this.moves.push({ ...move, compact, momentum, target })
+    this.moves.push({ ...move, compact, momentum, target, start: this.airtime, twist: 0 })
     this.tweak = null
   }
 
@@ -283,21 +296,32 @@ export class Aerial {
     // Area under this envelope is .59. Opening early with the brake
     // increases inertia, so the rider can actually come up short.
     const shape = smooth((t - 0.05) / 0.26) * smooth((0.91 - t) / 0.28)
-    const rotating = this.moves.length > 0
-    this.tuck = this.jumping ? shape * (rotating ? 1 : 0.49) * (1 - 0.28 * s.brake) : 0
+    const first = this.moves[0]
+    const gather = !first ? 0 : s.motor ? 1 : smooth((this.airtime - first.start) / 0.16)
+    this.tuck = this.jumping ? shape * (0.49 + 0.51 * gather) * (1 - 0.28 * s.brake) : 0
     this.lead = 0
     this.look = 0
     this.extension = this.jumping ? smooth((t - 0.67) / 0.28) : 0
     this.windup *= Math.exp(-13 * h)
     for (const move of this.moves) {
       const rate = move.momentum * (1 + move.compact * this.tuck)
-      this[move.axis] += rate * h
-      const spot = move.sign * smooth((t + 0.02) / 0.15) * (1 - smooth((t - 0.7) / 0.27))
+      // A cue changes the angular momentum first. The shoulders wind
+      // ahead while the feet catch up, including a second spin or check.
+      // Unwind progressively as the legs extend for touchdown.
+      const lag = s.motor ? 0 : 0.082 * smooth((this.remaining - 0.11) / 0.69)
+      const change = rate * h + move.twist
+      move.twist = (change * lag) / (lag + h)
+      this[move.axis] += change - move.twist
+      const initiate = s.motor
+        ? smooth((t + 0.02) / 0.15)
+        : smooth((this.airtime - move.start) / 0.15)
+      const spot = move.sign * initiate * (1 - smooth((t - 0.7) / 0.27))
       if (move.axis === 'spin') this.lead = spot
       else this.look = spot
     }
     if (this.tweak) {
-      const amount = Math.sin(Math.PI * unit(this.remaining / this.tweakTime)) * this.tweak.sign
+      const arc = Math.sin(Math.PI * unit(this.remaining / this.tweakTime))
+      const amount = (s.motor ? arc : arc * arc) * this.tweak.sign
       if (this.tweak.axis === 'spin') this.shift = amount * (s.motor ? 0.18 : 0.66)
       else this.tip = amount * (s.motor ? 0.09 : 0.21)
     }
@@ -335,9 +359,19 @@ export class Aerial {
     s.compression = Math.max(s.compression, skid)
     s.skid = Math.max(s.skid, skid)
     // Preserve residual misalignment as the edge bites and slides out.
-    if (switched && !caught && impact <= 14) this.switchStance = !this.switchStance
-    this.spin = Math.max(-1, Math.min(1, residual))
-    this.flip = Math.max(-0.28, Math.min(0.28, pitch))
+    if (s.motor) {
+      this.spin = Math.max(-1, Math.min(1, residual))
+      this.flip = Math.max(-0.28, Math.min(0.28, pitch))
+    } else if (switched && !caught && impact <= 14) {
+      // Switching feet reverses the local pitch axis. Keep the same
+      // physical tip raised across the change of reference frame.
+      this.switchStance = !this.switchStance
+      this.spin = residual
+      this.flip = -pitch
+    } else {
+      this.spin = yaw
+      this.flip = pitch
+    }
     if (caught || impact > 14) {
       const reason =
         Math.abs(pitch) > 0.91 ? 'Missed flip' : caught ? 'Caught edge' : 'Hard landing'
@@ -399,26 +433,40 @@ export function rotateTrick(object: T.Object3D, s: AirBody) {
     return
   const pivot = s.motor ? 0.64 : 0.82 - 0.17 * air.tuck
   // The uphill edge catches first on a nose or tail landing.
-  const catchHeight = s.ground ? Math.abs(Math.sin(air.flip)) * (s.motor ? 1.1 : 0.7) : 0
+  const catchHeight = s.motor
+    ? s.ground
+      ? Math.abs(Math.sin(air.flip)) * 1.1
+      : 0
+    : Math.min(0.7 * Math.abs(Math.sin(air.flip)), Math.max(0, Math.cos(air.flip)) * 0.5) *
+      (s.ground ? 1 : smooth(1 - air.remaining / 0.115))
+  if (s.fallen && !s.motor) {
+    // Drop the shoulder about the edge. A missed flip retains its
+    // orientation as the body rolls, instead of unwinding upright first.
+    const fall = s.tumble
+    const roll = fall.roll * fall.down
+    const pitch = -(0.095 + 0.25 * fall.fold) * s.fall
+    const width = s.skiing ? 0.28 : 0.15
+    const gear = width * Math.sin(roll) + Math.abs(Math.cos(roll) * Math.sin(pitch)) * 0.82
+    const shoulder = 0.24 * Math.sin(roll) - 1.1 * Math.cos(roll)
+    object.translateY(Math.max(gear, shoulder))
+    object.rotateY(fall.twist * fall.down)
+    object.translateX(fall.side * Math.sin(roll) * 0.53)
+    object.rotateZ(fall.side * roll)
+    object.rotateX(pitch)
+  }
   object.translateY(pivot + catchHeight)
   object.rotateY(air.spin + air.shift)
   object.rotateX(air.flip + air.tip)
   object.translateY(-pivot)
   if (air.switchStance && !s.motor) object.rotateY(Math.PI)
-  if (s.fallen) {
+  if (s.fallen && s.motor) {
     const fall = s.tumble
-    const side = fall.side * (air.switchStance && !s.motor ? -1 : 1)
     const roll = fall.roll * fall.down
-    const pitch = -(s.motor ? 0.08 : 0.19 + 0.36 * fall.strike) * s.fall
-    // Support the low runner on the slope, then the shoulder as the
-    // boots kick up. Keep the rotation centred near the hips.
-    const width = s.motor ? 0.57 : s.skiing ? 0.28 : 0.15
-    const gear = width * Math.sin(roll) + Math.abs(Math.cos(roll) * Math.sin(pitch)) * 0.82
-    const shoulder = 0.28 * Math.sin(roll) - 1.1 * Math.cos(roll)
-    object.translateY(Math.max(gear, shoulder))
-    object.rotateY(fall.twist * fall.down * (s.motor ? 0.38 : 1))
-    object.translateX(side * Math.sin(roll) * (s.motor ? 0.23 : 0.53))
-    object.rotateZ(side * roll)
+    const pitch = -0.08 * s.fall
+    object.translateY(0.57 * Math.sin(roll) + Math.abs(Math.cos(roll) * Math.sin(pitch)) * 0.82)
+    object.rotateY(fall.twist * fall.down * 0.38)
+    object.translateX(fall.side * Math.sin(roll) * 0.23)
+    object.rotateZ(fall.side * roll)
     object.rotateX(pitch)
   }
 }

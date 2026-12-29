@@ -102,8 +102,14 @@ test('all rides change edges promptly and carry some momentum on release', () =>
     s.setRider(ride)
     s.v = 16
     run(s, 0.1, { turn: 1 })
-    assert.ok(s.vx > 0.7)
-    run(s, 0.25, { turn: 1 })
+    if (s.motor) assert.ok(s.vx > 0.7)
+    else {
+      assert.ok(s.vx > 0.4 && s.vx < 0.8)
+      assert.ok(s.steer > 0.5 && s.edge > 0.18 && s.edge < 0.35)
+    }
+    run(s, 0.05, { turn: 1 })
+    assert.ok(s.vx > 0.85)
+    run(s, 0.2, { turn: 1 })
     run(s, 0.4, { turn: -1 })
     assert.ok(s.vx < 0, ride)
     run(s, 0.5)

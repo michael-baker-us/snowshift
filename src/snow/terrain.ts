@@ -1,7 +1,7 @@
 import { mountainHeight, mountainLine, shoulderRise, trailGap } from './trails.ts'
 import { clamp, mix, smooth, sq } from '../shared/math.ts'
 import { road, roadHeight, lake } from './glacier.ts'
-import { mountain, inAvalanche, inPipe, inGlacier, inPark, parkHeight } from './park.ts'
+import { mountain, inAvalanche, inPipe, inGlacier, inPark, parkHeight, pastLip } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
 export const center = (d: number) =>
@@ -110,9 +110,14 @@ export function height(x: number, d: number) {
     0.045 * Math.sin(0.8 * x + 0.4 * d) * Math.sin(0.39 * x - 0.43 * d)
   )
 }
-export function grade(x: number, d: number) {
+// At a kicker the part of a ski past the lip no longer carries load.
+// Slide the sampled footprint back onto the ramp for the pose only.
+// Physics still sees the full change of grade at the lip.
+export function grade(x: number, d: number, plantedGear = false) {
+  const past = plantedGear && inPark && !inPipe ? pastLip(d) : Infinity
+  const mid = past > -0.94 && past <= 0 ? d - past - 0.94 : d
   return [
     (height(x + 0.62, d) - height(x - 0.62, d)) / 1.24,
-    (height(x, d + 0.94) - height(x, d - 0.94)) / 1.88,
+    (height(x, mid + 0.94) - height(x, mid - 0.94)) / 1.88,
   ]
 }
