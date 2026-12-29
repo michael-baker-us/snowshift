@@ -34,7 +34,7 @@ export class JumpSwipe {
     return (airborne || !p.air) && now - p.timeStamp >= holdMs
   }
 
-  move(e: Pointer, airborne: boolean, grinding = false) {
+  move(e: Pointer, airborne: boolean) {
     const p = this.start
     if (p?.pointerId !== e.pointerId) return false
     const cue = direction(e.clientX - p.clientX, e.clientY - p.clientY)
@@ -47,9 +47,6 @@ export class JumpSwipe {
     }
     this.reset()
     if (p.air || airborne || e.timeStamp - p.timeStamp < holdMs) return false
-    // Leave ordinary flicks for balance. Both touch modes can commit
-    // a spin with the same short hold used to charge a pop.
-    if (grinding && (cue === 'left' || cue === 'right')) return cue
     if (cue !== 'up') return false
     // On steel, an upstroke angled to one side directs the pop. Read
     // its slope so the gesture works at different touch sample rates.
@@ -115,7 +112,7 @@ type Stroke = {
   direction?: Gesture
   held: number
   peak: number
-  air: boolean
+  trick: boolean
   spin?: number
   resting: number
 }
@@ -153,9 +150,13 @@ export class Swipes {
   takeoff() {
     // A ground stroke held past the lip is spent. Only a fresh gesture
     // can start a trick, and the old turn must not resume on landing.
-    if (this.stroke?.direction) this.stroke.air = true
+    if (this.stroke?.direction) this.stroke.trick = true
     this.center()
     this.stopping = this.brake = this.brakeTurn = 0
+  }
+
+  get trick() {
+    return !!this.stroke?.trick
   }
 
   get spinPressure() {
@@ -167,15 +168,19 @@ export class Swipes {
     this.hook.reset()
     this.hooked = this.pulse = this.slash = 0
     const reach = clamp(Math.min(width, height) * 0.24, 78, 112) / Math.sqrt(sensitivity)
-    this.stroke = { id, x, y, reach, held: 0, peak: 0, air: false, resting: 0 }
+    this.stroke = { id, x, y, reach, held: 0, peak: 0, trick: false, resting: 0 }
     return true
   }
 
-  move(id: number, x: number, y: number, airborne = false): Gesture | undefined {
+  move(id: number, x: number, y: number, airborne = false, grinding = false): Gesture | undefined {
     const p = this.stroke
     if (!p || id !== p.id) return
-    if (p.air) {
-      if (!airborne || p.spin === undefined) return
+    if (p.trick) {
+      if ((!airborne && !grinding) || p.spin === undefined) return
+      if (grinding) {
+        this.hook.move(x, y, p.spin, y - p.y)
+        this.slash = this.hook.pressure
+      }
       // Follow the thumb so a deliberate pull back checks the rotation
       // even near the bezel. Small retreats only soften the pressure.
       const side = p.direction === 'left' ? -1 : 1
@@ -196,13 +201,15 @@ export class Swipes {
       cue = direction(dx, dy)
       if (!cue) return
       p.direction = cue
-      if (airborne) {
-        p.air = true
-        if (cue === 'left' || cue === 'right') {
+      const sideways = cue === 'left' || cue === 'right'
+      if (airborne || (grinding && sideways)) {
+        this.center()
+        p.trick = true
+        if (sideways) {
           p.spin = cue === 'left' ? -1 : 1
           p.x = x
+          if (grinding) this.hook.move(x, y, p.spin, 0)
         }
-        this.center()
         return cue
       }
       if (cue === 'up' || cue === 'down') {
@@ -270,7 +277,10 @@ export class Swipes {
       this.center()
       return 'center'
     }
-    if (p.air) return
+    if (p.trick) {
+      this.center()
+      return
+    }
     if (p.direction === 'down') this.stopping = Math.max(0.12, 0.27 + 0.53 * this.pressure - p.held)
     if (p.direction === 'left' || p.direction === 'right') {
       // Keep a quick hook that arrived between ticks, but don't replay
@@ -291,7 +301,7 @@ export class Swipes {
   sample(dt: number, turnTime = 1) {
     const p = this.stroke
     if (p && !p.direction) p.resting += dt
-    if (p?.direction === 'down' && !p.air) p.held += dt
+    if (p?.direction === 'down' && !p.trick) p.held += dt
     else {
       this.brake = this.pressure * smooth(this.stopping / 0.2)
       this.stopping = Math.max(0, this.stopping - dt)
@@ -303,7 +313,7 @@ export class Swipes {
     }
     if (this.slash && !p) this.center()
     if (this.slash) this.hooked += dt
-    if (p && !p.air && (p.direction === 'left' || p.direction === 'right')) {
+    if (p && !p.trick && (p.direction === 'left' || p.direction === 'right')) {
       p.held += dt / turnTime
       return this.amount
     }

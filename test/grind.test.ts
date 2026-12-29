@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 import { Scene, Texture, Vector3 } from 'three/webgpu'
 import { readModel } from '../scripts/readModel.ts'
 import { snowMix } from '../src/snow/audio/audio.ts'
-import { swipeRide } from '../src/snow/input/controls.ts'
+import { RideControls, swipeRide, type RideInput } from '../src/snow/input/controls.ts'
 import { JumpSwipe, Swipes } from '../src/snow/input/swipes.ts'
 import { baseLift } from '../src/snow/physics/grind.ts'
 import { tick } from '../src/snow/physics/physicsClock.ts'
@@ -118,7 +118,7 @@ test('a box supports a straight 50-50 and a progressive press into a slide', () 
   }
 })
 
-test('a quick swipe corrects balance and a held edge can still tip the rider off', () => {
+test('residual steering from the approach settles and a sustained lean can still tip the rider off', () => {
   const w = new Swipes()
   const s = ride(rail, 'snowboarder')
   const keys = new Set<string>()
@@ -137,6 +137,71 @@ test('a quick swipe corrects balance and a held edge can still tip the rider off
   for (let i = 0; i < 150 && held.grind; i++) step(held, { turn: 1 })
   assert.ok(held.fallen && !held.grind && !held.ground && held.vx > 2)
   assert.equal(held.crashReason, 'Lost balance')
+})
+
+test('fresh directional controls spin once without tipping, including a tap between ticks', () => {
+  for (const rider of riders)
+    for (const f of [rail, box])
+      for (const key of ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'stick']) {
+        const s = ride(f, rider)
+        const controls = new RideControls()
+        const keys = new Set<string>()
+        const input: RideInput = {
+          rider,
+          turn: 0,
+          brake: 0,
+          throttle: 0,
+          tuck: 0,
+          jump: false,
+          jumpHeld: false,
+          trick: null,
+        }
+        const frame = () => {
+          input.trick = null
+          controls.read(input, keys, 1, tick, s.v)
+          controls.applyTricks(input, 0, tick, false, 0, !!s.grind)
+          step(s, input)
+          return input.trick
+        }
+        frame()
+        if (key === 'stick') {
+          controls.press(1, 150, 410, 402, 780, 1)
+          controls.move(1, 215, 410)
+        } else {
+          controls.keyDown(key)
+          if (key !== 'KeyA') keys.add(key)
+        }
+        const left = key === 'ArrowLeft' || key === 'KeyA'
+        assert.equal(frame(), left ? 'left' : 'right')
+        for (let i = 1; i < 111; i++) {
+          assert.equal(frame(), null)
+          assert.equal(input.turn, 0)
+          if (i === 45) assert.ok(s.rail.spin.angle * (left ? 1 : -1) > 2)
+        }
+        assert.ok(!s.fallen && s.grind && !s.air.queueTime)
+        assert.equal(s.rail.spin.angle, 0)
+        assert.equal(s.air.switchStance, false)
+      }
+})
+
+test('checking a rail spin early lands switch without reversing or snapping', () => {
+  for (const rider of riders)
+    for (const f of [rail, box]) {
+      const s = ride(f, rider)
+      let last = 0
+      for (let i = 0; i < 94; i++) {
+        step(s, {
+          trick: i === 0 ? 'right' : i === 26 ? 'left' : null,
+          spinPressure: i < 26 ? 1 : -1,
+        })
+        const angle = -s.rail.spin.angle + (s.air.switchStance ? Math.PI : 0)
+        assert.ok(angle >= last && angle - last < 0.13)
+        assert.ok(s.grind && !s.fallen)
+        last = angle
+      }
+      assert.ok(s.air.switchStance)
+      assert.equal(s.rail.spin.angle, 0)
+    }
 })
 
 test('left and right spins stay planted, carry speed and preserve the starting stance', () => {

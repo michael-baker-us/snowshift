@@ -27,6 +27,7 @@ export class TouchControls {
   private readonly input: Swipes
   private enabled = false
   tricks = false
+  grinding = false
   onGesture?: (cue: Gesture, tricks: boolean) => void
 
   constructor() {
@@ -59,8 +60,8 @@ export class TouchControls {
   }
 
   move(e: PointerEvent) {
-    const cue = this.input.move(e.pointerId, e.clientX, e.clientY, this.tricks)
-    if (cue) this.onGesture?.(cue, this.tricks)
+    const cue = this.input.move(e.pointerId, e.clientX, e.clientY, this.tricks, this.grinding)
+    if (cue) this.onGesture?.(cue, this.input.trick)
   }
 
   release(e: PointerEvent) {
@@ -70,7 +71,7 @@ export class TouchControls {
 
   reset() {
     this.input.reset()
-    this.tricks = false
+    this.tricks = this.grinding = false
   }
 
   private render() {

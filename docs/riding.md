@@ -72,7 +72,7 @@ Start braking earlier on polished blue ice. In deep snow, a turn pushes powder o
 | Grab on skis or a snowboard | Hold in the air or hold the end of a trick swipe | Hold Shift or J in the air |
 | Recover from a wipeout | Tap the slope after the initial fall | Press J after the initial fall |
 
-For a short hop, hold still for about a quarter of a second before swiping up. Hold for just over half a second to load a full jump. After takeoff, lift your thumb and swipe again to start a trick. On a keyboard, **Q / E** spin and **F / B** flip.
+For a short hop, hold still for about a quarter of a second before swiping up. Hold for just over half a second to load a full jump. After takeoff, lift your thumb and swipe again to start a trick. You can also use **Q / E** to spin and **F / B** to flip.
 
 Start turning as you leave the lip. Hold to spin faster, release to ease off or steer against the spin to slow down. A half turn changes stance. Tap early during a 360 to aim for a 180, then tap again to ask for the full turn. Your speed and remaining airtime determine how much rotation you can finish. A sideways landing can catch an edge.
 
@@ -80,9 +80,8 @@ Start turning as you leave the lip. Hold to spin faster, release to ease off or 
 
 From the Summit Park gate, aim left for the first wide box or right for the narrow rail. Line up early and release the turn. On skis or a board, the rider hops sideways onto the narrow rail. You can also jump onto the middle of a feature.
 
-- **Ride a box** straight for a 50-50. To turn sideways on the box, hook a sideways swipe down or press **Shift**.
-- **Balance** with short left or right flicks or taps of **A / D**. Watch the hips. If they drift right, correct left. Holding a turn too long can tip you off.
-- **Spin** by holding still for a moment, then swiping left or right. On a keyboard, press **Q / E**. Start early for a 360°. With less room, the rider turns 180° or holds the slide if it's too late.
+- **Spin** just like in the air. Swipe left or right, push the joystick sideways or press **← / →** or **A / D**. Hold to speed up the turn. Pull back or press the opposite direction early to finish a 360° at 180°. Shorter stretches allow a half turn or just a slide.
+- **Ride a box** straight for a 50-50. To slide sideways, hook a sideways swipe down or press **Shift**.
 - **Switch stance** with a double-tap or **Z**. The rider pivots 180° on the rail and keeps the new stance on exit.
 - **Exit** by riding off the end, or hold briefly and swipe diagonally up toward the side you want. On a keyboard, release **J** while steering. A straight hop can land back on the same rail.
 

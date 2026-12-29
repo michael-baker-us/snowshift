@@ -97,14 +97,45 @@ function flightControls() {
     jumpHeld: false,
     trick: null,
   }
-  function frame(airtime: number, dt = 1 / 60) {
+  function frame(airtime: number, dt = 1 / 60, grinding = false) {
     input.trick = null
     controls.read(input, keys, 1)
-    controls.applyTricks(input, airtime, dt, keys.has('Space'))
+    controls.applyTricks(input, airtime, dt, keys.has('Space'), 0, grinding)
     return { ...input }
   }
-  return { controls, keys, frame }
+  return { controls, keys, frame, input }
 }
+
+test('the approach turn stays out of a rail spin and a directional pop never replays it', () => {
+  const { controls, keys, frame, input } = flightControls()
+  keys.add('ArrowRight')
+  controls.keyDown('ArrowRight')
+  assert.equal(frame(0).turn, 1)
+  assert.equal(frame(0, tick, true).trick, null)
+  assert.equal(frame(0, tick, true).trick, null)
+  keys.clear()
+  frame(0, tick, true)
+  keys.add('ArrowLeft')
+  controls.keyDown('ArrowLeft')
+  assert.equal(frame(0, tick, true).trick, 'left')
+  keys.add('ArrowRight')
+  controls.keyDown('ArrowRight')
+  assert.equal(frame(0, tick, true).trick, 'right')
+  keys.clear()
+  input.jumpHeld = true
+  keys.add('KeyD')
+  controls.keyDown('KeyD')
+  const loaded = frame(0, tick, true)
+  assert.deepEqual([loaded.trick, loaded.turn], [null, 1])
+  input.jump = true
+  input.jumpHeld = false
+  const exit = frame(0, tick, true)
+  assert.deepEqual([exit.trick, exit.turn], [null, 1])
+  input.jump = false
+  assert.equal(frame(tick).trick, null)
+  controls.keyDown('ArrowLeft')
+  assert.equal(frame(2 * tick).trick, 'left')
+})
 
 test('holding forward through takeoff stays tucked, then a fresh direction sets a trick once', () => {
   for (const [key, trick] of [

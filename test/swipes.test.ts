@@ -21,22 +21,46 @@ function pointer(timeStamp: number, clientX = 150, clientY = 410, pointerId = 1)
   return { pointerId, clientX, clientY, timeStamp }
 }
 
-test('a held sideways swipe on a rail spins once, leaving normal flicks and pop-offs intact', () => {
-  const swipe = new JumpSwipe()
+test('rail flicks spin immediately and keep the same thumb reversal as an air spin', () => {
+  const jump = new JumpSwipe()
+  const w = new Swipes()
   for (const dir of [-1, 1]) {
     const x = 150 + dir * 60
-    swipe.press(pointer(0), false)
-    assert.equal(swipe.move(pointer(90, x), false, true), false)
-    swipe.press(pointer(0), false)
-    assert.equal(swipe.move(pointer(230, x), false), false)
-    swipe.press(pointer(0), false)
-    assert.equal(swipe.move(pointer(230, x), false, true), dir < 0 ? 'left' : 'right')
-    assert.equal(swipe.held(false, 250), false)
-    assert.equal(swipe.move(pointer(260, x, 314), false, true), false)
-    swipe.press(pointer(0), false)
-    assert.equal(swipe.move(pointer(230, x, 314), false, true), true)
-    assert.equal(Math.sign(swipe.lateral), dir)
+    for (const delay of [60, 230]) {
+      start(w)
+      jump.press(pointer(0), false)
+      assert.equal(jump.move(pointer(delay, x), false), false)
+      assert.equal(w.move(1, x, 410, false, true), dir < 0 ? 'left' : 'right')
+      assert.ok(w.trick)
+      assert.equal(w.spinPressure, dir)
+      assert.equal(w.move(1, x, 410, false, true), undefined)
+      assert.equal(w.move(1, 150, 410, false, true), dir < 0 ? 'right' : 'left')
+      assert.equal(w.spinPressure, -dir)
+      assert.equal(w.release(1), undefined)
+      assert.equal(w.sample(tick), 0)
+    }
+    jump.press(pointer(0), false)
+    assert.equal(jump.move(pointer(230, x, 314), false), true)
+    assert.equal(Math.sign(jump.lateral), dir)
   }
+})
+
+test('rail swipes keep power, braking and the box slide hook separate from flips', () => {
+  const w = new Swipes()
+  start(w)
+  assert.equal(w.move(1, 152, 347, false, true), 'up')
+  assert.ok(w.power && !w.trick)
+  w.release(1)
+  start(w)
+  assert.equal(w.move(1, 220, 410, false, true), 'right')
+  assert.ok(w.power && w.trick)
+  w.move(1, 222, 460, false, true)
+  assert.ok(w.slash > 0.45 && !w.brake)
+  w.release(1)
+  assert.equal(w.slash, 0)
+  start(w)
+  assert.equal(w.move(1, 151, 475, false, true), 'down')
+  assert.ok(w.brake && !w.trick && !w.power)
 })
 
 test('only a stationary hold followed by an upward swipe jumps, once per stroke', () => {

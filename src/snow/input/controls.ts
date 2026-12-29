@@ -48,6 +48,7 @@ export class RideControls {
   private spinTime = 0
   private flipTime = 0
   private flying = false
+  private grinding = false
   private spinning = false
   private backHeld = false
   private backflip = false
@@ -68,7 +69,7 @@ export class RideControls {
     this.changeStance = this.landingTap = false
     this.steering.reset()
     this.spin = this.flip = null
-    this.flying = this.spinning = this.backHeld = this.backflip = false
+    this.flying = this.grinding = this.spinning = this.backHeld = this.backflip = false
   }
 
   // A tap requests one short correction. Releasing a carve never does.
@@ -202,12 +203,24 @@ export class RideControls {
 
   // Call after reading the ground controls. The existing aerial simulation
   // decides whether there's time for a full rotation, a tweak, or neither.
-  applyTricks(input: Drive, airtime: number, dt: number, space: boolean, duration = 0) {
+  applyTricks(
+    input: Drive,
+    airtime: number,
+    dt: number,
+    space: boolean,
+    duration = 0,
+    grinding = false,
+  ) {
+    const leftRail = this.grinding && !grinding
+    this.grinding = grinding
     input.spinPressure = 0
     // A tap may arrive on the first rendered frame after takeoff, one
     // physics step before 'flying' changes. Spend it only in this jump.
     if (this.landingTap && airtime) input.switchStance = true
     this.landingTap = false
+    // Only a new press or stick push should spin on the deck. The short
+    // takeoff buffer can still contain the turn used to line up the rail.
+    const freshSpin = this.spinTime === bufferTime ? this.spin : null
     this.spinTime -= dt
     this.flipTime -= dt
     if (this.spinTime <= 0) this.spin = null
@@ -216,11 +229,25 @@ export class RideControls {
     if (!airtime) {
       if (this.flying) this.spin = this.flip = null
       this.flying = this.spinning = this.backHeld = this.backflip = false
+      if (grinding) {
+        this.spin = this.flip = null
+        // Keep J + direction available to aim a pop. A held spin must
+        // not also lean the rider off the side of the rail.
+        if (!input.jump && !input.jumpHeld) {
+          input.trick ??= freshSpin
+          if (Math.abs(input.turn) >= push || freshSpin) {
+            input.spinPressure = input.turn
+            input.turn = 0
+          }
+        }
+        return
+      }
       // Accelerating into a ramp or slowing on the approach is not a flip.
       if (!input.jumpHeld && !input.jump) this.flip = null
       return
     }
-    if (!this.flying && !this.spin && Math.abs(input.turn) >= push) this.queueSpin(input.turn)
+    if (!this.flying && !leftRail && !this.spin && Math.abs(input.turn) >= push)
+      this.queueSpin(input.turn)
     this.flying = true
 
     // Send one gesture at a time. An explicit Trick swipe or key wins.
@@ -273,7 +300,7 @@ export class RideControls {
   ) {
     const direction = turnKeys(keys)
     // During a spin the second key is a check even if the first is still down.
-    if (!this.flying && direction === 0 && !this.stick) this.spin = null
+    if (!this.flying && !this.grinding && direction === 0 && !this.stick) this.spin = null
     const tap = this.steering.sample(direction, dt, this.stick?.turn)
     // A lower sensitivity gives keyboard taps a finer first cut. Holding
     // the key still reaches full edge pressure. Touch already has a range.
@@ -326,16 +353,14 @@ export function swipeRide(
   dt: number,
   grinding = false,
 ) {
-  if (flying) {
-    swipes.takeoff()
-    if (swipes.spinPressure) input.spinPressure = swipes.spinPressure
-  } else if (turnKeys(keys) !== undefined || keys.has('KeyX')) swipes.center()
+  if (flying) swipes.takeoff()
+  else if (turnKeys(keys) !== undefined || keys.has('KeyX')) swipes.center()
+  if ((flying || grinding) && swipes.spinPressure) input.spinPressure = swipes.spinPressure
   // A flick sets a new bearing. Keep its impulse short because the skis
   // carry that bearing after the turn instead of unwinding immediately.
   // Allow a little more time for the skier and boarder to load the
   // new edge so small one-thumb corrections still cover the intended arc.
-  // A rail flick shifts weight briefly. Only holding the thumb out
-  // should sustain a lean all the way to a wipeout.
+  // Shorten any remaining approach flick once the rider is on a rail.
   const turn = swipes.sample(dt, grinding ? 0.26 : input.rider === 'snowmobile' ? 0.64 : 0.7)
   if (!flying && swipes.slash) input.slash = swipes.slash
   if (turn) input.turn = turn * (1 - 0.22 * smooth((speed - 13) / 15) * (1 - Math.abs(turn)))

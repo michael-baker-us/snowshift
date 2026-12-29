@@ -211,6 +211,7 @@ function animate(t: number) {
   const s = world.frame(elapsed, state === 'running')
   // A jump released just before the lip is already committed. Let the
   // player queue a trick during that short wait, without applying brakes.
+  touch.grinding = !!s.grind
   touch.tricks = s.air.pop > 0 || (!s.ground && s.air.jumping)
   hud(s, input, preferences.metric)
   if (state === 'running') map(s.x, s.d)
