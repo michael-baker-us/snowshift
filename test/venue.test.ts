@@ -31,7 +31,7 @@ test('Blender gallery and floodlights stay anchored across streaming seams and r
   const models = await readModel(new URL('../src/assets/summit.glb', import.meta.url))
   const scene = new Group()
   const air = Object.assign(weather(), { night: uniform(0) })
-  const update = stands(scene, air, uniform(0), models, new Texture())
+  const update = stands(scene, air, uniform(0), models, new Texture(), 'original', new Texture())
   const matrix = new Matrix4()
   for (const [name, layout] of [
     ['Gallery', galleries],

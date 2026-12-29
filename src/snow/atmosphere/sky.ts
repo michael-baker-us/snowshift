@@ -1,6 +1,6 @@
 import { polySky } from './polySky.ts'
 import { polyRange } from './polyRange.ts'
-import { mountain } from '../park.ts'
+import type { Landscape } from '../landscape.ts'
 import { aurora, inversion } from './ranges.ts'
 import { skyline } from '../../shared/skyline.ts'
 import { cloudTextures, cloudSize as size, cirrusSize as highSize } from '../../shared/clouds.ts'
@@ -249,20 +249,24 @@ export function atmosphere(
   {
     gpu,
     mobile,
-    poly,
-    painted,
-    miniature,
+    terrain,
     cloudDeck,
   }: {
     gpu: boolean
     mobile: boolean
-    poly?: boolean
-    painted?: boolean
-    miniature?: boolean
+    terrain: Landscape
     cloudDeck?: T.Texture | null
   },
 ) {
-  const range = mountain && mountain !== 'pass' ? mountain : null
+  const { style, range, angular } = terrain
+  const miniature = style === 'miniature'
+  const pixel = style === 'pixel'
+  const poly = style === 'poly'
+  const painted = style === 'painterly' || pixel
+  if (pixel) {
+    map.magFilter = T.NearestFilter
+    map.minFilter = T.NearestMipmapNearestFilter
+  }
   const stylized = !!cloudDeck
   const ridge = skyline()
   const lightning = lightningAtlas()
@@ -372,11 +376,14 @@ export function atmosphere(
     const dir = normalize(positionLocal).toVar()
     const elevation = asin(dir.y)
     const angle = atan(dir.x, dir.z.negate())
-    const skyUV = vec2(angle.sub(starShift), dir.y)
+    // Mirror the forward landscape into the uphill hemisphere. This joins
+    // the two edges of the sky behind the rider during a full camera orbit.
+    const panorama = atan(dir.x, dir.z.abs())
+    const skyUV = vec2(panorama.sub(starShift), dir.y)
     const stars = texture(starMap, skyUV.mul(1.15))
       .r.mul(darkness)
       .mul(smoothstep(-0.07, 0.12, dir.y))
-    const curtains = range === 'aurora' ? aurora(angle, elevation, air, high) : vec3(0)
+    const curtains = range === 'aurora' ? aurora(panorama, elevation, air, high, style) : vec3(0)
     const withLightning = (
       color: T.Node<'vec3'>,
       above: T.Node<'float'>,
@@ -408,7 +415,12 @@ export function atmosphere(
       return withLightning(vault, float(1), float(0.64))
     }
     const y = elevation.mul(1.42).add(0.61)
-    const x = angle.mul(0.47).add(0.415).sub(narrow.mul(0.094)).add(cameraPosition.x.mul(0.00024))
+    const x = panorama
+      .mul(0.47)
+      .add(0.415)
+      .add(air.park.mul(0.036))
+      .sub(narrow.mul(0.094))
+      .add(cameraPosition.x.mul(0.00024))
     const radius = dir.sub(sun).length().toVar()
     const halo = smoothstep(0.01, 0.26, radius).oneMinus()
     const disk = (
@@ -419,44 +431,64 @@ export function atmosphere(
     const deck = altitude(dir).max(0.14)
     const height = altitude(cameraPosition).div(lowScale)
     const origin = cameraPosition.xz.div(lowScale).sub(lowTravel)
-    const edge = y.sub(texture(ridge, vec2(x, 0.5)).r)
-    // The inset range is nearer than the photographic horizon. Make
-    // the main crest visible above the crossing and soften it in haze.
-    const plate = texture(
-      map,
-      range
-        ? vec2(
-            angle.add(cameraPosition.x.mul(0.00021)).div(3.28).add(0.5),
-            elevation.add(0.41).div(0.68).clamp(),
-          )
-        : miniature
-          ? vec2(x.sub(0.321).mul(1.498).add(0.482), y.mul(1.906).sub(0.279))
-          : vec2(x.add(0.08), y.mul(1.06).add(0.036)),
-    )
-    const above =
-      range || painted || miniature ? plate.a.oneMinus() : smoothstep(0.002, 0.081, edge)
-    const cover = (range ? above : smoothstep(-0.074, 0.07, edge)).mul(air.clear.oneMinus())
-    const rock = range || painted || miniature ? plate.rgb : texture(map, vec2(x, y)).rgb
-    // Preserve the photographic fine relief while tinting sunlit summits
-    // separately from the shaded valley and the distant haze.
-    const highlights = smoothstep(0.18, 0.7, rock.r).mul(smoothstep(0.18, 0.46, y))
-    const mountains = range
-      ? rock
-          .mul(colors.ridge)
-          .mul(range === 'cinder' ? vec3(1.67, 0.98, 0.94) : vec3(1))
-          .add(colors.fog.mul(smoothstep(-0.31, -0.07, elevation).oneMinus().mul(0.7).add(0.12)))
-          .add(solar.mul(highlights).mul(range === 'cinder' ? 0.53 : 0.087))
+    // The angular panoramas share the projection in art/ranges.py. The
+    // valley uses wider hand-composed plates, with a separate crop for toys.
+    const plateUV = angular
+      ? vec2(
+          panorama.add(cameraPosition.x.mul(0.00021)).add(air.park.mul(0.074)).div(3.28).add(0.5),
+          elevation.add(0.41).div(0.68).clamp(),
+        )
       : miniature
-        ? rock
-            .mul(colors.ridge)
-            .mul(vec3(0.374, 0.627, 0.768))
-            .mul(air.warmth.mul(0.29).add(0.61))
-            .add(colors.fog.mul(smoothstep(0.156, 0.392, y).oneMinus().mul(0.133).add(0.019)))
-        : rock
-            .mul(colors.ridge)
-            .mul(painted ? vec3(0.43, 0.58, 0.78) : stylized ? vec3(0.36, 0.49, 0.94) : vec3(1))
-            .mul(air.warmth.mul(0.41).add(0.65))
-            .add(solar.mul(highlights).mul(0.25).mul(air.warmth))
+        ? vec2(x.sub(0.321).mul(1.498).add(0.482), y.mul(1.906).sub(0.279))
+        : stylized
+          ? vec2(x.add(0.08), y.mul(1.06).add(0.036))
+          : vec2(x, y)
+    const plate = texture(map, plateUV)
+    const edge = y.sub(texture(ridge, vec2(x, 0.5)).r)
+    const masked = angular || stylized
+    const above = masked ? plate.a.oneMinus() : smoothstep(0.002, 0.081, edge)
+    const cover = (masked ? above : smoothstep(-0.074, 0.07, edge)).mul(air.clear.oneMinus())
+    const rock = plate.rgb
+    const highlights = smoothstep(0.18, 0.7, rock.r).mul(smoothstep(0.18, 0.46, y))
+    const lit = rock.mul(colors.ridge)
+    let mountains
+    if (angular && stylized) {
+      // Keep local pigment in the shadows. Let the Cinder alpenglow
+      // cool towards slate at noon or under the moon.
+      const pigment =
+        range === 'cinder'
+          ? mix(
+              vec3(rock.dot(vec3(0.28, 0.61, 0.11))).mul(vec3(0.68, 0.81, 1)),
+              rock,
+              smoothstep(0.034, 0.13, sun.y)
+                .oneMinus()
+                .mul(darkness.oneMinus())
+                .mul(air.cover.oneMinus()),
+            )
+          : rock
+      const haze = smoothstep(-0.36, -0.12, elevation).oneMinus()
+      const ink = miniature ? vec3(0.64, 0.67, 0.78) : vec3(0.74, 0.77, 0.9)
+      mountains = pigment
+        .mul(ink)
+        .mul(colors.ridge)
+        .add(solar.mul(highlights).mul(range === 'cinder' ? 0.14 : 0.085))
+        .add(colors.fog.mul(haze.mul(0.54).add(0.04)))
+    } else if (range) {
+      mountains = lit
+        .mul(range === 'cinder' ? vec3(1.67, 0.98, 0.94) : vec3(1))
+        .add(colors.fog.mul(smoothstep(-0.31, -0.07, elevation).oneMinus().mul(0.7).add(0.12)))
+        .add(solar.mul(highlights).mul(range === 'cinder' ? 0.53 : 0.087))
+    } else if (miniature) {
+      mountains = lit
+        .mul(vec3(0.374, 0.627, 0.768))
+        .mul(air.warmth.mul(0.29).add(0.61))
+        .add(colors.fog.mul(smoothstep(0.156, 0.392, y).oneMinus().mul(0.133).add(0.019)))
+    } else {
+      mountains = lit
+        .mul(painted ? vec3(0.43, 0.58, 0.78) : vec3(1))
+        .mul(air.warmth.mul(0.41).add(0.65))
+        .add(solar.mul(highlights).mul(0.25).mul(air.warmth))
+    }
 
     // Cirrus has a finer, sheared edge and a lit and shaded side.
     const highUV = highPoint(cameraPosition, dir)
@@ -473,7 +505,20 @@ export function atmosphere(
     const highShade = coarseSheet.sub(texture(high, highUV.add(sun.xz.mul(0.006))).r)
     const gradient = smoothstep(0.43, float(0.82).sub(bias), y)
     const clearBand = smoothstep(0.4, float(1.14).sub(bias), y)
-    const blue = mix(horizon, zenith, mix(gradient, clearBand, air.clear))
+    let blue = mix(horizon, zenith, mix(gradient, clearBand, air.clear))
+    if (painted) {
+      // A clear afternoon still needs a painted sky. Use the angular deck
+      // as a source of pigment, without painting clouds over the clear sun.
+      const sweep = texture(
+        high,
+        vec2(panorama.mul(0.62), elevation.mul(3.7).sub(panorama.mul(1.45))),
+      ).r
+      const brush = sweep.sub(0.5).add(strokes.mul(0.34))
+      const wash = pixel ? brush.mul(6).floor().div(6) : brush
+      const band = clearBand.add(wash.mul(0.208)).clamp()
+      const cobalt = mix(horizon.mul(vec3(0.61, 0.91, 1.09)), zenith, band)
+      blue = mix(blue, cobalt, air.clear.mul(darkness.oneMinus()))
+    }
     const forward = radius.mul(-5.25).exp()
     const noon = bias.mul(4.3).oneMinus()
     const glow = solar.mul(forward.pow(2).mul(1.11).add(halo.pow(6).mul(1.1))).mul(noon)
@@ -589,10 +634,8 @@ export function atmosphere(
     if (cloudDeck) {
       // Angular rather than screen coordinates. The high painted deck
       // drifts with the wind, slower than the low 3D clouds in front of it.
-      const azimuth = atan(dir.x, dir.z.negate())
-      const elevation = asin(dir.y)
       const drift = air.wind.mul(0.00043)
-      const u = azimuth
+      const u = panorama
         .mul(miniature ? 1.146 : 0.54)
         .add(miniature ? 0.319 : 0.461)
         .sub(drift)
@@ -601,7 +644,9 @@ export function atmosphere(
         .mul(miniature ? 2.788 : 2.29)
         .add(miniature ? 0.137 : 0.32)
         .add(wisps.mul(0.036))
-      const color = texture(cloudDeck, vec2(u, v.clamp())).rgb
+      // Reflect the underside of the painted deck below the horizon. A
+      // clamped bottom texel would stretch into vertical stripes in a valley.
+      const color = texture(cloudDeck, vec2(u, v.abs().clamp())).rgb
       const sunrise = smoothstep(-0.07, 0.017, sun.y)
         .mul(smoothstep(0.062, 0.169, sun.y).oneMinus())
         .mul(darkness.oneMinus())
@@ -635,7 +680,7 @@ export function atmosphere(
     }
     const skyView =
       range === 'cloudbreak'
-        ? inversion(dir, layers.add(daylight), air, high)
+        ? inversion(dir, layers.add(daylight), air, high, style)
         : layers.add(daylight)
     const view = mix(skyView, mist, fog.mul(0.42).mul(air.clear.oneMinus()))
     // Wind-sheared scud below the high cloud layer. Valley fog softens

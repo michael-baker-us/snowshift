@@ -66,3 +66,32 @@ export function polyPine(winter: boolean, variant = 0) {
   geometry.computeVertexNormals()
   return geometry
 }
+
+// The windshield needs only a narrow row of silhouettes. Draw the folded
+// boughs once at reflection scale, without fetching the photographic atlas.
+export function pineReflection() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  for (const [x, y] of [
+    [30, 21],
+    [96, 4],
+    [157, 29],
+    [218, 13],
+  ]) {
+    for (let i = 0; i < 5; i++) {
+      const w = 11 + 5 * i
+      const base = y + 28 + i * 16
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = side < 0 ? '#8ac8de' : '#123756'
+        ctx.beginPath()
+        ctx.moveTo(x, base - 38)
+        ctx.lineTo(x + w * side, base)
+        ctx.lineTo(x, base - 4)
+        ctx.fill()
+      }
+    }
+  }
+  return new T.CanvasTexture(canvas)
+}

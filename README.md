@@ -230,7 +230,7 @@ Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwri
 
 ## Rebuild mountain scenery
 
-Run `.venv/bin/python art/ranges.py` with NumPy and Pillow to generate the desktop and mobile mountain panoramas. [The sky shader](src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
+With NumPy and Pillow installed, run `.venv/bin/python art/ranges.py` for Original and `.venv/bin/python art/illustrated_ranges.py` for Painterly, Miniature and Pixel art. [Landscape selection](src/snow/landscape.ts) picks the art for each mountain. Poly builds its ridges from geometry at runtime. [The sky shader](src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
 
 Run `npm run build`, then `npm run bake:styles -- aurora` to capture the mountain previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Run `npm run bake:styles -- vista` to capture rider-free trail views for the mountain carousel. Build again to include the new previews.
 

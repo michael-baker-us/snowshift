@@ -1,3 +1,5 @@
+import type { ArtStyle } from '../../shared/art.ts'
+import { pigment } from './pigment.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Prop } from '../types.ts'
 import * as T from 'three/webgpu'
@@ -34,7 +36,7 @@ export function flagMotion(
   return [p.angle, p.tension, phase, Math.floor(p.d / 24) % 2 === 0 ? 0 : 1]
 }
 
-export function gateFabric(air: Air, detail: T.Texture, motion: T.Node<'vec4'>) {
+export function gateFabric(air: Air, detail: T.Texture, motion: T.Node<'vec4'>, style: ArtStyle) {
   const mat = new T.MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 0.84 })
   const p = positionGeometry
   const fabric = float(uv().x.greaterThan(7.5))
@@ -57,7 +59,9 @@ export function gateFabric(air: Air, detail: T.Texture, motion: T.Node<'vec4'>) 
   const dz = stretch.mul(sin(a)).add(lateral.mul(cos(a)))
   const side = attribute('hoist', 'float')
   const bow = p.y.max(0).pow(2).mul(0.008).mul(taut).mul(cos(a)).mul(side)
-  mat.positionNode = positionLocal.add(vec3(dx.mul(side), hang, dz).mul(fabric)).add(vec3(bow, 0, 0))
+  mat.positionNode = positionLocal
+    .add(vec3(dx.mul(side), hang, dz).mul(fabric))
+    .add(vec3(bow, 0, 0))
   const base = attribute('color', 'vec3')
   const dye = mix(vec3(0.84, 0.054, 0.006), vec3(0.01, 0.193, 0.54), motion.w)
   const edge = u.min(u.oneMinus()).min(v.min(v.oneMinus()))
@@ -75,11 +79,11 @@ export function gateFabric(air: Air, detail: T.Texture, motion: T.Node<'vec4'>) 
     .sub(peak(0.425, 0.505, 1.07))
     .clamp()
   const thread = texture(detail, vec2(u, v).mul(vec2(5, 3))).r
-  const pigment = mix(dye, vec3(0.97, 0.94, 0.82), stripe.max(logo))
-    .mul(border.mul(0.48).add(0.52))
-    .mul(thread.mul(0.21).add(0.89))
-  mat.colorNode = mix(base, pigment, fabric)
-  mat.emissiveNode = pigment.mul(fabric).mul(air.sun.mul(0.24).add(0.077))
+  const print = mix(dye, vec3(0.97, 0.94, 0.82), stripe.max(logo)).mul(border.mul(0.48).add(0.52))
+  const cloth =
+    style === 'original' ? print.mul(thread.mul(0.21).add(0.89)) : pigment(style, detail, print)
+  mat.colorNode = mix(base, cloth, fabric)
+  mat.emissiveNode = cloth.mul(fabric).mul(air.sun.mul(0.24).add(0.077))
   mat.normalNode = normalFlat
   return mat
 }

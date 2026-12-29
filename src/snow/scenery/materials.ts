@@ -114,7 +114,6 @@ export function surfaces(
   atlas: T.Texture,
   air: Air,
   maps: Maps,
-  styled = false,
 ) {
   const p = positionGeometry,
     c = attribute('color', 'vec3')
@@ -170,14 +169,13 @@ export function surfaces(
     .add(0.83)
   prop.emissiveNode = c
     .mul(warmth)
-    .mul(styled ? vec3(2.31, 0.84, 0.14) : vec3(1.67, 1.12, 0.54))
+    .mul(vec3(1.67, 1.12, 0.54))
     .mul(curtain)
     .mul(dusk)
     .mul(air.lampStrength)
-    .add(windows.mul(styled ? 0.085 : 0.19))
+    .add(windows.mul(0.19))
     .mul(lamp)
     .add(brass.mul(air.lampStrength).mul(0.32))
-    .add(c.mul(wood).mul(styled ? 0.36 : 0))
 
   const coach = new T.MeshStandardNodeMaterial()
   const glazing = new T.MeshStandardNodeMaterial({
@@ -202,7 +200,7 @@ export function surfaces(
   coach.metalnessNode = metal.mul(0.49).add(paint.mul(0.23))
   coach.roughnessNode = float(0.41).sub(paint.mul(0.14)).add(snow.mul(0.39)).add(fleck.mul(0.05))
   const glow = reflected.mul(metal.mul(0.21).add(paint.mul(0.11))).mul(air.warmth)
-  coach.emissiveNode = styled ? glow.add(c.mul(paint).mul(air.warmth).mul(0.39)) : glow
+  coach.emissiveNode = glow
 
   const stone = new T.MeshStandardNodeMaterial({ alphaTest: 0.4 })
   const granite = texture(maps.rock, uv())

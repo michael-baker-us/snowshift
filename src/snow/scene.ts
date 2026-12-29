@@ -58,9 +58,7 @@ export async function createScene(
     gpu,
     mobile: phone || lite,
     cloudDeck: assets.cloudDeck,
-    poly: style === 'poly',
-    miniature: style === 'miniature',
-    painted: style === 'painterly' || style === 'pixel',
+    terrain: assets.terrain,
   })
   scene.add(sky)
   const updateLighting = createLighting(scene, display, sky, air)
@@ -69,15 +67,13 @@ export async function createScene(
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
   const createMachine = () =>
-    snowmobile(gltf.scene, environment, powder, atlas, detail, peaks, air, style === 'poly')
+    snowmobile(gltf.scene, environment, powder, atlas, detail, peaks, air, style)
   const { body: machine, update: drive } = createMachine()
   scene.add(machine)
   // Ghosts and opponents use the same joint layout as the player.
   // Only the foreground rider needs individually modelled coat fibres.
   const createRival = (group: T.Group) =>
-    style === 'miniature'
-      ? createRider(group, kit.scene, powder, environment, detail, air, style, 'rival')
-      : createRider(group, kit.scene, powder, environment, powder, undefined, 'original', 'rival')
+    createRider(group, kit.scene, powder, environment, detail, air, style, 'rival')
   const competition = contest(scene, createMachine, createRival, key, progress)
   const pose = createRider(scene, kit.scene, powder, environment, detail, air, style)
   const { lens } = chase
@@ -103,7 +99,8 @@ export async function createScene(
     phone,
   )
   if (rideHost) await yieldMenu()
-  const signs = inGlacier || readEscape ? undefined : wayfinding(scene, air, mountain ?? 'pass')
+  const signs =
+    inGlacier || readEscape ? undefined : wayfinding(scene, air, mountain ?? 'pass', style, detail)
   const arrangeCourse = fixtures(scene, air, style, detail, course.gateMask)
   const fx = effects(scene, powder, air, wake, {
     snowHeight: course.snowHeight,
@@ -118,7 +115,7 @@ export async function createScene(
     air.park.value = inPark ? 1 : 0
     stadium.visible = inPark
     if (inPark && parkModels && !arrange)
-      arrange = venue(stadium, air, parkModels.scene, environment, detail)
+      arrange = venue(stadium, air, parkModels.scene, environment, detail, style)
   }
   setMountain()
   return {

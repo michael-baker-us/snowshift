@@ -1,6 +1,6 @@
 # Wildline scenery artwork
 
-Generated with the built-in ImageGen tool using the Wildline concept boards as references. The runtime uses WebP textures with transparency. The illustrated ridgeline sits behind the 3D terrain, and the individual tree crowns wrap around stems and bend with the wind. There is no image generation at runtime.
+The original illustrations use the Wildline concept boards as ImageGen references. The course panoramas also use procedural terrain. The runtime uses WebP textures with transparency. The illustrated ridgeline sits behind the 3D terrain, and the individual tree crowns wrap around stems and bend with the wind. There is no image generation at runtime.
 
 ## Conifer atlas
 
@@ -18,9 +18,17 @@ TOP ROW: three WINTER evergreens with layered, wind-shaped boughs, irregular bri
 BOTTOM ROW: three SUMMER firs with forest green foliage, dark blue-green shadows and sun-kissed yellow-green canopy edges. No snow at all in bottom row.
 LEFT COLUMN both seasons in exquisite low-resolution 16-bit pixel art with clearly stepped square pixels and clusters, deep rich blue shadows. CENTER COLUMN both seasons in premium painterly alpine ski travel poster style like the middle of reference 1: strong crisp hand-painted broad sweeping brush shapes, asymmetrical drooping layers, rough cut angular facets, graphic teal shadowed foliage, beautiful golden rimlight. RIGHT COLUMN both seasons in miniature model railway style, hyper-detailed macro of handmade dark green textured fuzzy flocked pine with a real wooden trunk and tiny branches, snowy in the top cell. Avoid clones and simple cone shapes. Individual trees isolated on alpha. No extra objects.
 
+## Course landscapes
+
+[Landscape selection](../src/snow/landscape.ts) chooses the backdrop, its projection, the tree atlas and the moving cloud deck together. Frostline Pass and Summit Park look across the same valley from different angles. Keep their texture sets identical so a direct level switch can reuse the scene. Glacier Run, Aurora Vale, Cinder Chute and Cloudbreak have their own ridge profiles. The illustrated skies load one panorama at a time.
+
+Run `.venv/bin/python art/ranges.py` to build Original's four angular landscapes and `.venv/bin/python art/illustrated_ranges.py` to build the other thirteen textures. Both use NumPy and Pillow. [The illustrated generator](illustrated_ranges.py) shares the crest locations and angular projection with [the relief generator](ranges.py). Painterly follows the fall line with brush strokes. Miniature rounds the ridges and adds a textured snow mantle. Pixel art uses a seven-colour palette and a native grid for all five valleys. The other styles have separate mobile sizes. Poly uses [mesh ridges](../src/snow/atmosphere/polyRange.ts).
+
+[Scenery shading](../src/snow/scenery/stylizedMaterials.ts) reads the same Blender attributes across styles. Only Original loads rock, timber and bark scans. [Pigment](../src/snow/scenery/pigment.ts) uses model coordinates to keep surface marks attached to moving props. Check the railings, banners and windshield at close range as well as the distant skyline.
+
 ## Alpine panorama
 
-Saved as `src/assets/styles/alpine.webp` for Painterly and Pixel art. The mobile mip is `src/assets/mobile/styles/alpine.webp`.
+Saved as `src/assets/styles/alpine.webp` for Painterly on Frostline Pass and Summit Park. The mobile mip is `src/assets/mobile/styles/alpine.webp`.
 
 ### Generation prompt
 
@@ -75,7 +83,7 @@ The implementation draws on the [SIGGRAPH talk on stable procedural sparkle](htt
 
 The [sky](../src/snow/atmosphere/polySky.ts) and [three mountain ranges](../src/snow/atmosphere/polyRange.ts) share the sun, wind, weather and clock with the slope. The far peaks catch warm light while the near spurs stay cool. All three layers share a single draw, ordered from far to near. Cloudbreak has a separate cloud inversion. Aurora Vale keeps its northern lights.
 
-[Folded firs](../src/shared/polyPine.ts) share their silhouettes across viewing distances. [Poly materials](../src/snow/scenery/polyMaterials.ts) read the Blender part IDs to pick out cabin lights, snow caps and gondola paint. [Snow facets](../src/snow/polySnow.ts) store two components of the face normal from an irregular triangular mesh. Sampling that tile twice in world coordinates keeps the faces in place as the piste streams in. Tilt the light and check that their brightness changes while the grooves and painted course lines stay readable.
+[Folded firs](../src/shared/polyPine.ts) share their silhouettes across viewing distances. [Stylized materials](../src/snow/scenery/stylizedMaterials.ts) read the Blender part IDs to pick out cabin lights, snow caps and gondola paint. [Snow facets](../src/snow/polySnow.ts) store two components of the face normal from an irregular triangular mesh. Sampling that tile twice in world coordinates keeps the faces in place as the piste streams in. Tilt the light and check that their brightness changes while the grooves and painted course lines stay readable.
 
 The visual approach draws on [Game Developer’s guide to silhouettes and lighting](https://www.gamedeveloper.com/design/how-to-make-low-poly-look-good), [Campo Santo’s use of color to separate depth layers](https://projectfirewatch.com/cdn/FirewatchAudioTour.pdf#page=65) and [Pinwheel Studio’s notes on irregular terrain grids](https://www.pinwheelstud.io/post/low-poly-terrains-in-unity-and-how-to-make-them-look-good).
 
@@ -93,7 +101,7 @@ For comparisons, use `?level=pass&rider=skier&style=painterly` in a clean portra
 
 ## Menu captures
 
-The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `public/scenes/miniature/` and `public/scenes/poly/` come from the running game. Rebuild them with `npm run build` followed by `npm run bake:styles` and then build again to include the new captures. Set `CHROME_CHANNEL=chrome` to use installed Chrome.
+The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `public/scenes/miniature/` and `public/scenes/poly/` come from the running game. Rebuild them with `npm run build` followed by `npm run bake:styles` and then run `npm run bake:styles -- vista` and build again to include the new captures. Set `CHROME_CHANNEL=chrome` to use installed Chrome.
 
 All styles share the [Isometric camera](../src/shared/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all destinations.
 

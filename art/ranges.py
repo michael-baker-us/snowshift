@@ -40,6 +40,14 @@ crests = {
         (0.297, 0.042, 0.178),
         (0.61, 0.081, 0.36),
     ],
+    "glacier": [
+        (-0.64, 0.06, 0.36),
+        (-0.29, 0.13, 0.22),
+        (-0.21, 0.096, 0.24),
+        (0.02, -0.036, 0.25),
+        (0.26, 0.135, 0.26),
+        (0.49, 0.086, 0.31),
+    ],
 }
 
 
@@ -84,7 +92,7 @@ def build(name, seed):
             else:
                 slope = distance * (0.18 if name == "aurora" else 0.238)
             terrain = np.maximum(terrain, cy - slope)
-        a = {"aurora": 0.033, "cloudbreak": 0.066, "cinder": 0.111}[name]
+        a = {"aurora": 0.033, "cloudbreak": 0.066, "cinder": 0.111, "glacier": 0.053}[name]
         for i in range(7):
             # Ridged multifractal noise forms buttresses and avalanche gullies.
             r = noise(rng, X, Z * (0.64 if name == "cinder" else 0.84), 13 * 2**i)

@@ -67,7 +67,7 @@ export async function createWorld(
       throw error
     }
   }
-  let graphics = await build(canvas, initialStyle, loadAssets(includePark, initialStyle))
+  let graphics = await build(canvas, initialStyle, loadAssets(includePark, initialStyle, initial))
   const physics = new PhysicsClock(tick)
   let player: Sled,
     view: ReturnType<typeof rideView>,
@@ -323,9 +323,10 @@ export async function createWorld(
     const deadline = new Promise<never>((_, reject) => {
       timeout = window.setTimeout(() => reject(new Error('Style download timed out')), 20000)
     })
-    const models = await Promise.race([loadAssets(includePark, style), deadline]).finally(() =>
-      clearTimeout(timeout),
-    )
+    const models = await Promise.race([
+      loadAssets(includePark, style, input.level),
+      deadline,
+    ]).finally(() => clearTimeout(timeout))
     const priorModels = graphics.assets
     const progress = graphics.competition.progress()
     const props = graphics.course.snapshot()

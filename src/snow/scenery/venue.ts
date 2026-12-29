@@ -1,8 +1,20 @@
+import type { ArtStyle } from '../../shared/art.ts'
+import { pigment } from './pigment.ts'
 import { compact } from '../../shared/launch.ts'
 import type { Sled } from '../physics.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import * as T from 'three/webgpu'
-import { uniform, attribute, positionLocal, texture, uv, vec3, sin, normalFlat, vec2 } from 'three/tsl'
+import {
+  uniform,
+  attribute,
+  positionLocal,
+  texture,
+  uv,
+  vec3,
+  sin,
+  normalFlat,
+  vec2,
+} from 'three/tsl'
 import { inPipe, lines, parkHeight, parkFence, parkLength } from '../park.ts'
 import { random } from '../../shared/math.ts'
 import { venueMaterial, stands } from './stands.ts'
@@ -122,7 +134,14 @@ function graphics() {
     ice = '#15b4db'
   c.fillStyle = white
   c.fillRect(0, 0, 1024, 2048)
-  function stripe(x: number, y: number, width: number, height: number, slant: number, colour: string) {
+  function stripe(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    slant: number,
+    colour: string,
+  ) {
     c.beginPath()
     c.moveTo(x, y)
     c.lineTo(x + width, y)
@@ -318,14 +337,19 @@ export function venue(
   models: T.Object3D,
   environment: T.Texture,
   detail: T.Texture,
+  style: ArtStyle,
 ) {
   const origin = uniform(0)
   const wind = uniform(0)
-  const arrangeStands = stands(scene, air, origin, models, environment)
+  const arrangeStands = stands(scene, air, origin, models, environment, style, detail)
   const mat = venueMaterial(air, origin, { side: T.DoubleSide, alphaTest: 0.25, roughness: 0.82 })
-  const print = texture(graphics(), uv())
+  const banners = graphics()
+  if (style === 'pixel') banners.magFilter = T.NearestFilter
+  const print = texture(banners, uv())
   const thread = texture(detail, uv().mul(vec2(4, 11))).r
-  const color = print.rgb.mul(attribute('tint', 'vec3')).mul(thread.mul(0.22).add(0.89))
+  const ink = print.rgb.mul(attribute('tint', 'vec3'))
+  const color =
+    style === 'original' ? ink.mul(thread.mul(0.22).add(0.89)) : pigment(style, detail, ink)
   mat.colorNode = color
   mat.opacityNode = print.a
   mat.emissiveNode = color.mul(air.night.mul(0.25).add(0.09))

@@ -1,3 +1,4 @@
+import { pigment } from './pigment.ts'
 import { bannerHeight, bannerCenter, bannerScale, feltPole, sleeveInset } from './felt.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { gateLean, type GateHinge } from './hinge.ts'
@@ -34,6 +35,11 @@ export function fixtures(
   const felt = style === 'miniature'
   const paint = new T.MeshStandardNodeMaterial({ roughness: 0.44, metalness: 0.19 })
   if (gates.length) paint.maskNode = gateMask
+  if (styled && !gates.length) {
+    paint.colorNode = pigment(style, detail, vec3(1))
+    paint.roughness = felt ? 0.61 : 0.83
+    paint.metalness = 0.03
+  }
   if (styled && gates.length) {
     // Round the catchlight across each pole without splitting the instance batch.
     const line = smoothstep(0.038, 0.19, uv().x.sub(0.17).abs()).oneMinus()

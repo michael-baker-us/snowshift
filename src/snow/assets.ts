@@ -1,20 +1,16 @@
-import { mountain } from './park.ts'
-import aurora from '../assets/ranges/aurora.webp'
-import cinder from '../assets/ranges/cinder.webp'
-import cloudbreak from '../assets/ranges/cloudbreak.webp'
+import { landscape } from './landscape.ts'
+import type { SnowLevel } from './levels.ts'
 import { snowKits } from './models.ts'
 import type { ArtStyle } from '../shared/art.ts'
-import { loadCloudDeck, illustrated, textures as loader } from '../shared/textures.ts'
+import { pineReflection } from '../shared/polyPine.ts'
+import { loadCloudDeck, textureURL, textures as loader } from '../shared/textures.ts'
 import { compact } from '../shared/launch.ts'
 import reflection from '../assets/mobile/reflection.jpg'
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import parkKit from '../assets/summit.glb?url'
 import diorama from '../assets/miniature.glb?url'
-import vista from '../assets/sky.jpg'
 import grain from '../assets/powder.jpg'
-import trees from '../assets/trees.webp'
-import smallTrees from '../assets/mobile/trees.webp'
 import densityAtlas from '../assets/spindrift.png'
 import aggregate from '../assets/aggregate.glb?url'
 import rockURL from '../assets/surfaces/rock.jpg'
@@ -22,6 +18,7 @@ import normalURL from '../assets/surfaces/rock-normal.jpg'
 import timberURL from '../assets/surfaces/timber.jpg'
 import barkURL from '../assets/surfaces/bark.jpg'
 import furrowURL from '../assets/surfaces/bark-normal.jpg'
+
 // Scanned rock UVs use glTF orientation. Repeating bark and wood grain are
 // projected in object coordinates, so the grain follows each moving branch.
 async function loadSurfaces() {
@@ -37,7 +34,8 @@ async function loadSurfaces() {
   return { rock, rockNormal, timber, bark, barkNormal }
 }
 
-export async function loadAssets(includePark: boolean, style: ArtStyle) {
+export async function loadAssets(includePark: boolean, style: ArtStyle, level: SnowLevel) {
+  const terrain = landscape(level, style)
   const glb = new GLTFLoader()
   const miniature = style === 'miniature'
   const poly = style === 'poly'
@@ -56,34 +54,16 @@ export async function loadAssets(includePark: boolean, style: ArtStyle) {
     village,
   ] = await Promise.all([
     glb.loadAsync(snowKits.alpine.href),
-    loader.loadAsync(
-      // Poly builds the actual skyline from geometry. Only glass and
-      // specular reflections still need a small environment map.
-      poly
-        ? reflection
-        : mountain && mountain !== 'pass'
-          ? { aurora, cinder, cloudbreak }[mountain]
-          : miniature
-            ? illustrated('miniature-summits')
-            : style === 'painterly' || style === 'pixel'
-              ? illustrated('alpine')
-              : vista,
-    ),
+    loader.loadAsync(terrain.backdrop ? textureURL(terrain.backdrop) : reflection),
     loader.loadAsync(grain),
-    loader.loadAsync(
-      poly
-        ? smallTrees
-        : style === 'original'
-          ? trees
-          : illustrated(miniature ? 'miniature-village' : style + '-fir'),
-    ),
+    terrain.trees ? loader.loadAsync(textureURL(terrain.trees)) : pineReflection(),
     loader.loadAsync(densityAtlas),
     glb.loadAsync(aggregate),
     glb.loadAsync((miniature ? snowKits.figurine : snowKits.rider).href),
-    poly ? null : loadSurfaces(),
+    style === 'original' ? loadSurfaces() : null,
     includePark ? glb.loadAsync(parkKit) : null,
     !poly && (compact || miniature) ? loader.loadAsync(reflection) : null,
-    loadCloudDeck(style),
+    loadCloudDeck(terrain.clouds),
     miniature ? glb.loadAsync(diorama) : null,
   ])
   if (village) {
@@ -92,6 +72,7 @@ export async function loadAssets(includePark: boolean, style: ArtStyle) {
     atlas.userData.treeSpan = 0.346
   }
   return {
+    terrain,
     gltf,
     peaks,
     powder,

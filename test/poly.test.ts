@@ -24,7 +24,7 @@ test('Poly snow repeats without unfilled texels and keeps the same facets after 
 
 test('Poly draws three complete ridgelines back to front inside the sky dome', () => {
   const p = new Vector3()
-  for (const course of ['pass', 'aurora', 'cloudbreak', 'cinder'] as const) {
+  for (const course of [null, 'glacier', 'aurora', 'cloudbreak', 'cinder'] as const) {
     const { position, ridge } = ridgeGeometry(course).attributes
     assert.equal(position.count, ridge.count)
     const coverage = [new Set<number>(), new Set<number>(), new Set<number>()]

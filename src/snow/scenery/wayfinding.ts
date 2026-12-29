@@ -1,3 +1,5 @@
+import type { ArtStyle } from '../../shared/art.ts'
+import { pigment } from './pigment.ts'
 import * as T from 'three/webgpu'
 import {
   attribute,
@@ -18,9 +20,17 @@ import { gates } from '../race.ts'
 import { center, height } from '../terrain.ts'
 import { routes, trailNames, valleyLength } from '../trails.ts'
 
-const colors = [0x007954, 0x007954, 0x006bbb, 0x006bbb, 0x111723]
+// Keep the run grades and symbols legible in each palette.
+const paints: Record<ArtStyle, [string, string, string, string]> = {
+  original: ['#007954', '#006bbb', '#111723', '#ffffff'],
+  painterly: ['#007b61', '#1552ac', '#231c45', '#fff4d4'],
+  miniature: ['#17634f', '#244679', '#362731', '#fff0d1'],
+  pixel: ['#007a58', '#263db8', '#1f133f', '#fffaed'],
+  poly: ['#00816b', '#304fc5', '#261c49', '#fff7dd'],
+}
 // Five directional panels plus three bands for poles, reflective tips and snow.
-function panels(id: Mountain) {
+function panels(id: Mountain, style: ArtStyle) {
+  const [easy, intermediate, expert, ink] = paints[style]
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 1024
@@ -28,12 +38,18 @@ function panels(id: Mountain) {
   for (let i = 0; i < 5; i++) {
     g.save()
     g.translate(0, 128 * i)
-    g.fillStyle = '#' + colors[i].toString(16).padStart(6, '0')
+    g.fillStyle = i < 2 ? easy : i < 4 ? intermediate : expert
     g.fillRect(0, 0, 512, 128)
-    g.strokeStyle = g.fillStyle = '#fff'
-    g.lineWidth = 5
-    g.strokeRect(9, 9, 494, 110)
-    g.font = 'bold 52px Barlow, sans-serif'
+    g.strokeStyle = g.fillStyle = ink
+    g.lineWidth = style === 'pixel' ? 8 : 5
+    if (style === 'miniature') {
+      g.beginPath()
+      g.roundRect(10, 10, 492, 108, 15)
+      g.setLineDash([10, 6])
+      g.stroke()
+      g.setLineDash([])
+    } else g.strokeRect(9, 9, 494, 110)
+    g.font = style === 'pixel' ? 'bold 54px monospace' : 'bold 52px Barlow, sans-serif'
     g.textBaseline = 'middle'
     g.fillText(trailNames[id][i].toUpperCase(), 84, 67, 318)
     g.beginPath()
@@ -64,17 +80,24 @@ function panels(id: Mountain) {
   }
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
+  if (style === 'pixel') map.magFilter = T.NearestFilter
   return map
 }
 
 // Keep one short set of instanced posts ahead. Place the markers outside
 // the groomed corridor and omit duplicates at merges and traverses.
-export function wayfinding(scene: T.Scene, air: Air, id: Mountain) {
+export function wayfinding(
+  scene: T.Scene,
+  air: Air,
+  id: Mountain,
+  style: ArtStyle,
+  detail: T.Texture,
+) {
   if (gates.length) return
   const geometry = new T.BoxGeometry()
   const panel = new T.InstancedBufferAttribute(new Float32Array(512), 1)
   geometry.setAttribute('panel', panel)
-  const sheet = panels(id)
+  const sheet = panels(id, style)
   const index = attribute('panel', 'float')
   const color = texture(
     sheet,
@@ -85,7 +108,7 @@ export function wayfinding(scene: T.Scene, air: Air, id: Mountain) {
   const distance = positionWorld.sub(cameraPosition).length()
   const opacity = smoothstep(3.7, 5.4, distance).mul(smoothstep(158, 200, distance).oneMinus())
   paint.maskNode = opacity.greaterThan(interleavedGradientNoise(screenCoordinate))
-  paint.colorNode = color
+  paint.colorNode = pigment(style, detail, color)
   paint.emissiveNode = color
     .mul(mix(0.08, 0.41, air.night))
     .add(color.mul(index.equal(6).select(air.lampStrength.mul(4), 0)))

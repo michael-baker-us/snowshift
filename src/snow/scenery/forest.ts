@@ -1,4 +1,4 @@
-import { polyMaterials } from './polyMaterials.ts'
+import { stylizedMaterials } from './stylizedMaterials.ts'
 import { shadowBatch } from './shadowBatch.ts'
 import { mountainLimit } from '../trails.ts'
 import { polyPine } from '../../shared/polyPine.ts'
@@ -287,9 +287,9 @@ export function forest(
     stone,
     bark: trunk,
     winterWood,
-  } = maps ? surfaces(detail, peaks, atlas, air, maps, style !== 'original') : polyMaterials(air)
+  } = maps ? surfaces(detail, peaks, atlas, air, maps) : stylizedMaterials(air, detail, style)
   const response = attribute('weatherMotion', 'vec4')
-  const cloth = gateFabric(air, detail, response)
+  const cloth = gateFabric(air, detail, response, style)
   const foliage = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, alphaTest: 0.4 })
   atlas.colorSpace = T.SRGBColorSpace
   const form = attribute('crownForm', 'vec4')

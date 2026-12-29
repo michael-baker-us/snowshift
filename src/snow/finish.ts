@@ -1,3 +1,5 @@
+import type { ArtStyle } from '../shared/art.ts'
+import { pigment } from './scenery/pigment.ts'
 import { teamColor } from '../game/paint.ts'
 import type { Sled } from './physics.ts'
 import type { Air } from './atmosphere/weather.ts'
@@ -26,7 +28,7 @@ export function finish(
   detail: T.Texture,
   peaks: T.Texture,
   air?: Air,
-  poly = false,
+  style: ArtStyle = 'original',
 ) {
   const offset = uniform(0)
   const travel = uniform(new T.Vector2())
@@ -103,11 +105,25 @@ export function finish(
     )
     material.metalnessNode = float(paint ? 0.23 : base.metalness).mul(buildup.oneMinus())
     material.emissiveNode = material.colorNode.mul(floodLight(air))
-    if (poly) {
+    if (style === 'poly') {
       material.normalNode = normalFlat
       material.colorNode = mix(surface, frost, smoothstep(0.25, 0.42, buildup))
       material.roughnessNode = float(paint ? 0.31 : base.roughness)
       material.emissiveNode = material.colorNode.mul(floodLight(air).add(paint ? 0.16 : 0.035))
+    } else if (style !== 'original') {
+      // Retain the live powder load and suspension on every finish.
+      const felt = style === 'miniature'
+      const deposit = felt ? buildup : smoothstep(0.24, 0.48, buildup)
+      const coat = pigment(style, detail, surface)
+      material.colorNode = mix(coat, frost, deposit)
+      if (style === 'pixel') material.normalNode = normalFlat
+      if (!glass) {
+        material.envMapIntensity = felt ? 0.46 : 0.12
+        material.clearcoatNode = float(felt && paint ? 0.53 : 0)
+        material.roughnessNode = float(felt && paint ? 0.36 : 0.76)
+        material.metalnessNode = float(base.metalness * 0.24)
+      }
+      material.emissiveNode = material.colorNode.mul(floodLight(air).add(paint ? 0.14 : 0.046))
     }
     if (glass) {
       material.emissiveNode = reflection(peaks, atlas, offset, air)

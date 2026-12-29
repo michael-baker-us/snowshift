@@ -1,3 +1,4 @@
+import type { ArtStyle } from '../shared/art.ts'
 import { modelMesh, modelPart } from '../shared/models.ts'
 import type { Air } from './atmosphere/weather.ts'
 import type { Sled } from './physics.ts'
@@ -84,7 +85,7 @@ export function snowmobile(
   detail: T.Texture,
   peaks: T.Texture,
   air?: Air,
-  poly = false,
+  style: ArtStyle = 'original',
 ) {
   // Keep the source intact. Each visible racer shares its mesh geometry
   // but needs its own steering pivots, suspension uniforms and tread matrices.
@@ -95,7 +96,7 @@ export function snowmobile(
   const wheels = bogies(modelMesh(assets, 'Spokes'))
   const skis = [ski, ski.clone()]
   body.add(bar, track.mesh, wheels.mesh, ...skis)
-  const lights = finish(body, environment, powder, atlas, detail, peaks, air, poly)
+  const lights = finish(body, environment, powder, atlas, detail, peaks, air, style)
   const probe = new T.Vector3()
   function update(s: Sled, motion: number, brake: number) {
     body.visible = s.motor

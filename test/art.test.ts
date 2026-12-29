@@ -1,3 +1,5 @@
+import { landscape } from '../src/snow/landscape.ts'
+import { snowLevels } from '../src/snow/levels.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
@@ -61,4 +63,50 @@ test('every course has exactly the menu artwork it needs', () => {
         }
   const files = readdirSync('public/scenes', { recursive: true, encoding: 'utf8' })
   assert.equal(files.filter((file) => file.endsWith('.webp')).length, paths.size)
+})
+
+test('each course resolves the selected sky and tree set on desktop and mobile', () => {
+  const files = (asset: string) => {
+    assert.ok(existsSync('src/assets/' + asset), asset)
+    // Fir sprites, cloud decks and the native Pixel grid are already phone-sized.
+    if (
+      !asset.endsWith('-clouds.webp') &&
+      !asset.endsWith('-fir.webp') &&
+      !asset.startsWith('ranges/pixel-')
+    )
+      assert.ok(existsSync('src/assets/mobile/' + asset), 'mobile/' + asset)
+  }
+  for (const style of Object.keys(artStyles).filter(isStyle)) {
+    for (const level of snowLevels) {
+      const art = landscape(level, style)
+      const valley = level === 'park' ? 'pass' : level
+      assert.equal(art.range, valley === 'pass' ? null : valley)
+      if (style === 'poly') {
+        assert.equal(art.backdrop, null)
+        assert.equal(art.clouds, null)
+        assert.equal(art.trees, null)
+        continue
+      }
+      assert.ok(art.backdrop && art.trees)
+      files(art.backdrop)
+      files(art.trees)
+      assert.equal(art.angular, art.backdrop.startsWith('ranges/'))
+      if (style === 'original') {
+        assert.equal(art.backdrop, art.range ? 'ranges/' + level + '.webp' : 'sky.jpg')
+        assert.equal(art.clouds, null)
+        continue
+      }
+      if (art.range || style === 'pixel')
+        assert.equal(art.backdrop, 'ranges/' + style + '-' + valley + '.webp')
+      else
+        assert.equal(
+          art.backdrop,
+          style === 'miniature' ? 'styles/miniature-summits.webp' : 'styles/alpine.webp',
+        )
+      assert.ok(art.trees.startsWith('styles/' + style + '-'))
+      assert.equal(art.clouds, 'styles/' + style + '-clouds.webp')
+      files(art.clouds)
+    }
+    assert.deepEqual(landscape('pass', style), landscape('park', style))
+  }
 })

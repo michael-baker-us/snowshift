@@ -37,14 +37,6 @@ try {
           !(escape && course === 'escape')
         )
           continue
-        if (
-          !vista &&
-          !escape &&
-          camera === 'chase' &&
-          style === 'original' &&
-          !['pass', 'aurora', 'cinder', 'cloudbreak'].includes(level)
-        )
-          continue
         const moving = !vista && level === 'pass'
         const p = await browser.newPage({
           viewport: vista

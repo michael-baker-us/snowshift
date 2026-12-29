@@ -1,3 +1,5 @@
+import type { ArtStyle } from '../../shared/art.ts'
+import { pigment } from './pigment.ts'
 import { modelMesh } from '../../shared/models.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Position } from '../types.ts'
@@ -11,6 +13,7 @@ import {
   varying,
   float,
   normalWorldGeometry,
+  normalFlat,
   smoothstep,
   positionLocal,
   positionWorld,
@@ -80,9 +83,12 @@ export function stands(
   origin: T.Node<'float'>,
   models: T.Object3D,
   environment: T.Texture,
+  style: ArtStyle,
+  detail: T.Texture,
 ) {
   const mat = venueMaterial(air, origin, { envMap: environment, envMapIntensity: 0.64 })
-  const pigment = attribute('color', 'vec3')
+  const color = pigment(style, detail, attribute('color', 'vec3'))
+  if (style === 'poly' || style === 'pixel') mat.normalNode = normalFlat
   // Blender bakes local occlusion into the vertex colours. UV.x identifies
   // galvanized steel, bulbs and fans. UV.y sets the weight above the boots.
   const kind = uv().x
@@ -94,12 +100,15 @@ export function stands(
   const cheer = uniform(0)
   const sway = fan.select(uv().y, 0)
   const wave = sin(beat).mul(cheer.mul(0.067).add(0.028))
-  mat.positionNode = positionLocal.add(vec3(wave, wave.add(0.064).mul(cheer), wave.mul(0.58)).mul(sway))
-  mat.colorNode = pigment
-  mat.roughnessNode = metal.select(0.38, 0.86)
-  mat.metalnessNode = metal.select(0.63, 0)
+  mat.positionNode = positionLocal.add(
+    vec3(wave, wave.add(0.064).mul(cheer), wave.mul(0.58)).mul(sway),
+  )
+  mat.colorNode = color
+  const realistic = style === 'original'
+  mat.roughnessNode = metal.select(realistic ? 0.38 : 0.72, 0.86)
+  mat.metalnessNode = metal.select(realistic ? 0.63 : 0.16, 0)
   const power = air.night.mul(5.2).add(air.cover.mul(1.7)).add(0.72)
-  mat.emissiveNode = pigment.mul(
+  mat.emissiveNode = color.mul(
     light.select(power, fan.select(air.night.mul(0.095).add(0.046), 0.018)),
   )
   const slots = 4

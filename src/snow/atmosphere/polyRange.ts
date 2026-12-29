@@ -5,7 +5,7 @@ import type { Air } from './weather.ts'
 import type { Mountain } from '../levels.ts'
 
 type Point = { angle: number; height: number }
-type Range = Mountain | null
+type Range = Mountain | 'glacier' | null
 
 // Each summit fans out into rock ribs. Keep deep saddles along the path of
 // the sun so the three ridgelines remain readable from the chase camera.
@@ -13,11 +13,18 @@ function profile(angle: number, layer: number, range: Range) {
   const a = angle * (range === 'cinder' ? -1 : 1)
   const tooth = (center: number, rise: number, left: number, right: number) =>
     rise - Math.abs(a - center) * (a < center ? left : right)
-  const peak = range === 'cloudbreak' ? 0.125 : range === 'cinder' ? 0.172 : 0.078
+  const peak =
+    range === 'glacier'
+      ? 0.139
+      : range === 'cloudbreak'
+        ? 0.125
+        : range === 'cinder'
+          ? 0.172
+          : 0.078
   const crest = Math.max(
-    tooth(0.151, peak, 0.91, 1.17),
+    tooth(range === 'glacier' ? 0.272 : 0.151, peak, 0.91, 1.17),
     tooth(0.23, peak * 0.54, 1.28, 0.72),
-    tooth(-0.276, 0.057, 0.84, 1.37),
+    tooth(-0.276, range === 'glacier' ? 0.14 : 0.057, 0.84, 1.37),
     tooth(-0.032, -0.048, 0.67, 0.8),
     tooth(0.49, 0.115, 0.82, 0.68),
     tooth(-0.57, 0.085, 0.92, 0.69),
@@ -87,7 +94,8 @@ export function polyRange(air: Air, range: Range) {
   const layer = face.z
   const dir = positionLocal.normalize()
   // Translation in the valley moves the nearer spurs a little faster.
-  mat.positionNode = positionLocal.sub(vec3(cameraPosition.x.mul(layer.add(1)).mul(0.084), 0, 0))
+  const parallax = cameraPosition.x.mul(layer.add(1)).mul(0.084)
+  mat.positionNode = positionLocal.sub(vec3(parallax.add(air.park.mul(22)), 0, 0))
   const side = air.direction.x.mul(-7).clamp(-1, 1)
   const light = smoothstep(-0.26, 0.54, face.x.mul(side).add(face.x.mul(0.39)))
   const frost = face.y.oneMinus()
