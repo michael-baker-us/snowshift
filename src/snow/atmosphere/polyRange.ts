@@ -133,9 +133,11 @@ export function polyRange(air: Air, range: Range) {
       .mul(0.21)
       .add(smoothstep(-0.168, -0.164, line).mul(0.41))
     const tops = air.diffuse.mul(mix(vec3(0.51, 0.69, 0.81), vec3(2.09, 1.88, 1.024), band))
-    ridges = mix(ridges, tops, sea)
+    ridges = mix(ridges, tops, sea.mul(air.storm.oneMinus()))
   }
-  const haze = air.hazeAmount.mul(1.39).add(air.cover.mul(0.31)).clamp()
+  ridges = mix(ridges, air.fog, air.storm.mul(0.51))
+  const valley = smoothstep(-0.16, 0.154, dir.y).mul(-0.45).add(1.06)
+  const haze = air.hazeAmount.mul(valley).add(air.cover.mul(0.18)).clamp()
   mat.colorNode = mix(ridges, air.fog, haze).add(air.flash.mul(0.16))
   const mesh = new T.Mesh(ridgeGeometry(range), mat)
   mesh.renderOrder = 11

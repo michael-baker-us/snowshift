@@ -1,9 +1,21 @@
 import * as T from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { mix as lerp, random, smooth as smoothUnit } from './math.ts'
+import { startHours } from './day.ts'
 
-// Linear HDR colours shared by the alpine and maritime skies.
+// Linear HDR colours. Keep the snow in skylight cool as direct light
+// turns from pale apricot at first light to copper in the evening.
 const lighting = {
+  dawn: {
+    direct: [5.63, 3.24, 2.65],
+    diffuse: [0.39, 0.59, 1.13],
+    zenith: [0.028, 0.071, 0.209],
+    horizon: [0.94, 0.42, 0.347],
+    solar: [1, 0.477, 0.303],
+    shadow: [0.108, 0.088, 0.177],
+    ridge: [0.692, 0.72, 0.996],
+    fog: [0.217, 0.215, 0.387],
+  },
   afternoon: {
     direct: [4.85, 4.19, 3.31],
     diffuse: [0.67, 0.93, 1.45],
@@ -34,7 +46,16 @@ const lighting = {
     ridge: [0.084, 0.14, 0.29],
     fog: [0.026, 0.05, 0.117],
   },
-
+  midnight: {
+    direct: [0.46, 0.67, 1.12],
+    diffuse: [0.074, 0.125, 0.302],
+    zenith: [0.0008, 0.0018, 0.009],
+    horizon: [0.021, 0.042, 0.119],
+    solar: [0.044, 0.081, 0.16],
+    shadow: [0.009, 0.015, 0.043],
+    ridge: [0.064, 0.122, 0.282],
+    fog: [0.016, 0.037, 0.103],
+  },
   golden: {
     direct: [7.9, 5.04, 2.68],
     diffuse: [0.56, 0.84, 1.39],
@@ -55,6 +76,16 @@ const lighting = {
     ridge: [0.79, 1.04, 1.34],
     fog: [0.21, 0.347, 0.54],
   },
+  sunset: {
+    direct: [7.92, 3.97, 1.94],
+    diffuse: [0.65, 0.72, 1.25],
+    zenith: [0.04, 0.035, 0.164],
+    horizon: [1.16, 0.346, 0.154],
+    solar: [1, 0.385, 0.143],
+    shadow: [0.134, 0.079, 0.158],
+    ridge: [1.07, 0.795, 0.876],
+    fog: [0.248, 0.177, 0.351],
+  },
   alpine: {
     direct: [7.8, 2.72, 1.24],
     diffuse: [0.43, 0.54, 1.02],
@@ -68,21 +99,27 @@ const lighting = {
 }
 type SkyColors = Record<keyof typeof lighting.afternoon, T.UniformNode<'vec3', T.Vector3>>
 const stops: [number, keyof typeof lighting][] = [
-  [0, 'day'],
-  [2.5, 'afternoon'],
-  [5.6, 'golden'],
-  [6.8, 'alpine'],
-  [7.65, 'blue'],
-  [9.5, 'night'],
+  [0, 'midnight'],
+  [2.5, 'night'],
+  [4.35, 'blue'],
+  [startHours.dawn, 'dawn'],
+  [startHours.golden, 'golden'],
+  [startHours.day, 'day'],
+  [14.5, 'afternoon'],
+  [startHours.sunset, 'sunset'],
+  [startHours.alpine, 'alpine'],
+  [19.65, 'blue'],
+  [21.5, 'night'],
+  [24, 'midnight'],
 ]
+const channels = Object.keys(lighting.day) as (keyof SkyColors)[]
 export function lightAt(hour: number, colors: SkyColors) {
-  const distance = Math.abs(hour - 12)
   let i = 1
-  while (i < stops.length - 1 && distance > stops[i][0]) i++
+  while (i < stops.length - 1 && hour > stops[i][0]) i++
   const [a, from] = stops[i - 1],
     [b, to] = stops[i]
-  const amount = smoothUnit((distance - a) / (b - a))
-  for (const key of Object.keys(colors) as (keyof SkyColors)[]) {
+  const amount = smoothUnit((hour - a) / (b - a))
+  for (const key of channels) {
     const first = lighting[from][key],
       last = lighting[to][key]
     colors[key].value.set(

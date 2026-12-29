@@ -1,5 +1,5 @@
 import type * as T from 'three/webgpu'
-import { mix, smoothstep, texture, vec2, vec3 } from 'three/tsl'
+import { cameraPosition, mix, smoothstep, texture, vec2, vec3 } from 'three/tsl'
 import type { Air } from './weather.ts'
 
 // Use the same ephemeris, wind and cloud field as the moving ground shadows.
@@ -9,6 +9,7 @@ export function polySky(
   dir: T.Node<'vec3'>,
   angle: T.Node<'float'>,
   high: T.Texture,
+  cirrusUV: T.Node<'vec2'>,
   visibility: T.Node<'float'>,
   stars: T.Node<'float'>,
   curtains: T.Node<'vec3'>,
@@ -24,7 +25,7 @@ export function polySky(
   )
   const horizon = mix(
     vec3(0.382, 0.89, 1.14),
-    cinder ? vec3(1.19, 0.153, 0.094) : vec3(1.27, 0.45, 0.163),
+    mix(cinder ? vec3(1.19, 0.153, 0.094) : vec3(1.27, 0.45, 0.163), air.haze, 0.6),
     dusk,
   )
   const band = mix(vec3(0.074, 0.417, 0.736), vec3(0.448, 0.107, 0.235), dusk)
@@ -54,13 +55,14 @@ export function polySky(
     vec3(1.38, 1.98, 2.1),
     air.night,
   )
-  const sunlit = horizonColor.add(glow.mul(halo).mul(visibility))
-  const disc = smoothstep(0.976, 1.008, edge).oneMinus().mul(visibility)
+  const shine = visibility.mul(air.cover.oneMinus()).mul(air.hazeAmount.oneMinus())
+  const sunlit = horizonColor.add(glow.mul(halo).mul(shine))
+  const disc = smoothstep(0.976, 1.008, edge).oneMinus().mul(shine)
   const clear = mix(sunlit, orb, disc)
   // Two wind speeds and a sharp upper rim give thin clouds a cut edge.
-  const u = angle.div(Math.PI * 2).sub(air.wind.mul(0.000138))
+  const u = angle.div(Math.PI * 2).sub(air.wind.mul(0.000138)).add(cameraPosition.x.mul(0.000045))
   const v = y.mul(0.89).add(0.33)
-  const streaks = texture(high, vec2(u, v)).r
+  const streaks = texture(high, cirrusUV).r
   const veil = texture(high, vec2(u.mul(2).sub(air.wind.mul(0.00013)), v.mul(2.9))).r
   const shape = streaks.mul(0.76).add(veil.mul(0.24)).add(air.cover.mul(0.327))
   // Fold the high cloud deck into long, thin shelves. Integer repeats
@@ -71,11 +73,15 @@ export function polySky(
   const profile = row.fract().sub(0.49).mul(1.14).abs().add(cut).sub(shape.mul(0.25))
   const mask = smoothstep(0.259, 0.287, profile).oneMinus().mul(air.clear.oneMinus())
   const rim = smoothstep(0.41, 0.47, row.fract()).oneMinus()
-  const shadow = mix(vec3(0.57, 0.68, 0.91), vec3(0.541, 0.184, 0.236), dusk)
+  const shadow = mix(vec3(0.57, 0.68, 0.91), air.haze.mul(0.46).add(vec3(0.047, 0.01, 0.13)), dusk)
   const cloud = mix(shadow, vec3(0.032, 0.047, 0.139), air.night)
     .add(air.solar.mul(rim.mul(0.42).add(halo.mul(0.34))))
     .mul(smoothstep(0.59, 0.605, shape).mul(-0.32).add(1))
   const field = mix(clear, cloud, mask.mul(0.69))
-  const storm = air.fog.mul(shape.mul(1.5).add(0.057)).mul(air.storm.mul(-0.74).add(1))
-  return mix(mix(field, storm, smoothstep(0, 0.9, air.cover)), air.fog, air.hazeAmount)
+  // Keep a stepped underside to the storm deck and let the fog pool
+  // against the lower ridges without flattening the entire sky.
+  const shelves = shape.mul(5).floor().mul(0.15).add(mask.mul(0.17))
+  const storm = air.fog.mul(shelves.oneMinus().add(0.27)).mul(air.storm.mul(-0.51).add(1))
+  const veilDepth = smoothstep(-0.12, 0.19, y).mul(-0.7).add(1)
+  return mix(mix(field, storm, smoothstep(0, 0.9, air.cover)), air.fog, air.hazeAmount.mul(veilDepth))
 }

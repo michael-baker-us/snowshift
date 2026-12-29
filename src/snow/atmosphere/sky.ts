@@ -6,6 +6,7 @@ import { skyline } from '../../shared/skyline.ts'
 import { cloudTextures, cloudSize as size, cirrusSize as highSize } from '../../shared/clouds.ts'
 import type { Sky } from '../renderTypes.ts'
 import type { Air } from './weather.ts'
+import { cloudGrade, cloudOrigin, mountainGrade } from './conditions.ts'
 import * as T from 'three/webgpu'
 import {
   Fn,
@@ -32,11 +33,10 @@ import { lightAt, skyColors, starField } from '../../shared/skyLight.ts'
 import { startHours } from './day.ts'
 import { mix as lerp, smooth as smoothUnit } from '../../shared/math.ts'
 
-// Distances are in cloud-space metres. The two layers follow the average
-// grade of this endless run, at different scales for natural parallax.
+// Distances are in cloud-space metres. The layers move at different
+// scales for parallax. The apparent horizon stays below the winter sun.
 const base = 136,
   thickness = 36,
-  slope = 0.315,
   period = 624
 const lowScale = 3.8,
   highScale = 6
@@ -51,6 +51,7 @@ const lowSpeed = 0.65,
   highSpeed = 0.83
 const extinction = 1.48
 const shadowSize = 96
+const skyDepth = (sun: T.Vector3) => Math.max(0.14, sun.y - mountainGrade * sun.z)
 // Clearer weather under the high midday sun.
 const clearing = (sun: T.Vector3) => smooth(0.048, 0.094, sun.y) * 0.13
 const smooth = (a: number, b: number, x: number) => {
@@ -121,6 +122,7 @@ export function sunDirection(
   hour = startHours.golden,
   result = new T.Vector3(),
   bearing = 0,
+  lift = 0,
 ) {
   const t = hour - 12
   const distance = Math.abs(t)
@@ -136,13 +138,19 @@ export function sunDirection(
   const night = smooth(7.5, 8.5, distance)
   const azimuth = bearing + reach * lerp(Math.sin(phase), Math.sin((moonTime * Math.PI) / 8), night)
   const elevation = lerp(solarHeight, moonHeight, night)
-  return result.set(Math.sin(azimuth), elevation, -Math.cos(azimuth)).normalize()
+  result.set(Math.sin(azimuth), elevation, -Math.cos(azimuth)).normalize()
+  if (lift) {
+    result.y += lift * smooth(-0.02, 0.03, result.y)
+    result.normalize()
+  }
+  return result
 }
 
 // Integrate the column through a point on the mid-plane. The column is
 // periodic, including the erosion octave, so one small tile covers the pass.
 function transmission(bytes: Uint8Array<ArrayBuffer>, sun: T.Vector3, u: number, v: number) {
-  const depth = sun.y - slope * sun.z
+  const depth = skyDepth(sun)
+  const bias = clearing(sun)
   let mass = 0
   const n = 12
   for (let i = 0; i < n; i++) {
@@ -151,9 +159,11 @@ function transmission(bytes: Uint8Array<ArrayBuffer>, sun: T.Vector3, u: number,
     const x = u + sun.x * offset,
       z = v + sun.z * offset,
       w = h * 0.148 + 0.29
-    const field = cloudSample(bytes, x, z, w)
+    const field = cloudSample(bytes, x, z, w) - bias - (h - 0.5) ** 2 * 0.98
+    // Even the densest erosion sample can only add 0.09.
+    if (field <= 0.4) continue
     const fine = cloudSample(bytes, x * 4 + 0.07, z * 4, w * 4)
-    mass += smooth(0.49, 0.82, field - clearing(sun) + 0.18 * (fine - 0.5) - (h - 0.5) ** 2 * 0.98)
+    mass += smooth(0.49, 0.82, field + 0.18 * (fine - 0.5))
   }
   return Math.exp((-mass * extinction) / (depth * n))
 }
@@ -180,6 +190,8 @@ export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
   const maps = new Map<number, Uint8Array<ArrayBuffer>>()
   let aspect: number,
     bearing: number,
+    lift: number,
+    lastHour = 0,
     filling: { index: number; tile: Uint8Array<ArrayBuffer>; sun: T.Vector3; row: number } | null =
       null
   function get(slot: number, rows = shadowSize) {
@@ -189,7 +201,7 @@ export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
       filling = {
         index,
         tile: new Uint8Array(shadowSize ** 2),
-        sun: sunDirection(aspect, index / 2, undefined, bearing),
+        sun: sunDirection(aspect, index / 2, undefined, bearing, lift),
         row: 0,
       }
     }
@@ -202,17 +214,23 @@ export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
     }
     return tile
   }
-  return (hour: number, narrow: number, heading = 0) => {
-    if (aspect !== narrow || bearing !== heading) {
+  return (hour: number, narrow: number, heading = 0, raise = 0) => {
+    if (aspect !== narrow || bearing !== heading || lift !== raise) {
       bearing = heading
       aspect = narrow
+      lift = raise
+      lastHour = hour
       maps.clear()
       filling = null
     }
     const slot = Math.floor(hour * 2)
     const a = get(slot),
       b = get(slot + 1)
-    get(slot + 2, 4)
+    // A 30-second day on a phone can have fewer than 20 frames per
+    // half hour. Spread the next tile over those frames, including midnight.
+    const step = (hour - lastHour + 24) % 24
+    get(slot + 2, Math.max(4, Math.min(14, Math.ceil(2 * shadowSize * step) + 1)))
+    lastHour = hour
     return { a, b, mix: hour * 2 - slot }
   }
 }
@@ -227,9 +245,10 @@ export function sunlight(
   tile?: Uint8Array<ArrayBuffer>,
   next = tile,
   weight = 0,
+  grade = mountainGrade,
 ) {
-  const depth = sun.y - slope * sun.z
-  const height = camera.y - slope * camera.z
+  const depth = skyDepth(sun)
+  const height = camera.y - grade * camera.z
   const t = (base + thickness / 2 - height / lowScale) / depth
   const x = (camera.x / lowScale + sun.x * t - wind * lowSpeed) / period + lowX
   const z = (camera.z / lowScale + sun.z * t - wind * lowSpeed * 0.23) / period + lowZ
@@ -306,17 +325,25 @@ export function atmosphere(
   const material = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
   const narrow = uniform(0)
   const sun = uniform(sunDirection(0))
-  const drift = air.wind.mul(lowSpeed)
+  // Each range starts under a different part of the same seamless field.
+  // The shadow probe, reflections and both layers use the same origin.
+  const origin = uniform(cloudOrigin(range ?? 'pass'))
+  const travel = air.wind.add(origin)
+  const drift = travel.mul(lowSpeed)
   const lowTravel = vec2(drift, drift.mul(0.23))
-  const highTravel = vec2(air.wind.mul(highSpeed), air.wind.mul(-highSpeed * 0.15))
-  const altitude = (p: T.Node<'vec3'>) => p.y.sub(p.z.mul(slope))
+  const highTravel = vec2(travel.mul(highSpeed), travel.mul(-highSpeed * 0.15))
+  // Ray elevation and ground elevation have different reference planes
+  // on Glacier Run. Never let the circuit overtake the cloud layers.
+  const grade = cloudGrade(range ?? 'pass')
+  const altitude = (p: T.Node<'vec3'>) => p.y.sub(p.z.mul(grade))
+  const depth = (dir: T.Node<'vec3'>) => dir.y.sub(dir.z.mul(mountainGrade)).max(0.14)
   const intersect = (
     p: T.Node<'vec3'>,
     direction: T.Node<'vec3'>,
     distance: number,
     scale: number,
   ) => {
-    const t = float(distance).sub(altitude(p).div(scale)).div(altitude(direction).max(0.14))
+    const t = float(distance).sub(altitude(p).div(scale)).div(depth(direction))
     return p.xz.div(scale).add(direction.xz.mul(t))
   }
   const highPoint = (p: T.Node<'vec3'>, direction: T.Node<'vec3'>) =>
@@ -335,26 +362,30 @@ export function atmosphere(
   const shadow = new T.DataTexture(pair, shadowSize, shadowSize, T.RGFormat)
   shadow.wrapS = shadow.wrapT = T.RepeatWrapping
   shadow.minFilter = shadow.magFilter = T.LinearFilter
+  shadow.needsUpdate = true
   const bias = uniform(0)
   const upperCover = (sheet: T.Node<'float'>) => smoothstep(0.38, 0.74, sheet.sub(bias))
   const upperShadow = upperCover(texture(high, highPoint(positionWorld, sun)).r)
   const columns = texture(shadow, mid)
-  const darkness = uniform(0)
+  const darkness = air.night
   const diskVisibility = uniform(1)
   const directSky = air.cover.oneMinus().pow(2)
   const cloudLightAtGround = mix(columns.r, columns.g, weight).mul(upperShadow.mul(-0.77).add(1))
   air.sun = mix(cloudLightAtGround, 1, air.clear).mul(directSky).mul(diskVisibility)
   const starShift = uniform(0)
-  air.night = darkness
   air.powderTint = mix(vec3(1), vec3(0.085, 0.139, 0.252), darkness)
   const colors = skyColors()
   const { horizon, zenith } = colors
   const solar = colors.solar.mul(diskVisibility).mul(directSky)
-  air.light = mix(colors.diffuse.mul(0.68), colors.direct, air.sun).mul(diskVisibility)
+  // Under a closed ceiling most of the illumination comes from the
+  // hemisphere. A strong directional fill produces false sun streaks on ice.
+  const skylight = colors.diffuse.mul(0.68).mul(air.cover.mul(-0.92).add(1))
+  air.light = mix(skylight, colors.direct, air.sun.mul(air.cover.oneMinus())).mul(diskVisibility)
   air.direction = sun
   air.solar = solar
   const arcLight = vec3(0.67, 0.781, 1).mul(air.flash)
-  const diffuseMist = colors.diffuse.mul(vec3(0.62, 0.52, 0.43)).mul(air.storm.mul(-0.73).add(1))
+  const stormShade = mix(0.73, 0.33, darkness).mul(air.storm)
+  const diffuseMist = colors.diffuse.mul(vec3(0.62, 0.52, 0.43)).mul(stormShade.oneMinus())
   const mistAmount = air.cover.max(air.hazeAmount).clamp()
   air.fog = mix(colors.fog, diffuseMist, mistAmount).add(arcLight.mul(0.32))
   air.haze = mix(horizon, air.fog, mistAmount)
@@ -366,7 +397,8 @@ export function atmosphere(
       air.clear.oneMinus(),
     )
     const clear = mix(horizon, zenith, smoothstep(-0.07, 0.29, ray.y))
-    const clouds = colors.shadow.mul(1.75).add(solar.mul(sun.y.max(0).add(0.15)))
+    const clouds = mix(colors.shadow.mul(1.75), air.fog, air.cover)
+      .add(solar.mul(sun.y.max(0).add(0.15)))
     const glare = ray.dot(sun).max(0).pow(96).mul(air.warmth).mul(2.9)
     const sky = mix(clear, clouds, layer).add(solar.mul(glare)).add(arcLight)
     return mix(
@@ -414,6 +446,7 @@ export function atmosphere(
         dir,
         angle,
         high,
+        highPoint(cameraPosition, dir),
         diskVisibility,
         stars,
         curtains,
@@ -435,9 +468,9 @@ export function atmosphere(
         ? smoothstep(painted ? 0.018 : 0.015, painted ? 0.021 : 0.016, radius)
         : smoothstep(0.008, 0.0105, radius)
     ).oneMinus()
-    const deck = altitude(dir).max(0.14)
+    const deck = depth(dir)
     const height = altitude(cameraPosition).div(lowScale)
-    const origin = cameraPosition.xz.div(lowScale).sub(lowTravel)
+    const eye = cameraPosition.xz.div(lowScale).sub(lowTravel)
     // The angular panoramas share the projection in art/ranges.py. The
     // valley uses wider hand-composed plates, with a separate crop for toys.
     const plateUV = angular
@@ -574,7 +607,7 @@ export function atmosphere(
       const sampleLayer = (i: T.Node<'float'>, layer?: T.Texture) => {
         const h = i.add(jitter).div(steps)
         const t = h.mul(thickness).add(base).sub(height).div(deck)
-        const uv = origin.add(dir.xz.mul(t)).div(period).add(lowOffset)
+        const uv = eye.add(dir.xz.mul(t)).div(period).add(lowOffset)
         const p = vec3(uv, h.mul(0.148).add(0.29)).toVar()
         const coarse = gpu ? density(p) : texture(layer!, p.xy).level(float(0)).r
         const finePoint = p.mul(4).add(vec3(0.07, 0, 0))
@@ -613,7 +646,12 @@ export function atmosphere(
     // Cold low cloud lies in front of the lower slopes. A nearer layer
     // moves more quickly across the peaks and responds to the rider's path.
     const bank = vec3(
-      cameraPosition.xz.mul(0.46).add(dir.xz.mul(265)).sub(lowTravel).div(398),
+      cameraPosition.xz
+        .mul(0.46)
+        .add(dir.xz.mul(265))
+        .add(vec2(0, elevation.mul(133)))
+        .sub(lowTravel)
+        .div(398),
       y.mul(0.74),
     )
     const curls = density(bank).add(
@@ -631,26 +669,28 @@ export function atmosphere(
       ? disk
           .mul(miniature ? 9.6 : 4.3)
           .add(radius.mul(-21).exp().mul(0.96))
-          .mul(vec3(1, 0.54, 0.21))
+          .mul(solar)
           .mul(above)
-          .mul(air.cover.oneMinus())
+          .mul(through.mul(0.73).add(0.27))
+          .mul(opacity.mul(-0.68).add(1))
           .mul(darkness.oneMinus())
-          .mul(diskVisibility)
       : vec3(0)
     let layers = mix(sky.mul(through).add(scatter), sky, clearPeak)
     if (cloudDeck) {
-      // Angular rather than screen coordinates. The high painted deck
-      // drifts with the wind, slower than the low 3D clouds in front of it.
-      const drift = air.wind.mul(0.00043)
+      // Give the illustrated deck a slow traverse and let the same moving
+      // cirrus field that shades the piste break up its painted edges.
+      const drift = travel.mul(0.00043).sub(cameraPosition.x.mul(0.00018))
       const u = panorama
         .mul(miniature ? 1.146 : 0.54)
         .add(miniature ? 0.319 : 0.461)
         .sub(drift)
+        .add(coarseSheet.sub(0.5).mul(0.039))
         .sub(narrow.mul(0.094))
       const v = elevation
         .mul(miniature ? 2.788 : 2.29)
         .add(miniature ? 0.137 : 0.32)
         .add(wisps.mul(0.036))
+        .add(coarseSheet.sub(0.5).mul(0.097))
       // Reflect the underside of the painted deck below the horizon. A
       // clamped bottom texel would stretch into vertical stripes in a valley.
       const color = texture(cloudDeck, vec2(u, v.abs().clamp())).rgb
@@ -659,7 +699,7 @@ export function atmosphere(
         .mul(darkness.oneMinus())
       const paintedClouds = mix(
         vec3(color.dot(vec3(0.22, 0.7, 0.08))).mul(vec3(0.52, 0.77, 1.18)),
-        color,
+        color.mul(mix(vec3(1), horizon.mul(vec3(1.16, 1.94, 3.12)), 0.43)),
         sunrise.mul(miniature ? 0.959 : 0.79),
       )
       const mask = above
@@ -669,8 +709,8 @@ export function atmosphere(
         .mul(smoothstep(0.84, 1.16, v).oneMinus())
         .mul(smoothstep(-0.115, 0.02, sun.y))
       const scattering = paintedClouds
-        .mul(through.mul(0.26).add(0.51))
-        .add(scatter.mul(0.062))
+        .mul(through.mul(0.38).add(0.4))
+        .add(scatter.mul(0.154))
         .add(vec3(0.016, 0.021, 0.025))
       if (miniature) {
         const lit = mix(scattering, vec3(scattering.dot(vec3(0.24, 0.64, 0.12))), 0.32).add(
@@ -693,12 +733,19 @@ export function atmosphere(
     // Wind-sheared scud below the high cloud layer. Valley fog softens
     // the skyline progressively before it reaches the overhead deck.
     const cloudBase = colors.diffuse.mul(vec3(0.27, 0.255, 0.238))
+    const breaks = smoothstep(0.24, 0.79, curls.mul(0.64).add(cloud.mul(0.36)))
     const ceiling = cloudBase
-      .mul(curls.mul(0.84).add(cloud.mul(0.81)).add(0.11))
-      .mul(air.storm.mul(-0.8).add(1))
-    const bankDepth = smoothstep(0.25, 0.91, y).mul(-0.52).add(1)
-    const obscured = mix(view, ceiling, air.cover.mul(0.68).mul(above))
-    const result = mix(obscured, air.fog, air.hazeAmount.mul(bankDepth).clamp())
+      .mul(breaks.mul(-1.19).add(1.69))
+      .mul(air.storm.mul(-0.66).add(1))
+    const overValley = elevation.add(curls.sub(0.5).mul(0.16))
+    const bankDepth = smoothstep(-0.145, 0.22, overValley).mul(-0.66).add(1)
+    // Glacier's flat lakes put the far treeline at eye level. Match the
+    // fogged trees to their backdrop before the peaks emerge above them.
+    const valley = range === 'glacier'
+      ? smoothstep(0.006, 0.204, overValley).oneMinus().mul(mistAmount)
+      : float(0)
+    const obscured = mix(view, ceiling, air.cover.mul(0.77).mul(above))
+    const result = mix(obscured, air.fog, air.hazeAmount.mul(bankDepth).max(valley))
     return withLightning(result, above, curls)
   })()
   const sky = new T.Mesh(new T.SphereGeometry(340, 48, 24), material)
@@ -708,6 +755,7 @@ export function atmosphere(
   let lastHour: number,
     bearing: number,
     aspect: number,
+    shadowed: boolean,
     tile: Uint8Array<ArrayBuffer>,
     next: Uint8Array<ArrayBuffer>
   const resize = (portrait: number) => {
@@ -717,17 +765,23 @@ export function atmosphere(
   const setLighting = (hour = startHours.golden) => {
     // Run the park diagonally across the solar arc. Side light reveals
     // the snow profile and keeps the landing clear of the sun disk.
-    const heading = air.park.value ? -0.52 : 0
-    if (lastHour === hour && aspect === narrow.value && heading === bearing) return
+    const heading = air.park.value ? -0.52 + 0.34 * narrow.value : 0
+    const needsShadows = air.clear.value < 1 && air.cover.value < 1
+    if (
+      lastHour === hour &&
+      aspect === narrow.value &&
+      heading === bearing &&
+      shadowed === needsShadows
+    )
+      return
+    shadowed = needsShadows
     bearing = heading
+    origin.value = cloudOrigin(air.park.value ? 'park' : range ?? 'pass')
     lastHour = hour
     aspect = narrow.value
     const arc = stylized ? aspect * 1.23 : aspect
-    sunDirection(arc, hour, sun.value, bearing)
-    if (miniature) {
-      sun.value.y += 0.033 * aspect * smooth(-0.02, 0.03, sun.value.y)
-      sun.value.normalize()
-    }
+    const lift = miniature ? 0.033 * aspect : 0
+    sunDirection(arc, hour, sun.value, bearing, lift)
     lightAt(hour, colors)
     if (range === 'aurora') {
       const night = smooth(7, 9, Math.abs(hour - 12))
@@ -735,8 +789,7 @@ export function atmosphere(
       colors.diffuse.value.y += night * 0.065
       colors.fog.value.y += night * 0.048
     } else if (range === 'cinder') {
-      const evening =
-        smooth(3, 5.4, Math.abs(hour - 12)) * (1 - smooth(6.4, 7.8, Math.abs(hour - 12)))
+      const evening = smooth(15, 17.4, hour) * (1 - smooth(18.4, 19.8, hour))
       colors.horizon.value.lerp(tint.set(1.12, 0.194, 0.083), evening)
       colors.zenith.value.lerp(tint.set(0.059, 0.019, 0.148), evening)
       colors.direct.value.y *= 1 - evening * 0.28
@@ -748,7 +801,8 @@ export function atmosphere(
     diskVisibility.value = smooth(-0.118, -0.066, sun.value.y)
     starShift.value = (hour < 12 ? hour : hour - 24) * 0.024
     bias.value = clearing(sun.value)
-    const maps = lookup(hour, arc, bearing)
+    if (!shadowed) return
+    const maps = lookup(hour, arc, bearing, lift)
     weight.value = maps.mix
     if (maps.a === tile) return
     tile = maps.a
@@ -761,15 +815,17 @@ export function atmosphere(
   }
   const update = (camera: T.PerspectiveCamera) => {
     sky.position.copy(camera.position)
+    if (!shadowed) return air.clear.value
     const direct = sunlight(
       bytes,
       highBytes,
       camera.position,
       sun.value,
-      air.wind.value,
+      air.wind.value + origin.value,
       tile,
       next,
       weight.value,
+      grade,
     )
     return lerp(direct, 1, air.clear.value) * (1 - air.cover.value) ** 2
   }

@@ -1,10 +1,57 @@
 import type { WindMode } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Conditions } from '../src/snow/atmosphere/conditions.ts'
+import { Conditions, weatherBank, cloudGrade } from '../src/snow/atmosphere/conditions.ts'
+import { snowLevels } from '../src/snow/levels.ts'
+import { selectLevel } from '../src/snow/park.ts'
+import { center, height } from '../src/snow/terrain.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
 import { lightningAtlas } from '../src/shared/lightning.ts'
 import { openWind } from '../src/snow/atmosphere/wind.ts'
+
+test('weather follows the terrain through multiple circuits and long traverses', () => {
+  try {
+    for (const level of snowLevels) {
+      selectLevel(level)
+      let low = 1,
+        high = -1
+      for (let d = 0; d <= 16200; d += 9) {
+        const x = center(d)
+        const y = height(x, d)
+        assert.ok(Math.abs(y + cloudGrade(level) * d) < 50, level + ' left its cloud layer')
+        for (const side of [-1, 0, 1]) {
+          const lane = x + side * (level === 'park' || level === 'glacier' ? 7 : 85)
+          const p = { x: lane, d, y: height(lane, d) }
+          const bank = weatherBank(level, p, d / 6)
+          assert.ok(Math.abs(bank) <= 1)
+          assert.ok(Math.abs(weatherBank(level, p, d / 6 + 0.1) - bank) < 0.005)
+          low = Math.min(low, bank)
+          high = Math.max(high, bank)
+        }
+      }
+      assert.ok(low < -0.55 && high > 0.55, level + ' had no variation')
+    }
+  } finally {
+    selectLevel('pass')
+  }
+})
+
+test('weather bands retain the selected forecast and stay inside particle and fog limits', () => {
+  const c = new Conditions()
+  for (const mode of ['clear', 'fog', 'flurry', 'snow', 'blizzard', 'thunder'] as const) {
+    c.reset()
+    c.update(mode, 0, false, -1)
+    const start = c.snow
+    for (let i = 0; i < 120; i++) {
+      c.update(mode, 1 / 30, false, 1)
+      assert.equal(c.mode, mode)
+      assert.ok(c.haze >= 0 && c.haze <= 1 && c.cover >= 0 && c.cover <= 1)
+      assert.ok(c.snow >= 0 && c.snow <= 4)
+    }
+    if (mode === 'clear' || mode === 'fog') assert.equal(c.snow, 0)
+    else assert.ok(c.snow > start)
+  }
+})
 
 test('clear, flurries, snowfall, blizzard and fog have distinct visibility and particle loads', () => {
   const modes = (['clear', 'flurry', 'snow', 'blizzard', 'fog'] as const).map((mode) => {

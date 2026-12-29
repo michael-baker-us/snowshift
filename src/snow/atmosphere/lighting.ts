@@ -33,8 +33,15 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
     ? blend(air.fog, air.haze, haze.mul(air.warmth).mul(0.18))
     : blend(air.fog, air.haze, haze.mul(air.warmth))
   const overhead = uniform(0)
-  const depth = densityFogFactor(
-    air.fogDensity.mul(blend(style === 'poly' ? 1.38 : 1, 0.19, overhead)),
+  // In the isometric view the camera can be 60 m above the skier. The
+  // valley fog lies along the trail, not between the lens and the rider.
+  const rider = uniform(new T.Vector2())
+  const alongTrail = positionWorld.xz.sub(rider).mul(air.fogDensity)
+  const valley = alongTrail.dot(alongTrail).mul(-1.35).exp().oneMinus()
+  const depth = blend(
+    densityFogFactor(air.fogDensity.mul(style === 'poly' ? 1.38 : 1)),
+    valley,
+    overhead,
   )
   // Keep the gold edge of the nearest trees visible through valley mist.
   scene.fogNode = fog(fogTint, style === 'miniature' ? depth.mul(depth.mul(0.53).add(0.47)) : depth)
@@ -132,6 +139,7 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
     isometric: boolean,
   ) {
     overhead.value = Number(isometric)
+    rider.value.set(s.x, -s.d)
     key.copy(sky.sun.value)
     // Open up the angle of the key on the portrait slope so cast
     // shadows separate from ski tracks, following the sun across noon.
@@ -150,8 +158,11 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
     air.update(time, s, machine, camera, sky, dt)
     const { x, y, z } = air.diffuse.value
     fill.color.setRGB(x, y, z)
+    // At night the sky palette already accounts for the loss of daylight.
+    // Keep enough bounced blue light to read the trail between strikes.
+    const stormShade = 0.41 * air.conditions.storm * (1 - air.night.value)
     fill.color
-      .multiplyScalar(1 - 0.41 * air.conditions.storm)
+      .multiplyScalar(1 - stormShade)
       .addScalar(air.conditions.flash * 0.92)
     fill.groundColor.copy(fill.color).multiplyScalar(0.46)
     fill.intensity = 1.12 - 0.13 * air.warmth.value

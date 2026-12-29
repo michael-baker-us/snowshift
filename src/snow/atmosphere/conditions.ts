@@ -1,4 +1,24 @@
-import { approach, random } from '../../shared/math.ts'
+import { approach, clamp, random } from '../../shared/math.ts'
+import type { SnowLevel } from '../levels.ts'
+import type { Position } from '../types.ts'
+
+// Height above the long-run grade. The glacier circuit returns to its
+// starting elevation every lap instead of dropping 315 m per kilometre.
+export const mountainGrade = 0.315
+export const cloudGrade = (level: SnowLevel) => (level === 'glacier' ? 0 : mountainGrade)
+
+// Broad fronts pass over narrower ribbons of valley mist. Use travelled
+// wind distance so pausing, changing speed and reversing stay continuous.
+const phase = { pass: 0, park: 2.3, glacier: 4.1, aurora: 1.4, cinder: 5.7, cloudbreak: 3.3 }
+export const cloudOrigin = (level: SnowLevel) => phase[level] * 100
+export function weatherBank(level: SnowLevel, p: Position, wind: number) {
+  const cross = p.x - wind
+  const relief = p.y + cloudGrade(level) * p.d
+  const hollow = clamp(-relief / (level === 'glacier' ? 36 : 9), -1, 1)
+  const front = Math.sin(p.d * 0.012 + cross * 0.008 + phase[level])
+  const ribbon = Math.sin(p.d * 0.031 - cross * 0.019 + 1.8 * front)
+  return 0.48 * front + 0.32 * ribbon + 0.2 * hollow
+}
 
 // Snow is relative to the original flurry particle budget. Cloud cover,
 // airborne powder and valley fog vary independently.
@@ -46,14 +66,18 @@ export class Conditions {
     this.delay = 0
     this.rand = random(8926)
   }
-  update(mode: WeatherMode, dt: number, reducedMotion = false) {
+  update(mode: WeatherMode, dt: number, reducedMotion = false, bank = 0) {
     const target = presets[mode] ?? presets.flurry
     for (const key of fields) {
       const value = this[key]
+      let goal = target[key]
+      // Modulate the selected forecast, never switch weather mid-run.
+      // Keep clear skies dry, and respect the four-flurry particle budget.
+      if (key === 'snow') goal = Math.min(4, goal * (1 + bank * 0.28))
+      if (key === 'haze') goal = Math.min(1, goal * (1 + bank * 0.36))
+      if (key === 'cover') goal = Math.min(1, goal * (1 + bank * 0.19))
       this[key] =
-        !this.mode || Math.abs(value - target[key]) < 0.001
-          ? target[key]
-          : approach(value, target[key], 2.4, dt)
+        !this.mode || Math.abs(value - goal) < 0.001 ? goal : approach(value, goal, 2.4, dt)
     }
     this.elapsed += dt
     this.mode = presets[mode] ? mode : 'flurry'

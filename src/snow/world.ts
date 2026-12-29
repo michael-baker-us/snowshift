@@ -16,7 +16,7 @@ import { clamp } from '../shared/math.ts'
 import { mountain, inPipe, inGlacier, inPark, selectLevel } from './park.ts'
 import { createScene } from './scene.ts'
 import type { ContestProgress } from './contest.ts'
-import { Conditions } from './atmosphere/conditions.ts'
+import { Conditions, weatherBank } from './atmosphere/conditions.ts'
 import { createRenderer, pixelRatio, initialStyle } from '../shared/renderer.ts'
 import type { ArtStyle } from '../shared/art.ts'
 import type { Escape } from '../game/escape.ts'
@@ -180,7 +180,8 @@ export async function createWorld(
     updateResolution(dt, playing)
     time += dt
     player.setRider(input.rider)
-    air.setConditions(input.weather, dt, motionPreference.matches)
+    const bank = weatherBank(input.level, player, time < air.clock.value ? 0 : air.wind.value)
+    air.setConditions(input.weather, dt, motionPreference.matches, bank)
     air.flow.condition = input.wind
     air.cloudSpeed = input.cloudSpeed ?? 1
     sky.setLighting(input.hour)
@@ -355,7 +356,7 @@ export async function createWorld(
     const progress = graphics.competition.progress()
     const props = graphics.course.snapshot()
     const tracks = wake
-    const wind = graphics.air.wind.value
+    const motion = graphics.air.cloudMotion
     const original = canvas
     window.removeEventListener('resize', resize)
     async function install(next: ArtStyle, assets: typeof models) {
@@ -365,7 +366,7 @@ export async function createWorld(
       target.id = original.id
       target.setAttribute('aria-label', original.getAttribute('aria-label')!)
       graphics = await build(target, next, Promise.resolve(assets), progress)
-      graphics.air.wind.value = wind
+      graphics.air.cloudMotion = motion
       graphics.course.restore(player.d, props)
       density = 1
       sampleTimeSec = sampleCount = headroom = 0

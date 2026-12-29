@@ -8,13 +8,12 @@ import {
   positionView,
   smoothstep,
   texture,
-  vec3,
   vec2,
   uv,
   mix,
 } from 'three/tsl'
-import { height, center, blanket, powderDepth } from '../terrain.ts'
-import { clamp, random } from '../../shared/math.ts'
+import { height, blanket, powderDepth } from '../terrain.ts'
+import { clamp, random, smooth } from '../../shared/math.ts'
 
 // Each flake has its own inertia. Recycle in a moving window without
 // dragging the snow along with the camera.
@@ -39,12 +38,16 @@ export function flurries(
   flakes.positionNode = dynamic<'vec3'>(pos)
   flakes.scaleNode = miniature ? shape.xz.mul(weather.cover.mul(0.44).add(0.56)) : shape.xz
   flakes.rotationNode = shape.w
-  const light = mix(vec3(0.47, 0.68, 1), vec3(1.64, 1.49, 1.28), weather.direct)
+  const light = mix(
+    weather.diffuse.mul(0.85),
+    weather.solar.add(weather.powderTint.mul(0.58)),
+    weather.direct,
+  ).add(weather.flash.mul(0.86))
   flakes.opacityNode = texture(stamp)
     .a.mul(shape.y)
     .mul(miniature ? weather.cover.mul(0.68).add(0.32) : 1)
     .mul(smoothstep(0.49, 2, positionView.z.negate()))
-  flakes.colorNode = light.mul(1.18).mul(weather.powderTint).add(weather.spill)
+  flakes.colorNode = light.mul(1.18).add(weather.spill)
   const fall = new T.Sprite(flakes)
   fall.frustumCulled = false
   fall.count = count
@@ -61,10 +64,11 @@ export function flurries(
   const u = uv().sub(vec2(sheet.w, 0))
   const streak = texture(powder, u.mul(vec2(0.28, 0.18))).g
   const swirl = texture(powder, u.mul(vec2(0.96, 0.57)).add(vec2(0, weather.clock.mul(0.053)))).g
-  veil.colorNode = light.mul(weather.powderTint)
+  veil.colorNode = light
   veil.opacityNode = texture(stamp)
     .a.mul(smoothstep(1.47, 1.87, streak.add(swirl)))
     .mul(sheet.z)
+    .mul(smoothstep(3.8, 9, positionView.z.negate()))
   const drift = new T.Sprite(veil)
   drift.frustumCulled = false
   drift.count = n
@@ -105,8 +109,10 @@ export function flurries(
       for (let i = 0; i < n && drift.visible; i++) {
         const g = trails[i]
         const d = wrap(i * 0.68 - s.d + 6, n * 0.68) + s.d - 6
-        const u = wrap(g.start + g.offset, 36) - 18
-        const x = center(d) + u
+        // Recycle across the rider's current trail, not just the middle
+        // run. Keep each wisp in world space through a wide traverse.
+        const u = wrap(g.start + g.offset - s.x, 36) - 18
+        const x = s.x + u
         const air = flow.at(x, d)
         g.velocity += (air - g.velocity) * (1 - Math.exp(-4.7 * dt))
         g.offset += g.velocity * dt * 0.81
@@ -115,8 +121,10 @@ export function flurries(
         const opacity =
           (1 - front.clear) *
           power *
-          (0.29 + 0.34 * depth + squall * 0.19) *
-          clamp((18 - Math.abs(u)) / 3, 0, 1)
+          (0.26 + 0.28 * depth + squall * 0.14) *
+          smooth((18 - Math.abs(u)) / 4) *
+          smooth((d - s.d + 6) / 5) *
+          smooth((n * 0.68 - 6 - (d - s.d)) / 8)
         const lift = power * (0.16 + 0.13 * Math.sin(g.phase + time * 2.6) + squall * 0.59)
         spots.setXYZ(i, x, height(x, d) + blanket(depth) + 0.08 + lift, -d)
         sizes.setXYZW(
@@ -160,7 +168,11 @@ export function flurries(
           Math.sqrt(across * across + fall * fall) * (0.003 + 0.008 * squall + 0.008 * rush),
         )
         const tail = radius * 1.18 + blur
-        const alpha = (0.65 + 0.25 * Math.sin(f.phase + time * 4.6)) * (f.low ? lift : 1)
+        // In the overhead camera all four edges of the recycle window
+        // can be visible at once. Feather the last metres before wrapping.
+        const edge = Math.min(12 - Math.abs(x - s.x), 11 - Math.abs(d - s.d - 3))
+        const alpha =
+          (0.65 + 0.25 * Math.sin(f.phase + time * 4.6)) * (f.low ? lift : 1) * smooth(edge / 2.6)
         pos.setXYZ(i, x, y, -d)
         style.setXYZW(i, radius, alpha * (1 - (0.45 * blur) / tail), tail, Math.atan2(across, fall))
       }

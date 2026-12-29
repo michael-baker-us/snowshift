@@ -161,7 +161,7 @@ Pause to adjust steering sensitivity, camera distance and wind. Lower sensitivit
 
 On the snowmobile, try coasting to the lift, then accelerate and turn. The front skis cut two thin grooves. The rear track presses a wider tread between them and throws a plume of powder as you add power. Pull down to brake and watch the tail light reflect on the snow.
 
-You can also change **Ride settings → Weather** at the start or while paused. Frostline Pass starts with flurries. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
+You can also change **Ride settings → Weather** at the start or while paused. Frostline Pass starts with flurries. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. Snowfall and visibility vary as you cross weather fronts and ride through hollows. Your selected weather stays in effect throughout the run. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
 
 [Watch the isometric camera before and after](docs/isometric.mp4) on skis, a snowboard and a snowmobile. The camera moves closer at speed, looks into turns and opens up for landings. A [second snow map](src/snow/trackHistory.ts) preserves the grooves and banks behind you as they leave the detailed simulation. Fresh snow still fills them in.
 

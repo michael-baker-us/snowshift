@@ -14,12 +14,11 @@ import {
   smoothstep,
 } from 'three/tsl'
 import { Conditions } from './conditions.ts'
-import { approach } from '../../shared/math.ts'
+import { approach, unit } from '../../shared/math.ts'
 import { WindField, openWind } from './wind.ts'
 
 interface Lighting {
   sun: T.Node<'float'>
-  night: T.Node<'float'>
   lampStrength: T.Node<'float'>
   direct: T.Node<'float'>
   powderLight: T.Node<'float'>
@@ -63,7 +62,6 @@ export function weather(conditions = new Conditions()) {
   const white = vec3(1)
   const initialLight: Lighting = {
     sun: float(1),
-    night: float(0),
     lampStrength: float(0),
     direct: float(1),
     powderLight: float(1),
@@ -80,6 +78,7 @@ export function weather(conditions = new Conditions()) {
   return {
     ...initialLight,
     conditions,
+    night: uniform(0),
     park: uniform(0),
     cover,
     clear,
@@ -89,8 +88,8 @@ export function weather(conditions = new Conditions()) {
     strikeX,
     variant,
     fogDensity,
-    setConditions(mode: WeatherMode, dt: number, reducedMotion: boolean) {
-      conditions.update(mode, dt, reducedMotion)
+    setConditions(mode: WeatherMode, dt: number, reducedMotion: boolean, bank = 0) {
+      conditions.update(mode, dt, reducedMotion, bank)
       flow.gale = conditions.gale
       clear.value = conditions.clear
       cover.value = conditions.cover
@@ -99,13 +98,22 @@ export function weather(conditions = new Conditions()) {
         0.5 +
         0.32 * Math.sin(conditions.elapsed * 1.05) +
         0.18 * Math.sin(conditions.elapsed * 2.41)
-      haze.value = conditions.haze + conditions.squall * (pulse - 0.5) * 0.35
+      haze.value = unit(conditions.haze + conditions.squall * (pulse - 0.5) * 0.29)
       fogDensity.value = 0.00665 - clear.value * 0.0019 + haze.value * 0.035
       flash.value = conditions.flash
       strikeX.value = conditions.strikeX
       variant.value.set(conditions.variant % 2, Math.floor(conditions.variant / 2))
     },
     cloudSpeed: 1,
+    get cloudMotion() {
+      return { distance: wind.value, time: clock.value, velocity, warmth: warmth.value }
+    },
+    set cloudMotion(previous) {
+      wind.value = previous.distance
+      clock.value = previous.time
+      velocity = previous.velocity
+      warmth.value = previous.warmth
+    },
     wind,
     clock,
     flow,

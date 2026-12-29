@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import * as T from 'three/webgpu'
 import {
+  atmosphere,
   bakeShadow,
   cloudSample,
   sunlight,
@@ -13,9 +14,87 @@ import {
 } from '../src/snow/atmosphere/sky.ts'
 import { advanceHour, clockLabel, dayLengths, startHours } from '../src/snow/atmosphere/day.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
+import { lightAt, skyColors } from '../src/shared/skyLight.ts'
+import { cloudGrade } from '../src/snow/atmosphere/conditions.ts'
+import { landscape } from '../src/snow/landscape.ts'
 
 const volume = await readFile(new URL('../src/assets/clouds.bin', import.meta.url))
 const sheet = await readFile(new URL('../src/assets/cirrus.bin', import.meta.url))
+
+test('a frozen clock resumes projected shadows when the weather opens up', () => {
+  const air = weather()
+  const camera = new T.PerspectiveCamera()
+  const sky = atmosphere(new T.Texture(), air, volume, sheet, new T.Texture(), {
+    terrain: landscape('glacier', 'original'),
+    mobile: true,
+    gpu: true,
+  })
+  sky.resize(1)
+  const set = (mode: 'clear' | 'flurry' | 'blizzard') => {
+    air.conditions.reset()
+    air.setConditions(mode, 0, false)
+    sky.setLighting(startHours.golden)
+    return sky.update(camera)
+  }
+  camera.position.set(0, 5, -5400)
+  assert.equal(set('clear'), 1)
+  set('flurry')
+  const probe = () => Array.from({ length: 36 }, (_, i) => {
+    air.wind.value = i * 25
+    return sky.update(camera)
+  })
+  const first = probe()
+  assert.ok(Math.max(...first) - Math.min(...first) > 0.2)
+  assert.equal(set('blizzard'), 0)
+  set('flurry')
+  assert.deepEqual(probe(), first)
+})
+
+test('morning, evening and midnight have distinct light with a continuous daily wrap', () => {
+  const colors = skyColors()
+  const sample = (hour: number) => {
+    lightAt(hour, colors)
+    return Object.values(colors).flatMap((node) => node.value.toArray())
+  }
+  assert.notDeepEqual(sample(startHours.golden), sample(startHours.sunset))
+  assert.notDeepEqual(sample(startHours.dawn), sample(24 - startHours.dawn))
+  assert.notDeepEqual(sample(startHours.night), sample(startHours.midnight))
+  const start = sample(0)
+  let last = start
+  for (let i = 1; i <= 1440; i++) {
+    const light = sample(i / 60)
+    assert.ok(light.every((v, j) => v >= 0 && Math.abs(v - last[j]) < 0.25))
+    last = light
+  }
+  assert.ok(last.every((v, i) => Math.abs(v - start[i]) < 1e-8))
+})
+
+test('the glacier probe follows the lake level even many kilometres beyond the start', () => {
+  const sun = sunDirection(1, 12)
+  const lake = new T.Vector3(17, 15, -16200)
+  const pass = lake.clone()
+  pass.y += cloudGrade('pass') * lake.z
+  const grade = cloudGrade('glacier')
+  for (let wind = 0; wind <= 500; wind += 25) {
+    const glacier = sunlight(volume, sheet, lake, sun, wind, undefined, undefined, 0, grade)
+    assert.ok(Math.abs(glacier - sunlight(volume, sheet, pass, sun, wind)) < 1e-8)
+  }
+})
+
+test('a live art change preserves cloud displacement, inertia and light adaptation', () => {
+  const a = weather()
+  const b = weather()
+  const camera = new T.PerspectiveCamera()
+  const machine = new T.Object3D()
+  const sky = { update: () => 0.5, sun: { value: sunDirection(0) } }
+  const tick = (air: ReturnType<typeof weather>, t: number) =>
+    air.update(t, { brake: 0 }, machine, camera, sky, 0.05)
+  for (let i = 1; i <= 80; i++) tick(a, i * 0.05)
+  b.cloudMotion = a.cloudMotion
+  tick(a, 4.05)
+  tick(b, 4.05)
+  assert.deepEqual(b.cloudMotion, a.cloudMotion)
+})
 
 test('both skies receive tileable textures and reject incomplete cloud data', () => {
   const { field, cirrus } = cloudTextures(volume, sheet)
