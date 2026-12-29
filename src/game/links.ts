@@ -1,14 +1,12 @@
 import { parseStyle, parseCamera } from '../shared/art.ts'
-import { competition } from './experience.ts'
 import { isRider } from './riders.ts'
-import type { Course } from './career.ts'
-import type { Mode } from './activities.ts'
+import type { SnowLevel } from '../snow/levels.ts'
 export const query = new URLSearchParams(location.search)
 export const preview = query.has('preview')
-export function link(params: Record<string, string>) {
+function link(params: Record<string, string>) {
   const q = new URLSearchParams(params)
   for (const flag of ['webgl', 'lite']) if (query.has(flag)) q.set(flag, '')
-  if (!competition && query.has('paint')) q.set('paint', query.get('paint')!)
+  if (query.has('paint')) q.set('paint', query.get('paint')!)
   if (query.has('weather')) q.set('weather', query.get('weather')!)
   if (query.has('lighting') && (!query.has('home') || params.level === query.get('home')))
     q.set('lighting', query.get('lighting')!)
@@ -20,15 +18,11 @@ export function link(params: Record<string, string>) {
   if (camera) q.set('camera', camera.toLowerCase())
   return '?' + q
 }
-export function homeLink(course: Course) {
-  const mode = query.get('mode')
-  return link(mode ? { home: course, mode } : { home: course })
+export function homeLink(home: SnowLevel) {
+  return link({ home })
 }
-export function playLink(level: Course, event?: string, mode: Mode = 'all') {
-  const params: Record<string, string> = { level }
-  if (event) params.event = event
-  if (mode !== 'all') params.mode = mode
-  return link(params)
+export function playLink(level: SnowLevel) {
+  return link({ level })
 }
 
 // Only the embedding menu can control the garage camera.

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { Sled, tick } from '../src/snow/physics.ts'
 import { section } from '../src/snow/course.ts'
 import { height, center } from '../src/snow/terrain.ts'
-import { jumps, pastLip, parkCycle, parkLength, selectLevel } from '../src/snow/park.ts'
+import { feature, jumps, pastLip, parkCycle, parkLength, selectLevel } from '../src/snow/park.ts'
 import { swipeTricks } from '../src/snow/aerial.ts'
 import { Swipes } from '../src/shared/swipes.ts'
 
@@ -520,5 +520,31 @@ test('starting and doubling a rotation builds speed over several frames', () => 
     assert.ok(rate(26) > rate(25) && rate(26) < rate(25) * 1.25)
     assert.ok(rate(46) > rate(26) * 1.5)
     assert.equal(s.air.label, 'Landed · Double Backflip')
+  }
+})
+
+test('rail and box slides release at the end and overbalancing causes a fall', () => {
+  selectLevel('park')
+  for (const side of [-1, 1]) {
+    const f = feature(0, side)
+    for (const balance of [true, false]) {
+      const s = new Sled()
+      s.setRider('snowboarder')
+      s.x = f.x
+      s.d = f.start - 6
+      s.y = height(s.x, s.d)
+      s.v = 10
+      let engaged = false
+      for (let i = 0; i < 480; i++) {
+        s.step({ turn: s.grind ? (balance ? -s.balance * 1.5 : 1) : 0 }, [], () => {})
+        if (s.grind) engaged = true
+        if (engaged && !s.grind) break
+        if (s.crashReason) break
+      }
+      assert.ok(engaged)
+      if (balance) {
+        assert.ok(s.d >= f.end && !s.grind && !s.fallen)
+      } else assert.equal(s.crashReason, 'Lost balance')
+    }
   }
 })

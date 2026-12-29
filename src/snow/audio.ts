@@ -141,7 +141,7 @@ export function snowMixer(ctx: BaseAudioContext) {
     master.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
     running = false
   }
-  function update(s: Sled, weather: Conditions, slide = 0, t = ctx.currentTime) {
+  function update(s: Sled, weather: Conditions, t = ctx.currentTime) {
     const m = snowMix(s)
     const dt = running ? clamp(t - lastTime, 0, 0.12) : 1 / 60
     lastTime = t
@@ -230,7 +230,7 @@ export function snowMixer(ctx: BaseAudioContext) {
       0.06,
     )
     track(m.belt * grit, 430 + 650 * m.pace, t)
-    const thunder = Math.max(weather.rumble, slide * 0.86)
+    const thunder = weather.rumble
     rumble(thunder * 1.45, 82 + 86 * thunder, t)
     crack(0.42 * weather.crack, 218 + 840 * weather.crack, t, 0.012)
   }
@@ -304,7 +304,7 @@ export class SnowAudio {
     const side = p ? p.x - s.x : kind === 'tumble' ? -s.tumble.side * 0.43 : -s.edge * 0.33
     this.mixer.play(contactSound(p, kind), force, side, this.ctx.currentTime, true)
   }
-  update(s: Sled, conditions: Conditions, slide?: number) {
-    if (this.enabled) this.mixer?.update(s, conditions, slide)
+  update(s: Sled, conditions: Conditions) {
+    if (this.enabled) this.mixer?.update(s, conditions)
   }
 }

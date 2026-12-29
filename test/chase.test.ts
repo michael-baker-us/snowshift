@@ -88,7 +88,7 @@ test('flow follows camera direction and resets for a restart, a vertical hop or 
   assert.equal(lens.fov, 66)
 })
 
-test('the visual rider follows uneven frame times without moving contacts or the race clock', () => {
+test('the visual rider follows uneven frame times without moving contacts or the simulation clock', () => {
   const s = new Sled()
   s.setRider('skier')
   const view = rideView(s)

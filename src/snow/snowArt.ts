@@ -31,7 +31,6 @@ export interface SnowSurface {
   dye: Scalar
   contact: V4
   equipment: V4
-  gate: V4
   wadding: T.Texture
   slope: T.Node<'vec3'>
   motion: Scalar
@@ -62,7 +61,7 @@ function pixelSnow(point: T.Node<'vec2'>, bank: Scalar) {
 // Keep the original surface lighting, dyes, shadows and moving weather.
 // Interpret the relief and reflected light in the medium of each board.
 export function snowArt(style: Exclude<ArtStyle, 'original'>, air: Air, surface: SnowSurface) {
-  const { depth, lip, ice, dye, contact, equipment, gate } = surface
+  const { depth, lip, ice, dye, contact, equipment } = surface
   const point = positionWorld.xz
   const ray = positionWorld.sub(cameraPosition).normalize()
   const compact = smoothstep(0.053, 0.235, depth)
@@ -71,23 +70,16 @@ export function snowArt(style: Exclude<ArtStyle, 'original'>, air: Air, surface:
   const downhill = ray.y.negate()
   const close = smoothstep(0.27, 0.8, downhill)
   const daylight = air.night.oneMinus().mul(air.cover.mul(-0.53).add(1))
-  const { relative, footprint, gateShade } = bindingShadows(
-    point,
-    air,
-    contact,
-    equipment,
-    style,
-    gate,
-  )
+  const { relative, footprint } = bindingShadows(point, air, contact, equipment, style)
   const snowCover = ice.oneMinus().mul(dye.oneMinus())
   const influence = daylight.mul(snowCover)
   if (style === 'poly') {
-    const shade = footprint.max(gateShade).max(compact.mul(0.86))
+    const shade = footprint.max(compact.mul(0.86))
     const snow = polySnow(air, shade, bank)
     return vec4(mix(output.rgb, snow, snowCover), output.a)
   }
   if (style === 'miniature') {
-    const shade = footprint.mul(1.312).clamp().max(gateShade)
+    const shade = footprint.mul(1.312).clamp()
     const powder = miniaturePowder(air, surface, relative, shade, close)
     return vec4(mix(output.rgb, powder, influence), output.a)
   }
@@ -121,7 +113,6 @@ export function bindingShadows(
   contact: V4,
   equipment: V4,
   style: ArtStyle,
-  gate: V4,
 ) {
   // Resolve the short contact shadows that fall below a shadow texel.
   // Project the two bindings onto the mean slope. A board uses one
@@ -150,10 +141,5 @@ export function bindingShadows(
     .mul(contact.z.pow(4))
     .mul(air.sun)
     .mul(smoothstep(1, 2, contact.w))
-  // Shade the bed and all the fibres up to the sleeve together.
-  const delta = point.sub(gate.xy)
-  const post = vec2(delta.x.sub(delta.x.sign().mul(gate.z)), delta.y)
-  const contactShade = smoothstep(0.052, 0.144, post.length()).oneMinus()
-  const gateShade = contactShade.max(shadow(post).mul(air.sun)).mul(gate.w)
-  return { relative, footprint, gateShade }
+  return { relative, footprint }
 }

@@ -60,37 +60,32 @@ export function miniaturePowder(
   const packed = worn.mul(steep.mul(-0.287).add(1))
   const bank = smoothstep(0.008, 0.131, lip).max(steep.mul(0.71)).mul(packed.oneMinus())
   const crest = bank.mul(fringe.mul(1.48).add(1))
-  const gate = point.sub(s.gate.xy)
-  const post = vec2(gate.x.abs().sub(s.gate.z), gate.y).length().add(fringe.mul(0.091)).abs()
-  const cuff = smoothstep(0.036, 0.117, post)
-    .mul(smoothstep(0.125, 0.34, post).oneMinus())
-    .mul(s.gate.w)
   const behind = relative.dot(vec2(equipment.y, equipment.x))
   const margin = bladeMargin(lateralGap, behind, equipment.z, s.wedge)
   const sole = smoothstep(0.035, 0.118, margin.abs())
     .oneMinus()
     .mul(smoothstep(0.734, 0.961, behind.abs()).oneMinus())
     .mul(contact.z.pow(4))
-  const root = smoothstep(0.067, 0.159, post).oneMinus().mul(s.gate.w)
 
   // Cool diffuse light penetrates the pile. Even in the shadow of a pine,
   // light is scattered forward through the uppermost tufts towards the eye.
-  const grazing = smoothstep(0.327, 0.741, distance).mul(smoothstep(1.04, 1.697, distance).oneMinus())
+  const grazing = smoothstep(0.327, 0.741, distance).mul(
+    smoothstep(1.04, 1.697, distance).oneMinus(),
+  )
   const shadeTint = vec3(0.041, 0.082, 0.198)
   const sky = vec3(0.067, 0.117, 0.254).add(output.rgb.mul(far.mul(0.084).add(0.054)))
   const occlusion = smoothstep(0.09, 0.98, attribute('ao', 'float')).mul(0.53).add(0.47)
   const filtered = air.powderLight.add(fringe.mul(0.066).mul(sun))
   const plush = smoothstep(0.457, 0.856, distance)
-  const grazingLight = sun.mul(grazing.mul(0.294).add(close.mul(0.134)).add(far.mul(0.158)).sub(0.143))
+  const grazingLight = sun.mul(
+    grazing.mul(0.294).add(close.mul(0.134)).add(far.mul(0.158)).sub(0.143),
+  )
   const softSun = filtered.mul(plush.mul(0.776).add(0.176)).add(grazingLight).max(0)
   const transmitted = vec3(0.386, 0.245, 0.214).mul(softSun)
   const low = mix(sky.add(transmitted), shadeTint, shade.pow(0.697))
   const bedLight = low.mul(mix(vec3(1), vec3(0.759, 0.78, 0.835), packed))
   const track = mix(bedLight, vec3(0.148, 0.161, 0.229), packed.mul(0.55))
-  const diffuse = track
-    .mul(wool.mul(packed.mul(-0.287).add(1)).add(1))
-    .mul(sole.mul(-0.476).add(1))
-    .mul(root.mul(-0.671).add(1))
+  const diffuse = track.mul(wool.mul(packed.mul(-0.287).add(1)).add(1)).mul(sole.mul(-0.476).add(1))
 
   // Most of the light spreads through a clump. A few fibre ends and larger
   // crystals return a concentrated highlight, at different viewing angles.
@@ -130,7 +125,7 @@ export function miniaturePowder(
   const curl = steep.mul(packed.oneMinus()).mul(0.155)
   const trim = crest.mul(sunward.mul(0.232).add(0.061)).add(curl)
   const open = shade.mul(-0.946).add(1)
-  const halo = trim.mul(open.mul(0.767).add(0.233)).add(spray.mul(0.984)).add(cuff.mul(open).mul(0.235))
+  const halo = trim.mul(open.mul(0.767).add(0.233)).add(spray.mul(0.984))
   const sparkle = highlights
     .mul(near.mul(-0.65).add(1))
     .mul(nearPile.pow(1.8))

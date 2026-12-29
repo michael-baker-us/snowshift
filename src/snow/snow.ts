@@ -5,8 +5,6 @@ import { flock } from './flock.ts'
 import type { SnowHeight } from './renderTypes.ts'
 import { snowArt } from './snowArt.ts'
 import type { ArtStyle } from '../shared/art.ts'
-import { sleeveInset } from './scenery/felt.ts'
-import { gates } from './race.ts'
 import { pisteOffsets } from './course.ts'
 import type { Sled } from './physics.ts'
 import type { SnowWake } from './wake.ts'
@@ -78,7 +76,6 @@ export function snow(
   const shear = uniform(0)
   const wedge = uniform(0)
   const focus = uniform(5)
-  const gate = uniform(new T.Vector4())
   const lamps = uniform(new T.Vector3())
   const syncWake = (sled: Sled, distance = 5, heading = sled.yaw) => {
     // Match the actual nose in both riding and turntable poses.
@@ -93,17 +90,6 @@ export function snow(
         sled.ground && !sled.grind
           ? Math.min(1, Math.hypot(sled.v, sled.vx) / 7) * Math.min(1, pushed)
           : 0
-      // A very narrow post can disappear from the sun map close to the
-      // ground. Track just the closest pair and taper the contact shadow.
-      const pair = gates.find((g) => g.d >= sled.d - 7)
-      if (pair)
-        gate.value.set(
-          pair.x,
-          -pair.d,
-          pair.width - sleeveInset,
-          Math.max(0, Math.min(1, (12 - Math.abs(pair.d - sled.d)) / 6)),
-        )
-      else gate.value.w = 0
     }
     contact.value.set(
       sled.x,
@@ -187,19 +173,12 @@ export function snow(
   const roughBank = bankHeight(local.g).mul(ripple.mul(2.15).add(1))
   let lifted = bed.mul(frozen.oneMinus()).add(roughBank).sub(local.r.mul(cutScale))
   if (style === 'miniature') {
-    // Snow piled against the gate sleeve is cut away when a ski clips it.
-    const delta = positionLocal.xz.sub(gate.xy)
-    const range = vec2(delta.x.abs().sub(gate.z), delta.y).length()
-    const ring = smoothstep(0.068, 0.246, range).oneMinus().mul(gate.w)
     // Short wind rolls break the silhouette at the edge of the run.
     // A cut exposes the packed base beneath them. Match the fragment field.
     const ridges = texture(wadding, positionLocal.xz.mul(pileScale)).level(float(pileMip))
     const softCrust = ridges.r.sub(pileBase).mul(powder.mul(0.021).add(0.056))
     lifted = lifted.add(
-      ring
-        .mul(dunes.mul(0.055).add(0.013))
-        .add(softCrust)
-        .mul(local.r.mul(5).oneMinus().clamp())
+        softCrust.mul(local.r.mul(5).oneMinus().clamp())
         .mul(frozen.oneMinus()),
     )
   }
@@ -404,7 +383,7 @@ export function snow(
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))
     .add(floodLight(air).mul(material.colorNode as T.Node<'vec3'>))
-  const pile = { contact, gate, equipment, wadding, motion, shear, wedge }
+  const pile = { contact, equipment, wadding, motion, shear, wedge }
   if (style !== 'original') {
     material.outputNode = snowArt(style, air, {
       depth,

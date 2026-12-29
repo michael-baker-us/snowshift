@@ -224,7 +224,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
 }
 
 // Draw between 120 Hz physics ticks. Project only continuous motion over
-// the unconsumed fraction of a tick. Hits, scoring and trails stay on the
+// the unconsumed fraction of a tick. Hits and trails stay on the
 // simulation clock. The view inherits the live state without per-frame copies.
 export function rideView(player: Sled) {
   const view: Sled = Object.create(player)

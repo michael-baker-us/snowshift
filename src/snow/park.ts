@@ -4,13 +4,9 @@ import type { Level } from './types.ts'
 // The streamer, suspension, snow particles and collision probes sample
 // the same course. Switch only during a world reset.
 export let mountain: Mountain | null = 'pass'
-export let inPipe = false
 export let inPark = false
-export let inAvalanche = false
-export function selectLevel(level: Level, pipe = false, avalanche = false) {
-  inAvalanche = avalanche && level === 'pass'
-  mountain = mountainCourse(level) && !inAvalanche ? level : null
-  inPipe = pipe && level === 'park'
+export function selectLevel(level: Level) {
+  mountain = mountainCourse(level) ? level : null
   inPark = level === 'park'
 }
 
@@ -123,13 +119,6 @@ export function pastLip(d: number) {
 }
 
 export function parkHeight(x: number, d: number) {
-  if (inPipe) {
-    // A flat bottom and two concave walls, with a flared entrance.
-    const a = Math.abs(x),
-      t = Math.max(0, Math.min(1, (a - 4) / 6))
-    const deck = 4.7 * t * t * smooth(d / 38)
-    return -0.315 * d + deck + 0.31 * Math.max(0, a - 15)
-  }
   const a = Math.abs(x)
   const bank = Math.max(0, a - 8.8)
   const wall = Math.max(0, a - 11)

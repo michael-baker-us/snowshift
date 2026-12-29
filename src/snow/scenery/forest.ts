@@ -11,7 +11,7 @@ import type { SnowWake } from '../wake.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Sled } from '../physics.ts'
 import type { Prop, Release } from '../types.ts'
-import { inAvalanche, mountain, inPark } from '../park.ts'
+import { mountain, inPark } from '../park.ts'
 import { uploadActive } from '../../shared/uploads.ts'
 import * as T from 'three/webgpu'
 import {
@@ -247,7 +247,7 @@ export function forest(
     function* (i, items, nearby) {
       const mesh = yield* buildPiste(ground, i * length, (i + 1) * length, nearby, miniature)
       const crossing =
-        (mountain === 'pass' || inAvalanche) && i % 3 === 0 ? liftProfile(i, miniature) : null
+        mountain === 'pass' && i % 3 === 0 ? liftProfile(i, miniature) : null
       // Looking down exposes the ground behind the start, even in the park.
       // Share the terrain buffers and keep only the draw range independent.
       const geo = new T.BufferGeometry()
@@ -383,7 +383,7 @@ export function forest(
   const lateral = attribute('lateral', 'float').abs()
   const narrowSides = smoothstep(128, 161, lateral)
   const wideSides = smoothstep(mountainLimit + 14, pisteOffsets[pisteOffsets.length - 1], lateral)
-  const sides = inAvalanche ? narrowSides : mix(wideSides, narrowSides, air.park)
+  const sides = mix(wideSides, narrowSides, air.park)
   ground.maskNode = rimFade
     .max(sides)
     .max(smoothstep(120, 176, behind))
@@ -717,16 +717,6 @@ export function forest(
     // Keep impacts and tree movement, never the old style's meshes.
     snapshot: () => new Map(Array.from(lists, ([id, part]) => [id, part.items])),
     restore: stream.follow,
-    // Start fading the fabric just before it crosses the rider. Keep
-    // gates at the sides solid until the camera passes through them.
-    gateMask: overhead.greaterThan(0).select(
-      visible.greaterThan(0),
-      smoothstep(-0.61, 0.39, behind)
-        .mul(smoothstep(1.05, 1.89, positionWorld.x.sub(rider.x).abs()).oneMinus())
-        .max(smoothstep(0.06, 1.23, behind))
-        .mul(smoothstep(0.08, 1.25, eye.z.sub(rider.z)))
-        .lessThanEqual(noise),
-    ),
     sightLine(s: Sled, camera: T.PerspectiveCamera, isometric: boolean) {
       overhead.value = Number(isometric)
       rider.value.set(s.x, s.y + 0.98, -s.d)

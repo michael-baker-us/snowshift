@@ -1,9 +1,6 @@
 import { rideHost } from '../shared/rideHost.ts'
+import { parkRails } from './scenery/rails.ts'
 import { wayfinding } from './scenery/wayfinding.ts'
-import { escapeView } from '../game/escapeView.ts'
-import type { Escape } from '../game/escape.ts'
-import { fixtures } from './scenery/competition.ts'
-import { contest, type ContestProgress } from './contest.ts'
 import type { loadAssets } from './assets.ts'
 import { artPass } from '../shared/artPass.ts'
 import type { loadClouds } from '../shared/clouds.ts'
@@ -23,8 +20,7 @@ import { forest } from './scenery/forest.ts'
 import type { Display } from '../shared/renderer.ts'
 import type { Sled } from './physics.ts'
 import type { Conditions } from './atmosphere/conditions.ts'
-import { center, height } from './terrain.ts'
-import { mountain, inPipe, inPark } from './park.ts'
+import { mountain, inPark } from './park.ts'
 import * as T from 'three/webgpu'
 
 interface SceneState {
@@ -32,9 +28,6 @@ interface SceneState {
   chase: ReturnType<typeof chaseCamera>
   conditions: Conditions
   wake: SnowWake
-  key?: string
-  readEscape?: () => Escape
-  progress?: ContestProgress
 }
 
 // All objects tied to one WebGL context or WebGPU device live in this view.
@@ -42,7 +35,7 @@ export async function createScene(
   display: Display,
   assets: Awaited<ReturnType<typeof loadAssets>>,
   [cloudData, highData]: Awaited<ReturnType<typeof loadClouds>>,
-  { camera, chase, conditions, wake, key, readEscape, progress }: SceneState,
+  { camera, chase, conditions, wake }: SceneState,
 ) {
   const { style, gpu, mobile: phone, lite } = display
   const { gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels } = assets
@@ -51,7 +44,6 @@ export async function createScene(
   const yieldMenu = () => new Promise<void>((resolve) => window.setTimeout(resolve, 0))
   if (rideHost) await yieldMenu()
   const scene = new T.Scene()
-  const slide = readEscape && escapeView(scene, readEscape, center, height, phone || lite)
   const detail = detailMap()
   const air = weather(conditions)
   const sky = atmosphere(peaks, air, cloudData, highData, detail, {
@@ -77,16 +69,11 @@ export async function createScene(
     style,
   )
   scene.add(machine)
-  // Ghosts use the same joint layout as the player.
-  // Only the foreground rider needs individually modelled coat fibres.
-  const createRival = (group: T.Group) =>
-    createRider(group, kit.scene, powder, environment, detail, air, style, 'rival')
-  const competition = contest(scene, createRival, key, progress)
   const pose = createRider(scene, kit.scene, powder, environment, detail, air, style)
   const { lens } = chase
   const art = artPass(display, scene, camera)
   const { mistScene, depth, pipeline } = createPasses(scene, camera, display, air, lens.flow)
-  if (parkModels && !inPipe) air.dye = courseDye()
+  if (parkModels) air.dye = courseDye()
   const stadium = new T.Group()
   scene.add(stadium)
   let arrange: ReturnType<typeof venue> | undefined
@@ -106,8 +93,8 @@ export async function createScene(
     phone,
   )
   if (rideHost) await yieldMenu()
-  const signs = readEscape ? undefined : wayfinding(scene, air, mountain ?? 'pass', style, detail)
-  const arrangeCourse = fixtures(scene, air, style, detail, course.gateMask)
+  const signs = wayfinding(scene, air, mountain ?? 'pass', style, detail)
+  const rails = parkModels ? parkRails(stadium, style, detail) : undefined
   const fx = effects(scene, powder, air, wake, {
     snowHeight: course.snowHeight,
     display,
@@ -134,17 +121,16 @@ export async function createScene(
     drive,
     pose,
     course,
-    competition,
     fx,
-    slide,
     signs,
-    arrangeCourse,
     updateLighting,
     art,
     pipeline,
     setMountain,
     arrangePark(s: Sled) {
-      if (inPark) arrange!(s)
+      if (!inPark) return
+      rails?.(s.d)
+      arrange!(s)
     },
   }
 }

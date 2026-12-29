@@ -12,7 +12,6 @@ const shots = [
   ['aurora', -0.09, -0.08, 'skier'],
   ['cinder', 0.16, 0.03, 'snowboarder'],
   ['cloudbreak', -0.13, -0.02, 'skier'],
-  ['avalanche', 0, 0, 'snowmobile'],
 ] as const
 try {
   const [course, look, view] = process.argv.slice(2)
@@ -25,17 +24,7 @@ try {
       const folder = 'public/scenes/' + posterFolder(style, option)
       await mkdir(folder, { recursive: true })
       for (const [level, wide, tall, rider] of shots) {
-        const escape = level === 'avalanche'
-        // Avalanche is only available in a competition build.
-        if (escape && course !== 'avalanche' && course !== 'escape') continue
-        if (
-          !vista &&
-          course &&
-          course !== 'all' &&
-          course !== level &&
-          !(escape && course === 'escape')
-        )
-          continue
+        if (!vista && course && course !== 'all' && course !== level) continue
         const moving = !vista && level === 'pass'
         const p = await browser.newPage({
           viewport: vista
@@ -47,21 +36,16 @@ try {
         try {
           const client = await p.context().newCDPSession(p)
 
-          const terrain = escape ? 'pass' : level
           const base =
             server.resolvedUrls!.local[0] +
             '?level=' +
-            terrain +
+            level +
             '&style=' +
             style +
             '&camera=' +
             camera +
             (rider ? '&rider=' + rider : '')
-          if (escape) {
-            await p.goto(base + '&event=' + level)
-            await p.waitForSelector('#wl-go')
-            await p.evaluate(() => document.body.classList.add('wl-photo'))
-          } else if (moving) await p.clock.install()
+          if (moving) await p.clock.install()
           else {
             await p.goto(base + (vista ? '&preview&vista' : '&preview'))
             await p.waitForSelector('body[data-state=ready] canvas[data-style=' + style + ']')
@@ -71,9 +55,7 @@ try {
               await p.setViewportSize(
                 moving ? { width: 840, height: 1584 } : { width: 630, height: 1188 },
               )
-            if (escape) {
-              await p.waitForTimeout(650)
-            } else if (moving) {
+            if (moving) {
               // Capture the same stretch of open powder in every style.
               await p.goto(base)
               await p.waitForSelector('#start')

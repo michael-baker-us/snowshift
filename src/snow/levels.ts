@@ -4,32 +4,22 @@ export const courses = {
   pass: {
     name: 'Frostline Pass',
     sport: 'Backcountry',
-    speed: 18,
-    sector: 260,
   },
   park: {
     name: 'Summit Park',
     sport: 'Terrain park',
-    speed: 16,
-    sector: 240,
   },
   aurora: {
     name: 'Aurora Vale',
     sport: 'Night skiing',
-    speed: 17,
-    sector: 240,
   },
   cinder: {
     name: 'Cinder Chute',
     sport: 'Couloir',
-    speed: 21,
-    sector: 295,
   },
   cloudbreak: {
     name: 'Cloudbreak',
     sport: 'High alpine',
-    speed: 19,
-    sector: 270,
   },
 }
 export type SnowLevel = keyof typeof courses

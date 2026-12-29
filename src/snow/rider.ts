@@ -133,7 +133,6 @@ export function createRider(
   detail = powder,
   air?: Air,
   style: ArtStyle = 'original',
-  role: 'player' | 'rival' = 'player',
 ) {
   const root = new T.Group()
   scene.add(root)
@@ -251,12 +250,10 @@ export function createRider(
   }
   const shovel = uniform(0)
   const equipment = hard.clone()
-  if (role === 'player') {
-    // A loaded ski flexes upwards in front of the toe piece as the
-    // blade pushes a bow of loose powder ahead of the binding.
-    const flex = smoothstep(0.164, 0.786, p.z.negate())
-    equipment.positionNode = p.add(vec3(0, flex.mul(shovel), 0))
-  }
+  // A loaded ski flexes upwards in front of the toe piece as the
+  // blade pushes a bow of loose powder ahead of the binding.
+  const flex = smoothstep(0.164, 0.786, p.z.negate())
+  equipment.positionNode = p.add(vec3(0, flex.mul(shovel), 0))
   const packed = smoothstep(0.73, 0.94, flecks)
     .mul(smoothstep(0.12, 0.78, normalWorld.y))
     .mul(dust.add(0.17))
@@ -337,7 +334,7 @@ export function createRider(
       )
   const geometry = (name: string) => {
     const source = modelMesh(kit, name).geometry
-    return miniature && role === 'player' ? miniatureKit(name, source) : source
+    return miniature ? miniatureKit(name, source) : source
   }
   function part(name: string, material = hard) {
     const mesh = new T.Mesh(geometry(name), material)
@@ -481,7 +478,7 @@ export function createRider(
     }
     previous = motion ? s : undefined
     const [gx, gd] = grade(s.x, s.d, s.ground && !motor)
-    if (motion && role === 'player') response.update(s, gx, gd, dt)
+    if (motion) response.update(s, gx, gd, dt)
     const { absorb, lift, guard, balance, crosswind, look } = response
     // The binding frame stays fixed on the rider. Transfer the leading
     // knee and shoulder across it as the other end comes downhill.

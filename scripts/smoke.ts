@@ -3,7 +3,6 @@ import { preview } from 'vite'
 import { webkit, chromium, type Frame } from 'playwright'
 import assert from 'node:assert/strict'
 
-const competition = process.argv.includes('--competition')
 const published = process.argv.includes('--pages')
 const server = published
   ? null
@@ -40,12 +39,9 @@ try {
       })
       const press = (id: string) => (mobile ? page.tap('#' + id) : page.click('#' + id))
       const waitForPoster = (path: string) => {
-        const { width, height } = page.viewportSize()!
-        const suffix = competition ? (width < height ? '-tall' : '') : '-vista'
-        return page.waitForSelector(`#scene img[src$="/${path}${suffix}.webp"]`)
+        return page.waitForSelector(`#scene img[src$="/${path}-vista.webp"]`)
       }
       const category = async (id: string) => {
-        if (competition) return
         if (id === 'mountain') {
           if (await page.isVisible('#back-mountain')) await press('back-mountain')
           return
@@ -65,7 +61,6 @@ try {
         await page.mouse.move(x + dx, y + dy, { steps: 4 })
         await page.mouse.up()
       }
-      const startRide = competition ? 'wl-go' : 'start'
       const checkPause = async () => {
         // Playwright can scroll an overflowing dialog to click a clipped
         // tab. The player should see all tabs and Resume at the same time.
@@ -102,17 +97,11 @@ try {
         assert.deepEqual(await metrics(), before)
       }
       const waitForRide = async () => {
-        await page.waitForSelector('#' + startRide)
-        if (!competition) {
-          assert.equal(await page.locator('#wl-overlay, #wl-hud, [data-event]').count(), 0)
-          assert.equal(new URL(page.url()).searchParams.has('event'), false)
-        }
+        await page.waitForSelector('#start')
+        assert.equal(await page.locator('#wl-overlay, #wl-hud, [data-event]').count(), 0)
+        assert.equal(new URL(page.url()).searchParams.has('event'), false)
       }
       const drop = async () => {
-        if (competition) {
-          await press(startRide)
-          return page.mainFrame()
-        }
         await page.waitForSelector('body[data-state=riding] #mountain[data-live]')
         const scene = page.frames().find((frame) => frame.parentFrame())
         assert.ok(scene)
@@ -125,7 +114,7 @@ try {
       await page.goto(url)
       await page.waitForSelector('#scene img')
       assert.equal(await page.locator('footer').count(), 0)
-      if (!competition) {
+      {
         await dragPreview(80)
         assert.equal(await page.getAttribute('#hero', 'data-course'), 'cloudbreak')
         assert.match(await page.innerText('#report'), /Flurries/i)
@@ -255,7 +244,7 @@ try {
         await page.hover('[data-style=miniature]')
         await waitForPoster('miniature/pass')
         assert.equal(await selectedStyle(), 'original')
-        await page.hover(competition ? '#art-title' : '#caption')
+        await page.hover('#caption')
         await waitForPoster('scenes/pass')
         await page.focus('[data-style=original]')
         await page.keyboard.press('ArrowLeft')
@@ -288,8 +277,7 @@ try {
       assert.equal(await selectedStyle(), 'poly')
       assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), 'poly')
       assert.equal(await selectedCamera(), 'chase')
-      if (competition) await page.click('[data-camera=isometric]')
-      else await press('change-camera')
+      await press('change-camera')
       assert.equal(await selectedCamera(), 'isometric')
       assert.equal(await selectedStyle(), 'poly')
       await waitForPoster('isometric/poly/pass')
@@ -297,28 +285,23 @@ try {
       await press('style-open')
       assert.equal(await page.locator('.comparison img[src*="/isometric/"]').count(), 2)
       await press('style-close')
-      assert.equal(await page.textContent('#play strong'), competition ? 'Slalom' : 'Drop in')
-      assert.equal(await page.textContent('#machine span'), competition ? 'Skier' : 'Snowboarder')
-      assert.equal(await page.isVisible('#daily'), competition)
-      if (!competition) {
-        assert.deepEqual(await page.locator('#categories button').allTextContents(), [
-          'Rider',
-          'Weather',
-          'Time',
-          'Style',
-        ])
-        assert.equal(await page.locator('#account, #daily, #modes').count(), 0)
-      }
+      assert.equal(await page.textContent('#play strong'), 'Drop in')
+      assert.equal(await page.textContent('#machine span'), 'Snowboarder')
+      assert.deepEqual(await page.locator('#categories button').allTextContents(), [
+        'Rider',
+        'Weather',
+        'Time',
+        'Style',
+      ])
+      assert.equal(await page.locator('#account, #daily, #modes').count(), 0)
       await category('mountain')
       const cycle = async (ids: string[]) => {
         for (const id of ids) {
           await press('next-course')
           assert.equal(await page.getAttribute('#hero', 'data-course'), id)
           assert.equal(await selectedStyle(), 'poly')
-          if (!competition) {
-            assert.equal(await page.textContent('#machine span'), 'Snowboarder')
-            assert.match(await page.innerText('#report'), /Snowfall/i)
-          }
+          assert.equal(await page.textContent('#machine span'), 'Snowboarder')
+          assert.match(await page.innerText('#report'), /Snowfall/i)
           await waitForPoster('isometric/poly/' + id)
           assert.equal(await page.locator(`#style-list img[src$="/${id}-tile.webp"]`).count(), 5)
         }
@@ -327,21 +310,7 @@ try {
       await press('course-list')
       assert.equal(await page.locator('#grid button').count(), 5)
       await press('dismiss')
-      if (competition) {
-        await page.click('[data-page=Events]')
-        assert.equal(await page.locator('[data-activity]').count(), 34)
-        assert.equal(await page.locator('[data-event]:not([data-event=survival])').count(), 24)
-        await page.selectOption('#picker', 'tricks')
-        await page.reload()
-        await page.waitForSelector('[data-activity=tricks]')
-        assert.equal(await page.inputValue('#picker'), 'tricks')
-        await press('close')
-        await page.click('[data-mode=escape]')
-        await page.waitForSelector('#scene img[src*="/avalanche"]')
-        assert.equal(await page.textContent('h1'), 'Avalanche')
-        assert.equal(await page.isVisible('#next-course'), false)
-        await page.click('[data-mode=all]')
-      } else {
+      {
         await press('course-list')
         await page.click('#grid [data-course=aurora]')
         await page.waitForSelector('#hero[data-course=aurora]')
@@ -368,54 +337,36 @@ try {
         assert.equal(new URL(page.url()).search, '?home=pass')
       }
       await category('style')
-      if (competition) await page.click('[data-style=original]')
-      else {
-        await dragPreview(-95)
-        assert.equal(await selectedStyle(), 'original')
-      }
+      await dragPreview(-95)
+      assert.equal(await selectedStyle(), 'original')
       await waitForPoster('isometric/original/pass')
       await page.reload()
       await page.waitForSelector('[data-camera=isometric][aria-pressed=true]', {
         state: 'attached',
       })
-      if (competition) await page.click('[data-camera=chase]')
-      else await press('change-camera')
+      await press('change-camera')
       await category('mountain')
       await waitForPoster('scenes/pass')
-      const chooseMode = async (mode: string, course: string, title: string) => {
-        const button = '[data-mode=' + mode + ']'
-        if (mobile) await page.tap(button)
-        else await page.click(button)
-        assert.equal(await page.getAttribute(button, 'aria-pressed'), 'true')
-        assert.equal(await page.getAttribute('#hero', 'data-course'), course)
-        assert.equal(await page.textContent('#play strong'), title)
-      }
       await category('rider')
       await page.click('[data-page=Garage]')
       assert.equal(await page.locator('#picker option').count(), 3)
       await page.waitForSelector('#turntable[data-model=skier]')
-      assert.equal(await page.isVisible('#preview-label'), false)
-      if (!competition) {
-        const before = await page.evaluate(() => localStorage.getItem('wildline.snow.profile.v1'))
-        await page.click('[data-paint="1"]')
-        assert.equal(await page.textContent('#equip'), 'Done')
-        await press('equip')
-        await page.reload()
-        await category('rider')
-        await page.click('[data-page=Garage]')
-        assert.equal(await page.getAttribute('[data-paint="1"]', 'aria-pressed'), 'true')
-        assert.equal(
-          await page.evaluate(() => localStorage.getItem('wildline.snow.profile.v1')),
-          before,
-        )
-        await page.click('[data-paint="0"]')
-      }
+      assert.equal(await page.locator('#paints button:enabled').count(), 5)
+      await page.click('[data-paint="1"]')
+      assert.equal(await page.textContent('#equip'), 'Done')
+      await press('equip')
+      await page.reload()
+      await category('rider')
+      await page.click('[data-page=Garage]')
+      assert.equal(await page.getAttribute('[data-paint="1"]', 'aria-pressed'), 'true')
+      assert.equal(await page.evaluate(() => localStorage.getItem('wildline.snow.freePaint')), '1')
+      await page.click('[data-paint="0"]')
       await page.selectOption('#picker', 'skier')
       await page.selectOption('#picker', 'snowboarder')
       await page.waitForSelector('#turntable[data-model=snowboarder]')
       await press('close')
       assert.equal(await page.textContent('#machine span'), 'Snowboarder')
-      assert.equal(await page.textContent('#play strong'), competition ? 'First tracks' : 'Drop in')
+      assert.equal(await page.textContent('#play strong'), 'Drop in')
       await category('rider')
       await page.click('[data-page=Garage]')
       assert.equal(await page.inputValue('#picker'), 'snowboarder')
@@ -423,15 +374,14 @@ try {
       await page.waitForSelector('#turntable[data-model=snowmobile]')
       await press('close')
       assert.equal(await page.textContent('#machine span'), 'Snowmobile')
-      if (competition) await chooseMode('free', 'pass', 'Free Roam')
       await press('play')
-      if (!competition) {
+      {
         const scene = await drop()
         assert.equal(await scene.inputValue('#rider'), 'snowmobile')
         await page.waitForURL('**/wildline/?level=pass')
         // Reload the URL directly to check standalone entry and its controls.
         await page.reload()
-      } else await page.waitForURL('**/wildline/?level=pass&mode=free')
+      }
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       const cameraMode = () => page.getAttribute('#camera', 'data-view')
       assert.equal(await cameraMode(), 'Chase')
@@ -493,7 +443,9 @@ try {
         await page.keyboard.down('Space')
       }
       assert.equal(
-        await page.locator('#status, #airLabel, #trickHint, #swipe-cue, header button[title]').count(),
+        await page
+          .locator('#status, #airLabel, #trickHint, #swipe-cue, header button[title]')
+          .count(),
         0,
       )
       await page.waitForSelector('#slope[data-drive=brake]', { state: 'attached' })
@@ -505,6 +457,13 @@ try {
       await press('hold')
       await page.waitForSelector('body[data-state=paused]', { state: 'attached' })
       await checkPause()
+      for (const view of ['wl-photo', 'wl-look']) {
+        await press(view)
+        await page.waitForSelector('body.wl-photo #pause')
+        await press('pause')
+        await page.waitForSelector('#pause:not(.wl-photo) #resume')
+        assert.equal(await page.getAttribute('body', 'data-state'), 'paused')
+      }
       assert.equal(await page.inputValue('#weather'), 'blizzard')
       await page.click('[data-settings=controls]')
       await page.selectOption('#unit', 'km')
@@ -645,69 +604,25 @@ try {
       await page.waitForSelector('body[data-vehicle=snowboarder][data-state=ready]')
       await page.click('header a')
       await page.waitForSelector('#scene img[data-course="park"]')
-      if (competition) {
-        await page.goto(url + '?home=pass')
-        await page.click('[data-page=Cup]')
-        assert.equal(await page.locator('[data-round]').count(), 5)
-        assert.equal(await page.textContent('#panel-name'), 'Snow Cup')
-        if (!mobile) {
-          // A race preview must not commit a new destination or change the next launch.
-          const background = (course: string) =>
-            page.waitForSelector(`#scene img[src$="/${course}.webp"]`)
-          await page.hover('[data-round="4"] strong')
-          await background('avalanche')
-          assert.equal(await page.getAttribute('#hero', 'data-course'), 'pass')
-          await page.hover('[data-round="3"] small')
-          await background('park')
-          await page.hover('#panel-name')
-          await background('pass')
-          await page.keyboard.press('ArrowDown')
-          await page.keyboard.press('ArrowDown')
-          await background('pass')
-        }
-        await page.click('[data-round="1"]')
-        await page.waitForSelector('#wl-go')
-        assert.equal(await page.inputValue('#rider'), 'skier')
-        assert.equal(await page.isDisabled('#rider'), false)
-        await press('wl-go')
-        await page.waitForFunction(() =>
-          document.querySelector('#wl-hud b')?.textContent?.includes('/20'),
-        )
-        const header = await page.locator('header').boundingBox()
-        const timer = await page.locator('#wl-hud').boundingBox()
-        assert.ok(
-          header && timer && timer.y > header.y + header.height,
-          'Timer overlaps course name',
-        )
-        await press('again')
-        await page.waitForSelector('#wl-hud')
-      }
-      for (const [level, event, ride] of [
-        ['park', 'slopestyle', 'snowboarder'],
-        ['cinder', 'sprint', 'snowmobile'],
+      for (const [level, ride] of [
+        ['park', 'snowboarder'],
+        ['cinder', 'snowmobile'],
       ]) {
-        if (!competition) {
-          await page.goto(url + '?home=' + level + '&rider=' + ride)
-          await category('rider')
-          assert.equal(await page.locator('#rider-options button:enabled').count(), 3)
-          assert.equal(await page.getAttribute('[data-rider=' + ride + ']', 'aria-pressed'), 'true')
-          await category('mountain')
-          await press('play')
-        } else if (level === 'park') {
-          await page.goto(url + '?home=park')
-          await press('play')
-          await page.waitForURL('**/wildline/?level=park&event=slopestyle')
-        } else await page.goto(url + '?level=' + level + '&event=' + event + '&rider=' + ride)
-        if (competition && mobile) await page.tap('#wl-card [data-control=swipes]')
+        await page.goto(url + '?home=' + level + '&rider=' + ride)
+        await category('rider')
+        assert.equal(await page.locator('#rider-options button:enabled').count(), 3)
+        assert.equal(await page.getAttribute('[data-rider=' + ride + ']', 'aria-pressed'), 'true')
+        await category('mountain')
+        await press('play')
         const run = await drop()
         assert.equal(new URL(page.url()).searchParams.get('level'), level)
-        if (!competition && mobile && level === 'park') {
+        if (mobile && level === 'park') {
           await run.click('#hold')
           await run.click('[data-settings=controls]')
           await run.tap('dialog [data-control=swipes]')
           await run.click('#resume')
         }
-        if (ride) assert.equal(await run.inputValue('#rider'), ride)
+        assert.equal(await run.inputValue('#rider'), ride)
         if (mobile) {
           const { width, height } = page.viewportSize()!
           assert.equal(await run.getAttribute('body', 'data-controls'), 'swipes')
@@ -752,7 +667,7 @@ try {
           }, recovery)
         await page.waitForFunction(() => !sessionStorage.getItem('wildline.loading'))
         const canvas = page.locator('canvas[data-renderer]')
-        const lastCanvas = competition ? canvas : page.frameLocator('#mountain').locator('#game')
+        const lastCanvas = page.frameLocator('#mountain').locator('#game')
         assert.ok(
           await lastCanvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth * 1.25),
         )
@@ -760,8 +675,7 @@ try {
         await page.evaluate(() => localStorage.setItem('wildline.artStyle', 'painterly'))
         await mark(false)
         // A retired link must use the replacement mountain for crash recovery, too.
-        const retry = competition ? 'pass&event=slalom' : 'glacier&event=race&mode=races'
-        await page.goto(url + '?level=' + retry)
+        await page.goto(url + '?level=glacier&event=race&mode=races')
         await waitForRide()
         assert.equal(new URL(page.url()).searchParams.get('level'), 'pass')
         assert.equal(await canvas.getAttribute('data-renderer'), 'WebGL2')
@@ -799,7 +713,7 @@ try {
         ['cinder', 'sunset'],
         ['cloudbreak', 'day'],
       ]) {
-        await page.goto(url + '?home=' + level + '&mode=downhill&style=original')
+        await page.goto(url + '?home=' + level + '&style=original')
         await page.waitForSelector('#scene img[data-course=' + level + ']')
         await press('play')
         const run = await drop()
@@ -819,8 +733,7 @@ try {
       await press('plan-trail')
       assert.equal(await page.locator('#route-list button').count(), 5)
       await page.click('#route-list button:first-child')
-      if (competition) await press('start')
-      const guided = competition ? page.mainFrame() : await drop()
+      const guided = await drop()
       await guided.waitForSelector('body[data-state=running] #trail-guide')
       assert.match((await guided.textContent('#trail-guide span')) ?? '', /Hearthside/)
       await guided.click('#trail-guide')
@@ -828,31 +741,10 @@ try {
       await guided.click('#trail-sheet .primary')
       await guided.waitForSelector('body[data-state=running] #trail-guide')
       assert.match((await guided.textContent('#trail-guide span')) ?? '', /North Star/)
-      if (!competition) {
-        await page.goto(url + '?level=pass&event=avalanche&mode=escape&cup=snow')
-        await waitForRide()
-        assert.equal(new URL(page.url()).search, '?level=pass')
-        assert.equal(await page.locator('#rear-view').count(), 0)
-      } else
-        for (const [course, event] of [['pass', 'avalanche']]) {
-          await page.goto(url + '?home=' + course + '&mode=escape')
-          await press('play')
-          await page.waitForURL('**/wildline/?level=' + course + '&event=' + event + '&mode=escape')
-          await press('wl-go')
-          await page.waitForSelector('#rear-view')
-          await page.keyboard.down('ArrowDown')
-          await page.waitForSelector('#wl-hud[data-danger=high]')
-          await page.waitForSelector('#wl-go')
-          await page.keyboard.up('ArrowDown')
-          assert.equal(await page.textContent('#wl-card strong'), 'Caught')
-          await press('wl-go')
-          await page.waitForSelector('#rear-view')
-          await press('hold')
-          const lead = await page.innerText('#wl-hud strong')
-          await page.waitForTimeout(180)
-          assert.equal(await page.innerText('#wl-hud strong'), lead)
-          await press('resume')
-        }
+      await page.goto(url + '?level=pass&event=avalanche&mode=escape&cup=snow')
+      await waitForRide()
+      assert.equal(new URL(page.url()).search, '?level=pass')
+      assert.equal(await page.locator('#rear-view').count(), 0)
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')
     } finally {

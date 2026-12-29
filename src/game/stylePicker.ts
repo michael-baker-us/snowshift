@@ -12,7 +12,7 @@ import {
   type CameraChoice,
 } from '../shared/art.ts'
 import { el } from '../shared/dom.ts'
-import type { Poster } from './career.ts'
+import type { SnowLevel } from '../snow/levels.ts'
 import { query } from './links.ts'
 
 const looks = Object.keys(artStyles).filter(isStyle)
@@ -37,7 +37,7 @@ const viewIcons = [
 // poster when the player previews a style or opens a comparison.
 export function stylePicker(
   root: HTMLElement,
-  show: (course: Poster, style: ArtStyle) => void,
+  show: (course: SnowLevel, style: ArtStyle) => void,
   onChange: () => void,
 ) {
   root.innerHTML = `
@@ -61,7 +61,7 @@ export function stylePicker(
         .join('')}
     </div>`
   const list = el('#style-list')
-  let course: Poster
+  let course: SnowLevel
   let camera = readCamera(query)
   function setCamera(mode: CameraChoice) {
     saveCamera(mode, query)
@@ -91,7 +91,7 @@ export function stylePicker(
   })
   list.onpointerleave = () => show(course, active)
 
-  function update(next: Poster) {
+  function update(next: SnowLevel) {
     const previous = camera
     camera = readCamera(query)
     for (const { mode, button } of cameras)

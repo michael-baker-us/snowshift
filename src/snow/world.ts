@@ -1,7 +1,6 @@
 import { rideHost } from '../shared/rideHost.ts'
 import { PhysicsClock } from '../shared/physicsClock.ts'
 import { center, height } from './terrain.ts'
-import { forecastPreview } from '../shared/launch.ts'
 import { preview, orbit, query } from '../game/links.ts'
 import { loadAssets } from './assets.ts'
 import { isometricCamera } from '../shared/isometric.ts'
@@ -13,26 +12,20 @@ import { SnowWake } from './wake.ts'
 import { knock } from './atmosphere/wind.ts'
 import { Sled, tick } from './physics.ts'
 import { clamp } from '../shared/math.ts'
-import { mountain, inPipe, inPark, selectLevel } from './park.ts'
+import { mountain, inPark, selectLevel } from './park.ts'
 import { createScene } from './scene.ts'
-import type { ContestProgress } from './contest.ts'
 import { Conditions, weatherBank } from './atmosphere/conditions.ts'
 import { createRenderer, pixelRatio, initialStyle } from '../shared/renderer.ts'
 import type { ArtStyle } from '../shared/art.ts'
-import type { Escape } from '../game/escape.ts'
 
 export async function createWorld(
   canvas: HTMLCanvasElement,
   initial: Level = 'pass',
-  key?: string,
-  event = false,
   sampleDrive?: (player: Sled, dt: number) => void,
-  readEscape?: () => Escape,
   sound?: (s: Sled, ...args: Parameters<Impact>) => void,
 ) {
-  // Only free ride can switch between the pass and park without navigating.
-  const includePark =
-    initial === 'park' || (!event && !rideHost && !forecastPreview && initial === 'pass')
+  // The standalone picker can switch between the pass and park in place.
+  const includePark = initial === 'park' || (!rideHost && initial === 'pass')
   const camera = new T.PerspectiveCamera(54, 1, 0.1, 410)
   const isoTarget = new T.Vector3()
   const chase = chaseCamera(camera)
@@ -45,7 +38,6 @@ export async function createWorld(
     target: HTMLCanvasElement,
     style: ArtStyle,
     assets: ReturnType<typeof loadAssets>,
-    progress?: ContestProgress,
   ) {
     const [display, models, fields] = await Promise.all([
       createRenderer(target, 1.04, style),
@@ -58,9 +50,6 @@ export async function createWorld(
         chase,
         conditions,
         wake,
-        key,
-        readEscape,
-        progress,
       })
     } catch (error) {
       await display.dispose()
@@ -76,13 +65,11 @@ export async function createWorld(
     portrait: number
   function reset(level: Level = 'pass') {
     const old = inPark
-    selectLevel(level, inPipe, !!readEscape)
-    const { competition, fx, course } = graphics
+    selectLevel(level)
+    const { fx, course } = graphics
     graphics.setMountain()
     player = new Sled()
-    if (readEscape) player.v = 10
     view = rideView(player)
-    competition.reset()
     chase.reset(player)
     conditions.reset()
     fx.reset()
@@ -168,10 +155,7 @@ export async function createWorld(
       drive,
       pose,
       machine,
-      slide,
       signs,
-      arrangeCourse,
-      competition,
       updateLighting,
       art,
       pipeline,
@@ -283,7 +267,6 @@ export async function createWorld(
       if (style === 'miniature' && !preview && !inPark && s.skiing)
         camera.rotation.x += portrait * 0.014 * (1 - lens.lift)
     }
-    slide?.(camera, s.x, s.y, s.d, time, !playing, isometric)
     if (art)
       focusDistance = Math.hypot(
         camera.position.x - s.x,
@@ -292,9 +275,7 @@ export async function createWorld(
       )
     course.syncWake(s, focusDistance, machine.rotation.y)
     course.sightLine(s, camera, isometric)
-    arrangeCourse(s, dt)
-    signs?.(s.d)
-    competition.update(player, runTime, playing ? dt : 0)
+    signs(s.d)
     graphics.arrangePark(s)
     const sun = updateLighting(time, s, machine, camera, dt, isometric)
     course.update(player, time, dt, fx.release, camera, sun)
@@ -352,7 +333,6 @@ export async function createWorld(
       deadline,
     ]).finally(() => clearTimeout(timeout))
     const priorModels = graphics.assets
-    const progress = graphics.competition.progress()
     const props = graphics.course.snapshot()
     const tracks = wake
     const motion = graphics.air.cloudMotion
@@ -364,7 +344,7 @@ export async function createWorld(
       const target = document.createElement('canvas')
       target.id = original.id
       target.setAttribute('aria-label', original.getAttribute('aria-label')!)
-      graphics = await build(target, next, Promise.resolve(assets), progress)
+      graphics = await build(target, next, Promise.resolve(assets))
       graphics.air.cloudMotion = motion
       graphics.course.restore(player.d, props)
       density = 1
@@ -385,9 +365,6 @@ export async function createWorld(
     }
   }
   return {
-    get competition() {
-      return graphics.competition
-    },
     get canvas() {
       return canvas
     },

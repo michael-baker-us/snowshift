@@ -1,5 +1,5 @@
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
-import { paints } from './career.ts'
+import { paints } from './finishColor.ts'
 
 // The offline bake stores one interleaved mesh per ride. Keep the decoder
 // and the studio shaders out of both the home and gameplay bundles.

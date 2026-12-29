@@ -7,7 +7,6 @@ import {
   instanceIndex,
   vec2,
   vec3,
-  vec4,
   texture,
   smoothstep,
   uv,
@@ -24,14 +23,11 @@ export function flock(
   air: Air,
   phone: boolean,
   ground: SnowHeight,
-  surface: Pick<
-    SnowSurface,
-    'contact' | 'gate' | 'equipment' | 'wadding' | 'motion' | 'shear' | 'wedge'
-  >,
+  surface: Pick<SnowSurface, 'contact' | 'equipment' | 'wadding' | 'motion' | 'shear' | 'wedge'>,
   read: (p: V2) => T.Node<'vec3'>,
   cover: (p: V2) => Scalar,
 ) {
-  const { contact, gate, equipment, wadding, motion, shear } = surface
+  const { contact, equipment, wadding, motion, shear } = surface
   const n = phone ? 112 : 190
   const material = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false })
   const tufts = new T.Sprite(material)
@@ -52,9 +48,6 @@ export function flock(
   const pocket = texture(wadding, p.mul(vec2(pileScale, -pileScale))).level(float(pileMip)).r
   const packed = smoothstep(0.05, 0.367, local.r.add(noise(10).sub(0.5).mul(0.133)))
   const rim = smoothstep(0.012, 0.169, local.g)
-  const delta = p.mul(vec2(1, -1)).sub(gate.xy)
-  const distance = vec2(delta.x.abs().sub(gate.z), delta.y).length()
-  const cuff = smoothstep(0.084, 0.326, distance).oneMinus().mul(gate.w)
   const lateral = relative.dot(equipment.xy)
   const tail = relative.dot(vec2(equipment.y, equipment.x.negate()))
   const margin = bladeMargin(lateral, tail, equipment.z, surface.wedge)
@@ -73,7 +66,7 @@ export function flock(
   const dislodged = rimLight.mul(disturbed).mul(outer).mul(rim.mul(0.412).add(0.588))
   const lift = dislodged.mul(noise(11).mul(0.088).add(0.043)).mul(shear.mul(0.66).add(1))
   const loose = packed.oneMinus().mul(track.oneMinus())
-  const amount = pocket.mul(0.59).add(0.901).add(rim.mul(0.19)).add(cuff.mul(0.39))
+  const amount = pocket.mul(0.59).add(0.901).add(rim.mul(0.19))
   const density = clip.mul(loose).mul(cover(p))
   const w = noise(2)
     .pow(1.7)
@@ -88,7 +81,6 @@ export function flock(
     .add(pocket.sub(pileBase).mul(0.108))
     .add(noise(5).mul(0.031))
     .sub(0.006)
-    .add(cuff.mul(0.012))
     .add(rim.mul(0.009))
   material.positionNode = vec3(p.x, y, p.y.negate())
   material.scaleNode = axis.mul(density.sqrt())
@@ -97,23 +89,14 @@ export function flock(
   // Shade each cluster in the same light as the underlying bed.
   const origin = varying(vec2(noise(7), noise(8)).mul(4).floor())
   const cotton = texture(flockAtlas(), uv().add(origin).div(4)).bias(float(0.799))
-  const params = varying(vec4(density, noise(9), rim, cuff))
+  const params = varying(vec3(density, noise(9), rim))
   const shine = params.y.mul(0.63).add(0.7)
-  const { footprint, gateShade } = bindingShadows(
-    p.mul(vec2(1, -1)),
-    air,
-    contact,
-    equipment,
-    'miniature',
-    gate,
-  )
-  const occluded = varying(footprint.max(gateShade))
+  const { footprint } = bindingShadows(p.mul(vec2(1, -1)), air, contact, equipment, 'miniature')
+  const occluded = varying(footprint)
   const direct = air.direct.mul(occluded.oneMinus())
   const blue = vec3(0.048, 0.078, 0.203)
   const white = vec3(0.378, 0.301, 0.314)
-  const gleam = varying(
-    dislodged.mul(lobe.mul(0.557).add(0.247)).add(cuff.mul(0.203).mul(gateShade.oneMinus())),
-  )
+  const gleam = varying(dislodged.mul(lobe.mul(0.557).add(0.247)))
   // A portion of the sun filters through the translucent ends even
   // when their base sits in the shadow of a branch.
   const backlit = smoothstep(0.18, 0.78, uv().y).mul(shine).mul(air.sun).mul(occluded.oneMinus())
@@ -130,7 +113,7 @@ export function flock(
   material.opacityNode = cotton.a
     .mul(params.x)
     .mul(fade)
-    .mul(params.z.mul(0.152).add(0.228).add(gleam.mul(0.343)).add(params.w.mul(0.197)))
+    .mul(params.z.mul(0.152).add(0.228).add(gleam.mul(0.343)))
     .mul(air.night.mul(-0.62).add(1))
   return tufts
 }

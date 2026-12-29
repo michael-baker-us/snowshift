@@ -1,3 +1,135 @@
+html[data-preview] body > *:not(#slope),
+body.wl-photo > *:not(#slope, dialog),
+body.wl-photo dialog > * {
+  display: none !important;
+}
+body.wl-photo dialog,
+body.wl-photo dialog::backdrop {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  backdrop-filter: none !important;
+}
+body.wl-photo dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  display: block !important;
+  cursor: pointer;
+}
+#wl-links {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  grid-column: 1/-1;
+}
+#wl-links a,
+#wl-links button {
+  background: none;
+  padding: 10px 0;
+  color: white;
+  font:
+    700 14px Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  border: 0;
+  text-decoration: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  cursor: pointer;
+  text-transform: none;
+}
+body dialog:not(.wl-photo) {
+  background: #0b1523fa;
+  color: #f6f8fc;
+  border: 0;
+  border-top: 3px solid #ff612c;
+  border-radius: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overscroll-behavior: contain;
+  scrollbar-color: #617185 transparent;
+  scrollbar-width: thin;
+}
+body dialog:not(.wl-photo)::backdrop {
+  background: #03091591;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body dialog h2 {
+  font:
+    italic 800 clamp(30px, 4.4vh, 44px)/1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+}
+body dialog button,
+body dialog select,
+body dialog .round {
+  border-radius: 0;
+  border-color: #ffffff26;
+}
+body dialog #close {
+  width: 44px;
+  height: 44px;
+}
+body dialog select {
+  background-color: #1f3146;
+  font-size: 16px;
+}
+body dialog input {
+  accent-color: #ff612c;
+}
+body dialog output {
+  color: #ffd186;
+}
+body dialog #resume {
+  background: #ff612c;
+  color: #0c1118;
+  border: none;
+  border-radius: 0;
+  font:
+    italic 800 26px/1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  box-shadow: none;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+}
+#wl-links {
+  margin-top: 10px;
+  border-top: 1px solid #ffffff26;
+}
+#wl-links a,
+#wl-links button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+dialog :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -3px;
+}
+body dialog #resume {
+  transform: none;
+}
+body[data-state='paused'] dialog #reset {
+  height: 44px;
+}
+
+#camera[data-view='Isometric'],
+#camera[data-view='Hood'] {
+  background: #f2f7fe;
+  color: #071425;
+}
+body:not([data-state='paused']) #wl-links #wl-look {
+  display: none;
+}
+
 body #pause[open]:not(.wl-photo) {
   --pad: clamp(12px, 4.5vw, 24px);
   --gap: clamp(8px, 1.5dvh, 14px);

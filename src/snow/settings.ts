@@ -7,14 +7,14 @@ import { startHours, rateLabel } from './atmosphere/day.ts'
 import { localClimate, readForecast, saveForecast, lightNames, weatherNames } from './climate.ts'
 import type { GameInput } from './types.ts'
 
-export function bindSettings(input: GameInput, eventRider?: GameInput['rider']) {
+export function bindSettings(input: GameInput) {
   const climate = localClimate(input.level)
   const initial = readForecast(input.level, query)
   const rides = document.querySelectorAll<HTMLButtonElement>('[data-ride]')
   function bindSetting<K extends 'rider' | 'weather' | 'wind' | 'lighting'>(name: K) {
     const select = el<HTMLSelectElement>('#' + name)
     if (name === 'rider') {
-      select.value = eventRider ?? selectedRider(query, input.level)
+      select.value = selectedRider(query, input.level)
       select.addEventListener('change', () => saveRider(query, select.value))
     } else if (name === 'weather' || name === 'lighting') {
       const options = name === 'weather' ? weatherNames : lightNames

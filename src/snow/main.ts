@@ -1,16 +1,12 @@
 import { rideHost } from '../shared/rideHost.ts'
-import { forecastPreview } from '../shared/launch.ts'
 import { changeMountain } from '../game/rideSetup.ts'
-import { bindForecastPreview } from './forecastPreview.ts'
 import { guide } from './trailMap.ts'
 import { courses, snowCourse, snowLevels } from './levels.ts'
-import { Judge } from './judging.ts'
-import { center, height } from './terrain.ts'
-import { GateRun, setGates, gates } from './race.ts'
 import { selectLevel } from './park.ts'
 import type { GameInput } from './types.ts'
 import { bindCamera } from '../game/camera.ts'
-import { session } from '../game/session.ts'
+import { TouchControls } from '../game/touch.ts'
+import { bindPhotoMode } from './photo.ts'
 import { preview, homeLink, query } from '../game/links.ts'
 import markup from './menu.html?raw'
 import { bindArtStyle, bindSettings, pauseMenu } from './settings.ts'
@@ -27,15 +23,9 @@ document.body.innerHTML = markup
 
 const levelParam = query.get('level')
 const level = snowCourse(levelParam) ? levelParam : 'pass'
-const game = session(level, (active) => {
-  if (state === 'paused') world.frame(0, true, input, active ? 'uphill' : undefined)
-})
-if (game.event) el('header').append(el('#wl-hud'))
-selectLevel(level, game.event?.id === 'pipe', !!game.escape)
-setGates(game.event)
-let race = new GateRun()
-let judge = new Judge()
-type GameState = 'finished' | 'loading' | 'ready' | 'running' | 'paused'
+const touch = new TouchControls()
+selectLevel(level)
+type GameState = 'loading' | 'ready' | 'running' | 'paused'
 const canvas = el<HTMLCanvasElement>('#game')
 const dialog = el<HTMLDialogElement>('dialog')
 const cameras = bindCamera()
@@ -61,8 +51,7 @@ const input: GameInput = {
   cloudSpeed: 1,
   timeSpeed: 0,
 }
-const preferences = bindSettings(input, game.event?.ride)
-const forecast = forecastPreview ? bindForecastPreview(input, canvas) : null
+const preferences = bindSettings(input)
 if (preview) {
   input.timeSpeed = 0
   addEventListener('message', (e) => {
@@ -155,17 +144,7 @@ function settings() {
   if (state === 'running') change('paused')
   openPause(state === 'paused', courses[input.level].name)
 }
-function begin() {
-  race = new GateRun()
-  judge = new Judge()
-  input.weather = el<HTMLSelectElement>('#weather').value as GameInput['weather']
-  input.hour = startHours[input.lighting]
-  world.reset(input.level)
-  dialog.close()
-  start()
-}
 function restart() {
-  if (game.restart) return game.restart()
   input.hour = startHours[input.lighting]
   world.reset(input.level)
   dialog.close()
@@ -192,22 +171,17 @@ el('#audio').onclick = () => {
   showSound()
   el('#audio').blur()
 }
-const ride = bindRide(input, game.touch, preferences, () => state, start, restart, settings)
+const ride = bindRide(input, touch, preferences, () => state, start, restart, settings)
 function animate(t: number) {
   // Keep the summit alive at low cost. An edit or drop bypasses the idle cap.
   const summit = state === 'ready' ? rideHost : undefined
-  if (
-    state === 'ready' &&
-    !dirty &&
-    !forecast?.changed &&
-    t - last < (summit ? 80 : forecast ? 48 : 31)
-  ) {
+  if (state === 'ready' && !dirty && t - last < (summit ? 80 : 31)) {
     requestAnimationFrame(animate)
     return
   }
   const dt = clamp((t - last) / 1000, 0, 0.075)
   last = t
-  if (state === 'finished' || state === 'paused' || (dialog.open && state === 'ready')) {
+  if (state === 'paused' || (dialog.open && state === 'ready')) {
     requestAnimationFrame(animate)
     return
   }
@@ -225,55 +199,21 @@ function animate(t: number) {
     requestAnimationFrame(animate)
     return
   }
-  if (forecast) {
-    if (!document.hidden) {
-      if (world.conditions.mode !== input.weather) world.conditions.reset()
-      world.frame(dt, false, input, forecast.angle)
-      forecast.afterDraw()
-    }
-    requestAnimationFrame(animate)
-    return
-  }
   if (!dialog.open && !document.hidden) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
-  if (game.run?.event.kind === 'survival' && game.run.checkpoint >= 3) input.weather = 'blizzard'
   const s = world.frame(dt, state === 'running', input)
   // A jump released just before the lip is already committed. Let the
   // player queue a trick during that short wait, without applying brakes.
-  game.touch.tricks = s.air.pop > 0 || (!s.ground && s.air.jumping)
+  touch.tricks = s.air.pop > 0 || (!s.ground && s.air.jumping)
   hud(s, input, preferences.metric)
   if (state === 'running') map(s.x, s.d)
-  if (state === 'running' && game.update) {
-    const points = judge.sample(s, dt, !!game.event?.ride && game.event.kind === 'score')
-    const event = gates.length ? race.update(s.x, s.d, game.run.elapsed + dt) : undefined
-    const result = game.update(dt, {
-      distance: s.d,
-      offset: game.escape ? s.x - center(s.d) : undefined,
-      clearance: game.escape ? s.y - height(s.x, s.d) : undefined,
-      speed: s.v,
-      impact: s.hit > 0 || s.fallen,
-      ...points,
-      ...event,
-    })
-    const strike = game.run.escape?.strike
-    if (strike && !result) s.hitIce(strike)
-    if (result) {
-      if (result.best) world.competition.save()
-      change('finished')
-    }
-  }
-  if (state === 'running' && !preview) sound.update(s, world.conditions, game.run?.escape?.pressure)
+  if (state === 'running' && !preview) sound.update(s, world.conditions)
   requestAnimationFrame(animate)
 }
 el('#load').textContent = 'Loading ' + el('#levelName').textContent + '…'
-world = await createWorld(
-  canvas,
-  input.level,
-  gates.length ? game.key : undefined,
-  !!game.event,
-  ride.sampleDrive,
-  game.escape,
-  sound.hit,
-)
+world = await createWorld(canvas, input.level, ride.sampleDrive, sound.hit)
+bindPhotoMode(dialog, (active) => {
+  if (state === 'paused') world.frame(0, true, input, active ? 'uphill' : undefined)
+})
 bindArtStyle(
   dialog,
   () => world.style,
@@ -288,7 +228,7 @@ change('ready')
 dirty = true
 animate((last = performance.now()))
 dirty = false
-game.ready(begin)
+if (preview) parent.postMessage('wildline-ready', location.origin)
 
 if (rideHost) {
   // Keep the simulation at the start until the menu passes control to it.

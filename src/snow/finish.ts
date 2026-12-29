@@ -39,7 +39,7 @@ export function finish(
   // Fine tooling marks run along the rails. The painted fairing has a
   // softer, mottled clearcoat, masked away where the snow has settled.
   const finishNoise = texture(detail, coord.mul(1.9))
-  const scoring = texture(detail, vec2(p.x.mul(5.2).add(p.y.mul(3.1)), p.z.mul(0.32)))
+  const scratches = texture(detail, vec2(p.x.mul(5.2).add(p.y.mul(3.1)), p.z.mul(0.32)))
   const patch = texture(powder, coord.mul(0.43)).g
   const crystals = grain.mul(0.68).add(patch.mul(0.32))
   const shelf = smoothstep(0.25, 0.84, normalGeometry.y)
@@ -95,7 +95,7 @@ export function finish(
     material.colorNode = mix(surface.mul(grain.sub(0.82).mul(0.53).add(1)), frost, buildup)
     const wear =
       id === 'Steel' || id === 'Graphite'
-        ? scoring.r.sub(0.5).mul(0.26)
+        ? scratches.r.sub(0.5).mul(0.26)
         : finishNoise.r.sub(0.5).mul(0.097)
     if (paint || glass) material.clearcoatNode = buildup.oneMinus().mul(0.98)
     material.roughnessNode = mix(

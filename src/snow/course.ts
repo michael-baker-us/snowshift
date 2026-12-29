@@ -1,10 +1,8 @@
 import { mountainLimit, trailGap } from './trails.ts'
 import { random, sq } from '../shared/math.ts'
 import type { Prop, PropKind } from './types.ts'
-import { gates, slalom } from './race.ts'
 import {
   mountain,
-  inAvalanche,
   galleries,
   inPark,
   parkLength,
@@ -137,15 +135,7 @@ export function section(index: number) {
     add('Spruce', -8.8, 21, 0.85)
     // Two low crowns within steering reach on the opening traverse.
     add('Spruce', 3.95, 27, 0.86)
-    if (slalom) {
-      // Put the start marshal's chalet outside the first slalom traverse.
-      // Insert before forest growth so the course clears its full footprint.
-      add('Lodge', -9.53, 43, 0.604, -0.088)
-      add('Spruce', -13.53, 57, 1.95)
-      add('Spruce', -5.36 - center(35), 35, 0.297)
-      add('Spruce', -6.93 - center(30.8), 30.8, 0.85)
-      add('Spruce', -5.46 - center(60), 60, 1.143)
-    } else add('Spruce', -7.45, 34, 0.94)
+    add('Spruce', -7.45, 34, 0.94)
     add('Rock', -6.8, 18, 1.53)
     add('Rock', -5.4, 19, 0.69)
     add('Rock', 8.4, 12, 1.19)
@@ -238,25 +228,5 @@ export function section(index: number) {
       continue
     spaced.push(p)
   }
-  if (inAvalanche) {
-    // Leave room to slalom between the moving ice and the alternating spurs.
-    return spaced.filter((p) => {
-      if (p.type === 'Flag') return true
-      const side = p.x - center(p.d)
-      const bank = 9.6 + Math.sign(side) * 1.9 * Math.sin(p.d * 0.045)
-      return Math.abs(side) > bank + solidRadius(p)
-    })
-  }
-  if (!gates.length) return spaced
-  // A race crew clears the entire route between markers, including
-  // diagonal approaches to the wide backcountry checkpoints.
-  return spaced.filter((p) => {
-    if (p.type === 'Flag') return false
-    const j = gates.findIndex((g) => g.d >= p.d)
-    if (j < 0) return true
-    const b = gates[j],
-      a = gates[j - 1] ?? { x: 0, d: 0 }
-    const x = a.x + ((b.x - a.x) * (p.d - a.d)) / (b.d - a.d)
-    return Math.abs(p.x - x) > b.width + 5 + solidRadius(p)
-  })
+  return spaced
 }

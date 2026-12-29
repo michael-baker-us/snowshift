@@ -156,7 +156,7 @@ export class Aerial {
   // A small terrain ripple can briefly unload both skis. Keep steering
   // through it unless the rider deliberately jumped or asked for a trick.
   get jumping() {
-    // Duration and rotations stay available for scoring after touchdown.
+    // A completed flight retains its duration and rotations until the next takeoff.
     if (!this.airtime && !this.remaining) return this.popped
     return this.popped || this.duration >= 0.68 || !!this.tweak || this.moves.length > 0
   }

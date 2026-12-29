@@ -1,22 +1,24 @@
 import { saveChoice } from '../shared/art.ts'
-import { paints } from './career.ts'
-import { competition } from './experience.ts'
+export const paints = [
+  { name: 'Factory', color: '#ff501b' },
+  { name: 'Glacier', color: '#12c2ff' },
+  { name: 'Volt', color: '#c2fc16' },
+  { name: 'Orchid', color: '#b870ff' },
+  { name: 'Champagne', color: '#ffbc4d' },
+]
 
-// Preview any color on the mountain without spending credits, unlocking
-// swatches or changing the equipped color in the player's career.
 const key = 'wildline.snow.freePaint'
-export function rideColor(query: URLSearchParams, equipped: number) {
-  if (competition) return equipped
+export function rideColor(query: URLSearchParams) {
   let value = query.get('paint')
   if (value === null) {
     try {
       value = localStorage.getItem(key)
     } catch {
-      return equipped
+      return 0
     }
   }
   const index = Number(value)
-  return value && Number.isInteger(index) && paints[index] ? index : equipped
+  return value && Number.isInteger(index) && paints[index] ? index : 0
 }
 
 export function saveRideColor(query: URLSearchParams, index: number) {

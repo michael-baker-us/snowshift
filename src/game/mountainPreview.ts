@@ -3,7 +3,6 @@ import { wrapped } from './carousel.ts'
 import { riderPicker, riderControls } from './riderPicker.ts'
 import { saveRider, selectedRider } from './riders.ts'
 import { clockLabel, startHours } from '../shared/day.ts'
-import { readCamera, readStyle } from '../shared/art.ts'
 import { el, setText } from '../shared/dom.ts'
 import {
   defaultForecast,
@@ -13,7 +12,7 @@ import {
   weatherNames,
   type Forecast,
 } from '../snow/climate.ts'
-import { courses, type SnowLevel } from '../snow/levels.ts'
+import type { SnowLevel } from '../snow/levels.ts'
 import { query } from './links.ts'
 
 const weatherIcons = {
@@ -40,22 +39,12 @@ const arrow = icon('m9 5 7 7-7 7')
 
 export type Section = 'rider' | 'weather' | 'time'
 
-export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => void) {
-  const wheel = document.querySelector<HTMLElement>('#wheel')
+export function mountainPreview(onApply: () => void, refresh: () => void) {
   const trigger = el('#report')
-  const dialog = document.createElement('dialog')
-  dialog.id = 'forecast'
-  dialog.setAttribute('aria-label', 'Rider, weather and time of day')
-  dialog.innerHTML = `
-    <div class="sky-view"></div>
-    <div class="sky-title">
-      <div><div id="sky-status" role="status"></div><h2 id="sky-name"></h2></div>
-      <button id="sky-cancel" aria-label="Cancel changes">${icon('M5 5l14 14M5 19 19 5')}</button>
-    </div>
-    <div class="preview-tabs" role="group" aria-label="Preview controls">
-      <button id="preview-rider">Rider</button>
-      <button id="preview-weather">Weather</button>
-    </div>
+  let section: Section
+  el('#choices').insertAdjacentHTML(
+    'beforeend',
+    `
     <div class="sky-panel">
       ${riderControls}
       <div class="sky-weather">
@@ -72,49 +61,31 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
           <button id="later" aria-label="Later time">${arrow}</button>
         </div>
       </div>
-      <div class="sky-actions">
-        <button id="sky-reset" aria-label="Reset to mountain defaults">${icon('M3 4v6h6M3.5 10a9 9 0 1 1 1 7')}Reset</button>
-        <button id="sky-apply">Apply</button>
-      </div>
-    </div>`
-  document.body.append(dialog)
-  const view = el('.sky-view')
+    </div>`,
+  )
+  el('#wheel-actions').insertAdjacentHTML(
+    'afterbegin',
+    `
+    <button id="sky-reset" aria-label="Reset to mountain defaults">${icon('M3 4v6h6M3.5 10a9 9 0 1 1 1 7')}Reset</button>`,
+  )
   let initializing = false
   const picker = riderPicker(() => {
     if (initializing) return
-    if (wheel) {
-      if (selectedRider(query, level) !== picker.rider) {
-        saveRider(query, picker.rider)
-        onApply()
-      }
-      refresh()
-    } else send()
+    if (selectedRider(query, level) !== picker.rider) {
+      saveRider(query, picker.rider)
+      onApply()
+    }
+    refresh()
   })
-  const actions = el('.sky-actions')
-  const tabs = el('.preview-tabs')
-  const rider = el('#preview-rider')
-  const weatherTab = el('#preview-weather')
-  const status = el('#sky-status')
-  const panel = el('.sky-panel')
   const time = el<HTMLInputElement>('#forecast-time')
-  const apply = el<HTMLButtonElement>('#sky-apply')
   const earlier = el<HTMLButtonElement>('#earlier')
   const later = el<HTMLButtonElement>('#later')
   let level: SnowLevel
   let draft: Forecast
-  let frame: HTMLIFrameElement | undefined
-  let timer = 0
-  let snapshot: MessagePort | undefined
-  if (wheel) {
-    el('#choices').append(panel)
-    el('#wheel-actions').prepend(el('#sky-reset'))
-    actions.remove()
-    dialog.remove()
-  }
 
   function report(course: SnowLevel) {
     const { lighting, weather } = readForecast(course, query)
-    if (wheel) el('#scene').dataset.sky = weather
+    el('#scene').dataset.sky = weather
     const hour = startHours[lighting]
     const symbol =
       weather === 'clear' && (hour < 6 || hour > 19)
@@ -125,35 +96,12 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
     trigger.setAttribute('aria-label', `Weather and time of day: ${weatherNames[weather]}, ${when}`)
   }
 
-  function changeSection(section: Section) {
-    const inspect = section === 'rider'
-    dialog.dataset.section = section
-    rider.setAttribute('aria-pressed', String(inspect))
-    weatherTab.setAttribute('aria-pressed', String(!inspect))
-    el('.rider-choice').hidden = el('.rider-view').hidden = !inspect
-    el('.sky-weather').hidden = el('.sky-time').hidden = inspect
-    if (wheel) {
-      el('.sky-time').hidden = section !== 'time'
-      el('.sky-weather').hidden = section !== 'weather'
-    }
-    const label = inspect
-      ? 'Reset rider and angle'
-      : wheel
-        ? 'Reset ' + section
-        : 'Reset weather and time of day'
-    el('#sky-reset').setAttribute('aria-label', label)
-    send()
-  }
-  rider.onclick = () => changeSection('rider')
-  weatherTab.onclick = () => changeSection('weather')
-  function send(reply?: MessagePort) {
-    if (dialog.dataset.state !== 'live' || (panel.inert && !reply)) return
-    const angle = dialog.dataset.section === 'rider' ? picker.angle : undefined
-    frame?.contentWindow?.postMessage(
-      { type: 'wildline-forecast', ...draft, rider: picker.rider, angle },
-      location.origin,
-      reply ? [reply] : [],
-    )
+  function changeSection(next: Section) {
+    section = next
+    el('.rider-choice').hidden = el('.rider-view').hidden = section !== 'rider'
+    el('.sky-time').hidden = section !== 'time'
+    el('.sky-weather').hidden = section !== 'weather'
+    el('#sky-reset').setAttribute('aria-label', 'Reset ' + section)
   }
 
   const buttons = weather.map((key) => {
@@ -174,13 +122,13 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
     earlier.disabled = i === 0
     later.disabled = i === lights.length - 1
     const label = clockLabel(startHours[draft.lighting]) + ' · ' + lightNames[draft.lighting]
-    setText(el('#sky-clock'), wheel ? clockLabel(startHours[draft.lighting]) : label)
+    setText(el('#sky-clock'), clockLabel(startHours[draft.lighting]))
     time.setAttribute('aria-valuetext', label)
-    if (wheel && !initializing) {
-      saveForecast(level, draft, query, dialog.dataset.section === 'time' ? 'lighting' : 'weather')
+    if (!initializing) {
+      saveForecast(level, draft, query, section === 'time' ? 'lighting' : 'weather')
       report(level)
       refresh()
-    } else send()
+    }
   }
   function setTime(i: number) {
     draft.lighting = lights[i]
@@ -190,16 +138,15 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
   earlier.onclick = () => setTime(time.valueAsNumber - 1)
   later.onclick = () => setTime(time.valueAsNumber + 1)
   el('#sky-reset').onclick = () => {
-    if (dialog.dataset.section === 'rider') return picker.reset()
+    if (section === 'rider') return picker.reset()
     const preset = defaultForecast(level)
-    if (!wheel) draft = preset
-    else if (dialog.dataset.section === 'time') draft.lighting = preset.lighting
+    if (section === 'time') draft.lighting = preset.lighting
     else draft.weather = preset.weather
     update()
   }
   function current() {
-    if (dialog.dataset.section === 'rider') return picker.current()
-    if (dialog.dataset.section === 'time')
+    if (section === 'rider') return picker.current()
+    if (section === 'time')
       return {
         name: lightNames[draft.lighting],
         index: lights.indexOf(draft.lighting),
@@ -212,106 +159,22 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
     }
   }
   function step(direction: number) {
-    if (dialog.dataset.section === 'rider') return picker.step(direction)
-    if (dialog.dataset.section === 'time')
-      draft.lighting = wrapped(lights, draft.lighting, direction)
+    if (section === 'rider') return picker.step(direction)
+    if (section === 'time') draft.lighting = wrapped(lights, draft.lighting, direction)
     else draft.weather = wrapped(weather, draft.weather, direction)
     update()
   }
 
-  function release() {
-    clearTimeout(timer)
-    snapshot?.close()
-    snapshot = undefined
-    frame = undefined
-    view.replaceChildren()
-    view.style.removeProperty('--fallback')
-    tabs.inert = panel.inert = false
-    delete dialog.dataset.state
-  }
-  function close() {
-    release()
-    dialog.close()
-  }
-  function commit(image?: Blob) {
-    saveForecast(level, draft, query)
-    saveRider(query, picker.rider)
-    close()
-    report(level)
-    onApply(image)
-  }
-  function unavailable() {
-    if (panel.inert) return commit()
-    release()
-    setText(status, 'Live preview unavailable')
-  }
-
-  // Free roam edits the already mounted world. Only the competition menu
-  // needs a separate, temporary preview and a snapshot when applying.
   function open(course: SnowLevel, section: Section) {
     level = course
-    dialog.dataset.course = course
     initializing = true
     picker.open(level)
     changeSection(section)
     draft = readForecast(course, query)
     update()
     initializing = false
-    if (wheel) return
-    setText(el('#sky-name'), courses[course].name)
-    setText(status, 'Loading preview…')
-    dialog.dataset.state = 'loading'
-    const params = new URLSearchParams({
-      level,
-      forecast: '1',
-      ...draft,
-      rider: picker.rider,
-      style: readStyle(query),
-      camera: readCamera(query).toLowerCase(),
-    })
-    if (section === 'rider') params.set('angle', String(picker.angle))
-    for (const field of ['paint', 'webgl', 'lite'])
-      if (query.has(field)) params.set(field, query.get(field)!)
-    frame = document.createElement('iframe')
-    frame.title = 'Mountain preview'
-    frame.tabIndex = -1
-    frame.setAttribute('aria-hidden', 'true')
-    frame.src = '?' + params
-    dialog.showModal()
-    view.append(frame)
-    timer = window.setTimeout(unavailable, 20000)
   }
-  addEventListener('message', ({ source, origin, data }) => {
-    if (!frame || source !== frame.contentWindow || origin !== location.origin) return
-    if (data === 'wildline-forecast-failed') return unavailable()
-    if (data === 'wildline-forecast-ready') {
-      clearTimeout(timer)
-      dialog.dataset.state = 'live'
-      setText(status, 'Live preview')
-      send()
-    }
-  })
-  apply.onclick = () => {
-    if (panel.inert) return
-    if (dialog.dataset.state !== 'live') return commit()
-    tabs.inert = panel.inert = true
-    // WebKit can report a different WindowProxy for a message sent
-    // from a canvas encoder callback. Give just this capture a reply port.
-    const channel = new MessageChannel()
-    snapshot = channel.port1
-    snapshot.onmessage = ({ data }) => {
-      if (snapshot === channel.port1) commit(data instanceof Blob ? data : undefined)
-    }
-    send(channel.port2)
-    timer = window.setTimeout(() => commit(), 1500)
-  }
-  dialog.querySelector<HTMLButtonElement>('#sky-cancel')!.onclick = close
-  dialog.oncancel = close
-  addEventListener('pagehide', () => {
-    if (dialog.open) close()
-  })
   return {
-    dialog,
     report,
     open,
     changeSection,
@@ -320,6 +183,5 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
     },
     current,
     step,
-    busy: () => panel.inert,
   }
 }

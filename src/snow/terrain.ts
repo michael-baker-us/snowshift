@@ -1,14 +1,9 @@
 import { mountainHeight, mountainLine, shoulderRise, trailGap } from './trails.ts'
 import { clamp, mix, smooth, sq } from '../shared/math.ts'
-import { mountain, inAvalanche, inPipe, inPark, parkHeight, pastLip } from './park.ts'
+import { mountain, inPark, parkHeight, pastLip } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
-export const center = (d: number) =>
-  inPark
-    ? 0
-    : inAvalanche
-      ? 6.15 * Math.sin(d * 0.015) - 3.5 * Math.sin(d * 0.025) + 2 * Math.sin(d * 0.008)
-      : mountainLine(mountain ?? 'pass', d)
+export const center = (d: number) => (inPark ? 0 : mountainLine(mountain ?? 'pass', d))
 // Two winding runs on either side of the fall line.
 export function trailDistance(u: number, d: number) {
   const a = Math.abs(u)
@@ -28,7 +23,6 @@ export function powderDepth(x: number, d: number) {
   }
   const base = mountain === 'cloudbreak' ? 0.21 : mountain === 'cinder' ? 0.025 : 0.06
   const bank = clamp((lane - 4.3 + 0.75 * Math.sin(0.35 * d + 0.47 * u)) / 4.9, 0, 1)
-  if (inPipe) return 0.015
   if (inPark) return 0.025 + 0.8 * bank ** 2
   const dune =
     Math.sin(0.39 * u + 0.132 * d) +
@@ -71,20 +65,13 @@ export function height(x: number, d: number) {
   const bank = ((edge * edge) / (20 + edge)) * 0.54 * (1 + 0.37 * Math.sin(0.07 * d + 0.11 * x))
   // Beyond the glades the valley rises into a steep shoulder. Fade
   // the rolling bank into a consistent uphill grade near the tree line.
-  const ridge = Math.max(0, a - 103)
   const bowls =
     1.65 * Math.sin(0.091 * u + 0.012 * d) +
     1.8 * Math.cos(0.047 * d + 0.025 * x) +
     3.8 * Math.exp(-sq((a - 65) / 8)) * Math.sin(0.067 * d) +
     0.00037 * a * a
   const drop = 3.6 * Math.exp(-sq((a - 88) / 11)) * Math.tanh(5 * Math.sin(d * 0.034))
-  const outer =
-    1.3 +
-    bowls +
-    drop +
-    (inAvalanche
-      ? ((ridge * ridge) / (6 + ridge)) * 1.32
-      : 4 * smooth((a - 90) / 28) + shoulderRise(u))
+  const outer = 1.3 + bowls + drop + 4 * smooth((a - 90) / 28) + shoulderRise(u)
   const swell =
     0.96 * Math.sin(d * 0.071) +
     0.5 * Math.cos(d * 0.143 + 0.095 * x) +
@@ -98,9 +85,9 @@ export function height(x: number, d: number) {
       : 0
   return (
     -0.315 * d +
-    swell * (inAvalanche ? 1 : 1 - 0.85 * smooth((a - 172) / 18)) +
+    swell * (1 - 0.85 * smooth((a - 172) / 18)) +
     mix(bank, outer, clamp((a - 11) / 15, 0, 1)) +
-    lip * (inAvalanche ? 0.71 : 1) +
+    lip +
     0.045 * Math.sin(0.8 * x + 0.4 * d) * Math.sin(0.39 * x - 0.43 * d)
   )
 }
@@ -108,7 +95,7 @@ export function height(x: number, d: number) {
 // Slide the sampled footprint back onto the ramp for the pose only.
 // Physics still sees the full change of grade at the lip.
 export function grade(x: number, d: number, plantedGear = false) {
-  const past = plantedGear && inPark && !inPipe ? pastLip(d) : Infinity
+  const past = plantedGear && inPark ? pastLip(d) : Infinity
   const mid = past > -0.94 && past <= 0 ? d - past - 0.94 : d
   return [
     (height(x + 0.62, d) - height(x - 0.62, d)) / 1.24,

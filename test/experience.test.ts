@@ -1,9 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { freeRoamQuery, restoreCourse } from '../src/game/experience.ts'
+import { freeRoamQuery } from '../src/game/experience.ts'
 import { rideColor } from '../src/game/finishColor.ts'
 import { snowLevels } from '../src/snow/levels.ts'
-import { startEvent } from '../src/game/activities.ts'
 import { riders } from '../src/game/riders.ts'
 
 test('retired Glacier Run links open Frostline Pass and keep the selected setup', () => {
@@ -11,12 +10,9 @@ test('retired Glacier Run links open Frostline Pass and keep the selected setup'
     const query = new URLSearchParams(
       key + '=glacier&event=race&mode=races&cup=snow&rider=snowmobile&style=poly&weather=fog',
     )
-    restoreCourse(query)
+    freeRoamQuery(query)
     assert.equal(query.toString(), key + '=pass&rider=snowmobile&style=poly&weather=fog')
   }
-  const park = new URLSearchParams('level=park&event=pipe')
-  restoreCourse(park)
-  assert.equal(park.toString(), 'level=park&event=pipe')
 })
 
 test('old event and Cup links keep the mountain and visual settings in free roam', () => {
@@ -30,21 +26,18 @@ test('old event and Cup links keep the mountain and visual settings in free roam
   assert.equal(home.toString(), 'home=cinder')
 })
 
-test('every free-roam start is untimed and keeps trail guidance', () => {
+test('trail links keep every rider and the guide without a mode selector', () => {
   for (const level of snowLevels) {
-    for (const rider of Object.keys(riders) as (keyof typeof riders)[]) {
-      assert.equal(startEvent('free', level, rider), undefined)
+    for (const rider of Object.keys(riders)) {
+      const route = new URLSearchParams({ level, rider, trail: '2', mode: 'free', webgl: '' })
+      freeRoamQuery(route)
+      assert.deepEqual(Object.fromEntries(route), { level, rider, trail: '2', webgl: '' })
     }
   }
-  const route = 'level=aurora&mode=free&trail=2&webgl='
-  const query = new URLSearchParams(route)
-  freeRoamQuery(query)
-  assert.equal(query.toString(), route)
 })
 
-test('free paint choices can override the career swatch and reject out-of-range colors', () => {
-  assert.equal(rideColor(new URLSearchParams('paint=0'), 1), 0)
-  assert.equal(rideColor(new URLSearchParams('paint=4'), 0), 4)
+test('all gear colors work without a profile and invalid colors fall back to factory', () => {
+  for (let i = 0; i < 5; i++) assert.equal(rideColor(new URLSearchParams({ paint: String(i) })), i)
   for (const value of ['5', '-1', '0.3', 'NaN', ''])
-    assert.equal(rideColor(new URLSearchParams({ paint: value }), 2), 2)
+    assert.equal(rideColor(new URLSearchParams({ paint: value })), 0)
 })

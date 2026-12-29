@@ -3,7 +3,6 @@ import { snowLevels } from '../src/snow/levels.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
-import { order, posterFor } from '../src/game/career.ts'
 import {
   artStyles,
   cameraOptions,
@@ -50,13 +49,11 @@ test('art and camera can be selected independently, including old Poly links', (
 })
 
 test('every course has exactly the menu artwork it needs', () => {
-  const posters = new Set(order.flatMap((c) => [c, posterFor(c, true)]))
   const paths = new Set<string>()
-  for (const course of posters)
+  for (const course of snowLevels)
     for (const style of Object.keys(artStyles).filter(isStyle))
       for (const view of cameraOptions)
         for (const shape of [false, true, 'tile', 'vista'] as const) {
-          if (course === 'avalanche' && shape === 'vista') continue
           const path = posterURL(course, shape, style, view)
           assert.ok(existsSync('public/' + path), path)
           paths.add(path)

@@ -7,7 +7,6 @@ import { Wipeout } from './wipeout.ts'
 import { Aerial } from './aerial.ts'
 import {
   mountain,
-  inPipe,
   feature,
   parkLength,
   inPark,
@@ -94,12 +93,10 @@ export class Sled {
   y = height(0, 0)
   vx = 0
   // A rolling drop-in gives the first kicker a useful approach.
-  v = inPark && !inPipe ? 8 : 0
+  v = inPark ? 8 : 0
   vy = 0
   grind = 0
   balance = 0
-  grindAward = 0
-  grindName = ''
   grab = 0
   grabTime = 0
   grabSide = 1
@@ -156,13 +153,6 @@ export class Sled {
   }
   get fall() {
     return this.tumble.fall
-  }
-  hitIce(side: number) {
-    if (this.fallen) return
-    this.v *= 0.63
-    this.vx += side * 2.8
-    this.compression = this.skid = 1
-    this.hit = 0.56
   }
   crash(reason: string, side: number, normalSpeed = Math.hypot(this.v, this.vx)) {
     if (this.fallen) return
@@ -261,7 +251,7 @@ export class Sled {
     this.integrate(slope, contact, input)
     this.passBy = 0
     this.checkFence(impact)
-    if (inPark && !this.motor && !inPipe && this.railContact()) {
+    if (inPark && !this.motor && this.railContact()) {
       this.stride.reset()
       this.grab = 0
       return
@@ -314,12 +304,6 @@ export class Sled {
       this.fallen ||
       (!this.ground && this.vy > -0.315 * this.v + 1)
     ) {
-      if (!this.fallen && this.grind > 2) {
-        this.grindAward = Math.round(
-          this.grind * (f.box ? 21 : 34) * (1.2 - Math.abs(this.balance) * 0.3),
-        )
-        this.grindName = f.box ? 'Box slide' : 'Rail grind'
-      }
       this.grind = 0
       if (this.ground) {
         this.ground = false
@@ -356,7 +340,7 @@ export class Sled {
 
   private prepareTakeoff(input: DriveCommand, slope: number[]) {
     const [gx, gd] = slope
-    const lipDistance = inPark && !inPipe ? -pastLip(this.d) : Infinity
+    const lipDistance = inPark ? -pastLip(this.d) : Infinity
     // Don't catch a jump press in a bypass lane just because a ramp is
     // alongside. The takeoff rises above the underlying 31.5% grade.
     const onRamp =
@@ -444,11 +428,9 @@ export class Sled {
     // Tucking into a park lip carries more speed over the table.
     // Once launched only aerodynamic resistance acts along the flight path.
     const highSpeedDrag =
-      inPark && !inPipe
+      inPark
         ? (0.052 - 0.013 * this.tuck) * sq(Math.max(0, speed - 15.1))
-        : inPipe
-          ? (0.16 - 0.044 * this.tuck - 0.021 * this.throttle) * sq(Math.max(0, speed - 11.8))
-          : 0.017 * sq(Math.max(0, speed - 19))
+        : 0.017 * sq(Math.max(0, speed - 19))
     const turn = clamp(input.turn ?? 0, -1, 1) * (1 - pivot.release)
     // Roll onto an edge progressively. Unweighting is quicker than
     // loading the new outside ski. Integrate the spring at the physics rate.
@@ -596,15 +578,11 @@ export class Sled {
       // across the runners while allowing full acceleration along them.
       // Steep banks, powder and near-stalls still wash the edge downhill.
       const traverse = smooth((Math.abs(bearing) - 0.64) / 0.78)
-      const hold = inPipe
-        ? 0
-        : smooth((speed - 3) / 6) * (1 - traverse) * traction * (1 - 0.46 * this.powder)
+      const hold = smooth((speed - 3) / 6) * (1 - traverse) * traction * (1 - 0.46 * this.powder)
       const crossSlope = (gravity * (gx * this.v - gd * this.vx)) / Math.max(1, speed)
       // Near straight, damp small lateral drift. At low speeds a loaded
       // edge skids more readily than a flat ski.
-      const carry = inPipe
-        ? 0
-        : smooth((speed - 3 - 9 * weight) / 6) * smooth(Math.abs(this.vx) / 1.2)
+      const carry = smooth((speed - 3 - 9 * weight) / 6) * smooth(Math.abs(this.vx) / 1.2)
       const resistance = mix(1.32, 0.09 + 0.16 * this.powder + 0.88 * traverse, carry)
       const scrub =
         this.vx *
@@ -659,7 +637,7 @@ export class Sled {
         0.00215 * speed * speed * (1 - 0.58 * tuck) +
         this.powder * (0.22 + 0.009 * speed * speed) +
         plow * (0.46 + 0.005 * speed * speed) +
-        (inPipe ? 0.035 : 0.09) * Math.abs(grip) * sq(this.steer) +
+        0.09 * Math.abs(grip) * sq(this.steer) +
         (Math.abs(grip * slip) * (0.51 - 0.23 * this.slash)) / Math.max(3, speed) +
         this.slash * (0.4 + 0.065 * speed) * biteOnIce +
         this.revert.release * Math.abs(sideSlip) * (0.29 + 0.38 * this.powder) * biteOnIce +
@@ -678,7 +656,7 @@ export class Sled {
         ? 0
         : this.throttle *
           6.8 *
-          clamp(1 - speed / (inPark && !inPipe ? 26 : 34), 0, 1) *
+          clamp(1 - speed / (inPark ? 26 : 34), 0, 1) *
           (1 - 0.41 * this.powder - 0.25 * this.skid) *
           (1 - this.ice * 0.42)
       const along = Math.max(0, speed + (push + drive - drag) * tick)
@@ -713,7 +691,7 @@ export class Sled {
     // Airflow is sheltered by the banks of the park. Over a long jump
     // a strong crosswind can still drift the rider out of the landing.
     const windDrag = this.ground ? 0.0021 * exposure : 0.009
-    this.vx += tick * engaged * cross * Math.abs(cross) * windDrag * (inPark && !inPipe ? 0.34 : 1)
+    this.vx += tick * engaged * cross * Math.abs(cross) * windDrag * (inPark ? 0.34 : 1)
     this.d += tick * this.v
     this.x += tick * this.vx
     this.y += tick * this.vy
@@ -756,25 +734,7 @@ export class Sled {
     const floor = height(this.x, this.d)
     // A cut park lip ends contact at the edge. Sample the last length
     // of the takeoff only, excluding the drop behind the deck.
-    if (
-      inPipe &&
-      this.ground &&
-      this.d > 38 &&
-      !this.fallen &&
-      Math.abs(this.x) >= 8.75 &&
-      this.x * this.vx > 0 &&
-      Math.abs(this.vx) > 2.8
-    ) {
-      // Redirect the cross-pipe component up the transition. Leave a
-      // slight inward velocity so the rider can re-enter on the same wall.
-      const lift = Math.hypot(this.vx, this.vy + 0.315 * this.v)
-      this.vy = lift * 0.94 - 0.315 * this.v
-      this.vx *= -0.24
-      this.y = floor + 0.005
-      this.ground = false
-      this.unload = 0
-    }
-    if (inPark && !inPipe && this.ground && !this.fallen && this.v > 3) {
+    if (inPark && this.ground && !this.fallen && this.v > 3) {
       const past = pastLip(this.d)
       if (past >= 0 && past < tick * this.v) {
         const k = this.vx / this.v
@@ -840,7 +800,7 @@ export class Sled {
     // including a steep takeoff or a turn on a bank.
     if (!this.motor && !this.ground && this.air.airtime <= tick) {
       const [gx, gd] =
-        inPark && !inPipe
+        inPark
           ? grade(this.x - this.vx * tick, this.d - this.v * tick, true)
           : this.slope!
       const c = Math.cos(this.contactYaw),

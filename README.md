@@ -16,7 +16,7 @@ Wildline is a free-roam snow sandbox. Pick a mountain, choose a rider and explor
 
 **Weather and time of day** · Swipe through six weather presets under **Weather**. Choose **Time** to swipe through seven starting times or use the slider. The live view uses the selected mountain, camera, rider and art style. It holds the sun in place while snow and clouds move.
 
-**Gear** lets you try skis, a snowboard or a snowmobile and change the color on the 3D model. All five colors are available. Your selection applies to free roam without using credits or changing your career equipment.
+**Gear** lets you try skis, a snowboard or a snowmobile and change the color on the 3D model. All five colors are available. The game saves your color choice on this device.
 
 **Touch controls** default to **Swipes**. Choose **Swipes** or **Joystick** in **Pause → Controls**. The browser saves your choice across all five mountains.
 
@@ -29,7 +29,7 @@ Wildline is a free-roam snow sandbox. Pick a mountain, choose a rider and explor
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
-For the reference view, open Frostline Pass on skis in portrait and hold forward for the first 20 m. Pixel art clusters the crust into blocks, Painterly follows the slope with brush marks, and Miniature builds a layer of soft, fibrous snow. Watch the tufts around the gate and behind the bindings. The skis flatten the pile in two grooves and lift it along the edges. Loose snow rolls back into steep cuts, and a second pass meets less resistance. Carving, braking and landing change the powder fan. Nearby gate cloth ripples in the slipstream and struck poles spring back.
+For the reference view, open Frostline Pass on skis in portrait and hold forward for the first 20 m. Pixel art clusters the crust into blocks, Painterly follows the slope with brush marks, and Miniature builds a layer of soft, fibrous snow. Watch the tufts lift behind the bindings. The skis flatten the pile in two grooves and lift it along the edges. Loose snow rolls back into steep cuts, and a second pass meets less resistance. Carving, braking and landing change the powder fan. Trail flags move with the wind.
 
 **Camera** is independent of art style. Tap the camera icon or press **C** to switch between **Chase** (the default) and **Isometric**. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera.
 
@@ -53,7 +53,7 @@ All five courses support skis, a snowboard and a snowmobile. The four open mount
 | [Cloudbreak](https://michael-baker-us.github.io/wildline/?level=cloudbreak) | Midday sun above a moving cloud layer | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
 | [Summit Park](https://michael-baker-us.github.io/wildline/?level=park) | Groomed snow and floodlights | Link five jumps or take the side rail and box lines. |
 
-**Planning a run** · On any of the four open mountains, tap **Trails** beside **Drop in**. Pick one of five named trails to enter Free Roam with an orange line and a direction arrow. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora&mode=free&trail=1). You steer the entire way and can leave the line anywhere.
+**Planning a run** · On any of the four open mountains, tap **Trails** beside **Drop in**. Pick one of five named trails to enter Free Roam with an orange line and a direction arrow. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora&trail=1). You steer the entire way and can leave the line anywhere.
 
 **Reading the mountain** · Tap the small map during a run to pause and see the current section. Choose a different trail to change the guidance, or tap the active trail again to clear it. The orange dot marks your position. Green circles mark easier trails, blue squares mark intermediate trails and black diamonds mark expert terrain. The thin lines are connecting traverses. The five runs meet about every 1.15 km in Free Roam.
 
@@ -208,18 +208,14 @@ Phones start with smaller baked textures and no multisampling. Original has a 68
 
 Run `python3 art/mobile.py` with Pillow installed after changing source textures. The smaller copies in `src/assets/mobile/` ship with the site so phones can request them directly without decoding the originals.
 
-## Development builds
-
-Both `npm run dev` and `npm run build` default to free roam. The [experience setting](src/game/experience.ts) keeps event links, timers, and progression screens out of the public game. The career and Snow Cup remain available for development with `npm run dev -- --mode competition`. Use `npm run build -- --mode competition` followed by `npm run smoke -- --competition` to test that version locally. Rebuild with `npm run build` to restore the free-roam preview.
-
 ## Source layout
 
-[The entry point](src/entry.ts) loads the menu or the [snow simulation](src/snow/main.ts). The [course list](src/snow/levels.ts) defines the level IDs, names and display order. Event calendars, medals and the Snow Cup live in [career.ts](src/game/career.ts).
+[The entry point](src/entry.ts) loads the menu or the [snow simulation](src/snow/main.ts). The [course list](src/snow/levels.ts) defines the level IDs, names and display order. [Link handling](src/game/experience.ts) opens older bookmarks in free roam.
 
 | Change | Start here |
 | --- | --- |
-| Game | [Home](src/game/home.ts) shows a cached image while [one mountain](src/game/liveMountain.ts) prepares in a same-origin frame. The menu hands control to that running scene. Fast swipes defer new scene creation, and opening Gear releases the mountain. Direct level links still have a manual start. [Gear](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Race progress and scoring flow through the [session](src/game/session.ts). |
-| Conditions | The [home carousel](src/game/homeCarousel.ts) routes [swipes](src/game/carousel.ts) to the selected category. The [mountain preview](src/game/mountainPreview.ts) and [ride settings](src/snow/settings.ts) share [weather and time presets](src/snow/climate.ts). Opening the editor starts one compact [live preview](src/snow/forecastPreview.ts). Apply requests a single frame for the home screen and closes the renderer. |
+| Game | [Home](src/game/home.ts) shows a cached image while [one mountain](src/game/liveMountain.ts) prepares in a same-origin frame. The menu hands control to that running scene. Fast swipes defer new scene creation, and opening Gear releases the mountain. Direct level links still have a manual start. [Gear](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. |
+| Conditions | The [home carousel](src/game/homeCarousel.ts) routes [swipes](src/game/carousel.ts) to the selected category. The [mountain preview](src/game/mountainPreview.ts) and [ride settings](src/snow/settings.ts) share [weather and time presets](src/snow/climate.ts). The carousel updates the rider and weather directly in the live mountain preview. |
 | Handling | [Input bindings](src/game/rideInputs.ts) feed [gesture recognition](src/shared/swipes.ts) and [ride controls](src/snow/controls.ts). [PhysicsClock](src/shared/physicsClock.ts) advances turns and contact at 120 Hz. |
 | Gear | [Rider selection](src/game/riders.ts) saves the preferred ride. [Model URLs](src/snow/models.ts) feed the game and the [turntable bake](scripts/garage.ts). |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Rider motion](src/snow/riderMotion.ts) samples the approach to a bump and the load under each foot to drive the [rig](src/snow/rider.ts). [Course](src/snow/course.ts) places obstacles. The [trail network](src/snow/trails.ts) drives the terrain, [signs](src/snow/scenery/wayfinding.ts) and [live map](src/snow/trailMap.ts). |
@@ -229,7 +225,7 @@ Both `npm run dev` and `npm run build` default to free roam. The [experience set
 
 ## Maintaining a mountain
 
-1. Keep the level ID consistent across [course types](src/snow/levels.ts), [career](src/game/career.ts), [climate](src/snow/climate.ts) and [trails](src/snow/trails.ts).
+1. Keep the level ID consistent across [course types](src/snow/levels.ts), [climate](src/snow/climate.ts) and [trails](src/snow/trails.ts).
 2. Check the course in Free Roam with both cameras. Use [the capture script](scripts/styles.ts) to update its wide, tall and tile images. Rebuild before running the browser tests.
 3. Run the [snow benchmark](scripts/snowBench.ts) after changing terrain, weather, materials or draw distance. Run the garage bake check when models or poses change.
 

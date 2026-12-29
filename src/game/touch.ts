@@ -21,8 +21,7 @@ function help(swipe: boolean) {
   )
 }
 
-// Shared by briefings, pause sheets and free roam. Desktop keeps its mouse
-// and keyboard input. The gameplay canvas alone owns swipe gestures.
+// Only the gameplay canvas owns swipe gestures.
 export class TouchControls {
   readonly mobile = matchMedia('(pointer: coarse)').matches
   private readonly input: Swipes
@@ -72,12 +71,6 @@ export class TouchControls {
   reset() {
     this.input.reset()
     this.tricks = false
-  }
-
-  briefing() {
-    if (!this.mobile) return
-    el('.wl-start').insertAdjacentHTML('afterbegin', choice + '<p class="touch-help"></p>')
-    this.render()
   }
 
   private render() {

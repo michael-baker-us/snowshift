@@ -5,37 +5,7 @@ body[data-page='Home'] {
   --hot: #ff5c24;
   --gap: clamp(18px, 3vw, 58px);
 }
-body[data-page='Home'] #scene img {
-  width: 100%;
-  left: 0;
-  height: 88%;
-  object-position: 50% 52%;
-  mask-image: none;
-}
-body[data-page='Home'] #veil {
-  background:
-    linear-gradient(
-      180deg,
-      #061524d9,
-      transparent 25%,
-      transparent 44%,
-      #051729bd 70%,
-      #071827 84%
-    ),
-    linear-gradient(90deg, #071a2ee6 0%, #09213c9c 23%, transparent 59%);
-}
-#selection {
-  --card-height: clamp(86px, 13vh, 158px);
-  --bar: clamp(42px, 5.8vh, 65px);
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(315px, 30%);
-  column-gap: var(--gap);
-  align-items: end;
-  isolation: isolate;
-}
-#art,
-#drop {
+#art {
   position: relative;
   padding-top: clamp(8px, 1.6vh, 24px);
 }
@@ -46,69 +16,13 @@ body[data-page='Home'] #veil {
   background: var(--base);
   z-index: -2;
 }
-#drop::before {
-  content: '';
-  position: absolute;
-  width: 46vw;
-  top: 0;
-  bottom: -15vh;
-  right: -10vw;
-  background: url('./topography.svg') center / cover no-repeat;
-  z-index: -1;
-  opacity: 0.13;
-  pointer-events: none;
-}
-#drop {
-  border-left: 1px solid #17375930;
-  padding-left: var(--gap);
-}
-.course-info {
-  grid-column: 1/-1;
-  grid-row: 1;
-  padding-bottom: clamp(12px, 2.7vh, 52px);
-}
-#browse,
-.course-switch,
 #course-list,
 #report,
 #report span,
 #plan-trail,
-#conditions,
-#discipline,
-#daily,
-#machine,
-#modes,
-#modes button {
+#machine {
   display: flex;
   align-items: center;
-}
-#browse {
-  gap: 18px;
-}
-#discipline {
-  order: -1;
-  gap: 9px;
-  font-size: clamp(13px, 1.12vw, 22px);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-}
-#discipline svg {
-  width: 2.15em;
-  height: 2.15em;
-  stroke-width: 1.65;
-  color: var(--hot);
-}
-.course-switch {
-  background: #07192a82;
-  border: 1px solid #f2f9ff50;
-  border-radius: 60px;
-}
-.course-switch button {
-  display: grid;
-  place-items: center;
-  height: 42px;
-  min-width: 44px;
 }
 #course-list {
   gap: 9px;
@@ -132,12 +46,6 @@ body[data-page='Home'] #veil {
   text-transform: uppercase;
   margin: 0.055em 0 0.1em -0.03em;
   text-shadow: 0 3px 24px #04122850;
-}
-#conditions {
-  gap: 22px;
-  color: #f5faff;
-  font-weight: 700;
-  font-size: clamp(14px, 1.12vw, 20px);
 }
 #report span {
   gap: 7px;
@@ -163,72 +71,6 @@ body[data-page='Home'] #veil {
 }
 #plan-trail svg:first-child {
   color: #a6e6ff;
-}
-#daily {
-  position: absolute;
-  right: 0;
-  top: clamp(18px, 3.6vh, 46px);
-  padding: 13px 17px;
-  gap: 13px;
-  background: #081b2edb;
-  text-align: left;
-  font-size: clamp(14px, 1.1vw, 18px);
-  font-weight: 700;
-  border-radius: 6px;
-}
-#daily svg:first-child {
-  width: 27px;
-  height: 27px;
-  color: var(--gold);
-}
-#daily small {
-  display: flex;
-  gap: 15px;
-  color: #daeaf8;
-  letter-spacing: 0.11em;
-  margin-bottom: 3px;
-  font-size: 0.76em;
-}
-#daily b {
-  color: var(--gold);
-}
-#daily svg:last-child {
-  width: 16px;
-}
-#modes {
-  grid-row: 2;
-  grid-column: 1/-1;
-  justify-content: flex-start;
-  border-top: 1px solid #fff4;
-  gap: clamp(20px, 3vw, 55px);
-}
-#modes button {
-  position: relative;
-  height: clamp(52px, 7.2vh, 84px);
-  text-transform: uppercase;
-  color: #cedbe7;
-  letter-spacing: 0.08em;
-  font-size: clamp(12px, 1.04vw, 18px);
-  font-weight: 700;
-  gap: 0.6em;
-  white-space: nowrap;
-}
-#modes button[aria-pressed='true'] {
-  color: white;
-}
-#modes button[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 4px;
-  background: var(--hot);
-}
-#modes [aria-pressed='true'] svg {
-  color: var(--hot);
-}
-#modes svg {
-  width: 1.45em;
-  height: 1.45em;
 }
 #art,
 #style-open,
@@ -282,24 +124,6 @@ body[data-page='Home'] #veil {
   font-weight: 700;
   width: 100%;
 }
-#machine svg:first-child {
-  width: 1.45em;
-  height: 1.45em;
-  stroke-width: 1.8;
-}
-#machine svg:last-child {
-  width: 17px;
-}
-#machine::after {
-  content: 'Change';
-  margin-left: auto;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.78em;
-}
-#machine svg:last-child {
-  order: 1;
-}
 #play {
   margin: 0;
   height: var(--card-height);
@@ -309,15 +133,6 @@ body[data-page='Home'] #veil {
   text-align: left;
   color: #0a1d2e;
   font-size: clamp(24px, min(2.48vw, 4.25vh), 56px);
-}
-#play small {
-  display: block;
-  font:
-    700 clamp(11px, 0.9vw, 16px)/1.1 Barlow,
-    sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  margin-bottom: 5px;
 }
 #play strong {
   display: block;
@@ -408,65 +223,20 @@ body[data-page='Home'] #veil {
     background: #d7e3ea;
   }
   #plan-trail:hover,
-  #daily:hover,
   #route-list button:hover {
     background: #16344c;
-  }
-  #modes button:hover,
-  .course-switch button:hover {
-    color: #ff9b63;
   }
   #style-list [aria-pressed='false']:hover::after {
     box-shadow: inset 0 0 0 2px var(--ink);
   }
 }
 @media (orientation: portrait) {
-  body[data-page='Home'] #scene img {
-    height: 75%;
-    object-position: 50% 56%;
-  }
-  body[data-page='Home'] #scene img[data-course='pass'] {
-    height: 64%;
-    object-position: 50% 72%;
-  }
-  body[data-page='Home'] #veil {
-    background: linear-gradient(
-      #071828ef,
-      #0b1c337a 15%,
-      transparent 27%,
-      transparent 37%,
-      #03152bbd 52%,
-      #04182b 65%
-    );
-  }
-  #selection {
-    grid-template-columns: minmax(0, 1fr);
-    --card-height: clamp(64px, min(10.8dvh, 25vw), 153px);
-    --bar: 44px;
-  }
-  #drop {
-    border: none;
-    padding: 0;
-  }
   #art {
     padding-top: 5px;
-  }
-  #drop::before {
-    display: none;
   }
   #machine {
     justify-content: center;
     gap: 6px;
-  }
-  #machine::after {
-    display: none;
-  }
-  #machine svg:last-child {
-    order: 0;
-    height: 14px;
-  }
-  #machine svg:first-child {
-    width: 19px;
   }
   #machine,
   .art-heading {
@@ -476,10 +246,6 @@ body[data-page='Home'] #veil {
     font-size: clamp(24px, 6.7vw, 45px);
     height: clamp(54px, 7.8dvh, 87px);
   }
-  #play small {
-    font-size: 11px;
-    margin-bottom: 3px;
-  }
   #style-list span {
     font-size: clamp(12px, 3.5vw, 23px);
     bottom: 6px;
@@ -487,50 +253,14 @@ body[data-page='Home'] #veil {
   #style-list [aria-pressed='true']::after {
     box-shadow: inset 0 0 0 2px var(--hot);
   }
-  #modes {
-    justify-content: space-between;
-    gap: 0;
-  }
-  #modes button {
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    letter-spacing: 0.01em;
-    font-size: clamp(9px, 2.6vw, 15px);
-    height: clamp(50px, 7.4dvh, 71px);
-  }
-  #modes button svg {
-    width: 1.78em;
-    height: 1.78em;
-  }
-  #browse {
-    gap: 5px;
-    justify-content: space-between;
-  }
-  #discipline {
-    font-size: clamp(11px, 3.1vw, 16px);
-    gap: 7px;
-  }
   #hero h1 {
     font-size: clamp(38px, min(14.65vw, 8.5dvh), 110px);
     margin: 0.015em 0 0.07em;
-  }
-  .course-info {
-    padding-bottom: 1.2vh;
-  }
-  .course-switch button {
-    min-width: 40px;
-    height: 38px;
   }
   #course-list {
     font-size: 12px;
     gap: 5px;
     padding: 0 3px;
-  }
-  #conditions {
-    gap: 8px;
-    font-size: clamp(12px, 3.3vw, 18px);
-    justify-content: space-between;
   }
   #report span {
     gap: 5px;
@@ -546,24 +276,6 @@ body[data-page='Home'] #veil {
   #plan-trail svg:first-child {
     width: 17px;
   }
-  #daily {
-    top: 10px;
-    right: auto;
-    left: 0;
-    font-size: 13px;
-    gap: 8px;
-    padding: 8px 11px;
-  }
-  #daily svg:first-child {
-    width: 20px;
-  }
-  #daily small {
-    margin: 0;
-    font-size: 10px;
-  }
-  #daily svg:last-child {
-    width: 12px;
-  }
 }
 @media (orientation: portrait) and (max-height: 720px) {
   body[data-page='Home'] #veil {
@@ -575,23 +287,8 @@ body[data-page='Home'] #veil {
       #04182b 61%
     );
   }
-  #selection {
-    --card-height: clamp(50px, 9vh, 66px);
-    --bar: 39px;
-  }
-  #daily {
-    top: 6px;
-    font-size: 11px;
-    padding: 6px 9px;
-  }
   #hero h1 {
     font-size: min(13vw, 7.7dvh);
-  }
-  .course-info {
-    padding: 0 0 4px;
-  }
-  #modes button {
-    height: 45px;
   }
   #machine {
     height: 35px;
@@ -607,99 +304,32 @@ body[data-page='Home'] #veil {
   }
 }
 @media (orientation: landscape) and (max-width: 1120px) {
-  #selection {
-    grid-template-columns: minmax(0, 1fr) 32%;
-    column-gap: 2.2vw;
-  }
-  #drop {
-    padding-left: 2.2vw;
-  }
-  #modes {
-    gap: 2.5vw;
-  }
   #play {
     font-size: clamp(20px, 2.45vw, 35px);
   }
   #style-list span {
     font-size: 1.88vw;
   }
-  #machine::after {
-    display: none;
-  }
-  #machine svg:last-child {
-    margin-left: auto;
-  }
-  #daily {
-    font-size: 13px;
-    gap: 8px;
-    padding: 10px;
-  }
 }
 @media (orientation: landscape) and (max-height: 620px) {
-  #selection {
-    --card-height: clamp(51px, 16vh, 100px);
-    --bar: 36px;
-  }
-  #art,
-  #drop {
+  #art {
     padding-top: 0;
   }
   .art-heading,
   #machine {
     margin-bottom: 1px;
   }
-  #modes {
-    gap: 3vw;
-  }
-  #modes button {
-    font-size: clamp(10px, 1.5vw, 14px);
-    height: clamp(34px, 10vh, 46px);
-    gap: 5px;
-  }
-  #modes svg {
-    width: 16px;
-    height: 16px;
-  }
   #hero h1 {
     font-size: min(7.5vw, 12.5dvh);
     margin-block: 2px;
-  }
-  .course-info {
-    padding-bottom: 1vh;
-  }
-  #discipline {
-    font-size: 11px;
-  }
-  #browse {
-    gap: 12px;
-  }
-  .course-switch button {
-    min-width: 34px;
-    height: 32px;
   }
   #course-list {
     font-size: 11px;
     gap: 4px;
   }
-  #conditions {
-    font-size: 12px;
-    gap: 12px;
-  }
   #plan-trail {
     height: 32px;
     padding-inline: 10px;
-  }
-  #daily {
-    top: 8px;
-    padding: 7px 12px;
-    font-size: 12px;
-  }
-  #daily svg:first-child {
-    width: 18px;
-  }
-  #play small {
-    margin-bottom: 3px;
-    font-size: 10px;
   }
   #play svg {
     width: 21px;
@@ -725,21 +355,8 @@ body[data-page='Home'] #veil {
   }
 }
 @media (orientation: landscape) and (max-width: 725px) {
-  #modes {
-    justify-content: space-between;
-    gap: 0;
-  }
-  #modes button {
-    letter-spacing: 0.03em;
-  }
-  #modes svg,
-  #daily svg:last-child,
   #play svg {
     display: none;
-  }
-  #daily {
-    font-size: 11px;
-    padding: 6px;
   }
   #play {
     padding-inline: 9px;
@@ -757,30 +374,11 @@ body[data-page='Home'] #veil {
   #plan-trail {
     padding-inline: 7px;
   }
-  #browse {
-    gap: 6px;
-  }
-  #modes button {
-    height: 32px;
-  }
-  #discipline {
-    font-size: 10px;
-  }
   #hero h1 {
     font-size: 11vh;
   }
-  #selection {
-    --bar: 31px;
-    --card-height: 48px;
-  }
-  .course-switch button {
-    min-height: 36px;
-  }
   #plan-trail {
     min-height: 38px;
-  }
-  #play small {
-    font-size: 9px;
   }
   #play {
     font-size: 16px;

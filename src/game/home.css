@@ -15,7 +15,6 @@
 body {
   --edge: clamp(22px, 4.2vw, 94px);
   --hot: #ff612c;
-  --gold: #ffd186;
   --fine: #e4ecff33;
   --display: italic 800 32px/0.96 'Barlow Condensed', sans-serif;
   margin: 0;
@@ -156,17 +155,13 @@ body[data-page='Garage'] #scene img {
 }
 header,
 .word,
-nav,
-.wallet,
-#account,
+.menu-tools,
 .kicker,
 .launch,
 .panel-head,
 .pair,
-.stats,
 .inspect,
-#paints,
-.record > div {
+#paints {
   display: flex;
   align-items: center;
 }
@@ -187,51 +182,14 @@ header {
 .word img {
   width: 1.36em;
 }
-nav {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  gap: clamp(16px, 2.4vw, 55px);
-  height: 100%;
-}
-nav button,
 .pair,
-#rank,
 small,
-.kicker,
-.num {
+.kicker {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.09em;
 }
-nav button {
-  position: relative;
-  height: 100%;
-  min-width: 44px;
-  color: #e6e9ef;
-  font-size: clamp(12px, 1vw, 18px);
-  text-shadow: 0 1px 5px #000b;
-}
-nav [aria-pressed='true'] {
-  color: white;
-}
-nav [aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--hot);
-  transform: skewX(-16deg);
-}
-#account svg:first-child {
-  width: 1.25em;
-}
-#account[aria-pressed='true'] svg:first-child {
-  color: var(--hot);
-}
-.wallet {
+.menu-tools {
   gap: 12px;
 }
 #wind,
@@ -240,22 +198,6 @@ nav [aria-pressed='true']::after {
   width: 44px;
   display: grid;
   place-items: center;
-}
-#account {
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 700;
-}
-#rank {
-  font-size: 13px;
-  border-right: 1px solid var(--fine);
-  padding-right: 16px;
-  margin-right: 9px;
-  white-space: nowrap;
-}
-#account svg {
-  width: 18px;
-  color: var(--gold);
 }
 main,
 #hero {
@@ -311,43 +253,6 @@ main,
   font-size: 16px;
   font-weight: 700;
 }
-body[data-page='Events'] #content {
-  scroll-padding-top: 54px;
-}
-.schedule h3 {
-  position: sticky;
-  top: 0;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 9px 5%;
-  margin: 0;
-  border-bottom: 1px solid var(--fine);
-  background: #162438;
-  font: var(--display);
-  font-size: 24px;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-  z-index: 1;
-}
-.schedule img {
-  width: 64px;
-  height: 42px;
-  object-fit: cover;
-}
-.schedule h3 small {
-  color: var(--hot);
-  margin-left: auto;
-  font:
-    700 14px Barlow,
-    sans-serif;
-}
-.schedule .event:has(img) {
-  grid-template-columns: auto minmax(0, 1fr) auto 17px;
-}
-.schedule .event:disabled img {
-  opacity: 0.5;
-}
 #garage .pair:first-child {
   margin-top: 0;
 }
@@ -372,9 +277,7 @@ body[data-page='Events'] #content {
   );
 }
 h2,
-.launch,
-.event strong,
-.stats strong {
+.launch {
   font: var(--display);
   text-transform: uppercase;
   letter-spacing: -0.02em;
@@ -427,7 +330,6 @@ h2 {
 #close {
   margin-right: -8px;
 }
-#content,
 #garage {
   min-height: 0;
   overflow-y: auto;
@@ -436,96 +338,16 @@ h2 {
   scrollbar-color: #62738a transparent;
   touch-action: pan-y;
 }
-.event {
-  width: 100%;
-  padding: 13px 5%;
-  display: grid;
-  grid-template-columns: 26px 1fr auto 17px;
-  gap: 11px;
-  align-items: center;
-  text-align: left;
-  border-bottom: 1px solid var(--fine);
-  min-height: 72px;
-}
-.num {
-  color: #9aabbe;
-  font-size: 13px;
-}
-.event strong {
-  display: block;
-  font-size: clamp(22px, 1.75vw, 36px);
-  letter-spacing: 0.01em;
-}
-.event small,
-.record small,
-.stats small {
-  display: block;
-  color: #bdc9d8;
-  text-transform: none;
-  letter-spacing: 0.01em;
-  font-weight: 600;
-  font-size: 14px;
-  margin-top: 4px;
-}
-.event:disabled strong,
-.event:disabled svg {
-  color: #98a5b6;
-}
-.event svg {
-  width: 17px;
-}
-.medal,
-.record span {
-  font-weight: 700;
-  font-size: 14px;
-}
-.tier-1 {
-  color: #ffaf82;
-}
-.tier-2 {
-  color: #d4eaff;
-}
-.tier-3 {
-  color: var(--gold);
-}
-#content p {
-  margin: 16px 5%;
-  color: #acbbce;
-  font-size: 14px;
-}
-.stats,
-.pair,
-#content progress {
+.pair {
   margin: 14px 5%;
   width: 90%;
 }
-.pair,
-.stats,
-.record > div {
+.pair {
   justify-content: space-between;
 }
 .pair {
   color: #dce3ee;
   font-size: 13px;
-}
-.stats {
-  padding: 12px 0;
-  border-block: 1px solid var(--fine);
-}
-#content progress {
-  accent-color: var(--hot);
-  display: block;
-  height: 6px;
-  border: 0;
-  margin-top: 0;
-}
-.record {
-  margin: 0 5%;
-  padding: 10px 0;
-  border-top: 1px solid var(--fine);
-}
-.record > div {
-  font-weight: 700;
 }
 body[data-page='Garage'] #panel {
   height: fit-content;
@@ -556,9 +378,6 @@ body[data-page='Garage'] #panel {
   box-shadow:
     inset 0 0 0 3px white,
     inset 0 0 0 5px #06121c;
-}
-#preview-label {
-  color: #aab9cb;
 }
 .inspect {
   gap: 12px;
@@ -600,7 +419,6 @@ body[data-page='Garage'] #panel {
   color: #d3dfec;
 }
 @media (hover: hover) {
-  .event:hover:not(:disabled),
   #reset-view:enabled:hover,
   #retry-preview:hover,
   #grid button[aria-pressed='false']:hover,
@@ -609,9 +427,6 @@ body[data-page='Garage'] #panel {
   #wind:hover,
   #close:hover {
     background: #ffffff19;
-    color: white;
-  }
-  nav button:hover {
     color: white;
   }
   .launch:hover:not(:disabled) {
@@ -628,30 +443,8 @@ body[data-page='Garage'] #panel {
     height: auto;
     flex-wrap: wrap;
   }
-  nav {
-    position: relative;
-    left: 0;
-    transform: none;
-    order: 3;
-    width: 100%;
-    gap: 0;
-    justify-content: space-between;
-    height: 46px;
-  }
-  nav button {
-    font-size: clamp(12px, 3.14vw, 17px);
-    letter-spacing: 0.04em;
-  }
-  .wallet {
+  .menu-tools {
     gap: 5px;
-  }
-  #rank,
-  #account {
-    font-size: 12px;
-  }
-  #rank {
-    padding-right: 8px;
-    margin-right: 2px;
   }
   .word {
     gap: 6px;
@@ -688,15 +481,6 @@ body[data-page='Garage'] #panel {
   .panel-head {
     padding: 14px 5%;
   }
-  .event {
-    gap: 6px;
-    grid-template-columns: 22px 1fr auto 16px;
-    min-height: 64px;
-    padding: 10px 5%;
-  }
-  .event small {
-    font-size: 13px;
-  }
   body[data-page='Garage'] #panel {
     top: auto;
   }
@@ -718,9 +502,6 @@ body[data-page='Garage'] #panel {
   }
 }
 @media (orientation: portrait) and (max-height: 720px) {
-  nav {
-    height: 44px;
-  }
   body[data-page='Garage'] #panel {
     max-height: 56vh;
     bottom: 0;
@@ -747,27 +528,12 @@ body[data-page='Garage'] #panel {
   body {
     --edge: 22px;
   }
-  .wallet {
+  .menu-tools {
     gap: 0;
-  }
-  #account,
-  #rank {
-    font-size: 12px;
-  }
-  #rank {
-    margin-right: 0;
-    padding-right: 8px;
-  }
-  nav {
-    gap: 12px;
   }
   .word {
     font-size: 19px;
     gap: 6px;
-  }
-  nav button {
-    font-size: 12px;
-    letter-spacing: 0.025em;
   }
 }
 @media (orientation: landscape) and (max-height: 600px) {
@@ -794,16 +560,6 @@ body[data-page='Garage'] #panel {
   h2 {
     font-size: 25px;
   }
-  .event {
-    min-height: 58px;
-    padding-block: 7px;
-  }
-  .event strong {
-    font-size: 20px;
-  }
-  .event small {
-    font-size: 12px;
-  }
 
   body[data-page='Garage'] #panel {
     max-height: 100%;
@@ -828,17 +584,8 @@ body[data-page='Garage'] #panel {
   body {
     --edge: 14px;
   }
-  #account #rank {
-    display: none;
-  }
   .word {
     font-size: 16px;
-  }
-  nav {
-    gap: 6px;
-  }
-  nav button {
-    font-size: 11px;
   }
 }
 
@@ -867,42 +614,8 @@ body[data-page='Garage'] #panel {
 }
 
 @media (orientation: landscape) and (max-height: 440px) {
-  .schedule h3 {
-    padding-block: 6px;
-    font-size: 19px;
-  }
-  .schedule img {
-    width: 55px;
-    height: 32px;
-  }
-  body[data-page='Events'] #content {
-    scroll-padding-top: 44px;
-  }
-  #content .event {
-    min-height: 52px;
-  }
   #garage .pair {
     font-size: 11px;
-  }
-  /* Keep the course filter and back button together on short landscape screens. */
-  body:is([data-page='Events'], [data-page='Profile']) .panel-head {
-    position: absolute;
-    top: 7px;
-    right: 4px;
-    padding: 0;
-    border: 0;
-  }
-  body:is([data-page='Events'], [data-page='Profile']) .panel-head > div {
-    position: absolute;
-    clip-path: inset(100%);
-    width: 1px;
-    overflow: hidden;
-  }
-  body:is([data-page='Events'], [data-page='Profile']) #close {
-    margin: 0;
-  }
-  body:is([data-page='Events'], [data-page='Profile']) #filter {
-    margin-right: 54px;
   }
   body[data-page='Garage'] #panel {
     min-width: 268px;
@@ -1037,11 +750,5 @@ body[data-page='Garage'] #panel {
   }
   #grid button {
     flex-basis: 100%;
-  }
-}
-
-@media (max-width: 359px), (orientation: landscape) and (max-width: 760px) {
-  #account svg:first-child {
-    display: none;
   }
 }

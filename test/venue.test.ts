@@ -5,6 +5,7 @@ import { readModel } from '../scripts/readModel.ts'
 import { InstancedMesh, Group, Matrix4, Texture } from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import {
+  feature,
   underBoard,
   galleries,
   parkLength,
@@ -13,6 +14,7 @@ import {
   towers,
 } from '../src/snow/park.ts'
 import { section } from '../src/snow/course.ts'
+import { parkRails } from '../src/snow/scenery/rails.ts'
 import { stands } from '../src/snow/scenery/stands.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
 
@@ -75,6 +77,34 @@ test('Blender gallery and floodlights stay anchored across streaming seams and r
           if (along > d && along < d + 182) assert.ok(visible.has(p.x.toFixed(1) + '/' + along))
         }
       }
+    }
+  }
+})
+
+test('park rails keep their rendered decks aligned with the physical slide surfaces', () => {
+  const stadium = new Group()
+  const update = parkRails(stadium, 'original', new Texture())
+  const batch = stadium.children[0] as InstancedMesh
+  const matrix = new Matrix4()
+  for (const index of [0, 1, 25, 500, 0]) {
+    update(index * parkLength)
+    assert.equal(stadium.children.length, 1)
+    assert.ok(batch.count > 0 && batch.count <= batch.instanceMatrix.count)
+    for (const side of [-1, 1]) {
+      const { x, start, end, rise } = feature(index, side)
+      const d = (start + end) / 2
+      let matches = 0
+      for (let i = 0; i < batch.count; i++) {
+        batch.getMatrixAt(i, matrix)
+        const [px, py, pz] = matrix.elements.slice(12)
+        if (
+          Math.abs(px - x) < 0.01 &&
+          Math.abs(pz + d) < 0.01 &&
+          Math.abs(py - (0.128 + rise - 0.315 * d)) < 0.01
+        )
+          matches++
+      }
+      assert.equal(matches, 1)
     }
   }
 })

@@ -1,13 +1,12 @@
 import { Color, type Node } from 'three/webgpu'
 import { mix, smoothstep, uniform, vec3 } from 'three/tsl'
-import { rideColor } from './finishColor.ts'
-import { loadProfile, paints } from './career.ts'
+import { paints, rideColor } from './finishColor.ts'
 
 // In the garage the same material graph handles every swatch, including
 // the factory finish. During play use constants, with no message handler.
 const q = new URLSearchParams(globalThis.location?.search)
 const preview = q.has('preview')
-const initial = preview ? Number(q.get('paint')) : rideColor(q, loadProfile().paint)
+const initial = preview ? Number(q.get('paint')) : rideColor(q)
 const tint = uniform(new Color())
 const strength = uniform(0)
 function setPaint(index: number) {

@@ -1,7 +1,6 @@
 import { el, setText } from '../shared/dom.ts'
 import { courses, type Mountain } from './levels.ts'
 import { mountain } from './park.ts'
-import { gates } from './race.ts'
 import { center } from './terrain.ts'
 import { closestTrail, routes, trailColors, trailGap, trailNames } from './trails.ts'
 import { draw, difficulty } from './trailDrawing.ts'
@@ -66,7 +65,7 @@ export function guide(pause: () => void, resume: () => void) {
   sheet.onclose = resume
   function update(x: number, d: number) {
     const id = mountain
-    const hidden = !id || !!gates.length
+    const hidden = !id
     if (hidden !== toggle.hidden) toggle.hidden = hidden
     if (
       !id ||

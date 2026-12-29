@@ -73,7 +73,7 @@ Miniature uses a layer of loose fibres over a compressible bed. [Batting](../src
 
 The skier presses the fibres down in each groove. Snow pushed aside by the skis raises the tufts on both banks. A short lift just behind each edge depends on speed, displaced snow and braking or turning effort. The nearby tufts draw in one instanced batch over a ten-metre patch, with 112 × 112 slots on phones and 190 × 190 elsewhere. The edges fade before wrapping, and painted markings and exposed ice suppress the loose layer.
 
-The powder receives a softened version of the sun shadow, with separate contact shadows for the boots and the gate. The crest of a fresh groove scatters more light than the compressed centre. [Crystals](../src/snow/particles/crystals.ts) leave a ski edge in small groups and separate in flight. The same launch equations run in WebGPU compute and the WebGL vertex fallback.
+The powder receives a softened version of the sun shadow, with contact shadows beneath the boots. The crest of a fresh groove scatters more light than the compressed centre. [Crystals](../src/snow/particles/crystals.ts) leave a ski edge in small groups and separate in flight. The same launch equations run in WebGPU compute and the WebGL vertex fallback.
 
 The chalet apron follows the walls in local space. The roof edge, window frames and gondola trim are part of the Blender meshes.
 
@@ -104,7 +104,5 @@ For comparisons, use `?level=pass&rider=skier&style=painterly` in a clean portra
 The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `public/scenes/miniature/` and `public/scenes/poly/` come from the running game. Rebuild them with `npm run build` followed by `npm run bake:styles` and then run `npm run bake:styles -- vista` and build again to include the new captures. Set `CHROME_CHANNEL=chrome` to use installed Chrome.
 
 All styles share the [Isometric camera](../src/shared/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all destinations.
-
-Avalanche is excluded from free-roam captures. Build with `npm run build -- --mode competition` before running `npm run bake:styles -- avalanche` to update its briefing art.
 
 Use `npm run bake:styles -- pass` to recapture only Frostline Pass. The script holds forward on the open mountain for the same duration in all five styles, including Original. The portrait and landscape views feed the full-screen comparison. The mountain and art pickers use the smaller tiles.

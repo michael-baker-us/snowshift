@@ -16,7 +16,6 @@ import {
 import type { Mountain } from '../levels.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import { mountain } from '../park.ts'
-import { gates } from '../race.ts'
 import { center, height } from '../terrain.ts'
 import { routes, trailNames, valleyLength } from '../trails.ts'
 
@@ -93,7 +92,6 @@ export function wayfinding(
   style: ArtStyle,
   detail: T.Texture,
 ) {
-  if (gates.length) return
   const geometry = new T.BoxGeometry()
   const panel = new T.InstancedBufferAttribute(new Float32Array(512), 1)
   geometry.setAttribute('panel', panel)

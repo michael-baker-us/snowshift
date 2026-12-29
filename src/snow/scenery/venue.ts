@@ -16,7 +16,6 @@ import {
   vec2,
 } from 'three/tsl'
 import {
-  inPipe,
   jumps,
   boardX,
   parkBoards,
@@ -515,7 +514,6 @@ export function venue(
       const jump = jumps[i]
       const end = jump.lip + jump.table + jump.landing
       const offset = parkCycle * Math.ceil((first * parkLength - end) / parkCycle)
-      marker.visible = !inPipe
       marker.setMatrixAt(0, matrix.makeTranslation(0, -0.315 * offset, -offset))
       marker.instanceMatrix.needsUpdate = true
     }

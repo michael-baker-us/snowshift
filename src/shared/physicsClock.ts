@@ -1,5 +1,4 @@
-// Callers cap wall time before adding it. Take steps individually so a
-// finish line can interrupt the loop without dropping time from the next lap.
+// Keep fractional time for rendering between fixed simulation steps.
 export class PhysicsClock {
   private readonly step: number
   remainder = 0

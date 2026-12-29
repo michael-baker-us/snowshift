@@ -6,10 +6,9 @@ import {
   type CameraChoice,
   type ArtStyle,
 } from '../shared/art.ts'
-import { competition } from './experience.ts'
 import { query } from './links.ts'
 import { el } from '../shared/dom.ts'
-import type { Poster } from './career.ts'
+import type { SnowLevel } from '../snow/levels.ts'
 import type { decode, turntable } from './turntable.ts'
 import skier from '../assets/garage/skier.bin?url'
 import snowboarder from '../assets/garage/snowboarder.bin?url'
@@ -43,24 +42,11 @@ function prepare(model: Rider, module: Promise<typeof import('./turntable.ts')>)
 // Only the latest poster or ride selection can replace the current view.
 export function showroom(stage: HTMLElement, panel: HTMLElement) {
   const tall = matchMedia('(orientation: portrait)')
-  let artwork: Poster,
+  let artwork: SnowLevel,
     look: ArtStyle,
     camera: CameraChoice,
     paint = 0,
     generation = 0
-  // At most one captured frame is retained, even when trying many looks.
-  let still: { source: string; url: string } | undefined
-  function setStill(blob?: Blob) {
-    if (!still && !blob) return
-    if (still) URL.revokeObjectURL(still.url)
-    still = blob
-      ? {
-          source: posterURL(artwork, tall.matches, look, camera),
-          url: URL.createObjectURL(blob),
-        }
-      : undefined
-    poster()
-  }
   // One outgoing photo can slide away while its replacement enters.
   // An interrupted transition never changes the selected course.
   let slide: { dir: number; offset: number } | undefined
@@ -71,8 +57,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
     const id = ++generation
     if (!artwork) return
     // While the live mountain warms up, never flash a different rider.
-    const source = posterURL(artwork, competition ? tall.matches : 'vista', look, camera)
-    const src = still?.source === source ? still.url : source
+    const src = posterURL(artwork, 'vista', look, camera)
     // Cancel a pending preview even when the desired image is already on screen.
     if (stage.querySelector('img')?.getAttribute('src') === src) return
     const photo = new Image()
@@ -110,7 +95,6 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
       photo.src = posterURL(artwork, 'tile', look, camera)
     })
   }
-  tall.onchange = poster
   const viewport = el('#studio')
   const status = el('#studio-status')
   const retry = el<HTMLButtonElement>('#retry-preview')
@@ -247,11 +231,10 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   addEventListener('pagehide', stop)
   return {
     stop,
-    setStill,
     slide(dir: number, offset: number) {
       slide = { dir, offset }
     },
-    showPoster(next: Poster, style = readStyle(query)) {
+    showPoster(next: SnowLevel, style = readStyle(query)) {
       stage.toggleAttribute('data-previewing', style !== readStyle(query))
       const view = readCamera(query)
       if (next === artwork && style === look && view === camera) {

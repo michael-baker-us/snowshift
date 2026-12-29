@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { calendar } from '../src/game/career.ts'
 import { length, section, solidRadius } from '../src/snow/course.ts'
 import { selectLevel } from '../src/snow/park.ts'
 import { Sled, tick } from '../src/snow/physics.ts'
-import { center, height } from '../src/snow/terrain.ts'
+import { center, height, powderDepth } from '../src/snow/terrain.ts'
 import { closestTrail, mountainLimit, routes, trailGap, valleyLength } from '../src/snow/trails.ts'
 
 const peaks = ['aurora', 'cinder', 'cloudbreak'] as const
@@ -52,18 +51,18 @@ test('trees, cabins and rocks leave room for a rider on main runs and traverses'
 
 // Follow the actual surface and obstacles at 120 Hz. Steer with a short
 // lookahead as a player would, without repositioning the skier or setting speed.
-test('both outside lines are reachable from the start and lead to the finish', () => {
+test('both outside lines are reachable from the start and reach the next valley', () => {
   for (const id of peaks) {
     selectLevel(id)
-    const finish = calendar[id][0].distance
-    const sectors = Array.from({ length: Math.ceil(finish / length) + 1 }, (_, i) => section(i))
+    const valleyEnd = valleyLength
+    const sectors = Array.from({ length: Math.ceil(valleyEnd / length) + 1 }, (_, i) => section(i))
     for (const branch of [0, 4]) {
       const skier = new Sled()
       skier.setRider('skier')
       let reach = 0,
         sector = -1,
         nearby: ReturnType<typeof section> = []
-      for (let n = 0; n < 80 / tick && skier.d < finish; n++) {
+      for (let n = 0; n < 120 / tick && skier.d < valleyEnd; n++) {
         const index = Math.floor(skier.d / length)
         if (index !== sector) {
           sector = index
@@ -76,7 +75,18 @@ test('both outside lines are reachable from the start and lead to the finish', (
         reach = Math.max(reach, (skier.x - center(skier.d)) * Math.sign(branch - 2))
       }
       assert.ok(reach > 165, id + ' branch ' + branch)
-      assert.ok(skier.d >= finish, id + ' finish')
+      assert.ok(skier.d >= valleyEnd, id + ' valleyEnd')
     }
   }
+})
+
+test('the side runs stay on snow with open glades', () => {
+  selectLevel('pass')
+  assert.ok(section(2).some((p) => Math.abs(p.x - center(p.d)) > 90))
+  for (let d = 0; d < 1200; d += 10)
+    for (const sign of [-1, 1]) {
+      const lane = center(d) + sign * (43 + 8 * Math.sin(0.018 * d))
+      assert.ok(powderDepth(lane, d) < 0.67)
+      assert.ok(height(lane, d) < height(center(d) + sign * 120, d))
+    }
 })
