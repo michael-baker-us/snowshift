@@ -181,6 +181,7 @@ try {
         await scene.click('#hold')
         assert.equal(await scene.inputValue('#art-style'), 'original')
         assert.equal(await scene.locator('#art-style option').count(), 5)
+        await switchStyle(scene, 'painterly')
         await switchStyle(scene, 'miniature')
         assert.equal(await scene.inputValue('#rider'), 'snowboarder')
         assert.equal(await scene.inputValue('#weather'), 'clear')

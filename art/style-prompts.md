@@ -59,7 +59,7 @@ Use case: photorealistic-natural. ONE ULTRA-WIDE transparent horizontal panorama
 
 ## Surface rendering
 
-The downhill slope uses a two-channel field for compressed and displaced snow. Pixel and Painterly sample a repeatable 128 × 128 grid of cells and brush marks in [snowArt.ts](../src/snow/snowArt.ts). Only the selected style is compiled.
+The downhill slope uses a two-channel field for compressed and displaced snow. [Pixel art](../src/snow/snowArt.ts) samples a repeating 128 × 128 grid of hard-edged cells. [Painterly snow](../src/snow/paintedSnow.ts) samples a single 256 × 256 brush texture at three scales fixed to the slope. Mipmaps soften the bristle marks first, keeping broad strokes visible farther downhill. Only the selected style is compiled.
 
 Miniature uses a layer of loose fibres over a compressible bed. [Batting](../src/snow/batting.ts) generates a repeating height and slope map, a crystal mask and sixteen clusters with translucent fringes. [The powder shader](../src/snow/miniatureSnow.ts) samples the pile at several scales. The main relief, shading and [raised tufts](../src/snow/flock.ts) share the same world coordinates. Moving the camera changes the highlights while each tuft stays planted.
 

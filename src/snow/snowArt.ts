@@ -1,3 +1,4 @@
+import { paintedSnow } from './paintedSnow.ts'
 import { miniaturePowder } from './miniatureSnow.ts'
 import * as T from 'three/webgpu'
 import {
@@ -36,9 +37,8 @@ export interface SnowSurface {
   lateralGap: Scalar
 }
 
-// Each cell holds an independent value, a jittered crystal centre and a
-// phase. Nearest filtering keeps the edges of the paint and pixels intact.
-function pigmentGrid() {
+// Nearest filtering preserves the hard edges of Pixel art.
+function pixelSnow(point: T.Node<'vec2'>, bank: Scalar) {
   const size = 128
   const bytes = new Uint8Array(size * size * 4)
   const rand = random(5891)
@@ -46,7 +46,16 @@ function pigmentGrid() {
   const grid = new T.DataTexture(bytes, size, size)
   grid.wrapS = grid.wrapT = T.RepeatWrapping
   grid.needsUpdate = true
-  return (uv: T.Node<'vec2'>) => texture(grid, uv.floor().add(0.5).div(size)).level(float(0))
+  const sample = (uv: T.Node<'vec2'>) =>
+    texture(grid, uv.floor().add(0.5).div(size)).level(float(0)).r
+  const near = smoothstep(0.026, 0.12, fwidth(point).length()).oneMinus()
+  const p = point.mul(vec2(27, 22))
+  const small = sample(p)
+  const chunks = sample(p.div(vec2(3, 2)))
+  const fleck = small.mul(0.48).add(chunks.mul(0.52))
+  const paint = vec3(mix(float(1), fleck.mul(5).floor().mul(0.073).add(0.85), near))
+  const glint = smoothstep(0.941, 0.968, small).mul(bank).mul(1.3).mul(near)
+  return { paint, glint }
 }
 
 // Keep the original surface lighting, dyes, shadows and moving weather.
@@ -55,16 +64,22 @@ export function snowArt(style: Exclude<ArtStyle, 'original'>, air: Air, surface:
   const { depth, lip, ice, dye, contact, equipment, gate } = surface
   const point = positionWorld.xz
   const ray = positionWorld.sub(cameraPosition).normalize()
-  const span = fwidth(point).length()
-  const near = smoothstep(0.026, 0.12, span).oneMinus()
   const compact = smoothstep(0.053, 0.235, depth)
   const bank = smoothstep(0.032, 0.081, lip)
   const raking = ray.dot(air.direction).max(0).pow(4)
   const downhill = ray.y.negate()
   const close = smoothstep(0.27, 0.8, downhill)
   const daylight = air.night.oneMinus().mul(air.cover.mul(-0.53).add(1))
-  const { relative, footprint, gateShade } = bindingShadows(point, air, contact, equipment, style, gate)
-  const influence = daylight.mul(ice.oneMinus()).mul(dye.oneMinus())
+  const { relative, footprint, gateShade } = bindingShadows(
+    point,
+    air,
+    contact,
+    equipment,
+    style,
+    gate,
+  )
+  const snowCover = ice.oneMinus().mul(dye.oneMinus())
+  const influence = daylight.mul(snowCover)
   if (style === 'poly') {
     // Banded ice, bright powder lips and blue grooves follow the live wake.
     const stripe = point.x.add(point.y.mul(0.19)).mul(0.17).fract().step(0.51)
@@ -78,27 +93,8 @@ export function snowArt(style: Exclude<ArtStyle, 'original'>, air: Air, surface:
     const powder = miniaturePowder(air, surface, relative, shade, close)
     return vec4(mix(output.rgb, powder, influence), output.a)
   }
-  const grid = pigmentGrid()
-  let pigment: Scalar, glint: Scalar
-  if (style === 'pixel') {
-    const p = point.mul(vec2(27, 22))
-    const small = grid(p).r
-    const chunks = grid(p.div(vec2(3, 2))).r
-    const fleck = small.mul(0.48).add(chunks.mul(0.52))
-    pigment = fleck.mul(5).floor().mul(0.073).add(0.85)
-    glint = smoothstep(0.941, 0.968, small).mul(bank).mul(1.3)
-  } else {
-    // Stagger the ends of each daub and run a finer, dry brush down it.
-    const u = point.x.mul(16).add(point.y.mul(0.26))
-    const v = point.y.mul(1.17).add(u.floor().mul(1.618))
-    const wash = grid(vec2(u, v))
-    const bristles = grid(vec2(u.mul(5), v.mul(1.6).add(u.mul(1.8))))
-    const bristle = bristles.r.sub(0.5).mul(0.25)
-    const stroke = wash.r.sub(0.5).mul(0.41).add(bristle)
-    pigment = stroke.add(0.99)
-    glint = smoothstep(0.71, 0.99, bristles.g).mul(bank).mul(0.19)
-  }
-  const paint = mix(float(1), pigment, near)
+  const { paint, glint } =
+    style === 'pixel' ? pixelSnow(point, bank) : paintedSnow(point, bank, compact)
   const cold = vec3(0.096, 0.168, 0.397)
   const tone = mix(vec3(0.46, 0.51, 0.8), cold, close)
   const shade = mix(vec3(1), vec3(0.65, 0.78, 0.89), compact)
@@ -111,10 +107,14 @@ export function snowArt(style: Exclude<ArtStyle, 'original'>, air: Air, surface:
     .add(ambient.mul(close.mul(0.53).add(0.34)))
     .mul(paint)
     .mul(shade)
-  const rim = bank.mul(0.205).mul(paint).add(glint.mul(near))
+  const rim = bank.mul(0.205).mul(paint).add(glint)
   const bounce = vec3(1, 0.79, 0.62).mul(rim).mul(air.sun).mul(raking.mul(0.68).add(0.57))
   const shadeTint = mix(vec3(1), vec3(0.24, 0.42, 0.73), footprint)
-  return vec4(mix(output.rgb, lit.mul(shadeTint).add(bounce), influence), output.a)
+  // Night and storm lighting replace the daylight tint, but the snow
+  // still carries pigment. Keep bare ice and course markings uncovered.
+  const base =
+    style === 'painterly' ? output.rgb.mul(mix(vec3(1), paint, snowCover.mul(0.73))) : output.rgb
+  return vec4(mix(base, lit.mul(shadeTint).add(bounce), influence), output.a)
 }
 
 export function bindingShadows(
