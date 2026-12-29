@@ -213,3 +213,52 @@ test('a firm straight brake selects a parallel stop at speed and a wedge at walk
   assert.equal(fast.brakeEdge, 0)
   assert.equal(fast.contactYaw, fast.yaw)
 })
+
+test('a ground 180 sweeps the snow without jumping, reversing momentum or replaying requests', () => {
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    const s = new Sled()
+    s.setRider(rider)
+    s.v = 14
+    let across = false
+    for (let i = 0; i < 135; i++) {
+      s.step({ switchStance: i === 0 || i === 22 }, [], () => {})
+      assert.ok(s.ground && !s.air.jumping && !s.air.airtime && !s.fallen)
+      assert.ok(s.v > 11 && Math.abs(s.vx) < 0.8)
+      assert.ok(Math.abs(s.turnRate) < 10 && Math.abs(s.yaw) < 0.1)
+      if (Math.abs(Math.sin(s.gearYaw)) > 0.99) {
+        across = true
+        for (const blade of s.runners) {
+          assert.equal(blade.yaw, s.gearYaw)
+          assert.ok(blade.churn > 0.12 && blade.load > 0.5 && blade.load < 0.8)
+        }
+      }
+    }
+    assert.ok(across && s.air.switchStance && !s.revert.active)
+    for (let i = 0; i < 120; i++) s.step({ switchStance: i === 0 }, [], () => {})
+    assert.ok(!s.air.switchStance && !s.revert.active)
+  }
+})
+
+test('switch input is spent in the air, during a fall and on a snowmobile', () => {
+  const s = new Sled()
+  const step = (switchStance = false) => s.step({ switchStance }, [], () => {})
+  step(true)
+  assert.ok(!s.revert.active)
+  s.setRider('skier')
+  s.v = 14
+  s.step({ jump: true }, [], () => {})
+  step(true)
+  for (let i = 0; i < 110; i++) step()
+  assert.ok(s.ground && !s.revert.active && !s.air.switchStance)
+  step(true)
+  assert.ok(s.revert.active)
+  s.crash('Rock', 1)
+  step(true)
+  assert.ok(!s.revert.active && s.fallen)
+  for (let i = 0; i < 330; i++) step()
+  assert.ok(!s.fallen && !s.air.switchStance)
+  step(true)
+  s.setRider('snowmobile')
+  assert.equal(s.revert.angle, 0)
+  assert.ok(!s.revert.active && !s.air.switchStance)
+})

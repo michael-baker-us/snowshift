@@ -107,8 +107,8 @@ export function snow(
       sled.skiing || sled.board ? 2.25 : 1,
     )
     equipment.value.set(
-      Math.cos(sled.contactYaw),
-      Math.sin(sled.contactYaw),
+      Math.cos(sled.gearYaw),
+      Math.sin(sled.gearYaw),
       sled.board ? 0 : sled.spacing,
       sled.ride.axle,
     )

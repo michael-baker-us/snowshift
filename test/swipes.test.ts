@@ -412,3 +412,39 @@ test('downward diagonals pick either braking edge without steering or starting a
     }
   }
 })
+
+test('a nearby double tap or Z requests one switch and a single tap still points downhill', () => {
+  const c = new RideControls()
+  const input = {
+    rider: 'snowboarder' as const,
+    turn: 0,
+    tuck: 0,
+    throttle: 0,
+    brake: 0,
+    straighten: false,
+    switchStance: false,
+  }
+  const read = () => c.read(input, new Set(), 1, tick, 15, 3)
+  c.tap(pointer(150))
+  for (let i = 0; i < 18; i++) read()
+  assert.ok(!input.straighten)
+  c.tap(pointer(320, 154, 417))
+  read()
+  assert.ok(input.switchStance && !input.straighten)
+  read()
+  assert.ok(!input.switchStance && !input.straighten)
+  c.tap(pointer(460))
+  c.tap(pointer(550, 240))
+  for (let i = 0; i < 32; i++) read()
+  assert.ok(input.straighten && !input.switchStance)
+  c.keyDown('KeyZ')
+  read()
+  assert.ok(input.switchStance && !input.straighten)
+  read()
+  assert.ok(!input.switchStance)
+  c.tap(pointer(900))
+  c.reset()
+  c.tap(pointer(1020))
+  read()
+  assert.ok(!input.switchStance)
+})

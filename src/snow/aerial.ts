@@ -112,6 +112,7 @@ export class Aerial {
   result = ''
   moves: Rotation[] = []
   switchStance = false
+  switchShoulder = 1
   queued?: Move
   heldJump = false
   consumed = false
@@ -246,6 +247,7 @@ export class Aerial {
         // Counter-rotate to check a spin. A late check carries past
         // switch. It cannot rewind a turn that's already happened.
         current.momentum *= 0.42
+        if (!this.switchStance) this.switchShoulder = current.sign
         current.target = 0.5
       }
       return
@@ -274,6 +276,7 @@ export class Aerial {
     // Integrate only the portion of the tuck left at the actual release.
     const t = unit((this.airtime / this.duration - 0.05) / 0.26)
     const folded = this.duration * (0.59 - 0.26 * t * t * t * (1 - 0.5 * t))
+    if (half && !this.switchStance) this.switchShoulder = move.sign
     const target = half ? 0.5 : 1
     const span = Math.max(
       this.remaining + compact * folded,
@@ -365,6 +368,7 @@ export class Aerial {
     } else if (switched && !caught && impact <= 14) {
       // Switching feet reverses the local pitch axis. Keep the same
       // physical tip raised across the change of reference frame.
+      if (!this.switchStance) this.switchShoulder = spin.sign
       this.switchStance = !this.switchStance
       this.spin = residual
       this.flip = -pitch

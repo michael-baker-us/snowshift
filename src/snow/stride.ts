@@ -24,7 +24,13 @@ export class Stride {
     if (!this.effort && (s.motor || s.v >= 6)) return
     const speed = Math.hypot(s.v, s.vx)
     const pushing =
-      s.ground && !s.fallen && !s.grind && !braking && !s.motor && (s.board || !s.air.switchStance)
+      s.ground &&
+      !s.fallen &&
+      !s.grind &&
+      !s.revert.active &&
+      !braking &&
+      !s.motor &&
+      (s.board || !s.air.switchStance)
     // Ease out as the glide takes over. Let steering, stopping and
     // preloading for a jump take priority even at walking speed.
     const target = pushing

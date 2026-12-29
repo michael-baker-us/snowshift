@@ -206,7 +206,7 @@ export function rideView(player: Sled) {
     view.y = player.y + player.vy * remainder
     const rotation = player.turnRate * remainder
     view.contactYaw = player.contactYaw + rotation
-    view.yaw = player.board ? player.yaw : player.yaw + rotation
+    view.yaw = player.motor ? player.yaw + rotation : player.yaw
     return view
   }
 }

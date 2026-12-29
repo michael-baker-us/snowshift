@@ -31,7 +31,11 @@ export class RiderMotion {
     const speed = Math.hypot(s.v, s.vx)
     // The legs start the speed check and the upper body braces
     // behind them. A heavy touchdown spreads the arms progressively.
-    this.switchLook = approach(this.switchLook, s.air.switchStance ? 1 : 0, 8, dt)
+    // Read the new line ahead of the feet. A late checked spin can
+    // still land switch, so ease any remaining adjustment on contact.
+    const stance = s.switchWeight
+    this.switchLook =
+      this.planted === undefined ? stance : approach(this.switchLook, stance, 23, dt)
     const brake = s.ground && !s.grind && !s.fallen ? s.brake : 0
     this.stop = approach(this.stop, brake, brake > this.stop ? 15 : 9, dt)
     // The boots pivot first. The pelvis follows as both feet take

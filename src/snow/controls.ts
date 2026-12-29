@@ -44,13 +44,18 @@ export class RideControls {
   private backflip = false
   private alignTime = 0
   private tapTime = 0
+  private lastTap?: { x: number; y: number; time: number }
+  private tapDelay = 0
+  private changeStance = false
 
   stick: Stick | null = null
   speed: Stick | null = null
   reset() {
     this.hook.reset()
     this.stick = this.speed = null
-    this.alignTime = this.tapTime = 0
+    this.alignTime = this.tapTime = this.tapDelay = 0
+    this.lastTap = undefined
+    this.changeStance = false
     this.steering.reset()
     this.spin = this.flip = null
     this.flying = this.spinning = this.backHeld = this.backflip = false
@@ -58,11 +63,36 @@ export class RideControls {
 
   // A tap requests one short correction. Releasing a carve never does.
   pointDownhill(align: boolean) {
+    this.lastTap = undefined
+    this.tapDelay = 0
     this.alignTime = align ? 2.5 : 0
     if (align) this.steering.reset()
   }
 
+  // Both touch modes report only short, stationary, one-thumb taps.
+  // Leave time for a second tap before pulling a traverse downhill.
+  tap(e?: Pick<PointerEvent, 'clientX' | 'clientY' | 'timeStamp'>) {
+    if (!e) return this.pointDownhill(true)
+    const previous = this.lastTap
+    const { clientX: x, clientY: y, timeStamp: time } = e
+    this.pointDownhill(false)
+    if (
+      previous &&
+      time - previous.time <= 320 &&
+      Math.hypot(x - previous.x, y - previous.y) < 48
+    ) {
+      this.changeStance = true
+      return
+    }
+    this.lastTap = { x, y, time }
+    this.tapDelay = 0.22
+  }
+
   keyDown(code: string) {
+    if (code === 'KeyZ') {
+      this.pointDownhill(false)
+      this.changeStance = true
+    }
     if (code === 'KeyX') this.pointDownhill(true)
     const turn = this.steering.keyDown(code)
     if (turn) this.queueSpin(turn)
@@ -140,7 +170,7 @@ export class RideControls {
     return p
   }
 
-  release(id: number, cancelled = false) {
+  release(id: number, cancelled = false, tap?: PointerEvent) {
     if (this.speed?.id === id) {
       if (cancelled) this.flip = null
       this.speed = null
@@ -150,7 +180,7 @@ export class RideControls {
         this.spin = null
         if (!this.speed) this.flip = null
       }
-      if (!cancelled && this.tapTime && !this.flying) this.pointDownhill(true)
+      if (!cancelled && this.tapTime && !this.flying) this.tap(tap)
       this.hook.reset()
       this.stick = null
     }
@@ -205,6 +235,7 @@ export class RideControls {
       | 'slash'
       | 'grab'
       | 'straighten'
+      | 'switchStance'
       | 'brakeTurn'
       | 'turnResponse'
       | 'tuck'
@@ -233,7 +264,14 @@ export class RideControls {
       this.stick?.turn ?? (direction !== undefined ? direction * scale : tap * (1 - 0.52 * fast))
     // Finish as soon as the line settles. A fast traverse can need more
     // than a second on the edge, so the timer is only an upper bound.
-    if (input.turn || this.flying || (vx !== undefined && Math.abs(vx) < 0.12)) this.alignTime = 0
+    if (input.turn || this.flying || this.stick?.drive) this.pointDownhill(false)
+    if (this.tapDelay > 0) {
+      this.tapDelay -= dt
+      if (this.tapDelay <= 0) this.alignTime = 2.5
+    }
+    if (vx !== undefined && Math.abs(vx) < 0.12) this.alignTime = 0
+    input.switchStance = this.changeStance && input.rider !== 'snowmobile'
+    this.changeStance = false
     input.straighten = !input.turn && (this.alignTime > 0 || keys.has('KeyX'))
     this.alignTime = Math.max(0, this.alignTime - dt)
     this.tapTime = Math.max(0, this.tapTime - dt)

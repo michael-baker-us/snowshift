@@ -17,8 +17,7 @@ function help(course: Course, swipe: boolean) {
   if (course === 'glacier') return hook + '\n↑ Power · ↓ Brake · Hold ↓ to reverse'
   return (
     hook +
-    '\nTap for downhill · ↑ Speed · ↓ Brake' +
-    '\nAngle ↓ left or right to choose a side.' +
+    '\n↑ Speed · ↓ Brake · Angle ↓ to pick a side.' +
     '\nHold, then swipe ↑ to jump.' +
     '\nIn air, ' +
     steer.toLowerCase() +
@@ -82,7 +81,7 @@ export class TouchControls {
 
   release(e: PointerEvent) {
     const cue = this.input.release(e.pointerId, e.type !== 'pointerup')
-    if (cue) this.signal(cue, e)
+    return cue === 'center' && !this.tricks
   }
 
   reset() {
@@ -104,8 +103,15 @@ export class TouchControls {
         'aria-pressed',
         String(button.dataset.control === document.body.dataset.controls),
       )
-    for (const hint of document.querySelectorAll('.touch-help'))
+    for (const hint of document.querySelectorAll('.touch-help')) {
       hint.textContent = help(this.course, this.enabled)
+      if (this.course !== 'glacier') {
+        const stance = document.createElement('span')
+        stance.className = 'stance-hint'
+        stance.textContent = ' · Double-tap to switch stance'
+        hint.prepend('Tap for downhill', stance, '\n')
+      }
+    }
   }
 
   private label(cue: Gesture) {

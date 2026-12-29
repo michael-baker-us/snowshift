@@ -863,3 +863,7 @@ body[data-summit] #game { translate: 0 -8dvh; }
 @media (prefers-reduced-motion: no-preference) {
   body[data-mounted]:not([data-summit]) #game { transition: translate 0.18s ease-out; }
 }
+
+body[data-vehicle='snowmobile'] .stance-hint {
+  display: none;
+}

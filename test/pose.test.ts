@@ -415,3 +415,91 @@ test('ski brakes keep the tips apart in a wedge and counter-rotate the torso dur
     }
   }
 })
+
+test('both riders keep the trail in view while switching under steering and riding out', async () => {
+  const tex = new T.Texture()
+  for (const style of ['original', 'miniature'] as const) {
+    const scene = new T.Scene()
+    const kit = await readModel(style === 'original' ? snowKits.rider : snowKits.figurine)
+    const pose = createRider(scene, kit, tex, tex, undefined, undefined, style)
+    const root = scene.children[0]
+    const goggles = root.getObjectByName('Lens')!
+    const parts = (name: string) => root.children.filter((m) => m.name === name)
+    const poles = parts('Pole')
+    for (const rider of ['skier', 'snowboarder'] as const) {
+      for (const direction of [-1, 1]) {
+        const s = new Sled()
+        s.setRider(rider)
+        s.v = 15
+        const last = new T.Quaternion()
+        for (let i = 0; i < 300; i++) {
+          s.step(
+            { switchStance: i === 40 || i === 190, turn: i < 125 ? direction : 0, tuck: 1 },
+            [],
+            () => {},
+          )
+          pose(s, i * tick, 1, tick)
+          const facing = goggles.getWorldQuaternion(new T.Quaternion())
+          const gaze = new T.Vector3(0, 0, -1).applyQuaternion(facing)
+          const travel = new T.Vector3(s.vx, s.vy, -s.v).normalize()
+          const alignment = gaze.dot(travel)
+          assert.ok(alignment > 0.51, rider + ' gaze at ' + i + ' = ' + alignment)
+          if (i) assert.ok(facing.angleTo(last) < 0.13, rider + ' snapped at ' + i)
+          last.copy(facing)
+          if (i === 170 || i === 299) {
+            const switched = i === 170
+            assert.equal(s.air.switchStance, switched)
+            assert.ok(alignment > (s.board ? 0.94 : 0.78))
+            if (s.board) {
+              const boots = parts('BoardBoot')
+              const lead = boots[Number(switched)].getWorldPosition(new T.Vector3())
+              const rear = boots[Number(!switched)].getWorldPosition(new T.Vector3())
+              assert.ok(lead.sub(rear).dot(travel) > 0.55)
+            } else if (switched) {
+              const [left, right] = parts('Ski')
+              assert.ok((right.position.z - left.position.z) * s.air.switchShoulder > 0.24)
+              const tips = poles.map((p) => p.localToWorld(new T.Vector3(0, -1.12, 0)))
+              assert.ok(tips[0].distanceTo(tips[1]) > 0.75)
+              assert.ok(
+                poles.every(
+                  (p, i) => tips[i].sub(p.getWorldPosition(new T.Vector3())).dot(travel) < 0,
+                ),
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+})
+
+test('landing a 180 spots the new line and a grounded pivot restores the original stance', async () => {
+  const scene = new T.Scene(),
+    tex = new T.Texture()
+  const pose = createRider(scene, await readModel(snowKits.rider), tex, tex)
+  const goggles = scene.getObjectByName('Lens')!
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    for (const trick of ['left', 'right'] as const) {
+      const s = new Sled()
+      s.setRider(rider)
+      s.v = 14
+      for (let i = 0; i < 230; i++) {
+        s.step(
+          { jump: i === 0, trick: i === 4 ? trick : null, switchStance: i === 120 },
+          [],
+          () => {},
+        )
+        pose(s, i * tick, 1, tick)
+        if (i === 109 || i === 229) {
+          assert.ok(s.ground && !s.fallen)
+          assert.equal(s.air.switchStance, i === 109)
+          const gaze = new T.Vector3(0, 0, -1).applyQuaternion(
+            goggles.getWorldQuaternion(new T.Quaternion()),
+          )
+          const travel = new T.Vector3(s.vx, s.vy, -s.v).normalize()
+          assert.ok(gaze.dot(travel) > (s.board ? 0.94 : 0.77))
+        }
+      }
+    }
+  }
+})

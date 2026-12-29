@@ -191,6 +191,7 @@ export async function createWorld(
         // Apply short taps for the same interval on 30, 60 and 120 Hz displays.
         sampleDrive?.(player, tick)
         player.step(input, course.props, hit)
+        input.switchStance = false
         input.jump = false
         input.trick = null
         if (!player.grind) wake.stamp(player)

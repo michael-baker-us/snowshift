@@ -36,7 +36,7 @@ export function bindRide(
     clearContact()
     input.slash = 0
     input.grab = input.jumpHeld = false
-    input.jump = false
+    input.jump = input.switchStance = false
     input.trick = null
     keys.clear()
     input.turn = input.tuck = input.throttle = 0
@@ -105,10 +105,7 @@ export function bindRide(
     thumb.style.transform = `translate3d(${x}px, ${y}px, 0)`
   }
   touch.onGesture = (cue, tricks) => {
-    if (!tricks && input.level !== 'glacier') {
-      if (cue === 'center') controls.pointDownhill(true)
-      else if (cue === 'left' || cue === 'right') controls.pointDownhill(false)
-    }
+    if (!tricks && input.level !== 'glacier') controls.pointDownhill(false)
     if (tricks && cue !== 'center') input.trick = swipeTricks[cue]
   }
   surface.onpointerdown = (e) => {
@@ -132,8 +129,8 @@ export function bindRide(
     drawStick(stick, controls.stick)
     drawStick(speedStick, controls.speed)
   }
-  function releaseStick(id: number, cancel: boolean) {
-    controls.release(id, cancel)
+  function releaseStick(id: number, cancel: boolean, tap?: PointerEvent) {
+    controls.release(id, cancel, tap)
     drawStick(stick, controls.stick)
     drawStick(speedStick, controls.speed)
   }
@@ -159,8 +156,10 @@ export function bindRide(
         if (e.type === 'pointerup') move(e)
         const held = jump.release(e)
         if (held && e.type === 'pointerup') return discardStroke(e.pointerId)
-        if (touch.swipes) return touch.release(e)
-        releaseStick(e.pointerId, e.type !== 'pointerup')
+        const tap = input.rider !== 'snowmobile' ? e : undefined
+        if (touch.swipes) {
+          if (touch.release(e) && input.level !== 'glacier') controls.tap(tap)
+        } else releaseStick(e.pointerId, e.type !== 'pointerup', tap)
       }
   surface.oncontextmenu = (e) => e.preventDefault()
 

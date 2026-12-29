@@ -105,6 +105,7 @@ With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways
 
 | Move | iPhone | Keyboard |
 | --- | --- | --- |
+| Switch stance on snow | Double-tap the slope | Z |
 | Jump | Hold still, then swipe up | Hold and release J |
 | Spin left or right | Steer left or right | ← / → or A / D |
 | Frontflip | Push up | ↑ or W |
@@ -129,6 +130,10 @@ Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To swi
 
 Flick to adjust your line or hold a turn to traverse the slope. Release to glide along the new line. Ease your thumb toward its starting point to relax the turn, then move past it to change edges. To face downhill again, tap the slope in either touch mode or press **X** on the keyboard. A new turn cancels the correction. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can leave the trail and weave through the trees. On Summit Park the safety nets mark the boundary.
 
+[Watch both riders switch on snow and after a 180](docs/switch.mp4). **Double-tap the slope** in either touch mode or press **Z** while riding to pivot on the snow. Repeat to ride forward again. The bases slide across the run and scrub a little speed while the camera follows your line. A single tap still points you downhill.
+
+On a snowboard, the [new leading knee and shoulder](https://yangvincent.com/assets/images/snowboarding/SBINZ_Manual_2017.pdf#page=174) guide the turn. Look over the right shoulder with your right foot leading. On skis, the rider [staggers the feet and opens the hips](https://www.ussportscamps.com/tips/ski-tip-how-to-ski-switch), looking back over the shoulder on the side of the ski pulled back. Steering stays relative to the screen.
+
 For a **slash**, steer sideways and hook down without lifting, or hold **Shift** as you turn. On the snowmobile this starts a drift. A deeper hook swings the tail farther out and scrubs more speed. Lift to glide on the new line. In Swipes, your previous tuck or throttle resumes. Start a separate downward stroke to brake.
 
 [Watch the skier and snowboarder turn, land a trick and recover from a fall](docs/rider-motion.mp4). Change edges and the rider rises a little before settling into the next turn. A quick brake checks your speed. In the air, the shoulders lead a spin and the legs draw in to speed it up. Leave time to open up for the landing.
@@ -142,7 +147,7 @@ The rider looks into the turn and bends ahead of a bump. Crossing a bank of powd
 [Compare the stops side by side](docs/braking.mp4). To pick a side, swipe mostly down and angle the stroke left or right. On a joystick pull down and across. On a keyboard press **Space** with **←** or **→**. Once the edges bite, the rider holds that side until you ease off.
 
 - **Skis.** A light brake or a slow straight stop spreads the tails into a wedge (“pizza”). Brake firmly at speed or steer into the brake while moving to slide both skis across the slope. The legs turn beneath the shoulders and the downhill ski takes more weight. These poses draw on [REI’s wedge guide](https://www.rei.com/learn/expert-advice/how-to-ski.html) and [PSIA’s hockey stop](https://psia-c.org/education/alpine/alpine-resources/hockey-stops/).
-- **Snowboard.** From the starting stance, brake left to sit back on the heels or right to flex the knees over the toe edge. The directions swap after landing switch. Brake straight down from a glide to favour the heels. The rider shifts the hips onto the working edge, following [REI’s heel and toe traverses](https://www.rei.com/learn/expert-advice/how-to-snowboard.html).
+- **Snowboard.** From the starting stance, brake left to sit back on the heels or right to flex the knees over the toe edge. The directions swap when riding switch. Brake straight down from a glide to favour the heels. The rider shifts the hips onto the working edge, following [REI’s heel and toe traverses](https://www.rei.com/learn/expert-advice/how-to-snowboard.html).
 
 **Joystick with one thumb** — Drag anywhere on the slope. Steer sideways, slide up to apply throttle or tuck, and pull down to brake. A short pull feathers the brake. A longer pull brings you to a stop. Drag diagonally to combine steering and speed. The control follows long swipes so you can reverse direction without going back across the screen.
 
@@ -179,6 +184,7 @@ To test the wind, watch the flags and low sheets of blowing snow as a gust cross
 | A and D, left and right arrows, or pointer drag | Steer |
 | Space, S, or down arrow | Brake |
 | Shift | Slash or drift while turning, grab in the air on skis or a board |
+| Z | Switch stance on skis or a snowboard |
 | C | Switch between Chase and Isometric |
 | P or Escape | Pause |
 | R | Return to the launch |
