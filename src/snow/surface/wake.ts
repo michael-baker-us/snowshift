@@ -11,8 +11,7 @@ import { tick } from '../physics/physicsClock.ts'
 const span = 24,
   length = 20
 export const density = 18,
-  width = density * span,
-  rows = density * length
+  width = density * span
 const windStep = 0.024 / density
 export const cutScale = 0.2,
   bankScale = 0.21

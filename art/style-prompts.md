@@ -4,11 +4,10 @@ The original illustrations use the Wildline concept boards as ImageGen reference
 
 ## Conifer atlas
 
-The two rows are winter and summer. The three columns are Pixel art, Painterly and Miniature. Each 512 × 512 cell was exported individually. The newer village atlas replaces the original Miniature fir on snow courses.
+The two rows are winter and summer. The three columns are Pixel art, Painterly and Miniature. The game uses the two 512 × 512 winter exports below. Miniature uses the village atlas.
 
 - `src/assets/styles/pixel-fir.webp`
 - `src/assets/styles/painterly-fir.webp`
-- `src/assets/styles/miniature-fir.webp`
 
 ### Generation prompt
 

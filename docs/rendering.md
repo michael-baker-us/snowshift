@@ -17,23 +17,17 @@ The most visible gains came from getting snow, forest silhouettes, glass, and di
 
 ## Sky and moving weather
 
-[Compare the weather presets](weather.mp4) at the same frozen time of day. The portrait WebGPU clip goes from Clear to Flurries, Snowfall, Fog, Blizzard and Thunderstorm. It includes a lightning flash and the game’s Web Audio mix.
-
 [Weather](../src/snow/atmosphere/conditions.ts) blends cloud cover, snowfall, gust intensity and haze in simulation time. The default Variable wind strengthens in storms, with shelter still computed around trees. An explicit wind setting takes precedence. The [snow system](../src/snow/particles/flurries.ts) draws an active subset of a preallocated particle pool. Blizzard can draw up to 5,320 sprites on touch devices, with longer streaks in a crosswind. Clear leaves ski tracks and contact spray intact.
 
 The wind carries bands of precipitation across the course. Fog collects in low terrain, and gusts lift snow along the current trail. In the isometric view, distance along the ground controls the valley fog so raising the camera keeps the rider visible. Changing art styles preserves the cloud position, velocity and light adaptation.
 
 [Lightning](../src/snow/atmosphere/lightning.ts) uses four procedurally generated branching patterns. Each strike lights the clouds, fog and slope. Distance sets the delay of the [filtered noise](../src/snow/audio/audio.ts) used for thunder. Reduced motion suppresses the visual pulse while preserving the audio. Changing the weather cancels pending strikes and thunder.
 
-[Watch the day cycle](day-cycle.mp4) · [Earlier lighting presets](alpine-light.mp4) · [Alpenglow on the descent](alpenglow.jpg) · [Earlier cloud study](sky-run.mp4)
-
-The portrait clip follows the clock continuously from dawn back to dawn with a light breeze. Chrome rendered it on WebGPU at the 30-second day setting. The video plays at twice that speed.
-
 The [clock](../src/snow/atmosphere/day.ts) uses simulation time and keeps running at the launch. Opening ride settings pauses the clock. The sun traces a low winter arc across the downhill camera, with a narrower path in portrait. Its path is composed for this view and does not predict the sky at a particular location. The sky and ground interpolate between nine colour palettes. A rose dawn gives way to warmer morning light. Sunset casts copper highlights across violet shadows. The moon lights the snow against a deeper blue at midnight. The shadow camera moves to the rising moon while both disks are below the peaks. Stars drift behind the clouds, and the porch lamps brighten as daylight fades.
 
 The [Blender script](../art/clouds.py) bakes periodic noise into a 72³ density field and a separate 768² high cloud map. Both ship with the game. The [sky shader](../src/snow/atmosphere/sky.ts) traces 15 samples through the lower cloud layer on desktop WebGPU and nine in touch or lite mode on WebGPU. WebGL 2 projects five horizontal slices of the same volume at different heights, which avoids repeated 3D texture filtering. Each step estimates the light reaching the cloud from the sun and accumulates scattered light from front to back. The higher clouds drift at a different speed. Mist passes in front of the lower slopes. Calm stops the wind drift while camera motion still changes the viewing angle.
 
-The low layer starts about 517 m above the mean grade. The high layer sits about 1,692 m above it. Both follow the mean slope on the downhill runs. Each mountain starts at a different position in the cloud field. [Wind aloft](../src/snow/atmosphere/weather.ts) responds gradually to gusts, and the layers drift on different headings. At 1× the lower and upper cloud textures drift 71% and 73% more slowly than in the earlier study under the same steady wind. The cloud speed slider multiplies the distance traveled each frame. It leaves the powder, flags and treetops alone.
+The low layer starts about 517 m above the mean grade. The high layer sits about 1,692 m above it. Both follow the mean slope on the downhill runs. Each mountain starts at a different position in the cloud field. [Wind aloft](../src/snow/atmosphere/weather.ts) responds gradually to gusts, and the layers drift on different headings. The cloud speed slider multiplies the distance traveled each frame. It leaves the powder, flags and treetops alone.
 
 One direction controls the active disk, directional light, cast shadows, powder scattering and shafts. The renderer projects light along that direction every frame. It blends two 96 × 96 shadow maps from adjacent half-hours, packed into a single two-channel texture. Each map integrates 12 samples per column through the Blender volume. The next map is built a few rows per frame and cached for later cycles. The row budget increases at high clock speeds. Clear skies and completely opaque cloud cover skip the shadow bake. Rotating the view invalidates this cache, which holds at most 432 KiB of pixel data. The snow, trees and spray project toward the sun and sample that texture and the upper cloud field. A matching camera probe controls glare and haze. The low cloud shadow is a filtered approximation. The finest wisps of the high layer appear only in the sky.
 
@@ -41,9 +35,7 @@ The distant peaks and base environment for glossy materials still use a photogra
 
 ## Handling and frame pacing
 
-[Two-thumb run](handling.mp4) · [Controls](../src/snow/input/controls.ts) · [Contact physics](../src/snow/physics/sled.ts)
-
-[Compare the chase cameras on the same Summit Park run](speed-comparison.mp4). Both views use the same forward input and fixed 30 Hz playback. Watch the blue markers near the edges as the rider picks up speed.
+[Controls](../src/snow/input/controls.ts) · [Contact physics](../src/snow/physics/sled.ts)
 
 The [chase camera](../src/snow/camera/chase.ts) moves lower and closer as ground speed rises. The field of view widens with speed and opens a little farther under throttle or in a tuck. The camera pulls back in flight so the rider has room to rotate. The full WebGPU renderer uses scene depth and travel direction to blur the edges of the frame while keeping the center sharp. Reduce Motion disables the speed-dependent camera changes, peripheral blur and extra stretching of snowflakes.
 
@@ -65,19 +57,15 @@ The renderer checks average frame intervals every 1.2 seconds during play. Above
 
 ## Snowmobile
 
-[The snowmobile](snowmobile.jpg) replaces the [earlier racing pod](chalet.jpg). The [Blender model](../art/model.py) exports the chassis, steering yoke, ski, track lug and wheel spokes separately. The [vehicle rig](../src/snow/rider/snowmobile.ts) moves both hand targets with the handlebar pivot. Belt travel drives the repeating paddles, wheel spokes and paired tread marks. The chassis follows a single ground constraint, with independent height sampling at each front ski.
+The [Blender model](../art/model.py) exports the chassis, steering yoke, ski, track lug and wheel spokes separately. The [vehicle rig](../src/snow/rider/snowmobile.ts) moves both hand targets with the handlebar pivot. Belt travel drives the repeating paddles, wheel spokes and paired tread marks. The chassis follows a single ground constraint, with independent height sampling at each front ski.
 
-Throttle applies power during ground contact. Powder and slip reduce traction. The brake overrides motor thrust. The two front skis and rear belt stamp the snow separately. The particle launch buffer alternates between the skis and the rear idler to stay within the existing mobile particle budget. Earlier clips and [the previous WebGL 2 capture](sled-mobile.jpg) show the retired vehicle.
+Throttle applies power during ground contact. Powder and slip reduce traction. The brake overrides motor thrust. The two front skis and rear belt stamp the snow separately. The particle launch buffer alternates between the skis and the rear idler to stay within the existing mobile particle budget.
 
 ## Scenery and surface detail
-
-[Opening view](pass-launch.jpg) · [First gate in portrait](pass-portrait.jpg) · [Under the lift](pass-lift.jpg)
 
 The [lift](../src/snow/scenery/lift.ts) runs on two cables with a 38 m span and 52 cm of sag at midspan. When a crossing loads, the game samples the terrain under both lanes to set the tower heights and the grade on each bank. The wire shader and moving hangers share the same three spans, with clearance for cabin sway and snowdrifts. Each hanger samples the wind at its own position. The gondolas have seats, door rails and ski baskets. A separate transparent pass draws the tinted windows. The mountain panorama and tree atlas supply approximate reflections.
 
 At the lodge, log ends, braces, stacked firewood and a snow-covered bench give the porch depth. The lamp casts warm light on nearby snow. [Chimney smoke and windblown powder](../src/snow/scenery/hearth.ts) from roofs and trees share a pool of 144 sprites. Each puff retains some momentum when a gust changes direction. The [gate flags](../src/snow/scenery/gates.ts) swivel on their poles and take time to tighten in a gust. In calm air the cloth hangs in folds. The first pair sits 9.6 m down the run to frame the opening in portrait.
-
-[Birches and spruces beyond the first lift](mixed-woods.jpg)
 
 [Forest placement](../src/snow/terrain/woodland.ts) uses the same growing conditions on either side of each section boundary. A second random sequence varies the trees without changing the order of the course obstacles. Gaps open in the outer forest. Forked birches grow in groups, broken conifers stand among the spruces and clusters of young trees line the banks. Bare birches shelter less snow from the wind than dense spruces. Their thin branches flex while the broken trunks stay rigid.
 
@@ -91,8 +79,6 @@ The piste accumulates snow at the feet of trees and boulders. Packed tracks redu
 
 ## Draw distance and streaming
 
-[Watch the downhill run](draw-distance.mp4) at 24 frames per second. The clip uses two fixed simulation updates per recorded frame and a short right turn beyond the first lift.
-
 The [course streamer](../src/snow/scenery/visibility.ts) starts building 72 m sections 360 m ahead and keeps 24 m behind the rider for camera clearance. A normal frame builds ten rows of the next mesh. A restart or a large jump completes any sections inside the visible range immediately. Adjacent sections use the same obstacle placements to compute snow heights and contact shading along their common edge.
 
 | Scenery | Fade begins | Fade ends |
@@ -104,8 +90,6 @@ The [course streamer](../src/snow/scenery/visibility.ts) starts building 72 m se
 | Low spruces beneath the lift | 85 m | 152 m |
 
 Distances are measured along the course. Bends, intervening slopes, trees and haze limit what the camera can see. The near and distant spruce meshes use the same crown vertices and texture coordinates. Extra boughs emerge along the needle texture between 48 and 27 m on a direct approach. Side passes also account for lateral separation.
-
-[Compare shadows before and after the fix](shadow-pass.mp4). The two clips start at 82 m and 162 m. Each pair uses the same skier, steering inputs, clear sky and fixed golden-hour sun. Watch the snow to the left of the skier near the fence, then the lift crossing by the lodge.
 
 The [shadow camera](../src/snow/rendering/shadows.ts) follows the mean slope 26 m ahead. It moves in whole shadow texels along the light’s two image axes. The primary spruce silhouette casts at both detail levels, and camera cutaways leave the shadow intact. Scenery can cast across the piste from 100 m ahead of the rider, tapering off by 134 m. On the snow, shadows fade between 45 and 78 m from the camera and near the map edges. This extra coverage keeps the low sun from clipping long shadows under the lift.
 
@@ -120,8 +104,6 @@ The [shadow camera](../src/snow/rendering/shadows.ts) follows the mean slope 26 
 
 ## Snow interaction update
 
-[Glide](glide.jpg) · [Reversing a turn](carve.jpg) · [Braking on mobile WebKit](braking.jpg)
-
 - **Handling.** Steering changes the runners’ heading. A capped lateral force turns the actual velocity. Relative slip, braking and powder depth take energy out of the slide. Snow near the banks and windblown patches on the trail share the same depth function in the terrain and the grip calculation. When the snowmobile changes direction, the outside runner carries more load. Two surface samples move the front skis and deform the springs visually. The body still uses a single ground constraint.
 - **Depth and drag.** The piste carries roughly 9–20 cm of snow on a firm base. Each 120 Hz step sweeps the contact areas for the selected ride through a [24 × 20 m moving field](../src/snow/surface/wake.ts). One channel records the pressed depth and the other records loose snow along the edges. The ski pushes some material aside, with lateral slip favouring one side. A second pass can move that ridge again. The displaced volume per metre increases drag and changes the runner hiss. Going over a packed groove encounters less resistance. Marks stop in the air.
 - **Surface shape.** A [moving section of finer geometry](../src/snow/surface/surface.ts) replaces the closest 18 m of ground. In the centre of the piste the vertex spacing drops from 36 × 50 cm to about 7 × 8 cm. The snow shader raises the banks, lowers the grooves and samples the neighbouring heights to light the slopes. Compression changes the tint and roughness of the snow. A separate shadow plane is no longer needed.
@@ -130,8 +112,6 @@ The [shadow camera](../src/snow/rendering/shadows.ts) follows the mean slope 26 
 - **Light.** [Moving cloud shadows](../src/snow/atmosphere/cloudShadows.ts) travel in world coordinates. The same wind drives the flags, treetops and blowing snow. The brake lamp colours nearby powder. The full WebGPU pipeline samples scene depth along rays toward the projected sun, so trees and moving gondolas interrupt the light shafts. WebGL 2 retains the cloud shadows and brake reflection.
 
 ## Powder and particle research
-
-[Watch the run](powder-run.mp4) in a portrait Chrome viewport. The silent capture advances the game at fixed time intervals to show the motion. The performance numbers below come from separate real-time runs.
 
 ### Where the spray goes
 
@@ -151,8 +131,6 @@ The full WebGPU path uses [depth-faded off-screen particles](https://developer.n
 
 ## Wind and tree contact
 
-[Watch a branch brush](wind-run.mp4) on the opening traverse. This silent clip uses a fixed frame interval in a portrait Chrome viewport. The handoff between the low branches, the powder cloud and the old sled is easiest to see around four seconds.
-
 The Wind setting controls the [wind field](../src/snow/atmosphere/wind.ts) across the pass. Variable keeps the original moving gusts. Steady left and Steady right apply a 6.5 m/s crosswind in the open. Trees still shelter the leeward side. Calm removes ambient wind while the snowmobile can still kick up snow. On a 2 m grid around the snowmobile, each spruce reduces near-ground wind over a wider region on its downwind side. The shelter weakens with height. Exposed crowns bend with spring damping, outer branches flex more than the trunk, and a strong gust can shake stored snow loose. Each tree has a finite supply that recovers slowly.
 
 [Windblown snow](../src/snow/particles/flurries.ts), falling flakes, the runner plume, flags and wind sound use the local wind speed. Loose snow on ridges moves downwind at 12 Hz. The compressed part of the track stays in place. A small lateral force moves the snowmobile more in the air than on the snow.
@@ -160,6 +138,8 @@ The Wind setting controls the [wind field](../src/snow/atmosphere/wind.ts) acros
 A glancing pass gives a short rustle, shakes the lower crown and brushes powder onto the near side of the chassis. A trunk impact can shake a higher tier and changes the snowmobile’s direction. While suspended powder drifts away, larger clumps tumble to the ground. Those in the active snow window can refill part of a groove. The canopy contact area, stored snow and chassis coverage are approximations. Individual needles do not participate in collision detection.
 
 ## Measured browser runs
+
+These historical results cover one build. For current measurements, follow the [benchmark instructions](development.md#verify).
 
 Built with Three.js 0.188.0. Run `npm run build` and `CHROME_CHANNEL=chrome npm run bench -- --carve --blizzard` on a Mac with Chrome and Playwright WebKit. This sample ran on an Apple M3 in Blizzard with Variable wind and the default day cycle. Each browser ran for 10 seconds with seven alternating steering inputs and a brake application. The script excludes the first 1.5 seconds and measures requestAnimationFrame intervals.
 
@@ -169,9 +149,7 @@ Built with Three.js 0.188.0. Run `npm run build` and `CHROME_CHANNEL=chrome npm 
 | WebKit, touch viewport | WebGPU | 703 × 1365 | 17 ms | 17 ms |
 | WebKit, touch viewport | Forced WebGL 2 | 703 × 1365 | 17 ms | 20 ms |
 
-All three runs held their starting resolution. In earlier runs, both WebKit backends have sometimes reduced the drawing buffer during turns. These are short browser frame intervals, with no direct measurement of GPU execution time, sustained heat, battery consumption, or physical iPhone frame rate. Safari in the iPhone 17 simulator selected WebGL 2. Both automated browser interaction tests passed under a project subpath. Fifty-eight tests cover weather transitions, wind overrides, lightning timing, clock speed and rollover, sun and moon movement, snowmobile power and steering, scenery exports, cable alignment, flag response, forest variation, lift clearance, distance transitions, streaming, cloud transport and lighting, texture generation, rider poses, handling, landings, breakage, continuous collision response, load transfer, drag, snow displacement, spray asymmetry, wind drift, particle lifetime, wind shelter, branch contact, loose snow transport, reset and wake continuity.
-
-The production folder is about 10.1 MB before HTTP compression. The generated JS bundle is about 1,040 kB minified and 297 kB gzipped. It triggers Vite's chunk-size warning. The application opens directly into the 3D scene, so splitting code should be evaluated against first visible frame time.
+All three runs held their starting resolution. These short browser runs measure frame intervals. They do not measure GPU time, sustained heat, battery use or performance on a physical iPhone.
 
 ## Next decisions for the iPhone app
 

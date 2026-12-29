@@ -73,7 +73,7 @@ export function bindSettings(input: GameInput) {
   })
 }
 
-export function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'>) {
+function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'>) {
   const unit = el<HTMLSelectElement>('#unit')
   remember(unit)
   const preferences = { sensitivity: 1, metric: unit.value === 'km' }

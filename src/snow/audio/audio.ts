@@ -37,7 +37,7 @@ export function snowMix(s: Sled) {
   }
 }
 
-export function snowMixer(ctx: BaseAudioContext) {
+function snowMixer(ctx: BaseAudioContext) {
   const master = ctx.createGain()
   master.gain.value = 0
   const limiter = ctx.createDynamicsCompressor()

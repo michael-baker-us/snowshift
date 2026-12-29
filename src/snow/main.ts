@@ -52,15 +52,7 @@ const input: GameInput = {
   timeSpeed: 0,
 }
 const preferences = bindSettings(input)
-if (preview) {
-  input.timeSpeed = 0
-  addEventListener('message', (e) => {
-    if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'wildline-orbit')
-      return
-    const ride = e.data.rider
-    if (ride === 'skier' || ride === 'snowboarder' || ride === 'snowmobile') input.rider = ride
-  })
-}
+if (preview) input.timeSpeed = 0
 const hud = createHud()
 const map = guide(
   () => change('paused'),
@@ -228,7 +220,6 @@ change('ready')
 dirty = true
 animate((last = performance.now()))
 dirty = false
-if (preview) parent.postMessage('wildline-ready', location.origin)
 
 if (rideHost) {
   // Keep the simulation at the start until the menu passes control to it.

@@ -9,7 +9,7 @@ export interface RideStage {
   stop(): string | null
 }
 
-export interface RideHost {
+interface RideHost {
   sound: SnowAudio
   readonly visible: boolean
   ready(stage: RideStage): void

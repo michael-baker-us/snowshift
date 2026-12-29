@@ -38,9 +38,12 @@ export const carouselMarkup = `
       <button id="next-course">${arrow}</button>
     </section>
     <div id="choices" hidden>
-      <section id="art" aria-label="Art style and camera" hidden></section>
+      <section id="art" aria-label="Art style" hidden></section>
     </div>
     <div id="wheel-actions">
+      <button id="style-open" aria-haspopup="dialog" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M8 5H3v14h5M16 5h5v14h-5"/></svg>Compare
+      </button>
       <button id="plan-trail" aria-haspopup="dialog" aria-label="Trail map">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/></svg>Trails
       </button>
@@ -75,7 +78,6 @@ export function homeCarousel(
   const back = el('#back-mountain')
   const camera = el('#change-camera')
   const compare = el('#style-open')
-  el('#wheel-actions').prepend(compare)
 
   function summary() {
     const course = level()

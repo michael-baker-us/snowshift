@@ -236,10 +236,9 @@ try {
       await category('style')
       const selectedStyle = () => page.getAttribute('#style-list [aria-pressed=true]', 'data-style')
       assert.equal(await page.locator('#style-list button:visible').count(), 5)
-      const selectedCamera = () =>
-        page.getAttribute('#camera-options [aria-pressed=true]', 'data-camera')
+      const isometricPressed = () => page.getAttribute('#change-camera', 'aria-pressed')
       assert.equal(await selectedStyle(), 'original')
-      assert.equal(await selectedCamera(), 'chase')
+      assert.equal(await isometricPressed(), 'false')
       if (!mobile) {
         await page.hover('[data-style=miniature]')
         await waitForPoster('miniature/pass')
@@ -276,9 +275,9 @@ try {
       await press('style-apply')
       assert.equal(await selectedStyle(), 'poly')
       assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), 'poly')
-      assert.equal(await selectedCamera(), 'chase')
+      assert.equal(await isometricPressed(), 'false')
       await press('change-camera')
-      assert.equal(await selectedCamera(), 'isometric')
+      assert.equal(await isometricPressed(), 'true')
       assert.equal(await selectedStyle(), 'poly')
       await waitForPoster('isometric/poly/pass')
       await category('style')
@@ -341,9 +340,7 @@ try {
       assert.equal(await selectedStyle(), 'original')
       await waitForPoster('isometric/original/pass')
       await page.reload()
-      await page.waitForSelector('[data-camera=isometric][aria-pressed=true]', {
-        state: 'attached',
-      })
+      await page.waitForSelector('#change-camera[aria-pressed=true]')
       await press('change-camera')
       await category('mountain')
       await waitForPoster('scenes/pass')

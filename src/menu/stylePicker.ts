@@ -1,7 +1,6 @@
 import './stylePicker.css'
 import {
   artStyles,
-  cameraOptions,
   isStyle,
   posterURL,
   readCamera,
@@ -16,22 +15,9 @@ import type { SnowLevel } from '../snow/terrain/levels.ts'
 import { query } from '../game/links.ts'
 
 const looks = Object.keys(artStyles).filter(isStyle)
-const paths: Record<ArtStyle, string> = {
-  original: 'M2 20 9 6l5 9 3-5 5 10H2ZM6 12l3 1 2-2M17 4a2 2 0 1 1 0 4 2 2 0 1 1 0-4',
-  painterly: 'M8 13 18 3q3-2 3 1l-8 11M9 12c-6-1-4 6-7 7 7 3 11 0 10-4Z',
-  pixel: 'M3 4h7v7H3zM14 2h4v4h-4zM17 9h4v4h-4zM3 15h7v6H3zM14 16h5v5h-5z',
-  poly: 'M2 12 12 5l10 7-10 7zM7 8.5l10 7m-10 0 10-7M2 16l10 7 10-7',
-  miniature: 'm12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
-}
 const icon = (path: string) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
-const check = icon('m4 12 5 5L20 6')
 const arrow = icon('m9 5 7 7-7 7')
-
-const viewIcons = [
-  'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
-  'M12 2 2 8l10 6 10-6zM2 12l10 6 10-6M2 16l10 6 10-6',
-]
 
 // Keep the small course shots on Play. Only load a second full-size
 // poster when the player previews a style or opens a comparison.
@@ -41,21 +27,13 @@ export function stylePicker(
   onChange: () => void,
 ) {
   root.innerHTML = `
-    <div class="art-heading">
-      <h2 id="art-title">Art style</h2>
-      <div id="camera-options" role="group" aria-label="Starting camera">
-        ${cameraOptions.map((mode, i) => `<button data-camera="${mode.toLowerCase()}" aria-label="${mode} camera">${icon(viewIcons[i])}${mode}</button>`).join('')}
-      </div>
-      <button id="style-open" aria-haspopup="dialog">${icon('M12 2v20M8 5H3v14h5M16 5h5v14h-5')}Compare</button>
-    </div>
-    <div id="style-list" role="group" aria-labelledby="art-title">
+    <div id="style-list" role="group" aria-label="Art style">
       ${looks
         .map(
           (id) => `
         <button data-style="${id}">
           <img alt="" decoding="async" draggable="false">
-          <span>${icon(paths[id])}${artStyles[id]}</span>
-          <i>${check}</i>
+          <span>${artStyles[id]}</span>
         </button>`,
         )
         .join('')}
@@ -68,11 +46,6 @@ export function stylePicker(
     update(course)
     onChange()
   }
-  const cameras = cameraOptions.map((mode) => {
-    const button = el<HTMLButtonElement>(`[data-camera="${mode.toLowerCase()}"]`)
-    button.onclick = () => setCamera(mode)
-    return { mode, button }
-  })
   let active = readStyle(query)
   let other: ArtStyle = 'miniature'
   function select(id: ArtStyle) {
@@ -94,8 +67,6 @@ export function stylePicker(
   function update(next: SnowLevel) {
     const previous = camera
     camera = readCamera(query)
-    for (const { mode, button } of cameras)
-      button.setAttribute('aria-pressed', String(mode === camera))
     active = readStyle(query)
     if (other === active) other = active === 'miniature' ? 'original' : 'miniature'
     show(next, active)

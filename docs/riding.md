@@ -50,8 +50,6 @@ A gentle stop spreads the ski tails into a wedge. Brake harder at speed and stee
 
 Start braking earlier on polished blue ice. In deep snow, a turn pushes powder off the loaded edge. On a snowmobile, look for two ski grooves and a tread between them. Brush a spruce to shake snow onto the rider. A hard hit can knock you down.
 
-[Starting and stopping](push-off.mp4) · [Braking side by side](braking.mp4) · [Riding switch](switch.mp4) · [Falls and recovery](rider-motion.mp4)
-
 ## Jumps and tricks
 
 [Summit Park](https://michael-baker-us.github.io/wildline/?level=park) repeats every 432 m. Tuck between the blue lines to carry speed. The lips launch you automatically. On Split and Step Up, take the left lip for more height or the right lip for a shorter flight. Rails and boxes run along the sides.
@@ -73,8 +71,6 @@ Start braking earlier on polished blue ice. In deep snow, a turn pushes powder o
 For a short hop, hold still for about a quarter of a second before swiping up. Hold for just over half a second to load a full jump. After takeoff, lift your thumb and swipe again to start a trick. On a keyboard, **Q / E** spin and **F / B** flip.
 
 Start turning as you leave the lip. Hold to spin faster, release to ease off or steer against the spin to slow down. A half turn changes stance. Tap early during a 360 to aim for a 180, then tap again to ask for the full turn. Your speed and remaining airtime determine how much rotation you can finish. A sideways landing can catch an edge.
-
-[Summit Park with sound](park-line.mp4) · [Three approaches to one jump](freeride.mp4) · [Jump physics](jump-physics.mp4)
 
 <details>
 <summary>Summit Park dimensions</summary>
@@ -101,13 +97,9 @@ Use **Pause → Ride** to change the forecast and wind. Set Clear to keep your t
 - **Cloud speed** sets drift independently from 0× to 3×. Calm wind stops drift.
 - **Wind** can vary, gust or blow steadily left or right. Watch the flags and the spray behind each turn.
 
-[Weather comparison, including a lightning flash](weather.mp4) · [Day and night](day-cycle.mp4) · [Wind and tree contact](wind-run.mp4)
-
 ## Camera
 
 Tap the camera icon or press **C** to switch between Chase and Isometric. Under Pause, **Photo mode** hides the controls and **Look back** shows the tracks you left behind. Tap to return.
-
-[Isometric views](isometric.mp4) · [Chase camera](speed-comparison.mp4) · [Draw distance](draw-distance.mp4)
 
 ## Movement references
 

@@ -25,7 +25,7 @@ export function playLink(level: SnowLevel) {
   return link({ level })
 }
 
-// Only the embedding menu can control the garage camera.
+// The poster bake adjusts the camera between landscape and portrait shots.
 export let orbit: number | undefined
 if (preview)
   addEventListener('message', (e) => {

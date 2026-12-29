@@ -1,6 +1,6 @@
 // Lock the gesture to one axis after a little travel. Releasing a horizontal
 // drag can advance one item, even across the first / last boundary.
-export type Gesture = 'browse' | 'launch' | 'ignore'
+type Gesture = 'browse' | 'launch' | 'ignore'
 export function axis(dx: number, dy: number): Gesture | undefined {
   if (Math.hypot(dx, dy) < 10) return
   if (Math.abs(dx) > Math.abs(dy) * 1.15) return 'browse'

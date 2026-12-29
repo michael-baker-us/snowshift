@@ -313,27 +313,6 @@ body[data-page] #change-camera[aria-pressed='true'] {
 #play[aria-busy='true'] span svg {
   display: none;
 }
-#choices {
-  --card-height: var(--row);
-}
-#wheel #art {
-  padding: 0;
-}
-#wheel #art::before,
-#wheel .art-heading,
-#wheel #style-list i {
-  display: none;
-}
-#wheel #style-list {
-  gap: 5px;
-}
-#wheel #style-list span {
-  font-size: clamp(12px, 3.3vw, 17px);
-  left: 0;
-  width: 100%;
-  justify-content: center;
-  bottom: 6px;
-}
 #wheel .sky-panel {
   background: transparent;
   color: white;
@@ -496,9 +475,6 @@ body[data-page] #change-camera[aria-pressed='true'] {
   }
 }
 
-#wheel-actions #style-open {
-  order: 0;
-}
 #mountain[data-browsing],
 body[data-page]:has(#scene[data-previewing]) #mountain[inert] {
   opacity: 0;

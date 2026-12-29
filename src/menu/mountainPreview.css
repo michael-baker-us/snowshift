@@ -12,7 +12,6 @@
   gap: clamp(20px, 3.1vw, 68px);
   align-items: end;
   position: relative;
-  padding: clamp(15px, 2.8vh, 40px) var(--edge-x) max(3vh, env(safe-area-inset-bottom), 16px);
   color: #0a2033;
   background: #f0f5f7;
 }

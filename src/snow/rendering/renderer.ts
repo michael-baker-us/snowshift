@@ -6,7 +6,7 @@ import * as T from 'three/webgpu'
 // Level modules are imported after the startup recovery check.
 export const initialStyle = recovery ? 'original' : readStyle(new URLSearchParams(location.search))
 
-export function usesWebGPU(renderer: T.WebGPURenderer) {
+function usesWebGPU(renderer: T.WebGPURenderer) {
   return 'isWebGPUBackend' in renderer.backend && renderer.backend.isWebGPUBackend === true
 }
 

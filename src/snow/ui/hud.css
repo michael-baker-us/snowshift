@@ -211,13 +211,6 @@ strong {
   white-space: nowrap;
   text-shadow: 0 1px 3px #061d35, 0 1px 9px #061d35;
 }
-.help.split-hint {
-  white-space: normal;
-  text-align: center;
-  margin-top: 3px;
-  font-size: 13px;
-  opacity: 0.8;
-}
 .tuck-hint:not([hidden]) {
   display: inline-flex;
   align-items: center;
