@@ -1,3 +1,5 @@
+import { polySky } from './polySky.ts'
+import { polyRange } from './polyRange.ts'
 import { mountain } from '../park.ts'
 import { aurora, inversion } from './ranges.ts'
 import { skyline } from '../../shared/skyline.ts'
@@ -247,12 +249,14 @@ export function atmosphere(
   {
     gpu,
     mobile,
+    poly,
     painted,
     miniature,
     cloudDeck,
   }: {
     gpu: boolean
     mobile: boolean
+    poly?: boolean
     painted?: boolean
     miniature?: boolean
     cloudDeck?: T.Texture | null
@@ -368,6 +372,41 @@ export function atmosphere(
     const dir = normalize(positionLocal).toVar()
     const elevation = asin(dir.y)
     const angle = atan(dir.x, dir.z.negate())
+    const skyUV = vec2(angle.sub(starShift), dir.y)
+    const stars = texture(starMap, skyUV.mul(1.15))
+      .r.mul(darkness)
+      .mul(smoothstep(-0.07, 0.12, dir.y))
+    const curtains = range === 'aurora' ? aurora(angle, elevation, air, high) : vec3(0)
+    const withLightning = (
+      color: T.Node<'vec3'>,
+      above: T.Node<'float'>,
+      curls: T.Node<'float'>,
+    ) => {
+      const result = color.toVar()
+      If(air.flash.greaterThan(0.001), () => {
+        const local = dir.xy.sub(vec2(air.strikeX, 0.043))
+        const uv = local.div(vec2(0.29, 0.34)).add(0.5).clamp(0.005, 0.995)
+        const bolt = texture(lightning, uv.add(air.variant).mul(0.5)).level(float(0)).r
+        const corona = local.length().mul(-8.4).exp().mul(curls.mul(1.6).add(0.33))
+        result.addAssign(
+          arcLight.mul(corona.add(0.18).add(bolt.mul(8.5).mul(above).mul(air.flash))),
+        )
+      })
+      return result
+    }
+    if (poly) {
+      const vault = polySky(
+        air,
+        dir,
+        angle,
+        high,
+        diskVisibility,
+        stars,
+        curtains,
+        range === 'cinder',
+      )
+      return withLightning(vault, float(1), float(0.64))
+    }
     const y = elevation.mul(1.42).add(0.61)
     const x = angle.mul(0.47).add(0.415).sub(narrow.mul(0.094)).add(cameraPosition.x.mul(0.00024))
     const radius = dir.sub(sun).length().toVar()
@@ -451,11 +490,6 @@ export function atmosphere(
         .add(radius.mul(-61).exp().mul(0.69)),
     )
     const discLight = mix(sunDisc, moonDisc, darkness).mul(diskVisibility).mul(directSky)
-    const skyUV = vec2(atan(dir.x, dir.z.negate()).sub(starShift), dir.y)
-    const stars = texture(starMap, skyUV.mul(1.15))
-      .r.mul(darkness)
-      .mul(smoothstep(-0.07, 0.12, dir.y))
-    const curtains = range === 'aurora' ? aurora(angle, elevation, air, high) : vec3(0)
     const clear = blue
       .add(glow)
       .add(vec3(0.8, 0.87, 1).mul(stars))
@@ -612,19 +646,13 @@ export function atmosphere(
       .mul(air.storm.mul(-0.8).add(1))
     const bankDepth = smoothstep(0.25, 0.91, y).mul(-0.52).add(1)
     const obscured = mix(view, ceiling, air.cover.mul(0.68).mul(above))
-    const result = mix(obscured, air.fog, air.hazeAmount.mul(bankDepth).clamp()).toVar()
-    If(air.flash.greaterThan(0.001), () => {
-      const local = dir.xy.sub(vec2(air.strikeX, 0.043))
-      const uv = local.div(vec2(0.29, 0.34)).add(0.5).clamp(0.005, 0.995)
-      const bolt = texture(lightning, uv.add(air.variant).mul(0.5)).level(float(0)).r
-      const corona = local.length().mul(-8.4).exp().mul(curls.mul(1.6).add(0.33))
-      result.addAssign(arcLight.mul(corona.add(0.18).add(bolt.mul(8.5).mul(above).mul(air.flash))))
-    })
-    return result
+    const result = mix(obscured, air.fog, air.hazeAmount.mul(bankDepth).clamp())
+    return withLightning(result, above, curls)
   })()
   const sky = new T.Mesh(new T.SphereGeometry(340, 48, 24), material)
   // Opaque terrain and foliage can reject hidden sky fragments early.
   sky.renderOrder = 10
+  if (poly) sky.add(polyRange(air, range))
   let lastHour: number, aspect: number, tile: Uint8Array<ArrayBuffer>, next: Uint8Array<ArrayBuffer>
   const resize = (portrait: number) => {
     narrow.value = portrait

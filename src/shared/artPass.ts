@@ -28,10 +28,10 @@ const displayColor = (color: RGB) =>
 function poly(input: RGB) {
   const rgb = displayColor(input)
   const l = luminance(rgb)
-  const ink = vec3(0.055, 0.1, 0.19).mul(smoothstep(0.05, 0.65, l).oneMinus())
+  const ink = vec3(0.052, 0.075, 0.146).mul(smoothstep(0.043, 0.595, l).oneMinus())
   return rgb
-    .add(rgb.sub(l).mul(0.28))
-    .mul(vec3(1.01, 1.03, 1.04))
+    .add(rgb.sub(l).mul(0.162))
+    .mul(vec3(1.018, 1.029, 1.038))
     .add(ink)
 }
 

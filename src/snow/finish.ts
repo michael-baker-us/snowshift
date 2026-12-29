@@ -8,6 +8,7 @@ import {
   texture,
   positionGeometry,
   normalGeometry,
+  normalFlat,
   smoothstep,
   mix,
   vec3,
@@ -25,6 +26,7 @@ export function finish(
   detail: T.Texture,
   peaks: T.Texture,
   air?: Air,
+  poly = false,
 ) {
   const offset = uniform(0)
   const travel = uniform(new T.Vector2())
@@ -101,6 +103,12 @@ export function finish(
     )
     material.metalnessNode = float(paint ? 0.23 : base.metalness).mul(buildup.oneMinus())
     material.emissiveNode = material.colorNode.mul(floodLight(air))
+    if (poly) {
+      material.normalNode = normalFlat
+      material.colorNode = mix(surface, frost, smoothstep(0.25, 0.42, buildup))
+      material.roughnessNode = float(paint ? 0.31 : base.roughness)
+      material.emissiveNode = material.colorNode.mul(floodLight(air).add(paint ? 0.16 : 0.035))
+    }
     if (glass) {
       material.emissiveNode = reflection(peaks, atlas, offset, air)
         .mul(vec3(0.106, 0.158, 0.195))

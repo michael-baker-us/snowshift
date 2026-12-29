@@ -34,9 +34,10 @@ export function crystals(
   air: Air,
   snowHeight: SnowHeight,
 ) {
+  const poly = art === 'poly'
   const miniature = art === 'miniature'
   const illustrated = art !== 'original'
-  const batch = gpu ? (mobile ? 48 : 80) : 24
+  const batch = poly ? 16 : gpu ? (mobile ? 48 : 80) : 24
   const count = slots * batch
   const launches = new T.DataTexture(
     new Float32Array(slots * 16),
@@ -169,8 +170,15 @@ export function crystals(
   material.positionNode = position.xyz
   const diameter = vec2(style.x, style.x.add(style.y)).mul(position.w.min(1).sqrt())
   material.rotationNode = art === 'pixel' ? float(0) : style.z
-  const radial = uv().sub(0.5).mul(vec2(1, 0.93)).length()
-  const coverage = smoothstep(illustrated ? 0.18 : 0.12, 0.49, art === 'pixel' ? float(0) : radial)
+  const point = uv().sub(0.5)
+  const radial = poly
+    ? point.x.abs().mul(1.13).add(point.y.abs().mul(0.91))
+    : point.mul(vec2(1, 0.93)).length()
+  const coverage = smoothstep(
+    poly ? 0.415 : illustrated ? 0.18 : 0.12,
+    0.49,
+    art === 'pixel' ? float(0) : radial,
+  )
     .oneMinus()
     .mul(varying(position.w))
     .mul(smoothstep(illustrated ? 1.66 : 0.55, illustrated ? 3.17 : 1.55, positionView.z.negate()))
@@ -181,7 +189,7 @@ export function crystals(
     material.scaleNode = diameter.mul(scatter)
     material.opacityNode = coverage.mul(smoothstep(0.04, 0.35, radial).mul(-0.79).add(0.97))
   } else {
-    material.scaleNode = diameter
+    material.scaleNode = poly ? diameter.mul(vec2(2.41, 2.79)) : diameter
     material.opacityNode = coverage
   }
   const bright = mix(vec3(0.42, 0.63, 0.96), vec3(1.32, 1.23, 1.11), air.direct)
@@ -194,6 +202,12 @@ export function crystals(
     )
     .add(air.spill)
   if (illustrated) material.colorNode = material.colorNode.add(air.solar.mul(air.sun).mul(0.65))
+  if (poly) {
+    const facet = smoothstep(-0.017, 0.017, point.x.add(point.y.mul(0.41)))
+    material.colorNode = material.colorNode.mul(
+      mix(vec3(0.116, 0.279, 0.564), vec3(1, 0.86, 0.64), facet),
+    )
+  }
   if (miniature) {
     material.colorNode = material.colorNode.mul(vec3(1.13, 0.904, 0.787))
   }

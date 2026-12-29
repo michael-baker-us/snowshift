@@ -71,6 +71,14 @@ The chalet apron follows the walls in local space. The roof edge, window frames 
 
 The implementation draws on the [SIGGRAPH talk on stable procedural sparkle](https://advances.realtimerendering.com/s2015/) and the idea of surface-attached marks in [OverCoat](https://studios.disneyresearch.com/wp-content/uploads/2019/03/OverCoat-An-Implicit-Canvas-for-3D-Painting.pdf). The game's implementation uses texture coordinates on the slope and its own lighting model.
 
+## Poly
+
+The [sky](../src/snow/atmosphere/polySky.ts) and [three mountain ranges](../src/snow/atmosphere/polyRange.ts) share the sun, wind, weather and clock with the slope. The far peaks catch warm light while the near spurs stay cool. All three layers share a single draw, ordered from far to near. Cloudbreak has a separate cloud inversion. Aurora Vale keeps its northern lights.
+
+[Folded firs](../src/shared/polyPine.ts) share their silhouettes across viewing distances. [Poly materials](../src/snow/scenery/polyMaterials.ts) read the Blender part IDs to pick out cabin lights, snow caps and gondola paint. [Snow facets](../src/snow/polySnow.ts) store two components of the face normal from an irregular triangular mesh. Sampling that tile twice in world coordinates keeps the faces in place as the piste streams in. Tilt the light and check that their brightness changes while the grooves and painted course lines stay readable.
+
+The visual approach draws on [Game Developer’s guide to silhouettes and lighting](https://www.gamedeveloper.com/design/how-to-make-low-poly-look-good), [Campo Santo’s use of color to separate depth layers](https://projectfirewatch.com/cdn/FirewatchAudioTour.pdf#page=65) and [Pinwheel Studio’s notes on irregular terrain grids](https://www.pinwheelstud.io/post/low-poly-terrains-in-unity-and-how-to-make-them-look-good).
+
 ## Miniature rider
 
 Run `.venv/bin/python art/figurine.py` from the repository root with Blender’s `bpy` 4.3 module. [The generator](figurine.py) keeps the snowboard kit and gloves from [the base rider](rider.py) and replaces the alpine clothing, helmet, lens, pack, boots, skis and poles. The snow course loads a single rider file, `src/assets/figurine.glb` in Miniature or `src/assets/rider.glb` in other styles.
@@ -81,13 +89,13 @@ Run `node --experimental-strip-types --test test/pose.test.ts` after a new expor
 
 ## Visual comparisons
 
-For comparisons, use `?level=pass&rider=skier&style=painterly` in a clean portrait session at 440 × 880 CSS pixels. Start and hold forward for the first 20 m. Repeat with `style=pixel` and `style=miniature`. Inspect another frame after the turn, including edge spray, tracks and pole flex. The view changes with speed, lighting and aspect ratio.
+For comparisons, use `?level=pass&rider=skier&style=painterly` in a clean portrait session at 440 × 880 CSS pixels. Start and hold forward for the first 20 m. Repeat with `style=poly`, `style=pixel` and `style=miniature`. Inspect another frame after the turn, including edge spray, tracks and pole flex. The view changes with speed, lighting and aspect ratio.
 
 ## Menu captures
 
 The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `public/scenes/miniature/` and `public/scenes/poly/` come from the running game. Rebuild them with `npm run build` followed by `npm run bake:styles` and then build again to include the new captures. Set `CHROME_CHANNEL=chrome` to use installed Chrome.
 
-Poly uses procedural [faceted pines](../src/shared/polyPine.ts) with course-specific materials. All styles share the [Isometric camera](../src/shared/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all destinations.
+All styles share the [Isometric camera](../src/shared/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all destinations.
 
 Avalanche is excluded from free-roam captures. Build with `npm run build -- --mode competition` before running `npm run bake:styles -- avalanche` to update its briefing art.
 

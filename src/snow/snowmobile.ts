@@ -84,6 +84,7 @@ export function snowmobile(
   detail: T.Texture,
   peaks: T.Texture,
   air?: Air,
+  poly = false,
 ) {
   // Keep the source intact. Each visible racer shares its mesh geometry
   // but needs its own steering pivots, suspension uniforms and tread matrices.
@@ -94,7 +95,7 @@ export function snowmobile(
   const wheels = bogies(modelMesh(assets, 'Spokes'))
   const skis = [ski, ski.clone()]
   body.add(bar, track.mesh, wheels.mesh, ...skis)
-  const lights = finish(body, environment, powder, atlas, detail, peaks, air)
+  const lights = finish(body, environment, powder, atlas, detail, peaks, air, poly)
   const probe = new T.Vector3()
   function update(s: Sled, motion: number, brake: number) {
     body.visible = s.motor
@@ -105,7 +106,12 @@ export function snowmobile(
     const roll = Math.atan((gx * Math.cos(yaw) + gd * Math.sin(yaw)) * Math.cos(pitch))
     const bed = blanket(powderDepth(s.x, s.d)) - 0.046 * Math.min(s.travel * 4, 1)
     body.position.set(s.x, s.y + bed - 0.025 * s.compression - 0.043 * (s.coil ?? 0), -s.d)
-    body.rotation.set(s.ground ? pitch : s.pitch, yaw, s.ground ? roll - s.edge * 0.1 : s.roll, 'YXZ')
+    body.rotation.set(
+      s.ground ? pitch : s.pitch,
+      yaw,
+      s.ground ? roll - s.edge * 0.1 : s.roll,
+      'YXZ',
+    )
     rotateTrick(body, s)
     bar.rotation.y = s.steering
     for (let i = 0; i < 2; i++) {

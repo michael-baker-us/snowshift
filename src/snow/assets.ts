@@ -14,6 +14,7 @@ import diorama from '../assets/miniature.glb?url'
 import vista from '../assets/sky.jpg'
 import grain from '../assets/powder.jpg'
 import trees from '../assets/trees.webp'
+import smallTrees from '../assets/mobile/trees.webp'
 import densityAtlas from '../assets/spindrift.png'
 import aggregate from '../assets/aggregate.glb?url'
 import rockURL from '../assets/surfaces/rock.jpg'
@@ -39,6 +40,7 @@ async function loadSurfaces() {
 export async function loadAssets(includePark: boolean, style: ArtStyle) {
   const glb = new GLTFLoader()
   const miniature = style === 'miniature'
+  const poly = style === 'poly'
   const [
     gltf,
     peaks,
@@ -55,26 +57,32 @@ export async function loadAssets(includePark: boolean, style: ArtStyle) {
   ] = await Promise.all([
     glb.loadAsync(snowKits.alpine.href),
     loader.loadAsync(
-      mountain && mountain !== 'pass'
-        ? { aurora, cinder, cloudbreak }[mountain]
-        : miniature
-          ? illustrated('miniature-summits')
-          : style === 'painterly' || style === 'pixel'
-            ? illustrated('alpine')
-            : vista,
+      // Poly builds the actual skyline from geometry. Only glass and
+      // specular reflections still need a small environment map.
+      poly
+        ? reflection
+        : mountain && mountain !== 'pass'
+          ? { aurora, cinder, cloudbreak }[mountain]
+          : miniature
+            ? illustrated('miniature-summits')
+            : style === 'painterly' || style === 'pixel'
+              ? illustrated('alpine')
+              : vista,
     ),
     loader.loadAsync(grain),
     loader.loadAsync(
-      style === 'original' || style === 'poly'
-        ? trees
-        : illustrated(miniature ? 'miniature-village' : style + '-fir'),
+      poly
+        ? smallTrees
+        : style === 'original'
+          ? trees
+          : illustrated(miniature ? 'miniature-village' : style + '-fir'),
     ),
     loader.loadAsync(densityAtlas),
     glb.loadAsync(aggregate),
     glb.loadAsync((miniature ? snowKits.figurine : snowKits.rider).href),
-    loadSurfaces(),
+    poly ? null : loadSurfaces(),
     includePark ? glb.loadAsync(parkKit) : null,
-    compact || miniature ? loader.loadAsync(reflection) : null,
+    !poly && (compact || miniature) ? loader.loadAsync(reflection) : null,
     loadCloudDeck(style),
     miniature ? glb.loadAsync(diorama) : null,
   ])

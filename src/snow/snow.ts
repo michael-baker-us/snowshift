@@ -229,7 +229,7 @@ export function snow(
   const offset = vec2(lateralGap.mul(0.63), forwardGap.mul(0.41)).mul(contact.w)
   const occlusion = smoothstep(0.02, 1, offset.dot(offset)).oneMinus().mul(contact.z)
   material.colorNode = tint
-    .mul(value)
+    .mul(style === 'poly' ? 1 : value)
     .mul(cavity.oneMinus())
     .mul(attribute('ao', 'float'))
     .mul(occlusion.mul(-0.49).add(1))
@@ -347,12 +347,13 @@ export function snow(
         .add(pressed.mul(0.042)),
     )
     .add(air.solar.add(0.66).mul(glint))
+  const bounce = style === 'poly' ? vec3(0) : frost
+  material.emissiveNode = bounce
     .add(rimLight)
     .mul(air.night.mul(-0.8).add(1))
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))
     .add(floodLight(air).mul(material.colorNode as T.Node<'vec3'>))
-  material.emissiveNode = frost
   const pile = { contact, gate, equipment, wadding, motion, shear, wedge }
   if (style !== 'original') {
     material.outputNode = snowArt(style, air, {

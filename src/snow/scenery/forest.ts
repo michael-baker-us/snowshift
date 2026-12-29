@@ -1,3 +1,4 @@
+import { polyMaterials } from './polyMaterials.ts'
 import { shadowBatch } from './shadowBatch.ts'
 import { mountainLimit } from '../trails.ts'
 import { polyPine } from '../../shared/polyPine.ts'
@@ -27,6 +28,7 @@ import {
   mix,
   positionGeometry,
   normalGeometry,
+  normalWorld,
   positionLocal,
   sin,
   interleavedGradientNoise,
@@ -226,7 +228,7 @@ export function forest(
   detail: T.Texture,
   peaks: T.Texture,
   spindrift: T.Texture,
-  maps: Maps,
+  maps: Maps | null,
   style: ArtStyle = 'original',
   phone = false,
 ) {
@@ -285,7 +287,7 @@ export function forest(
     stone,
     bark: trunk,
     winterWood,
-  } = surfaces(detail, peaks, atlas, air, maps, style !== 'original')
+  } = maps ? surfaces(detail, peaks, atlas, air, maps, style !== 'original') : polyMaterials(air)
   const response = attribute('weatherMotion', 'vec4')
   const cloth = gateFabric(air, detail, response)
   const foliage = new T.MeshBasicNodeMaterial({ side: T.DoubleSide, alphaTest: 0.4 })
@@ -486,11 +488,27 @@ export function forest(
   const castWeight = smoothstep(shadowRange.casterFull, shadowRange.casterEnd, distance).oneMinus()
   const cast = reveal.mul(castWeight).greaterThan(noise)
   const pine = style === 'poly' ? new T.MeshLambertNodeMaterial({ vertexColors: true }) : null
-  const granite =
-    style === 'poly' ? new T.MeshLambertNodeMaterial({ color: 0x687d9b, flatShading: true }) : null
   if (pine) {
+    // Bounce from the slope separates the shadowed folds even when
+    // looking directly towards a low sun.
+    const fill = mix(vec3(0.65, 0.83, 1.18), vec3(0.08, 0.27, 0.56), air.night)
+    const skyward = normalWorld.y.mul(0.64).add(0.42).clamp()
+    const ice = attribute('color', 'vec3')
+    const sheen = skyward.add(normalWorld.x.mul(-0.17)).max(0)
+    const glow = smoothstep(0.12, 0.79, normalWorld.x.negate().add(normalWorld.y.mul(0.23)))
+      .mul(air.solar)
+      .mul(0.79)
+    pine.emissiveNode = ice
+      .mul(fill.add(glow))
+      .mul(sheen.mul(0.68).add(0.23))
+      .mul(form.w.mul(0.75).add(0.56))
+      .mul(response.z.mul(0.32).add(0.68))
     pine.positionNode = positionLocal.add(
-      vec3(response.x.mul(level.pow(2.4)).add(flex), 0, flex.mul(0.38)),
+      vec3(
+        response.x.mul(level.pow(2.4)).add(flex),
+        liftBase.mul(0.54).add(rebound),
+        flex.mul(0.38),
+      ),
     )
   }
   const village = miniature ? villageMaterial(atlas, peaks, detail, air) : null
@@ -504,14 +522,19 @@ export function forest(
     prop,
     coach,
     glazing,
-    ...(pine && granite ? [pine, granite] : []),
+    ...(pine ? [pine] : []),
     ...(village ? [village] : []),
   ]) {
     mat.maskNode = show
     mat.maskShadowNode = cast
     mat.receivedShadowNode = air.shadowFade
   }
-  if (pine && granite) pine.maskNode = granite.maskNode = show.and(visible.greaterThan(0))
+  if (pine) {
+    // A broad triangular bough can fill the frame on a close pass.
+    // Clear it just behind the rider, well before it reaches the lens.
+    const close = smoothstep(0.09, 0.48, behind).mul(smoothstep(1.45, 1.81, radius).oneMinus())
+    pine.maskNode = show.and(close.lessThanEqual(noise))
+  }
   if (village) village.maskNode = show.and(visible.greaterThan(0))
   if (miniature) {
     // Open the gaps between needle clusters for light coming through
@@ -573,7 +596,7 @@ export function forest(
                     : name === 'Lift' || name === 'Basket'
                       ? coach
                       : name.startsWith('Rock')
-                        ? (granite ?? stone)
+                        ? stone
                         : prop
     if (name === 'Cable')
       geo.setAttribute('cableGrade', new T.InstancedBufferAttribute(new Float32Array(960 * 3), 3))

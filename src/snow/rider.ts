@@ -13,6 +13,7 @@ import {
   attribute,
   mix,
   normalWorld,
+  normalFlat,
   normalView,
   positionGeometry,
   positionWorld,
@@ -142,6 +143,7 @@ export function createRider(
   const sideMask = smoothstep(-0.115, 0.115, positionWorld.xz.sub(lateral.xy).dot(lateral.zw))
   const dust = mix(coating.x, coating.y, sideMask)
   const miniature = style === 'miniature'
+  const poly = style === 'poly'
   const p = positionGeometry
   const flecks = texture(powder, p.xy.add(p.z.mul(0.68)).mul(2.8)).g
   const weave = texture(detail, p.xy.add(p.z.mul(0.57)).mul(2.55))
@@ -195,11 +197,28 @@ export function createRider(
         )
     }
   }
-  const raceStripe = style === 'painterly' || style === 'original'
+  if (poly) {
+    // Compute face normals only in the fragment shader. Skinning and
+    // shadow bias still need the mesh normals in the vertex shader.
+    fabric.normalNode = normalFlat
+    fabric.roughnessNode = null
+    fabric.colorNode = mix(base, vec3(0.75, 0.94, 1), smoothstep(0.39, 0.52, frost))
+    const sunlight = air?.sun ?? 1
+    fabric.emissiveNode = base.mul(0.19).add(
+      vec3(0.12, 0.085, 0.065)
+        .mul(smoothstep(0.47, 0.83, rim))
+        .mul(sunlight),
+    )
+  }
+  const raceStripe = style === 'painterly' || style === 'original' || poly
   const jacket = raceStripe ? fabric.clone() : fabric
   if (raceStripe) {
-    const band =
-      style === 'original'
+    const chevron = p.y.add(p.x.abs().mul(0.34))
+    const band = poly
+      ? smoothstep(0.018, 0.022, chevron.sub(0.028).abs()).mul(
+          smoothstep(0.006, 0.009, chevron.add(0.014).abs()),
+        )
+      : style === 'original'
         ? smoothstep(0.011, 0.018, p.y.sub(0.083).add(p.x.abs().mul(0.28)).abs())
         : smoothstep(0.016, 0.023, p.y.abs())
     jacket.colorNode = mix(vec3(0.96, 0.88, 0.7), fabric.colorNode, band)
@@ -225,6 +244,10 @@ export function createRider(
     hard.emissiveNode = edge
   }
   hard.roughnessNode = weave.r.mul(0.186).add(0.254).add(crust.mul(0.46))
+  if (poly) {
+    hard.normalNode = normalFlat
+    hard.roughnessNode = null
+  }
   const shovel = uniform(0)
   const equipment = hard.clone()
   if (role === 'player') {
@@ -309,6 +332,12 @@ export function createRider(
     base.mul(vec3(0.065, 0.095, 0.13)),
     helmetTint.mul(smoothstep(0.3, 0.52, base.b)),
   )
+  if (poly) {
+    const stripe = smoothstep(0.011, 0.014, p.x.abs().sub(0.034).abs()).oneMinus()
+    const paint = mix(vec3(0.023, 0.052, 0.124), vec3(1, 0.562, 0.076), stripe)
+    enamel.colorNode = mix(enamel.colorNode, paint, smoothstep(0.046, 0.057, p.y))
+    enamel.emissiveNode = paint.mul(0.17).mul(smoothstep(0.046, 0.057, p.y))
+  }
   if (style === 'original') {
     // Twin racing stripes in helmet space, clear of the strap and goggles.
     const stripe = smoothstep(0.007, 0.01, p.x.abs().sub(0.032).abs())
@@ -341,7 +370,7 @@ export function createRider(
     const seatBlend: [number, number] = fitted ? [-0.289, -0.18] : [-0.23, -0.038]
     const torso = garment(
       geometry(i ? 'Anorak' : 'Jacket'),
-      i && style !== 'original' ? fabric : jacket,
+      i && style !== 'original' && !poly ? fabric : jacket,
       0.035,
       fitted ? 0.192 : 0.126,
     )

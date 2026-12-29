@@ -58,6 +58,7 @@ export async function createScene(
     gpu,
     mobile: phone || lite,
     cloudDeck: assets.cloudDeck,
+    poly: style === 'poly',
     miniature: style === 'miniature',
     painted: style === 'painterly' || style === 'pixel',
   })
@@ -67,7 +68,8 @@ export async function createScene(
   environment.mapping = T.EquirectangularReflectionMapping
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
-  const createMachine = () => snowmobile(gltf.scene, environment, powder, atlas, detail, peaks, air)
+  const createMachine = () =>
+    snowmobile(gltf.scene, environment, powder, atlas, detail, peaks, air, style === 'poly')
   const { body: machine, update: drive } = createMachine()
   scene.add(machine)
   // Ghosts and opponents use the same joint layout as the player.

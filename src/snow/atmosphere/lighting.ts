@@ -33,7 +33,9 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
     ? blend(air.fog, air.haze, haze.mul(air.warmth).mul(0.18))
     : blend(air.fog, air.haze, haze.mul(air.warmth))
   const overhead = uniform(0)
-  const depth = densityFogFactor(air.fogDensity.mul(blend(1, 0.19, overhead)))
+  const depth = densityFogFactor(
+    air.fogDensity.mul(blend(style === 'poly' ? 1.38 : 1, 0.19, overhead)),
+  )
   // Keep the gold edge of the nearest trees visible through valley mist.
   scene.fogNode = fog(fogTint, style === 'miniature' ? depth.mul(depth.mul(0.53).add(0.47)) : depth)
   const light = new T.DirectionalLight(0xffd096, 3.35)
@@ -138,7 +140,10 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
       key.y = Math.max(0.91, key.y)
       key.normalize()
     } else if (styled) {
-      key.x *= 1 + (style === 'miniature' ? 3.94 : 0.26) * Math.min(1, camera.aspect ** -2 * 0.42)
+      key.x *=
+        1 +
+        (style === 'miniature' ? 3.94 : style === 'poly' ? 2.15 : 0.26) *
+          Math.min(1, camera.aspect ** -2 * 0.42)
       key.normalize()
     }
     aimShadow(s, key)

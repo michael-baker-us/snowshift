@@ -33,7 +33,7 @@ For the reference view, open Frostline Pass on skis in portrait and hold forward
 
 **Camera** is independent of art style. Tap the camera icon or press **C** to switch between **Chase** (the default) and **Isometric**. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera.
 
-Try [Poly in Chase](https://michael-baker-us.github.io/wildline/?home=pass&style=poly&camera=chase) or [Miniature in Isometric](https://michael-baker-us.github.io/wildline/?home=pass&style=miniature&camera=isometric). Poly has faceted spruce trees and blue ski tracks. The Isometric view follows the course from a high diagonal angle and leaves room for touch controls in portrait.
+Try [Poly in Chase](https://michael-baker-us.github.io/wildline/?home=pass&style=poly&camera=chase) or [Miniature in Isometric](https://michael-baker-us.github.io/wildline/?home=pass&style=miniature&camera=isometric). Poly pairs folded fir branches and angular snow spray with a layered mountain skyline that changes color as the sun moves. The Isometric view follows the course from a high diagonal angle and leaves room for touch controls in portrait.
 
 Use `?level=pass&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](art/style-prompts.md) for the texture sources and menu capture workflow.
 
