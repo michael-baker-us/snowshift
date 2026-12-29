@@ -1,8 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PhysicsClock } from '../src/shared/physicsClock.ts'
-import { RideControls } from '../src/snow/controls.ts'
-import { tick } from '../src/snow/physics.ts'
+import { PhysicsClock, tick } from '../src/snow/physics/physicsClock.ts'
+import { RideControls } from '../src/snow/input/controls.ts'
 
 test('the simulation clock retains partial steps, catches up at 30 Hz and discards time on restart', () => {
   for (const step of [tick]) {

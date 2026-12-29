@@ -1,15 +1,14 @@
-import { snowKits } from '../src/snow/models.ts'
-import { end as cableEnd } from '../src/snow/scenery/lift.ts'
-import { modelMesh } from '../src/shared/models.ts'
+import { snowKits } from '../src/snow/rendering/kits.ts'
+import { modelMesh } from '../src/snow/rendering/models.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readModel } from '../scripts/readModel.ts'
-import { cableGeometry, cableY, lift, liftProfile } from '../src/snow/scenery/lift.ts'
+import { end as cableEnd, cableGeometry, cableY, lift, liftProfile } from '../src/snow/scenery/lift.ts'
 import { flagMotion } from '../src/snow/scenery/gates.ts'
 import { detailMap } from '../src/snow/scenery/materials.ts'
-import { piste } from '../src/snow/snow.ts'
-import { center, height } from '../src/snow/terrain.ts'
-import { length, liftOffset, section } from '../src/snow/course.ts'
+import { piste } from '../src/snow/surface/piste.ts'
+import { center, height } from '../src/snow/terrain/heightfield.ts'
+import { length, liftOffset, section } from '../src/snow/terrain/course.ts'
 
 test('the Blender export carries the surface tags and baked colours used by the scenery shaders', async () => {
   const scene = await readModel(snowKits.alpine)

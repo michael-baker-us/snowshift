@@ -1,9 +1,9 @@
 import type { Emission, PowderSource } from './spray.ts'
-import type { SnowWake } from '../wake.ts'
+import type { SnowWake } from '../surface/wake.ts'
 import type { WindField } from '../atmosphere/wind.ts'
-import type { Sled } from '../physics.ts'
+import type { Sled } from '../physics/sled.ts'
 import * as T from 'three/webgpu'
-import { blanket, height, powderDepth } from '../terrain.ts'
+import { blanket, height, powderDepth } from '../terrain/heightfield.ts'
 import { random } from '../../shared/math.ts'
 
 interface Fragment extends PowderSource {

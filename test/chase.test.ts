@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Plane, Ray, Vector3 } from 'three/webgpu'
-import { Sled, tick } from '../src/snow/physics.ts'
-import { chaseCamera, ChaseLens, rideView } from '../src/snow/chase.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
+import { chaseCamera, ChaseLens, rideView } from '../src/snow/camera/chase.ts'
 
 // Track one snow patch from the same point near the bottom of the screen
 // over 1/60 second of downhill travel, in portrait screen pixels.

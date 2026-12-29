@@ -1,12 +1,13 @@
-import type { Sled, runner } from './physics.ts'
-import type { rockShape } from './course.ts'
-import type { Trick } from './aerial.ts'
+import type { Sled } from './physics/sled.ts'
+import type { runner } from './physics/contact.ts'
+import type { rockShape } from './terrain/course.ts'
+import type { Trick } from './physics/aerial.ts'
 import type { WeatherMode } from './atmosphere/conditions.ts'
 import type { startHours } from './atmosphere/day.ts'
-import type { treeForm } from './scenery/woodland.ts'
+import type { treeForm } from './terrain/woodland.ts'
 
 export type Rider = 'snowmobile' | 'skier' | 'snowboarder'
-export type Level = import('./levels.ts').SnowLevel
+export type Level = import('./terrain/levels.ts').SnowLevel
 export type WindMode = 'variable' | 'calm' | 'left' | 'right' | 'breeze' | 'gusty'
 export interface Drive {
   turn: number

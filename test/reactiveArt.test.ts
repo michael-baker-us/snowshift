@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Sled } from '../src/snow/physics.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
 import { launch, powderFan } from '../src/snow/particles/spray.ts'
 
 test('ski tails skim on a glide and throw more snow from the outside of a carve', () => {

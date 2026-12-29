@@ -1,4 +1,4 @@
-import { modelMesh } from '../src/shared/models.ts'
+import { modelMesh } from '../src/snow/rendering/models.ts'
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readModel } from '../scripts/readModel.ts'
@@ -12,8 +12,8 @@ import {
   parkHeight,
   selectLevel,
   towers,
-} from '../src/snow/park.ts'
-import { section } from '../src/snow/course.ts'
+} from '../src/snow/terrain/park.ts'
+import { section } from '../src/snow/terrain/course.ts'
 import { parkRails } from '../src/snow/scenery/rails.ts'
 import { stands } from '../src/snow/scenery/stands.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'

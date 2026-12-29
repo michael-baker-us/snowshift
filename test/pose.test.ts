@@ -1,13 +1,14 @@
-import { snowKits } from '../src/snow/models.ts'
-import { snowmobile } from '../src/snow/snowmobile.ts'
+import { snowKits } from '../src/snow/rendering/kits.ts'
+import { snowmobile } from '../src/snow/rider/snowmobile.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readModel } from '../scripts/readModel.ts'
 import * as T from 'three/webgpu'
-import { Sled, tick } from '../src/snow/physics.ts'
-import { grade, height } from '../src/snow/terrain.ts'
-import { selectLevel } from '../src/snow/park.ts'
-import { createRider } from '../src/snow/rider.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
+import { grade, height } from '../src/snow/terrain/heightfield.ts'
+import { selectLevel } from '../src/snow/terrain/park.ts'
+import { createRider } from '../src/snow/rider/rider.ts'
 
 for (const style of ['original', 'miniature'] as const)
   test(

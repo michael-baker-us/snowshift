@@ -1,4 +1,4 @@
-import { snowLevels } from '../src/snow/levels.ts'
+import { snowLevels } from '../src/snow/terrain/levels.ts'
 import type { Page } from 'playwright'
 
 declare global {

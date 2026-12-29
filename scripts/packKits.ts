@@ -3,7 +3,7 @@ import { NodeIO, Primitive } from '@gltf-transform/core'
 import { EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { readFile, writeFile } from 'node:fs/promises'
-import { snowKits } from '../src/snow/models.ts'
+import { snowKits } from '../src/snow/rendering/kits.ts'
 
 // Keep the original bind space and pivots. Rounding the low float bits
 // improves the delta stream before meshopt and HTTP compression. Do not

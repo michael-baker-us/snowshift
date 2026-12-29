@@ -1,4 +1,4 @@
-import type { Sled } from '../physics.ts'
+import type { Sled } from '../physics/sled.ts'
 import type { Prop, Release, WindMode } from '../types.ts'
 import { clamp, mix } from '../../shared/math.ts'
 

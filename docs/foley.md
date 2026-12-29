@@ -12,7 +12,7 @@ The game ships seven short cuts from these five [CC0](https://creativecommons.or
 | Elements-Library · [Hard Impact on Snow](https://freesound.org/people/Elements-Library/sounds/683786/) | A soft touchdown and a heavy impact, selected by landing force. |
 | kyles · [Snowmobile](https://freesound.org/people/kyles/sounds/450943/) | Two engine sections for coasting and pulling under load. |
 
-[The mixer](../src/snow/audio.ts) follows the suspension, speed, wind and contact state. The [recorded layers](../src/snow/foley.ts) share one mono FLAC decoded after sound is enabled and a ride starts. Web Audio places the recordings in stereo. Synthesized layers also cover a cold start, a network failure or an unavailable decoder. No third-party service is contacted during play.
+[The mixer](../src/snow/audio/audio.ts) follows the suspension, speed, wind and contact state. The [recorded layers](../src/snow/audio/foley.ts) share one mono FLAC decoded after sound is enabled and a ride starts. Web Audio places the recordings in stereo. Synthesized layers also cover a cold start, a network failure or an unavailable decoder. No third-party service is contacted during play.
 
 ### Rebuild the bank
 
@@ -24,7 +24,7 @@ python3.11 -m venv /tmp/wildline-foley-venv
 /tmp/wildline-foley-venv/bin/python art/foley.py
 ```
 
-[The builder](../art/foley.py) caches the HQ previews under `~/.cache/wildline-foley` or a directory passed as its first argument. It checks the source digests, trims, downmixes, resamples, filters and limits each excerpt. It crossfades the ends of the four loops. Listen across each seam before changing the in and out points. Keep the gap after each sound and update the region times in `src/snow/foley.ts` from the printed table if the lengths change.
+[The builder](../art/foley.py) caches the HQ previews under `~/.cache/wildline-foley` or a directory passed as its first argument. It checks the source digests, trims, downmixes, resamples, filters and limits each excerpt. It crossfades the ends of the four loops. Listen across each seam before changing the in and out points. Keep the gap after each sound and update the region times in `src/snow/audio/foley.ts` from the printed table if the lengths change.
 
 [SoundFile](https://github.com/bastibe/python-soundfile) handles the audio files and [SciPy](https://docs.scipy.org/doc/scipy/reference/signal.html) processes the samples. [Audacity](https://www.audacityteam.org/) is useful for auditioning new cuts and locating speech or clicks. Test slow glides, skids, takeoff, grabs, soft and hard landings, and a throttle lift on both speakers and headphones.
 

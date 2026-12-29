@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled, tick } from '../src/snow/physics.ts'
-import { RiderMotion } from '../src/snow/riderMotion.ts'
-import { grade, height } from '../src/snow/terrain.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
+import { RiderStance } from '../src/snow/rider/stance.ts'
+import { RiderMotion } from '../src/snow/rider/riderMotion.ts'
+import { grade, height } from '../src/snow/terrain/heightfield.ts'
 
 function posture(side: number, hz: number) {
   const motion = new RiderMotion(),
@@ -81,4 +83,23 @@ test('the knees catch one landing impulse and settle at the same rate across ref
     for (let i = 0; i < hz; i++) pose.update(s, 0, -0.2, 1 / hz)
     assert.ok(Math.abs(pose.flex) < 0.0001)
   }
+})
+
+test('a stationary preview starts without the previous rider’s lean or landing load', () => {
+  const { s } = posture(1, 60)
+  const stance = new RiderStance()
+  s.compression = 0.7
+  const [gx, gd] = grade(s.x, s.d)
+  for (let frame = 0; frame < 30; frame++) stance.update(s, 1, 1 / 60, gx, gd, 'original')
+  assert.ok(stance.load > 0 && stance.landing > 0)
+
+  const board = new Sled()
+  board.setRider('snowboarder')
+  const fresh = new RiderStance()
+  for (const pose of [stance, fresh]) pose.update(board, 0, 0, gx, gd, 'original')
+  assert.equal(stance.load, 0)
+  assert.equal(stance.landing, 0)
+  assert.equal(stance.flex, fresh.flex)
+  assert.equal(stance.twist, fresh.twist)
+  assert.equal(stance.response.flex, fresh.response.flex)
 })

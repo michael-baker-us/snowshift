@@ -1,12 +1,11 @@
-import { selectLevel } from '../src/snow/park.ts'
-import { surfaceIce, powderDepth } from '../src/snow/terrain.ts'
-import { pisteColumns } from '../src/snow/course.ts'
+import { selectLevel } from '../src/snow/terrain/park.ts'
+import { surfaceIce, powderDepth } from '../src/snow/terrain/heightfield.ts'
+import { length, pisteColumns } from '../src/snow/terrain/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DynamicDrawUsage, InterleavedBufferAttribute } from 'three/webgpu'
-import { surface } from '../src/snow/surface.ts'
-import { piste } from '../src/snow/snow.ts'
-import { length } from '../src/snow/course.ts'
+import { surface } from '../src/snow/surface/surface.ts'
+import { piste } from '../src/snow/surface/piste.ts'
 
 test('the moving snow mesh meets the piste across section changes and restart', () => {
   const layer = surface()

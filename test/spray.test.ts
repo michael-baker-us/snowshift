@@ -4,9 +4,10 @@ import { BufferGeometry, Scene } from 'three/webgpu'
 import { WindField } from '../src/snow/atmosphere/wind.ts'
 import { clumps } from '../src/snow/particles/clumps.ts'
 import { powderFlow } from '../src/snow/particles/flow.ts'
-import { Sled, tick } from '../src/snow/physics.ts'
-import { height, blanket, powderDepth } from '../src/snow/terrain.ts'
-import { SnowWake } from '../src/snow/wake.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
+import { height, blanket, powderDepth } from '../src/snow/terrain/heightfield.ts'
+import { SnowWake } from '../src/snow/surface/wake.ts'
 import { launch, powderCloud } from '../src/snow/particles/spray.ts'
 
 function drive(turn: number, brake = false, x = 0) {

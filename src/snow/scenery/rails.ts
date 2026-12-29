@@ -2,7 +2,7 @@ import { pigment } from './pigment.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import * as T from 'three/webgpu'
 import { vec3 } from 'three/tsl'
-import { feature, parkLength } from '../park.ts'
+import { feature, parkLength } from '../terrain/park.ts'
 
 // Reuse a single batch of boxes for the six visible park sections.
 export function parkRails(stadium: T.Group, style: ArtStyle, detail: T.Texture) {

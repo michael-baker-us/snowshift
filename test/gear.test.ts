@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { riders } from '../src/game/riders.ts'
-import { decode } from '../src/game/turntable.ts'
+import { decode } from '../src/menu/turntable.ts'
 test('every selectable ride has a decodable gear mesh and valid triangle indices', async () => {
   for (const id of Object.keys(riders)) {
     const file = new URL('../src/assets/garage/' + id + '.bin', import.meta.url)

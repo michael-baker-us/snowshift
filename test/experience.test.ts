@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { freeRoamQuery } from '../src/game/experience.ts'
 import { rideColor } from '../src/game/finishColor.ts'
-import { snowLevels } from '../src/snow/levels.ts'
+import { snowLevels } from '../src/snow/terrain/levels.ts'
 import { riders } from '../src/game/riders.ts'
 
 test('retired Glacier Run links open Frostline Pass and keep the selected setup', () => {

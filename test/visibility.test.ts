@@ -1,8 +1,7 @@
-import { pisteColumns } from '../src/snow/course.ts'
+import { length, pisteColumns } from '../src/snow/terrain/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { length } from '../src/snow/course.ts'
-import { buildPiste } from '../src/snow/snow.ts'
+import { buildPiste } from '../src/snow/surface/piste.ts'
 import { lift, liftProfile } from '../src/snow/scenery/lift.ts'
 import {
   branchDetail,

@@ -1,5 +1,5 @@
 import { approach, clamp, random } from '../../shared/math.ts'
-import type { SnowLevel } from '../levels.ts'
+import type { SnowLevel } from '../terrain/levels.ts'
 import type { Position } from '../types.ts'
 
 // All five mountains drop 315 m per kilometre on average.

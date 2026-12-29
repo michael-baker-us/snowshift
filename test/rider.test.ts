@@ -1,9 +1,9 @@
 import type { Rider } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled } from '../src/snow/physics.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
 import { launch } from '../src/snow/particles/spray.ts'
-import { SnowWake } from '../src/snow/wake.ts'
+import { SnowWake } from '../src/snow/surface/wake.ts'
 
 function ride(name: Rider, turn = 0, brake = false, speed = 15) {
   const s = new Sled()

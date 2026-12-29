@@ -1,0 +1,19 @@
+@import './pause.css';
+@import '@fontsource/barlow/latin-900-italic.css';
+@import '@fontsource/barlow/latin-800-italic.css';
+@import '@fontsource/barlow/latin-700.css';
+@import '@fontsource/barlow-condensed/latin-800-italic.css';
+@import './hud.css';
+@import './start.css';
+@import './trailMap.css';
+
+/* The same canvas is the backdrop of the mountain picker. */
+body[data-summit] > :not(#slope) {
+  visibility: hidden;
+}
+
+body[data-mounted] { background: #051829; }
+
+body[data-vehicle='snowmobile'] .stance-hint {
+  display: none;
+}

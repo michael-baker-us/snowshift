@@ -1,5 +1,5 @@
-import { landscape } from '../src/snow/landscape.ts'
-import { snowLevels } from '../src/snow/levels.ts'
+import { landscape } from '../src/snow/atmosphere/landscape.ts'
+import { snowLevels } from '../src/snow/terrain/levels.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'

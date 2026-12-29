@@ -1,5 +1,5 @@
-import type { Sky } from '../renderTypes.ts'
-import type { Sled } from '../physics.ts'
+import type { Sky } from '../rendering/renderTypes.ts'
+import type { Sled } from '../physics/sled.ts'
 import type { WeatherMode } from './conditions.ts'
 import * as T from 'three/webgpu'
 import {

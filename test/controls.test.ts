@@ -1,8 +1,8 @@
-import { tick } from '../src/snow/physics.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
 import type { Drive } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { RideControls } from '../src/snow/controls.ts'
+import { RideControls } from '../src/snow/input/controls.ts'
 
 function start() {
   const controls = new RideControls()

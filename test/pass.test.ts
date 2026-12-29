@@ -1,10 +1,11 @@
-import { mountainLimit } from '../src/snow/trails.ts'
+import { mountainLimit } from '../src/snow/terrain/trails.ts'
 import type { Prop, Impact } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled, tick } from '../src/snow/physics.ts'
-import { section, length } from '../src/snow/course.ts'
-import { center, height, grade } from '../src/snow/terrain.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
+import { section, length } from '../src/snow/terrain/course.ts'
+import { center, height, grade } from '../src/snow/terrain/heightfield.ts'
 
 function run(
   s: Sled,

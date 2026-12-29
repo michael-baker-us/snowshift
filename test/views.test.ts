@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three/webgpu'
-import { isometricCamera } from '../src/shared/isometric.ts'
-import { polyPine } from '../src/shared/polyPine.ts'
+import { isometricCamera } from '../src/snow/camera/isometric.ts'
+import { polyPine } from '../src/snow/scenery/polyPine.ts'
 
 test('Isometric keeps the player and the approach in view on hills and open water', () => {
   const target = new Vector3()

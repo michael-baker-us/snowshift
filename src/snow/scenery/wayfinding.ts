@@ -13,11 +13,11 @@ import {
   uv,
   vec2,
 } from 'three/tsl'
-import type { Mountain } from '../levels.ts'
+import type { Mountain } from '../terrain/levels.ts'
 import type { Air } from '../atmosphere/weather.ts'
-import { mountain } from '../park.ts'
-import { center, height } from '../terrain.ts'
-import { routes, trailNames, valleyLength } from '../trails.ts'
+import { mountain } from '../terrain/park.ts'
+import { center, height } from '../terrain/heightfield.ts'
+import { routes, trailNames, valleyLength } from '../terrain/trails.ts'
 
 // Keep the run grades and symbols legible in each palette.
 const paints: Record<ArtStyle, [string, string, string, string]> = {

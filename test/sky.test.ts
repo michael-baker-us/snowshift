@@ -1,22 +1,22 @@
-import { cloudTextures } from '../src/shared/clouds.ts'
+import { cloudTextures } from '../src/snow/atmosphere/clouds.ts'
 import type { WindMode } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import * as T from 'three/webgpu'
+import { atmosphere } from '../src/snow/atmosphere/sky.ts'
 import {
-  atmosphere,
   bakeShadow,
   cloudSample,
   sunlight,
   sunDirection,
   shadowCache,
-} from '../src/snow/atmosphere/sky.ts'
+} from '../src/snow/atmosphere/cloudShadows.ts'
 import { advanceHour, clockLabel, dayLengths, startHours } from '../src/snow/atmosphere/day.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
-import { lightAt, skyColors } from '../src/shared/skyLight.ts'
+import { lightAt, skyColors } from '../src/snow/atmosphere/skyLight.ts'
 import { mountainGrade } from '../src/snow/atmosphere/conditions.ts'
-import { landscape } from '../src/snow/landscape.ts'
+import { landscape } from '../src/snow/atmosphere/landscape.ts'
 
 const volume = await readFile(new URL('../src/assets/clouds.bin', import.meta.url))
 const sheet = await readFile(new URL('../src/assets/cirrus.bin', import.meta.url))

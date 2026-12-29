@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { artResolution, mobileDisplay, renderRatio } from '../src/shared/quality.ts'
+import { artResolution, mobileDisplay, renderRatio } from '../src/game/quality.ts'
 
 test('a steady 30 fps holds the starting resolution and recovers after a slowdown', () => {
   const scale = artResolution(true)

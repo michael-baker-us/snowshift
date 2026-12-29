@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import { attribute, cameraPosition, mix, sin, positionLocal, smoothstep, vec3 } from 'three/tsl'
 import { random, unit } from '../../shared/math.ts'
 import type { Air } from './weather.ts'
-import type { Mountain } from '../levels.ts'
+import type { Mountain } from '../terrain/levels.ts'
 
 type Point = { angle: number; height: number }
 type Range = Mountain | null

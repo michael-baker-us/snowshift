@@ -1,10 +1,11 @@
 import type { Prop } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled, tick } from '../src/snow/physics.ts'
-import { height } from '../src/snow/terrain.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
+import { height } from '../src/snow/terrain/heightfield.ts'
 import { WindField, knock, resetTree, sway } from '../src/snow/atmosphere/wind.ts'
-import { SnowWake, width } from '../src/snow/wake.ts'
+import { SnowWake, width } from '../src/snow/surface/wake.ts'
 
 const spruce = (x: number, d: number): Prop => ({
   yaw: 0,

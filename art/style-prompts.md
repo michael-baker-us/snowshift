@@ -20,7 +20,7 @@ LEFT COLUMN both seasons in exquisite low-resolution 16-bit pixel art with clear
 
 ## Course landscapes
 
-[Landscape selection](../src/snow/landscape.ts) chooses the backdrop, its projection, the tree atlas and the moving cloud deck together. Frostline Pass and Summit Park look across the same valley from different angles. Keep their texture sets identical so a direct level switch can reuse the scene. Aurora Vale, Cinder Chute and Cloudbreak have their own ridge profiles. The illustrated skies load one panorama at a time.
+[Landscape selection](../src/snow/atmosphere/landscape.ts) chooses the backdrop, its projection, the tree atlas and the moving cloud deck together. Frostline Pass and Summit Park look across the same valley from different angles. Keep their texture sets identical so a direct level switch can reuse the scene. Aurora Vale, Cinder Chute and Cloudbreak have their own ridge profiles. The illustrated skies load one panorama at a time.
 
 Run `.venv/bin/python art/ranges.py` to build Original's four angular landscapes and `.venv/bin/python art/illustrated_ranges.py` to build the other thirteen textures. Both use NumPy and Pillow. [The illustrated generator](illustrated_ranges.py) shares the crest locations and angular projection with [the relief generator](ranges.py). Painterly follows the fall line with brush strokes. Miniature rounds the ridges and adds a textured snow mantle. Pixel art uses a seven-colour palette and a native grid for all five valleys. The other styles have separate mobile sizes. Poly uses [mesh ridges](../src/snow/atmosphere/polyRange.ts).
 
@@ -67,9 +67,9 @@ Use case: photorealistic-natural. ONE ULTRA-WIDE transparent horizontal panorama
 
 ## Surface rendering
 
-The downhill slope uses a two-channel field for compressed and displaced snow. [Pixel art](../src/snow/snowArt.ts) samples a repeating 128 × 128 grid of hard-edged cells. [Painterly snow](../src/snow/paintedSnow.ts) samples a single 256 × 256 brush texture at three scales fixed to the slope. Mipmaps soften the bristle marks first, keeping broad strokes visible farther downhill. Only the selected style is compiled.
+The downhill slope uses a two-channel field for compressed and displaced snow. [Pixel art](../src/snow/surface/snowArt.ts) samples a repeating 128 × 128 grid of hard-edged cells. [Painterly snow](../src/snow/surface/paintedSnow.ts) samples a single 256 × 256 brush texture at three scales fixed to the slope. Mipmaps soften the bristle marks first, keeping broad strokes visible farther downhill. Only the selected style is compiled.
 
-Miniature uses a layer of loose fibres over a compressible bed. [Batting](../src/snow/batting.ts) generates a repeating height and slope map, a crystal mask and sixteen clusters with translucent fringes. [The powder shader](../src/snow/miniatureSnow.ts) samples the pile at several scales. The main relief, shading and [raised tufts](../src/snow/flock.ts) share the same world coordinates. Moving the camera changes the highlights while each tuft stays planted.
+Miniature uses a layer of loose fibres over a compressible bed. [Batting](../src/snow/surface/batting.ts) generates a repeating height and slope map, a crystal mask and sixteen clusters with translucent fringes. [The powder shader](../src/snow/surface/miniatureSnow.ts) samples the pile at several scales. The main relief, shading and [raised tufts](../src/snow/surface/flock.ts) share the same world coordinates. Moving the camera changes the highlights while each tuft stays planted.
 
 The skier presses the fibres down in each groove. Snow pushed aside by the skis raises the tufts on both banks. A short lift just behind each edge depends on speed, displaced snow and braking or turning effort. The nearby tufts draw in one instanced batch over a ten-metre patch, with 112 × 112 slots on phones and 190 × 190 elsewhere. The edges fade before wrapping, and painted markings and exposed ice suppress the loose layer.
 
@@ -83,7 +83,7 @@ The implementation draws on the [SIGGRAPH talk on stable procedural sparkle](htt
 
 The [sky](../src/snow/atmosphere/polySky.ts) and [three mountain ranges](../src/snow/atmosphere/polyRange.ts) share the sun, wind, weather and clock with the slope. The far peaks catch warm light while the near spurs stay cool. All three layers share a single draw, ordered from far to near. Cloudbreak has a separate cloud inversion. Aurora Vale keeps its northern lights.
 
-[Folded firs](../src/shared/polyPine.ts) share their silhouettes across viewing distances. [Stylized materials](../src/snow/scenery/stylizedMaterials.ts) read the Blender part IDs to pick out cabin lights, snow caps and gondola paint. [Snow facets](../src/snow/polySnow.ts) store two components of the face normal from an irregular triangular mesh. Sampling that tile twice in world coordinates keeps the faces in place as the piste streams in. Tilt the light and check that their brightness changes while the grooves and painted course lines stay readable.
+[Folded firs](../src/snow/scenery/polyPine.ts) share their silhouettes across viewing distances. [Stylized materials](../src/snow/scenery/stylizedMaterials.ts) read the Blender part IDs to pick out cabin lights, snow caps and gondola paint. [Snow facets](../src/snow/surface/polySnow.ts) store two components of the face normal from an irregular triangular mesh. Sampling that tile twice in world coordinates keeps the faces in place as the piste streams in. Tilt the light and check that their brightness changes while the grooves and painted course lines stay readable.
 
 The visual approach draws on [Game Developer’s guide to silhouettes and lighting](https://www.gamedeveloper.com/design/how-to-make-low-poly-look-good), [Campo Santo’s use of color to separate depth layers](https://projectfirewatch.com/cdn/FirewatchAudioTour.pdf#page=65) and [Pinwheel Studio’s notes on irregular terrain grids](https://www.pinwheelstud.io/post/low-poly-terrains-in-unity-and-how-to-make-them-look-good).
 
@@ -91,7 +91,7 @@ The visual approach draws on [Game Developer’s guide to silhouettes and lighti
 
 Run `.venv/bin/python art/figurine.py` from the repository root with Blender’s `bpy` 4.3 module. [The generator](figurine.py) keeps the snowboard kit and gloves from [the base rider](rider.py) and replaces the alpine clothing, helmet, lens, pack, boots, skis and poles. The snow course loads a single rider file, `src/assets/figurine.glb` in Miniature or `src/assets/rider.glb` in other styles.
 
-Keep each mesh name and its local origin when changing a pattern. In Blender, positive Y points downhill and positive Z points up. Each leg changes from a closed tube into half of the seat above the thigh. In [the rig](../src/snow/rider.ts), both upper panels follow the pelvis while the gathering folds bend around the knees. [Miniature clothing](../src/snow/miniatureKit.ts) adds seeded fibres before skinning so the nap follows the player's coat and sleeves in the same draw. Ghosts and opponents use the same fit without those extra triangles.
+Keep each mesh name and its local origin when changing a pattern. In Blender, positive Y points downhill and positive Z points up. Each leg changes from a closed tube into half of the seat above the thigh. In [the rig](../src/snow/rider/rider.ts), both upper panels follow the pelvis while the gathering folds bend around the knees. [Miniature clothing](../src/snow/rider/miniatureKit.ts) adds seeded fibres before skinning so the nap follows the player's coat and sleeves in the same draw. Ghosts and opponents use the same fit without those extra triangles.
 
 Run `node --experimental-strip-types --test test/pose.test.ts` after a new export. Check the grip, pole clearance, boot alignment and waist seam in a tuck and a hard turn.
 
@@ -103,6 +103,6 @@ For comparisons, use `?level=pass&rider=skier&style=painterly` in a clean portra
 
 The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `public/scenes/miniature/` and `public/scenes/poly/` come from the running game. Rebuild them with `npm run build` followed by `npm run bake:styles` and then run `npm run bake:styles -- vista` and build again to include the new captures. Set `CHROME_CHANNEL=chrome` to use installed Chrome.
 
-All styles share the [Isometric camera](../src/shared/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all destinations.
+All styles share the [Isometric camera](../src/snow/camera/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all destinations.
 
 Use `npm run bake:styles -- pass` to recapture only Frostline Pass. The script holds forward on the open mountain for the same duration in all five styles, including Original. The portrait and landscape views feed the full-screen comparison. The mountain and art pickers use the smaller tiles.

@@ -8,10 +8,10 @@ import {
   saveForecast,
   lightNames,
   weatherNames,
-} from '../src/snow/climate.ts'
+} from '../src/snow/atmosphere/climate.ts'
 import { changeMountain } from '../src/game/rideSetup.ts'
-import { startHours } from '../src/shared/day.ts'
-import { snowLevels } from '../src/snow/levels.ts'
+import { startHours } from '../src/snow/atmosphere/day.ts'
+import { snowLevels } from '../src/snow/terrain/levels.ts'
 
 test('menu presets and start times are valid for every mountain', () => {
   assert.deepEqual(Object.keys(lightNames).sort(), Object.keys(startHours).sort())

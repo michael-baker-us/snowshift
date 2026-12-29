@@ -16,11 +16,11 @@ import {
   smoothstep,
   mix as blend,
 } from 'three/tsl'
-import type { Display } from '../../shared/renderer.ts'
+import type { Display } from '../rendering/renderer.ts'
 import type { Air } from './weather.ts'
-import type { Sky } from '../renderTypes.ts'
-import type { Sled } from '../physics.ts'
-import { shadowRig, shadowRange } from '../shadows.ts'
+import type { Sky } from '../rendering/renderTypes.ts'
+import type { Sled } from '../physics/sled.ts'
+import { shadowRig, shadowRange } from '../rendering/shadows.ts'
 
 export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: Air) {
   const { renderer, style, mobile: phone, gpu } = display

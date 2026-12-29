@@ -1,5 +1,5 @@
-import { readForecast, weatherKey } from '../snow/climate.ts'
-import type { SnowLevel } from '../snow/levels.ts'
+import { readForecast, weatherKey } from '../snow/atmosphere/climate.ts'
+import type { SnowLevel } from '../snow/terrain/levels.ts'
 import { riderKey, selectedRider } from './riders.ts'
 
 // Keep the starting mountain's defaults (or its old per-mountain settings)

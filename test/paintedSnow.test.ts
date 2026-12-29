@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three/webgpu'
 import { float, vec2 } from 'three/tsl'
-import { brushTile, paintedSnow } from '../src/snow/paintedSnow.ts'
+import { brushTile, paintedSnow } from '../src/snow/surface/paintedSnow.ts'
 
 test('Painterly samples one repeating texture at multiple scales with automatic mip selection', () => {
   const { paint } = paintedSnow(vec2(0), float(0), float(0))

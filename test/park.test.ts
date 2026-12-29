@@ -1,14 +1,14 @@
 import { openWind } from '../src/snow/atmosphere/wind.ts'
-import { RideControls } from '../src/snow/controls.ts'
+import { RideControls, swipeTricks } from '../src/snow/input/controls.ts'
 import type { Drive, Rider } from '../src/snow/types.ts'
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { Sled, tick } from '../src/snow/physics.ts'
-import { section } from '../src/snow/course.ts'
-import { height, center } from '../src/snow/terrain.ts'
-import { feature, jumps, pastLip, parkCycle, parkLength, selectLevel } from '../src/snow/park.ts'
-import { swipeTricks } from '../src/snow/aerial.ts'
-import { Swipes } from '../src/shared/swipes.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
+import { section } from '../src/snow/terrain/course.ts'
+import { height, center } from '../src/snow/terrain/heightfield.ts'
+import { feature, jumps, pastLip, parkCycle, parkLength, selectLevel } from '../src/snow/terrain/park.ts'
+import { Swipes } from '../src/snow/input/swipes.ts'
 
 afterEach(() => selectLevel('pass'))
 const step = (s: Sled, input: Partial<Drive> = {}) => s.step(input, [], () => {})

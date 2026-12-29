@@ -1,9 +1,9 @@
-import { rideHost } from './shared/rideHost.ts'
-import { snowCourse } from './snow/levels.ts'
+import { rideHost } from './game/rideHost.ts'
+import { snowCourse } from './snow/terrain/levels.ts'
 import './game/loading.css'
 import { freeRoamQuery } from './game/experience.ts'
 import { readCamera, readStyle, posterURL } from './shared/art.ts'
-import { launch, launchParams as params } from './shared/launch.ts'
+import { launch, launchParams as params } from './game/launch.ts'
 const before = params.toString()
 freeRoamQuery(params)
 if (before !== params.toString())
@@ -25,7 +25,7 @@ else if (!rideHost && snowCourse(level)) {
   html.style.setProperty('--poster', 'url("' + poster.href + '")')
 }
 if (!snowCourse(level)) {
-  void import('./game/home.ts')
+  void import('./menu/home.ts')
 } else {
   void launch(() => import('./snow/main.ts'))
 }

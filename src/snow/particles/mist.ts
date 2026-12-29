@@ -1,4 +1,4 @@
-import type { Sled } from '../physics.ts'
+import type { Sled } from '../physics/sled.ts'
 import { smooth } from '../../shared/math.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import * as T from 'three/webgpu'

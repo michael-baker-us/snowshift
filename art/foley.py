@@ -51,7 +51,7 @@ def add(name, recording, start, seconds, highpass, lowpass, seam=0):
     print(name, sum(map(len, clips))/rate, seconds)
     clips.extend([np.tanh(samples), np.zeros(rate//20)])
 
-# Loop starts and lengths are in seconds in src/snow/foley.ts.
+# Loop starts and lengths are in seconds in src/snow/audio/foley.ts.
 add("glide", 612665, 2.36, 3.75, 155, 9600, .31)
 add("scrape", 612662, .22, 3.15, 275, 10500, .23)
 add("coast", 450943, 13.03, 1.55, 65, 2800, .14)

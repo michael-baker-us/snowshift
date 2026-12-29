@@ -1,10 +1,10 @@
 import { polySky } from './polySky.ts'
 import { polyRange } from './polyRange.ts'
-import type { Landscape } from '../landscape.ts'
+import type { Landscape } from './landscape.ts'
 import { aurora, inversion } from './ranges.ts'
-import { skyline } from '../../shared/skyline.ts'
-import { cloudTextures, cloudSize as size, cirrusSize as highSize } from '../../shared/clouds.ts'
-import type { Sky } from '../renderTypes.ts'
+import { skyline } from './skyline.ts'
+import { cloudTextures, cloudSize as size } from './clouds.ts'
+import type { Sky } from '../rendering/renderTypes.ts'
 import type { Air } from './weather.ts'
 import { cloudOrigin, mountainGrade } from './conditions.ts'
 import * as T from 'three/webgpu'
@@ -28,242 +28,20 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
-import { lightningAtlas } from '../../shared/lightning.ts'
-import { lightAt, skyColors, starField } from '../../shared/skyLight.ts'
+import { lightningAtlas } from './lightning.ts'
+import { lightAt, skyColors, starField } from './skyLight.ts'
 import { startHours } from './day.ts'
-import { mix as lerp, smooth as smoothUnit } from '../../shared/math.ts'
-
-// Distances are in cloud-space metres. The layers move at different
-// scales for parallax. The apparent horizon stays below the winter sun.
-const base = 136,
-  thickness = 36,
-  period = 624
-const lowScale = 3.8,
-  highScale = 6
-const upperHeight = 282,
-  upperWidth = 1600,
-  upperDepth = 2360
-const lowX = 0.2314,
-  lowZ = 0.2849,
-  highX = 0.6281,
-  highZ = 0.6128
-const lowSpeed = 0.65,
-  highSpeed = 0.83
-const extinction = 1.48
-const shadowSize = 96
-const skyDepth = (sun: T.Vector3) => Math.max(0.14, sun.y - mountainGrade * sun.z)
-// Clearer weather under the high midday sun.
-const clearing = (sun: T.Vector3) => smooth(0.048, 0.094, sun.y) * 0.13
-const smooth = (a: number, b: number, x: number) => {
-  return smoothUnit((x - a) / (b - a))
-}
-
-// Match GPU repeat wrapping and trilinear filtering when baking the tile.
-// Resolve the wrapping once per axis, outside the eight texel reads.
-function bilinear(
-  bytes: Uint8Array<ArrayBuffer>,
-  p: number,
-  i: number,
-  j: number,
-  a: number,
-  b: number,
-  u: number,
-  v: number,
-) {
-  return lerp(
-    lerp(bytes[p + a + i], bytes[p + a + j], u),
-    lerp(bytes[p + b + i], bytes[p + b + j], u),
-    v,
-  )
-}
-
-export function cloudSample(
-  bytes: Uint8Array<ArrayBuffer>,
-  x: number,
-  y: number,
-  z: number,
-  n = size,
-) {
-  const u = (x - Math.floor(x)) * n + n - 0.5
-  const v = (y - Math.floor(y)) * n + n - 0.5
-  const i = Math.floor(u) % n,
-    j = (i + 1) % n
-  const a = Math.floor(v) % n,
-    b = (a + 1) % n
-  const w = (z - Math.floor(z)) * n + n - 0.5
-  const k = bytes.length === n * n ? 0 : Math.floor(w) % n
-  const bottom = bilinear(
-    bytes,
-    k * n * n,
-    i,
-    j,
-    a * n,
-    b * n,
-    u - Math.floor(u),
-    v - Math.floor(v),
-  )
-  if (bytes.length === n * n) return bottom / 255
-  const top = bilinear(
-    bytes,
-    ((k + 1) % n) * n * n,
-    i,
-    j,
-    a * n,
-    b * n,
-    u - Math.floor(u),
-    v - Math.floor(v),
-  )
-  return lerp(bottom, top, w - Math.floor(w)) / 255
-}
-// A low winter arc framed by the pass. Both lights travel left to right.
-// Hand off the one shadow camera while both disks are behind the peaks.
-export function sunDirection(
-  narrow: number,
-  hour = startHours.golden,
-  result = new T.Vector3(),
-  bearing = 0,
-  lift = 0,
-) {
-  const t = hour - 12
-  const distance = Math.abs(t)
-  const phase = (t * Math.PI) / 12
-  const reach = 0.34 - 0.2 * narrow
-  const peak = 0.092 + narrow * 0.075
-  const solarHeight =
-    distance <= 6
-      ? peak * Math.tanh((Math.cos(phase) * 0.22) / peak)
-      : Math.max(-0.12, Math.cos(phase) * 0.32)
-  const moonTime = t - Math.sign(t) * 12
-  const moonHeight = Math.max(-0.12, 0.075 - 0.016 * moonTime ** 2)
-  const night = smooth(7.5, 8.5, distance)
-  const azimuth = bearing + reach * lerp(Math.sin(phase), Math.sin((moonTime * Math.PI) / 8), night)
-  const elevation = lerp(solarHeight, moonHeight, night)
-  result.set(Math.sin(azimuth), elevation, -Math.cos(azimuth)).normalize()
-  if (lift) {
-    result.y += lift * smooth(-0.02, 0.03, result.y)
-    result.normalize()
-  }
-  return result
-}
-
-// Integrate the column through a point on the mid-plane. The column is
-// periodic, including the erosion octave, so one small tile covers the pass.
-function transmission(bytes: Uint8Array<ArrayBuffer>, sun: T.Vector3, u: number, v: number) {
-  const depth = skyDepth(sun)
-  const bias = clearing(sun)
-  let mass = 0
-  const n = 12
-  for (let i = 0; i < n; i++) {
-    const h = (i + 0.5) / n
-    const offset = ((h - 0.5) * thickness) / (depth * period)
-    const x = u + sun.x * offset,
-      z = v + sun.z * offset,
-      w = h * 0.148 + 0.29
-    const field = cloudSample(bytes, x, z, w) - bias - (h - 0.5) ** 2 * 0.98
-    // Even the densest erosion sample can only add 0.09.
-    if (field <= 0.4) continue
-    const fine = cloudSample(bytes, x * 4 + 0.07, z * 4, w * 4)
-    mass += smooth(0.49, 0.82, field + 0.18 * (fine - 0.5))
-  }
-  return Math.exp((-mass * extinction) / (depth * n))
-}
-
-export function bakeShadow(
-  bytes: Uint8Array<ArrayBuffer>,
-  sun: T.Vector3,
-  tile = new Uint8Array(shadowSize ** 2),
-  start = 0,
-  end = shadowSize,
-) {
-  for (let i = start * shadowSize; i < end * shadowSize; i++) {
-    const u = ((i % shadowSize) + 0.5) / shadowSize
-    const v = (Math.floor(i / shadowSize) + 0.5) / shadowSize
-    tile[i] = Math.round(255 * transmission(bytes, sun, u, v))
-  }
-  return tile
-}
-
-// Blend adjacent half-hour shadow maps while the actual projection and
-// lighting move every frame. Prefetch the next map several rows at a time.
-// Only the current aspect's maps survive a rotation (432 KiB maximum).
-export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
-  const maps = new Map<number, Uint8Array<ArrayBuffer>>()
-  let aspect: number,
-    bearing: number,
-    lift: number,
-    lastHour = 0,
-    filling: { index: number; tile: Uint8Array<ArrayBuffer>; sun: T.Vector3; row: number } | null =
-      null
-  function get(slot: number, rows = shadowSize) {
-    const index = slot % 48
-    if (maps.has(index)) return maps.get(index)!
-    if (filling?.index !== index) {
-      filling = {
-        index,
-        tile: new Uint8Array(shadowSize ** 2),
-        sun: sunDirection(aspect, index / 2, undefined, bearing, lift),
-        row: 0,
-      }
-    }
-    const { tile, sun, row } = filling
-    filling.row = Math.min(row + rows, shadowSize)
-    bakeShadow(bytes, sun, tile, row, filling.row)
-    if (filling.row === shadowSize) {
-      maps.set(index, tile)
-      filling = null
-    }
-    return tile
-  }
-  return (hour: number, narrow: number, heading = 0, raise = 0) => {
-    if (aspect !== narrow || bearing !== heading || lift !== raise) {
-      bearing = heading
-      aspect = narrow
-      lift = raise
-      lastHour = hour
-      maps.clear()
-      filling = null
-    }
-    const slot = Math.floor(hour * 2)
-    const a = get(slot),
-      b = get(slot + 1)
-    // A 30-second day on a phone can have fewer than 20 frames per
-    // half hour. Spread the next tile over those frames, including midnight.
-    const step = (hour - lastHour + 24) % 24
-    get(slot + 2, Math.max(4, Math.min(14, Math.ceil(2 * shadowSize * step) + 1)))
-    lastHour = hour
-    return { a, b, mix: hour * 2 - slot }
-  }
-}
-
-// The camera probe and surface shaders intersect the very same two layers.
-export function sunlight(
-  bytes: Uint8Array<ArrayBuffer>,
-  highBytes: Uint8Array<ArrayBuffer>,
-  camera: T.Vector3,
-  sun: T.Vector3,
-  wind: number,
-  tile?: Uint8Array<ArrayBuffer>,
-  next = tile,
-  weight = 0,
-) {
-  const depth = skyDepth(sun)
-  const height = camera.y - mountainGrade * camera.z
-  const t = (base + thickness / 2 - height / lowScale) / depth
-  const x = (camera.x / lowScale + sun.x * t - wind * lowSpeed) / period + lowX
-  const z = (camera.z / lowScale + sun.z * t - wind * lowSpeed * 0.23) / period + lowZ
-  const low = tile
-    ? lerp(
-        cloudSample(tile, x, z, 0, shadowSize),
-        cloudSample(next ?? tile, x, z, 0, shadowSize),
-        weight,
-      )
-    : transmission(bytes, sun, x, z)
-  const far = (upperHeight - height / highScale) / depth
-  const u = (camera.x / highScale + sun.x * far - wind * highSpeed) / upperWidth + highX
-  const v = (camera.z / highScale + sun.z * far + wind * highSpeed * 0.15) / upperDepth + highZ
-  const sheet = cloudSample(highBytes, u, v, 0, highSize)
-  return low * (1 - 0.77 * smooth(0.38, 0.74, sheet - clearing(sun)))
-}
+import { mix as lerp } from '../../shared/math.ts'
+import {
+  lowCloud,
+  highCloud,
+  shadowSize,
+  clearing,
+  smooth,
+  sunDirection,
+  shadowCache,
+  sunlight,
+} from './cloudShadows.ts'
 
 export function atmosphere(
   map: T.Texture,
@@ -328,9 +106,9 @@ export function atmosphere(
   // The shadow probe, reflections and both layers use the same origin.
   const origin = uniform(cloudOrigin(range ?? 'pass'))
   const travel = air.wind.add(origin)
-  const drift = travel.mul(lowSpeed)
+  const drift = travel.mul(lowCloud.speed)
   const lowTravel = vec2(drift, drift.mul(0.23))
-  const highTravel = vec2(travel.mul(highSpeed), travel.mul(-highSpeed * 0.15))
+  const highTravel = vec2(travel.mul(highCloud.speed), travel.mul(-highCloud.speed * 0.15))
   const altitude = (p: T.Node<'vec3'>) => p.y.sub(p.z.mul(mountainGrade))
   const depth = (dir: T.Node<'vec3'>) => dir.y.sub(dir.z.mul(mountainGrade)).max(0.14)
   const intersect = (
@@ -343,14 +121,14 @@ export function atmosphere(
     return p.xz.div(scale).add(direction.xz.mul(t))
   }
   const highPoint = (p: T.Node<'vec3'>, direction: T.Node<'vec3'>) =>
-    intersect(p, direction, upperHeight, highScale)
+    intersect(p, direction, highCloud.height, highCloud.scale)
       .sub(highTravel)
-      .div(vec2(upperWidth, upperDepth))
-      .add(vec2(highX, highZ))
-  const lowOffset = vec2(lowX, lowZ)
-  const mid = intersect(positionWorld, sun, base + thickness / 2, lowScale)
+      .div(vec2(highCloud.width, highCloud.depth))
+      .add(vec2(highCloud.x, highCloud.z))
+  const lowOffset = vec2(lowCloud.x, lowCloud.z)
+  const mid = intersect(positionWorld, sun, lowCloud.base + lowCloud.thickness / 2, lowCloud.scale)
     .sub(lowTravel)
-    .div(period)
+    .div(lowCloud.period)
     .add(lowOffset)
   const lookup = shadowCache(bytes)
   const pair = new Uint8Array(shadowSize ** 2 * 2)
@@ -393,8 +171,9 @@ export function atmosphere(
       air.clear.oneMinus(),
     )
     const clear = mix(horizon, zenith, smoothstep(-0.07, 0.29, ray.y))
-    const clouds = mix(colors.shadow.mul(1.75), air.fog, air.cover)
-      .add(solar.mul(sun.y.max(0).add(0.15)))
+    const clouds = mix(colors.shadow.mul(1.75), air.fog, air.cover).add(
+      solar.mul(sun.y.max(0).add(0.15)),
+    )
     const glare = ray.dot(sun).max(0).pow(96).mul(air.warmth).mul(2.9)
     const sky = mix(clear, clouds, layer).add(solar.mul(glare)).add(arcLight)
     return mix(
@@ -465,8 +244,8 @@ export function atmosphere(
         : smoothstep(0.008, 0.0105, radius)
     ).oneMinus()
     const deck = depth(dir)
-    const height = altitude(cameraPosition).div(lowScale)
-    const eye = cameraPosition.xz.div(lowScale).sub(lowTravel)
+    const height = altitude(cameraPosition).div(lowCloud.scale)
+    const eye = cameraPosition.xz.div(lowCloud.scale).sub(lowTravel)
     // The angular panoramas share the projection in art/ranges.py. The
     // valley uses wider hand-composed plates, with a separate crop for toys.
     const plateUV = angular
@@ -602,8 +381,8 @@ export function atmosphere(
     If(cover.greaterThan(0.001), () => {
       const sampleLayer = (i: T.Node<'float'>, layer?: T.Texture) => {
         const h = i.add(jitter).div(steps)
-        const t = h.mul(thickness).add(base).sub(height).div(deck)
-        const uv = eye.add(dir.xz.mul(t)).div(period).add(lowOffset)
+        const t = h.mul(lowCloud.thickness).add(lowCloud.base).sub(height).div(deck)
+        const uv = eye.add(dir.xz.mul(t)).div(lowCloud.period).add(lowOffset)
         const p = vec3(uv, h.mul(0.148).add(0.29)).toVar()
         const coarse = gpu ? density(p) : texture(layer!, p.xy).level(float(0)).r
         const finePoint = p.mul(4).add(vec3(0.07, 0, 0))
@@ -619,7 +398,7 @@ export function atmosphere(
         )
         const alpha = mass
           .mul(cover)
-          .mul(-extinction / steps)
+          .mul(-lowCloud.extinction / steps)
           .div(deck)
           .exp()
           .oneMinus()
@@ -730,9 +509,7 @@ export function atmosphere(
     // the skyline progressively before it reaches the overhead deck.
     const cloudBase = colors.diffuse.mul(vec3(0.27, 0.255, 0.238))
     const breaks = smoothstep(0.24, 0.79, curls.mul(0.64).add(cloud.mul(0.36)))
-    const ceiling = cloudBase
-      .mul(breaks.mul(-1.19).add(1.69))
-      .mul(air.storm.mul(-0.66).add(1))
+    const ceiling = cloudBase.mul(breaks.mul(-1.19).add(1.69)).mul(air.storm.mul(-0.66).add(1))
     const overValley = elevation.add(curls.sub(0.5).mul(0.16))
     const bankDepth = smoothstep(-0.145, 0.22, overValley).mul(-0.66).add(1)
     const obscured = mix(view, ceiling, air.cover.mul(0.77).mul(above))
@@ -767,7 +544,7 @@ export function atmosphere(
       return
     shadowed = needsShadows
     bearing = heading
-    origin.value = cloudOrigin(air.park.value ? 'park' : range ?? 'pass')
+    origin.value = cloudOrigin(air.park.value ? 'park' : (range ?? 'pass'))
     lastHour = hour
     aspect = narrow.value
     const arc = stylized ? aspect * 1.23 : aspect

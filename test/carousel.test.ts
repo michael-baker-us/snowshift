@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { axis, release, wrapped } from '../src/game/carousel.ts'
+import { axis, release, wrapped } from '../src/menu/carousel.ts'
 
 test('a short swipe advances exactly one option and wraps at both ends', () => {
   const list = ['skier', 'snowboarder', 'snowmobile']

@@ -1,6 +1,6 @@
-import { inPark } from '../park.ts'
+import { inPark } from '../terrain/park.ts'
 import type { Prop } from '../types.ts'
-import { length, section } from '../course.ts'
+import { length, section } from '../terrain/course.ts'
 import { smooth } from '../../shared/math.ts'
 
 // Distances along the course in metres. The terrain outlasts its trees,

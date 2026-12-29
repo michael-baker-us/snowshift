@@ -1,0 +1,303 @@
+import { clamp, smooth, unit } from '../../shared/math.ts'
+
+export type Gesture = 'left' | 'right' | 'up' | 'down' | 'center'
+
+// CSS pixels, independent of the canvas resolution. A stroke commits to
+// one axis so the arc of a sideways flick never changes power or brakes.
+const threshold = 13
+function direction(dx: number, dy: number) {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return
+  // Bias ambiguous diagonals toward steering.
+  return Math.abs(dy) > Math.abs(dx) * 1.15 ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right'
+}
+
+// A quick upstroke is power. Pause before the first movement to load a
+// jump instead. Use pointer timestamps so a missed frame can't change the
+// meaning of a swipe. Both steering modes share this distinction.
+const holdMs = 180
+type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'timeStamp'>
+
+export class JumpSwipe {
+  private start?: Pointer & { air: boolean; trick: boolean }
+
+  press({ pointerId, clientX, clientY, timeStamp }: Pointer, airborne: boolean) {
+    this.start = { pointerId, clientX, clientY, timeStamp, air: airborne, trick: false }
+  }
+
+  held(airborne: boolean, now = performance.now()) {
+    const p = this.start
+    if (!p) return false
+    // A stationary thumb can grab in flight, but never reload on landing.
+    if (airborne) p.air = true
+    return (airborne || !p.air) && now - p.timeStamp >= holdMs
+  }
+
+  move(e: Pointer, airborne: boolean) {
+    const p = this.start
+    if (p?.pointerId !== e.pointerId) return false
+    const cue = direction(e.clientX - p.clientX, e.clientY - p.clientY)
+    if (!cue) return false
+    // Holding the end of an airborne trick swipe closes the hand. Keep
+    // the stroke spent through landing so it cannot charge another pop.
+    if (p.air && airborne) {
+      p.trick = true
+      return false
+    }
+    this.reset()
+    return !p.air && !airborne && cue === 'up' && e.timeStamp - p.timeStamp >= holdMs
+  }
+
+  release(e: Pointer) {
+    const p = this.start
+    if (p?.pointerId !== e.pointerId) return false
+    this.reset()
+    // Only discard a stationary hold. Releasing a joystick flick must
+    // leave the queued rotation intact until the next simulation tick.
+    return !p.trick && e.timeStamp - p.timeStamp >= holdMs
+  }
+
+  reset() {
+    this.start = undefined
+  }
+}
+
+// Only arm after a sideways push. Moving farther across the screen
+// moves the origin along with the thumb, so a diagonal is still one axis.
+export class CarveHook {
+  private x = 0
+  private y = 0
+  private side = 0
+  private vertical = false
+  pressure = 0
+
+  reset() {
+    this.side = this.pressure = 0
+    this.vertical = false
+  }
+
+  move(x: number, y: number, turn: number, down: number) {
+    const side = Math.sign(turn)
+    if (this.side && (side !== this.side || Math.abs(turn) < 0.25)) this.reset()
+    if (!this.side && Math.abs(down) > 20) this.vertical = true
+    if (this.vertical) return
+    if (!this.side) {
+      if (Math.abs(turn) < 0.4) return
+      this.side = side
+      this.x = x
+      this.y = y
+    }
+    const run = Math.abs(x - this.x)
+    if (!this.pressure && (y < this.y || run > 0.7 * (y - this.y))) {
+      this.x = x
+      this.y = y
+    }
+    this.pressure = smooth((y - this.y - 18) / 29)
+  }
+}
+
+type Stroke = {
+  id: number
+  x: number
+  y: number
+  reach: number
+  direction?: Gesture
+  held: number
+  peak: number
+  air: boolean
+  spin?: number
+  resting: number
+}
+
+export class Swipes {
+  private stroke?: Stroke
+  private readonly hook = new CarveHook()
+  private pulse = 0
+  private hooked = 0
+  slash = 0
+  private amount = 0
+  private remaining = 0
+  private duration = 0
+  private stopping = 0
+  private pressure = 0
+  power = false
+  brake = 0
+  // Lateral intent within a downward stroke only picks the skid side.
+  // It never applies a steering pulse or starts a slash.
+  brakeTurn = 0
+
+  reset() {
+    this.stroke = undefined
+    this.center()
+    this.power = false
+    this.stopping = this.brake = this.pressure = this.brakeTurn = 0
+  }
+
+  center() {
+    this.amount = this.remaining = 0
+    this.hook.reset()
+    this.pulse = this.hooked = this.slash = 0
+  }
+
+  takeoff() {
+    // A ground stroke held past the lip is spent. Only a fresh gesture
+    // can start a trick, and the old turn must not resume on landing.
+    if (this.stroke?.direction) this.stroke.air = true
+    this.center()
+    this.stopping = this.brake = this.brakeTurn = 0
+  }
+
+  get spinPressure() {
+    return this.stroke?.spin ?? 0
+  }
+
+  press(id: number, x: number, y: number, width: number, height: number, sensitivity: number) {
+    if (this.stroke) return false
+    this.hook.reset()
+    this.hooked = this.pulse = this.slash = 0
+    const reach = clamp(Math.min(width, height) * 0.24, 78, 112) / Math.sqrt(sensitivity)
+    this.stroke = { id, x, y, reach, held: 0, peak: 0, air: false, resting: 0 }
+    return true
+  }
+
+  move(id: number, x: number, y: number, airborne = false): Gesture | undefined {
+    const p = this.stroke
+    if (!p || id !== p.id) return
+    if (p.air) {
+      if (!airborne || p.spin === undefined) return
+      // Follow the thumb so a deliberate pull back checks the rotation
+      // even near the bezel. Small retreats only soften the pressure.
+      const side = p.direction === 'left' ? -1 : 1
+      const travel = side * (x - p.x)
+      if (travel <= -Math.max(30, p.reach * 0.42)) {
+        p.x = x
+        p.spin = -side
+        return (p.direction = side > 0 ? 'left' : 'right')
+      }
+      if (travel > 0) p.x = x
+      p.spin = side * unit(1 + travel / (p.reach * 0.38))
+      return
+    }
+    const dx = x - p.x
+    const dy = y - p.y
+    let cue: Gesture | undefined
+    if (!p.direction) {
+      cue = direction(dx, dy)
+      if (!cue) return
+      p.direction = cue
+      if (airborne) {
+        p.air = true
+        if (cue === 'left' || cue === 'right') {
+          p.spin = cue === 'left' ? -1 : 1
+          p.x = x
+        }
+        this.center()
+        return cue
+      }
+      if (cue === 'up' || cue === 'down') {
+        this.power = cue === 'up'
+        this.brake = this.stopping = this.brakeTurn = 0
+      }
+    }
+    if (p.direction === 'up') return cue
+    if (p.direction === 'down') {
+      if (!this.brakeTurn && Math.abs(dx) >= Math.max(17, dy * 0.32)) this.brakeTurn = Math.sign(dx)
+      p.peak = Math.max(p.peak, dy)
+      this.pressure = 0.36 + 0.64 * unit((p.peak - threshold) / 52)
+      this.brake = this.pressure
+      return cue
+    }
+
+    let sign = p.direction === 'right' ? 1 : -1
+    let distance = dx * sign
+    // Ease off the edge as the thumb relaxes. A new edge only starts
+    // across neutral. Follow overshoot to keep that point within reach.
+    if (distance <= -threshold) {
+      distance = -distance
+      sign = -sign
+      cue = p.direction = sign > 0 ? 'right' : 'left'
+      p.held = p.peak = 0
+    }
+    if (distance > p.reach) {
+      p.x = x - sign * p.reach
+      distance = p.reach
+    }
+    if (distance < threshold * 0.65) {
+      p.peak = p.held = 0
+      this.center()
+      return cue
+    }
+    p.peak = Math.min(p.peak, distance + 7)
+    p.peak = Math.max(distance, p.peak)
+    const strength = unit((p.peak - threshold) / (p.reach - threshold))
+    const pressure = (0.16 + 0.84 * strength) * smooth(distance / threshold)
+    this.amount = sign * pressure
+    this.hook.move(x, y, this.amount, dy)
+    this.slash = this.hook.pressure
+    if (!this.slash) this.hooked = 0
+    this.duration = 0.22 + 0.55 * strength
+    this.remaining = this.duration
+    return cue
+  }
+
+  // Consume only the current stroke. Keep the rider's line and power.
+  discard(id: number) {
+    if (this.stroke?.id === id) this.stroke = undefined
+  }
+
+  release(id: number, cancelled = false): Gesture | undefined {
+    const p = this.stroke
+    if (p?.id !== id) return
+    this.stroke = undefined
+    if (cancelled) {
+      this.reset()
+      return
+    }
+    if (!p.direction) {
+      // A resting thumb that never steered should not change the line.
+      if (p.resting > 0.26) return
+      this.center()
+      return 'center'
+    }
+    if (p.air) return
+    if (p.direction === 'down') this.stopping = Math.max(0.12, 0.27 + 0.53 * this.pressure - p.held)
+    if (p.direction === 'left' || p.direction === 'right') {
+      // Keep a quick hook that arrived between ticks, but don't replay
+      // a whole steering arc after the rider deliberately releases a slash.
+      if (this.slash > 0) {
+        this.pulse = Math.max(0, 0.105 - this.hooked)
+        if (!this.pulse) this.center()
+        return
+      }
+      // A held turn has already delivered most of the requested arc.
+      this.remaining = Math.max(0, this.duration - p.held)
+      if (!this.remaining) this.center()
+    }
+  }
+
+  // Advance on the vehicle's fixed physics clock. Short flicks that start
+  // and end between rendered frames still get the full steering impulse.
+  sample(dt: number, turnTime = 1) {
+    const p = this.stroke
+    if (p && !p.direction) p.resting += dt
+    if (p?.direction === 'down' && !p.air) p.held += dt
+    else {
+      this.brake = this.pressure * smooth(this.stopping / 0.2)
+      this.stopping = Math.max(0, this.stopping - dt)
+    }
+    if (!this.amount) return 0
+    if (this.pulse > 0) {
+      this.pulse = Math.max(0, this.pulse - dt)
+      return this.amount
+    }
+    if (this.slash && !p) this.center()
+    if (this.slash) this.hooked += dt
+    if (p && !p.air && (p.direction === 'left' || p.direction === 'right')) {
+      p.held += dt / turnTime
+      return this.amount
+    }
+    const turn = this.amount * smooth(this.remaining / (this.duration * 0.6))
+    this.remaining -= dt / turnTime
+    if (this.remaining <= 0) this.center()
+    return turn
+  }
+}

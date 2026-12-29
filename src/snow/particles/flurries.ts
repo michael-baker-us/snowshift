@@ -1,7 +1,7 @@
-import type { SnowWake } from '../wake.ts'
+import type { SnowWake } from '../surface/wake.ts'
 import type { Air } from '../atmosphere/weather.ts'
-import type { Sled } from '../physics.ts'
-import { uploadActive } from '../../shared/uploads.ts'
+import type { Sled } from '../physics/sled.ts'
+import { uploadActive } from '../rendering/uploads.ts'
 import * as T from 'three/webgpu'
 import {
   instancedDynamicBufferAttribute as dynamic,
@@ -12,7 +12,7 @@ import {
   uv,
   mix,
 } from 'three/tsl'
-import { height, blanket, powderDepth } from '../terrain.ts'
+import { height, blanket, powderDepth } from '../terrain/heightfield.ts'
 import { clamp, random, smooth } from '../../shared/math.ts'
 
 // Each flake has its own inertia. Recycle in a moving window without

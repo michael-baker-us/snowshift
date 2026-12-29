@@ -1,7 +1,7 @@
 import type { ArtStyle } from '../../shared/art.ts'
 import { pigment } from './pigment.ts'
-import { compact } from '../../shared/launch.ts'
-import type { Sled } from '../physics.ts'
+import { compact } from '../../game/launch.ts'
+import type { Sled } from '../physics/sled.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import * as T from 'three/webgpu'
 import {
@@ -24,7 +24,7 @@ import {
   parkHeight,
   parkFence,
   parkLength,
-} from '../park.ts'
+} from '../terrain/park.ts'
 import { random } from '../../shared/math.ts'
 import { venueMaterial, stands } from './stands.ts'
 

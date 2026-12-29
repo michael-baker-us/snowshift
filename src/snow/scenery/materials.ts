@@ -1,4 +1,4 @@
-import type { Maps } from '../renderTypes.ts'
+import type { Maps } from '../rendering/renderTypes.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import * as T from 'three/webgpu'
 import {

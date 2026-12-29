@@ -1,8 +1,8 @@
-import type { Display } from '../../shared/renderer.ts'
-import type { SnowHeight } from '../renderTypes.ts'
+import type { Display } from '../rendering/renderer.ts'
+import type { SnowHeight } from '../rendering/renderTypes.ts'
 import type { Emission } from './spray.ts'
 import type { Air } from '../atmosphere/weather.ts'
-import type { Sled } from '../physics.ts'
+import type { Sled } from '../physics/sled.ts'
 import * as T from 'three/webgpu'
 import {
   Fn,

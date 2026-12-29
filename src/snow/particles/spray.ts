@@ -1,8 +1,8 @@
-import type { SnowWake } from '../wake.ts'
+import type { SnowWake } from '../surface/wake.ts'
 import { powderFlow, type Breeze } from './flow.ts'
-import type { Sled } from '../physics.ts'
+import type { Sled } from '../physics/sled.ts'
 import type { Runner } from '../types.ts'
-import { blanket, grade, height, powderDepth } from '../terrain.ts'
+import { blanket, grade, height, powderDepth } from '../terrain/heightfield.ts'
 import { clamp, random } from '../../shared/math.ts'
 
 export type Emission = ReturnType<typeof launch>

@@ -1,6 +1,6 @@
 import type { ArtStyle } from '../../shared/art.ts'
 import { pigment } from './pigment.ts'
-import { modelMesh } from '../../shared/models.ts'
+import { modelMesh } from '../rendering/models.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Position } from '../types.ts'
 import * as T from 'three/webgpu'
@@ -21,8 +21,8 @@ import {
   screenCoordinate,
   interleavedGradientNoise,
 } from 'three/tsl'
-import { galleries, parkHeight, parkLength, towers as fixtures } from '../park.ts'
-import { shadowRange } from '../shadows.ts'
+import { galleries, parkHeight, parkLength, towers as fixtures } from '../terrain/park.ts'
+import { shadowRange } from '../rendering/shadows.ts'
 
 // The two banks repeat every 72 m. Evaluate the nearest of each at
 // vertices, with zero irradiance before the next bank takes over. This

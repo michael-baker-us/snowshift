@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { JumpSwipe, Swipes } from '../src/shared/swipes.ts'
-import { swipeRide, RideControls } from '../src/snow/controls.ts'
-import { selectLevel } from '../src/snow/park.ts'
-import { Sled, tick } from '../src/snow/physics.ts'
+import { JumpSwipe, Swipes } from '../src/snow/input/swipes.ts'
+import { swipeRide, RideControls } from '../src/snow/input/controls.ts'
+import { selectLevel } from '../src/snow/terrain/park.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
 import type { Rider, Level } from '../src/snow/types.ts'
 
 function start(w: Swipes, sensitivity = 1) {

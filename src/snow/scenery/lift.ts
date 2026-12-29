@@ -1,8 +1,8 @@
 import type { WindField } from '../atmosphere/wind.ts'
 import * as T from 'three/webgpu'
 import { fade } from './visibility.ts'
-import { center, height } from '../terrain.ts'
-import { length, liftOffset } from '../course.ts'
+import { center, height } from '../terrain/heightfield.ts'
+import { length, liftOffset } from '../terrain/course.ts'
 
 type Place = (
   name: string,

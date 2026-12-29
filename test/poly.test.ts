@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LinearMipmapLinearFilter, RepeatWrapping, Vector3 } from 'three/webgpu'
 import { ridgeGeometry } from '../src/snow/atmosphere/polyRange.ts'
-import { snowFacets } from '../src/snow/polySnow.ts'
+import { snowFacets } from '../src/snow/surface/polySnow.ts'
 
 test('Poly snow repeats without unfilled texels and keeps the same facets after a restart', () => {
   const tile = snowFacets()

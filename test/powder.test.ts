@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { RepeatWrapping } from 'three/webgpu'
-import { batting, crystalMap, flockAtlas } from '../src/snow/batting.ts'
-import { SnowWake, bankScale, cutScale } from '../src/snow/wake.ts'
-import { Sled } from '../src/snow/physics.ts'
-import { center, height } from '../src/snow/terrain.ts'
-import { piste } from '../src/snow/snow.ts'
-import { surface } from '../src/snow/surface.ts'
-import { length, pisteOffsets } from '../src/snow/course.ts'
+import { batting, crystalMap, flockAtlas } from '../src/snow/surface/batting.ts'
+import { SnowWake, bankScale, cutScale } from '../src/snow/surface/wake.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { center, height } from '../src/snow/terrain/heightfield.ts'
+import { piste } from '../src/snow/surface/piste.ts'
+import { surface } from '../src/snow/surface/surface.ts'
+import { length, pisteOffsets } from '../src/snow/terrain/course.ts'
 
 function ski(wake: SnowWake, turn = 0, brake = false) {
   const s = new Sled()

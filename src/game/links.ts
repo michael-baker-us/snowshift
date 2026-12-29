@@ -1,6 +1,6 @@
 import { parseStyle, parseCamera } from '../shared/art.ts'
 import { isRider } from './riders.ts'
-import type { SnowLevel } from '../snow/levels.ts'
+import type { SnowLevel } from '../snow/terrain/levels.ts'
 export const query = new URLSearchParams(location.search)
 export const preview = query.has('preview')
 function link(params: Record<string, string>) {

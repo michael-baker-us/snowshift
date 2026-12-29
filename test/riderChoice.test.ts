@@ -2,10 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultRider, isRider, selectedRider } from '../src/game/riders.ts'
 import { changeMountain } from '../src/game/rideSetup.ts'
-import { readForecast } from '../src/snow/climate.ts'
-import { snowLevels } from '../src/snow/levels.ts'
-import { selectLevel } from '../src/snow/park.ts'
-import { Sled, tick } from '../src/snow/physics.ts'
+import { readForecast } from '../src/snow/atmosphere/climate.ts'
+import { snowLevels } from '../src/snow/terrain/levels.ts'
+import { selectLevel } from '../src/snow/terrain/park.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
 
 test('every mountain accepts all three riders and lets them ride downhill', () => {
   try {

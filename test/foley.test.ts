@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Powertrain } from '../src/snow/foley.ts'
-import { Sled } from '../src/snow/physics.ts'
+import { Powertrain } from '../src/snow/audio/foley.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
 
 test('engine loads up before the track gains speed and unloads in flight', () => {
   const sled = new Sled()

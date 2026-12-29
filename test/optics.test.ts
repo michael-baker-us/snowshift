@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three/webgpu'
-import { projectFlow } from '../src/shared/optics.ts'
+import { projectFlow } from '../src/snow/camera/optics.ts'
 
 test('edge motion follows projected world travel on a banked portrait or landscape camera', () => {
   for (const aspect of [390 / 844, 16 / 9]) {

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { length, section, solidRadius } from '../src/snow/course.ts'
-import { selectLevel } from '../src/snow/park.ts'
-import { Sled, tick } from '../src/snow/physics.ts'
-import { center, height, powderDepth } from '../src/snow/terrain.ts'
-import { closestTrail, mountainLimit, routes, trailGap, valleyLength } from '../src/snow/trails.ts'
+import { length, section, solidRadius } from '../src/snow/terrain/course.ts'
+import { selectLevel } from '../src/snow/terrain/park.ts'
+import { Sled } from '../src/snow/physics/sled.ts'
+import { tick } from '../src/snow/physics/physicsClock.ts'
+import { center, height, powderDepth } from '../src/snow/terrain/heightfield.ts'
+import { closestTrail, mountainLimit, routes, trailGap, valleyLength } from '../src/snow/terrain/trails.ts'
 
 const peaks = ['aurora', 'cinder', 'cloudbreak'] as const
 test('all five runs separate, stay on the mountain and merge without a seam', () => {
