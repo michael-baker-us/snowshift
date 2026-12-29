@@ -6,7 +6,7 @@ import {
   isWeather,
   readForecast,
   saveForecast,
-  clearForecastLink,
+  clearMountainLink,
   lightNames,
   weatherNames,
 } from '../src/snow/climate.ts'
@@ -61,8 +61,8 @@ test('preserve legacy choices, separate mountains, and leave wind alone', () => 
 })
 
 test('launch overrides transfer the forecast without changing the next mountain', () => {
-  const q = new URLSearchParams('weather=fog&lighting=midnight&style=poly')
+  const q = new URLSearchParams('weather=fog&lighting=midnight&rider=snowmobile&style=poly')
   assert.deepEqual(readForecast('cloudbreak', q), { lighting: 'midnight', weather: 'fog' })
-  clearForecastLink(q)
+  clearMountainLink(q)
   assert.equal(q.toString(), 'style=poly')
 })

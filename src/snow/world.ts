@@ -199,7 +199,7 @@ export async function createWorld(
   }
 
   let focusDistance = 5
-  function update(dt: number, playing: boolean, input: GameInput) {
+  function update(dt: number, playing: boolean, input: GameInput, riderAngle?: number) {
     updateResolution(dt, playing)
     time += dt
     player.setRider(input.rider)
@@ -233,7 +233,24 @@ export async function createWorld(
     pose(s, time, facing, dt, machine)
     // Keep the chase rig warm so returning from overhead has no stale lag.
     chase.follow(s, motion, input.zoom, portrait, motionPreference.matches, time, dt)
-    if (input.isometric) {
+    const isometric = input.isometric && riderAngle === undefined
+    if (riderAngle !== undefined) {
+      // Orbit the camera, leaving the boots, shadows and tracks on the slope.
+      // Looking uphill foreshortens the downhill end of the skis. Leave
+      // room for the tips and the controls along the bottom of the view.
+      const front = Math.max(0, -Math.cos(riderAngle))
+      const radius = Math.max(
+        (s.motor ? 4.85 : 3.55) + 0.81 * front,
+        (s.motor ? 4.7 : 2.63) / camera.aspect,
+      )
+      const x = s.x + Math.sin(riderAngle) * radius
+      const d = s.d - Math.cos(riderAngle) * radius
+      const eye = Math.max(s.y + (s.motor ? 2.15 : 1.64), height(x, d) + 1.02)
+      camera.position.set(x, eye, -d)
+      camera.fov = 45
+      camera.lookAt(s.x, s.y + 0.91 - 0.2 * front, -s.d)
+      camera.updateProjectionMatrix()
+    } else if (isometric) {
       isometricCamera(camera, isoTarget, {
         x: s.x,
         y: s.y + 0.72,
@@ -264,7 +281,7 @@ export async function createWorld(
       if (style === 'miniature' && !preview && !inPark && s.skiing)
         camera.rotation.x += portrait * 0.014 * (1 - lens.lift)
     }
-    slide?.(camera, s.x, s.y, s.d, time, !playing, input.isometric)
+    slide?.(camera, s.x, s.y, s.d, time, !playing, isometric)
     if (art)
       focusDistance = Math.hypot(
         camera.position.x - s.x,
@@ -272,12 +289,12 @@ export async function createWorld(
         camera.position.y - s.y,
       )
     course.syncWake(s, focusDistance)
-    course.sightLine(s, camera, input.isometric)
+    course.sightLine(s, camera, isometric)
     arrangeCourse(s, dt)
     signs?.(s.d)
     competition.update(player, runTime, playing ? dt : 0)
     if (inPark) arrange!(s)
-    const sun = updateLighting(time, s, machine, camera, dt, input.isometric)
+    const sun = updateLighting(time, s, machine, camera, dt, isometric)
     course.update(player, time, dt, fx.release, camera, sun)
     if (pipeline) lens.project(camera, s)
     fx.update(s, dt, time, playing, camera.position, lens.rush)
@@ -291,8 +308,8 @@ export async function createWorld(
       update(0, false, input)
       await renderer.compileAsync(scene, camera)
     },
-    frame(dt: number, playing: boolean, input: GameInput) {
-      update(dt, playing, input)
+    frame(dt: number, playing: boolean, input: GameInput, riderAngle?: number) {
+      update(dt, playing, input, riderAngle)
       if (art) art.render(focusDistance)
       else if (pipeline) pipeline.render()
       else renderer.render(scene, camera)

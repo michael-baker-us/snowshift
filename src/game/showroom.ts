@@ -50,6 +50,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   // At most one captured frame is retained, even when trying many looks.
   let still: { source: string; url: string } | undefined
   function setStill(blob?: Blob) {
+    if (!still && !blob) return
     if (still) URL.revokeObjectURL(still.url)
     still = blob
       ? {

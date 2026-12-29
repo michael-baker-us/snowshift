@@ -297,6 +297,9 @@ body[data-page='Home'] #veil {
   letter-spacing: 0.1em;
   font-size: 0.78em;
 }
+#hero[data-course='glacier'] #machine::after {
+  content: 'Preview';
+}
 #machine svg:last-child {
   order: 1;
 }
@@ -808,7 +811,13 @@ body[data-page='Home'] #veil {
     letter-spacing: 0.06em;
   }
   body[data-roam][data-page='Home'] #veil {
-    background: linear-gradient(#071828e0, transparent 20%, transparent 39%, #03152ba8 54%, #04182b 70%);
+    background: linear-gradient(
+      #071828e0,
+      transparent 20%,
+      transparent 39%,
+      #03152ba8 54%,
+      #04182b 70%
+    );
   }
   body[data-roam][data-page='Home'] #scene img[data-course='pass'] {
     height: clamp(60%, calc(100% - 236px), 72%);

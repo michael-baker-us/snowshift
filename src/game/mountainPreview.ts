@@ -1,4 +1,6 @@
-import './forecast.css'
+import './mountainPreview.css'
+import { riderPicker, riderControls } from './riderPicker.ts'
+import { saveRider } from './riders.ts'
 import { clockLabel, startHours } from '../shared/day.ts'
 import { readCamera, readStyle } from '../shared/art.ts'
 import { el, setText } from '../shared/dom.ts'
@@ -35,18 +37,25 @@ const controls = icon(
 )
 const arrow = icon('m9 5 7 7-7 7')
 
-export function forecastPicker(onApply: (image?: Blob) => void) {
+type Section = 'rider' | 'weather'
+
+export function mountainPreview(onApply: (image?: Blob) => void) {
   const trigger = el('#report')
   const dialog = document.createElement('dialog')
   dialog.id = 'forecast'
-  dialog.setAttribute('aria-label', 'Weather and time of day')
+  dialog.setAttribute('aria-label', 'Rider, weather and time of day')
   dialog.innerHTML = `
     <div class="sky-view"></div>
     <div class="sky-title">
       <div><div id="sky-status" role="status"></div><h2 id="sky-name"></h2></div>
       <button id="sky-cancel" aria-label="Cancel changes">${icon('M5 5l14 14M5 19 19 5')}</button>
     </div>
+    <div class="preview-tabs" role="group" aria-label="Preview controls">
+      <button id="preview-rider">Rider</button>
+      <button id="preview-weather">Weather</button>
+    </div>
     <div class="sky-panel">
+      ${riderControls}
       <div class="sky-weather">
         <h3>Weather <span id="sky-label"></span></h3>
         <div role="group" aria-label="Weather" id="weather-options">
@@ -68,6 +77,10 @@ export function forecastPicker(onApply: (image?: Blob) => void) {
     </div>`
   document.body.append(dialog)
   const view = el('.sky-view')
+  const picker = riderPicker(view, () => send())
+  const tabs = el('.preview-tabs')
+  const rider = el('#preview-rider')
+  const weatherTab = el('#preview-weather')
   const status = el('#sky-status')
   const panel = el('.sky-panel')
   const time = el<HTMLInputElement>('#forecast-time')
@@ -92,9 +105,25 @@ export function forecastPicker(onApply: (image?: Blob) => void) {
     trigger.setAttribute('aria-label', `Weather and time of day: ${weatherNames[weather]}, ${when}`)
   }
 
+  function changeSection(section: Section) {
+    const inspect = section === 'rider'
+    dialog.dataset.section = section
+    rider.setAttribute('aria-pressed', String(inspect))
+    weatherTab.setAttribute('aria-pressed', String(!inspect))
+    el('.rider-choice').hidden = el('.rider-view').hidden = !inspect
+    el('.sky-weather').hidden = el('.sky-time').hidden = inspect
+    const label = inspect ? 'Reset rider and angle' : 'Reset weather and time of day'
+    el('#sky-reset').setAttribute('aria-label', label)
+    el('#sky-reset').title = label
+    send()
+  }
+  rider.onclick = () => changeSection('rider')
+  weatherTab.onclick = () => changeSection('weather')
   function send(reply?: MessagePort) {
+    if (dialog.dataset.state !== 'live' || (panel.inert && !reply)) return
+    const angle = dialog.dataset.section === 'rider' ? picker.angle : undefined
     frame?.contentWindow?.postMessage(
-      { type: 'wildline-forecast', ...draft },
+      { type: 'wildline-forecast', ...draft, rider: picker.rider, angle },
       location.origin,
       reply ? [reply] : [],
     )
@@ -120,7 +149,7 @@ export function forecastPicker(onApply: (image?: Blob) => void) {
     const label = clockLabel(startHours[draft.lighting]) + ' · ' + lightNames[draft.lighting]
     setText(el('#sky-clock'), label)
     time.setAttribute('aria-valuetext', label)
-    if (dialog.dataset.state === 'live') send()
+    send()
   }
   function setTime(i: number) {
     draft.lighting = lights[i]
@@ -130,6 +159,7 @@ export function forecastPicker(onApply: (image?: Blob) => void) {
   earlier.onclick = () => setTime(time.valueAsNumber - 1)
   later.onclick = () => setTime(time.valueAsNumber + 1)
   el('#sky-reset').onclick = () => {
+    if (dialog.dataset.section === 'rider') return picker.reset()
     draft = defaultForecast(level)
     update()
   }
@@ -140,7 +170,7 @@ export function forecastPicker(onApply: (image?: Blob) => void) {
     snapshot = undefined
     frame = undefined
     view.replaceChildren()
-    panel.inert = false
+    tabs.inert = panel.inert = false
     delete dialog.dataset.state
   }
   function cancel() {
@@ -149,6 +179,7 @@ export function forecastPicker(onApply: (image?: Blob) => void) {
   }
   function commit(image?: Blob) {
     saveForecast(level, draft, query)
+    saveRider(query, level, picker.rider)
     cancel()
     report(level)
     onApply(image)
@@ -161,8 +192,11 @@ export function forecastPicker(onApply: (image?: Blob) => void) {
 
   // Keep the heavy scene in its own document. Removing the frame releases
   // the Three.js renderer before the player starts a level or opens Gear.
-  function open(course: SnowLevel) {
+  function open(course: SnowLevel, section: Section) {
     level = course
+    dialog.dataset.course = course
+    picker.open(level)
+    changeSection(section)
     draft = readForecast(course, query)
     update()
     setText(el('#sky-name'), courses[course].name)
@@ -172,10 +206,12 @@ export function forecastPicker(onApply: (image?: Blob) => void) {
       level,
       forecast: '1',
       ...draft,
+      rider: picker.rider,
       style: readStyle(query),
       camera: readCamera(query).toLowerCase(),
     })
-    for (const field of ['rider', 'paint', 'webgl', 'lite'])
+    if (section === 'rider') params.set('angle', String(picker.angle))
+    for (const field of ['paint', 'webgl', 'lite'])
       if (query.has(field)) params.set(field, query.get(field)!)
     frame = document.createElement('iframe')
     frame.title = 'Mountain preview'
@@ -198,7 +234,7 @@ export function forecastPicker(onApply: (image?: Blob) => void) {
   })
   apply.onclick = () => {
     if (dialog.dataset.state !== 'live') return commit()
-    panel.inert = true
+    tabs.inert = panel.inert = true
     // WebKit can report a different WindowProxy for a message sent
     // from a canvas encoder callback. Give just this capture a reply port.
     const channel = new MessageChannel()

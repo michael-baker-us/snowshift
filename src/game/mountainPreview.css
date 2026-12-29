@@ -62,7 +62,16 @@ body:has(#forecast[open]) > :is(main, header) {
   grid-area: 1/1;
   pointer-events: none;
 }
+#forecast[data-section='rider'][data-state='live'] .sky-view {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+#forecast[data-section='rider'][data-state='live'] .sky-view:active {
+  cursor: grabbing;
+}
 .sky-view iframe {
+  pointer-events: none;
   width: 100%;
   height: 100%;
   position: absolute;
@@ -74,6 +83,7 @@ body:has(#forecast[open]) > :is(main, header) {
   opacity: 1;
 }
 .sky-title {
+  pointer-events: none;
   grid-area: 1/1;
   align-self: start;
   z-index: 1;
@@ -107,6 +117,7 @@ body:has(#forecast[open]) > :is(main, header) {
   margin-right: 8px;
 }
 #sky-cancel {
+  pointer-events: auto;
   background: #071c30a8;
   border-radius: 50%;
   border: 1px solid #fff6;
@@ -131,12 +142,12 @@ body:has(#forecast[open]) > :is(main, header) {
   justify-content: space-between;
   margin-bottom: 12px;
 }
-#weather-options {
+:is(#weather-options, #rider-options) {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: clamp(4px, 0.5vw, 12px);
 }
-#weather-options button {
+:is(#weather-options, #rider-options) button {
   border-radius: 6px;
   background: #dee8ee;
   display: flex;
@@ -148,23 +159,55 @@ body:has(#forecast[open]) > :is(main, header) {
   font-size: clamp(11px, 1.04vw, 16px);
   min-height: clamp(58px, 8.6vh, 96px);
 }
-#weather-options svg {
+:is(#weather-options, #rider-options) svg {
   width: clamp(22px, 2vw, 32px);
   height: auto;
   stroke-width: 1.7;
 }
-#weather-options button[aria-pressed='true'] {
+:is(#weather-options, #rider-options) button[aria-pressed='true'] {
   background: #0d263b;
   color: white;
   box-shadow: inset 0 -4px var(--hot);
 }
-#weather-options [aria-pressed='true'] svg {
+:is(#weather-options, #rider-options) [aria-pressed='true'] svg {
   color: #ff9064;
+}
+#rider-options {
+  grid-template-columns: repeat(3, 1fr);
+}
+#rider-options button:disabled {
+  opacity: 0.43;
+}
+.preview-tabs {
+  grid-area: 1/1;
+  align-self: end;
+  justify-self: center;
+  display: flex;
+  margin-bottom: clamp(12px, 3dvh, 36px);
+  padding: 3px;
+  border: 1px solid #ffffff59;
+  border-radius: 28px;
+  background: #081c2fee;
+  box-shadow: 0 3px 12px #07142940;
+  z-index: 1;
+}
+.preview-tabs button {
+  width: clamp(93px, 8vw, 160px);
+  border-radius: inherit;
+  font-size: clamp(14px, 1.1vw, 20px);
+  font-weight: 700;
+}
+.preview-tabs [aria-pressed='true'] {
+  color: #071e31;
+  background: white;
+}
+.preview-tabs button:focus-visible {
+  outline-color: var(--hot);
 }
 #sky-label {
   display: none;
 }
-#sky-clock {
+:is(#sky-clock, #angle-label, #rider-role) {
   letter-spacing: 0;
   text-transform: none;
   font-size: 1.1em;
@@ -191,10 +234,10 @@ body:has(#forecast[open]) > :is(main, header) {
 .time-controls button:disabled {
   opacity: 0.25;
 }
-#earlier svg {
+:is(#earlier, #turn-left) svg {
   transform: rotate(180deg);
 }
-#forecast-time {
+:is(#forecast-time, #rider-angle) {
   appearance: none;
   -webkit-appearance: none;
   margin: 0;
@@ -214,7 +257,10 @@ body:has(#forecast[open]) > :is(main, header) {
   height: 44px;
   touch-action: none;
 }
-#forecast-time::-webkit-slider-thumb {
+#rider-angle {
+  background: linear-gradient(#b6cbd7, #b6cbd7) center/100% 7px no-repeat;
+}
+:is(#forecast-time, #rider-angle)::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 23px;
@@ -224,7 +270,7 @@ body:has(#forecast[open]) > :is(main, header) {
   background: #0a2033;
   box-shadow: 0 1px 7px #04162e88;
 }
-#forecast-time::-moz-range-thumb {
+:is(#forecast-time, #rider-angle)::-moz-range-thumb {
   border: 4px solid white;
   border-radius: 50%;
   background: #0a2033;
@@ -265,7 +311,7 @@ body:has(#forecast[open]) > :is(main, header) {
   .sky-title {
     padding-block: 12px 32px;
   }
-  #weather-options button {
+  :is(#weather-options, #rider-options) button {
     font-size: 10px;
     min-height: 49px;
     gap: 2px;
@@ -292,6 +338,12 @@ body:has(#forecast[open]) > :is(main, header) {
     grid-template-columns: minmax(185px, 1.1fr) minmax(175px, 1fr) auto;
     gap: 10px;
   }
+  #forecast:not([data-course='glacier']) #rider-role {
+    display: none;
+  }
+  #rider-options button {
+    font-size: 9px;
+  }
   #sky-label {
     display: inline;
     letter-spacing: 0;
@@ -313,7 +365,7 @@ body:has(#forecast[open]) > :is(main, header) {
   .sky-panel h3 {
     margin-bottom: 8px;
   }
-  #weather-options button {
+  :is(#weather-options, #rider-options) button {
     min-height: clamp(54px, 7.6dvh, 80px);
     font-size: clamp(10px, 2.8vw, 16px);
   }
@@ -327,7 +379,7 @@ body:has(#forecast[open]) > :is(main, header) {
   #sky-apply {
     min-height: 49px;
   }
-  .sky-time h3 {
+  :is(.sky-time, .rider-view) h3 {
     margin-bottom: 0;
   }
 }
@@ -338,5 +390,26 @@ body:has(#forecast[open]) > :is(main, header) {
   }
   .sky-title {
     padding-block: 12px 32px;
+  }
+}
+
+@media (orientation: landscape) {
+  .preview-tabs {
+    justify-self: end;
+    margin-right: var(--edge-x);
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .preview-tabs button {
+    width: clamp(68px, 10vw, 96px);
+    font-size: 12px;
+  }
+}
+@media (orientation: portrait) and (max-height: 670px) {
+  .preview-tabs {
+    margin-bottom: 6px;
+  }
+  .preview-tabs button {
+    min-height: 37px;
   }
 }

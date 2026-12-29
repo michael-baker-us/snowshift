@@ -68,9 +68,10 @@ export function readForecast(level: SnowLevel, params: URLSearchParams): Forecas
   }
 }
 
-export function clearForecastLink(params: URLSearchParams) {
+export function clearMountainLink(params: URLSearchParams) {
   params.delete('lighting')
   params.delete('weather')
+  params.delete('rider')
 }
 
 export function saveForecast(level: SnowLevel, value: Forecast, params: URLSearchParams) {

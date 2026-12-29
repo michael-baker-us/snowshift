@@ -2,8 +2,8 @@ import { mountainCourse } from '../snow/levels.ts'
 import './home.css'
 import { competition } from './experience.ts'
 import { rideColor, saveRideColor } from './finishColor.ts'
-import { clearForecastLink } from '../snow/climate.ts'
-import { forecastPicker } from './forecast.ts'
+import { clearMountainLink } from '../snow/climate.ts'
+import { mountainPreview } from './mountainPreview.ts'
 import { trailNames, trailColors } from '../snow/trails.ts'
 import { difficulty, draw } from '../snow/trailDrawing.ts'
 import { readCamera, readStyle, posterURL } from '../shared/art.ts'
@@ -139,7 +139,7 @@ document.body.innerHTML = `
     </div>
     <section id="art" aria-label="Art style and camera"></section>
     <div id="drop">
-      <button id="machine">${icon('rider')}<span></span>${icon('next')}</button>
+      <button id="machine" aria-haspopup="dialog">${icon('rider')}<span></span>${icon('next')}</button>
       <button class="launch" id="play"><span><small></small><strong></strong></span>${icon('downhillArrow')}</button>
     </div>
   </section>
@@ -200,8 +200,12 @@ const panel = el('#panel'),
   picker = el<HTMLSelectElement>('#picker'),
   hero = el('#hero')
 const stage = showroom(el('#scene'), panel)
-const conditions = forecastPicker(stage.setStill)
-el('#report').onclick = () => conditions.open(course)
+const setup = mountainPreview((image) => {
+  showVehicle()
+  stage.setStill(image)
+})
+el('#report').onclick = () => setup.open(course, 'weather')
+el('#machine').onclick = () => setup.open(course, 'rider')
 const styles = stylePicker(el('#art'), stage.showPoster)
 let sound: ReturnType<typeof ambience> | undefined
 const wind = el('#wind')
@@ -377,7 +381,7 @@ function configure() {
   )
 }
 function garageVehicle(): Rider {
-  return course === 'glacier' ? 'snowmobile' : selectedRider(query, course === 'park')
+  return selectedRider(query, course)
 }
 function options(label: string, items: string[][], value: string) {
   picker.setAttribute('aria-label', label)
@@ -423,7 +427,10 @@ function updatePanel() {
   content.scrollTop = 0
 }
 function applyFilter() {
-  if (page === 'Garage') saveRider(query, picker.value)
+  if (page === 'Garage') {
+    saveRider(query, garageCourse(picker.value), picker.value)
+    stage.setStill()
+  }
   updatePanel()
 }
 picker.onchange = applyFilter
@@ -531,11 +538,13 @@ function showVehicle() {
   )
   const name = riders[model].name
   setText(el('#machine span'), name)
-  el('#machine').setAttribute('aria-label', name + ' · Change rider')
+  el('#machine').setAttribute(
+    'aria-label',
+    name + (course === 'glacier' ? ' · Preview rider' : ' · Change rider'),
+  )
 }
-el('#machine').onclick = () => openPage('Garage')
 function select(id: Course) {
-  if (id !== course) clearForecastLink(query)
+  if (id !== course) clearMountainLink(query)
   course = id
   rememberMenu()
   const choices = coursesFor(mode)
@@ -560,7 +569,7 @@ function select(id: Course) {
   setText(el('h1'), escape?.name ?? data.name)
   el('#plan-trail').hidden = !mountainCourse(id) || !!escape
   el('#discipline').innerHTML = icon('peaks') + (escape ? 'Escape' : data.sport)
-  conditions.report(id)
+  setup.report(id)
   const detail = escape
     ? 'Avalanche'
     : id === 'park'
@@ -681,12 +690,16 @@ document.addEventListener('click', (e) => {
   if (d.activity) location.assign(playLink(d.preview as Course, d.event, readMode(d.activity)))
   if (d.paint) {
     swatch = Number(d.paint)
-    if (!competition) saveRideColor(query, swatch)
+    if (!competition) {
+      saveRideColor(query, swatch)
+      stage.setStill()
+    }
     configure()
   }
   if (target.id === 'equip' && !competition) openPage('Home')
   else if (target.id === 'equip' && equip(p, swatch)) {
     balance()
+    stage.setStill()
     configure()
     if (!saveProfile(p)) setText(el('#equip'), 'Storage unavailable')
   }
@@ -710,7 +723,7 @@ hero.onpointerup = (e) => {
 }
 addEventListener('keydown', (e) => {
   if (
-    conditions.dialog.open ||
+    setup.dialog.open ||
     planner.open ||
     styles.dialog.open ||
     chooser.open ||
@@ -755,7 +768,7 @@ addEventListener('pageshow', (e) => {
   swatch = rideColor(query, p.paint)
   showVehicle()
   balance()
-  conditions.report(course)
+  setup.report(course)
   openPage(page, picker.value)
 })
 balance()

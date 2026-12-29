@@ -17,8 +17,8 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
       select.disabled = true
       for (const button of rides) button.disabled = true
     } else if (name === 'rider') {
-      select.value = selectedRider(query, input.level === 'park')
-      select.addEventListener('change', () => saveRider(query, select.value))
+      select.value = selectedRider(query, input.level)
+      select.addEventListener('change', () => saveRider(query, input.level, select.value))
     } else if (name === 'weather' || name === 'lighting') {
       const options = name === 'weather' ? weatherNames : lightNames
       for (const [key, label] of Object.entries(options)) select.add(new Option(label, key))
@@ -52,8 +52,10 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
       sync()
       if (name === 'lighting' || name === 'weather') saveForecast(input.level, input, query)
     }
+    return sync
   }
-  for (const name of ['rider', 'weather', 'wind', 'lighting'] as const) bindSetting(name)
+  const syncRider = bindSetting('rider')
+  for (const name of ['weather', 'wind', 'lighting'] as const) bindSetting(name)
   for (const button of rides) {
     button.onclick = () => {
       const select = el<HTMLSelectElement>('#rider')
@@ -63,7 +65,11 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
     }
   }
   return Object.assign(rideSettings(input), {
-    updateForecast() {
+    updateMountain() {
+      if (!forced) {
+        el<HTMLSelectElement>('#rider').value = selectedRider(query, input.level)
+        syncRider()
+      }
       const next = readForecast(input.level, query)
       el<HTMLSelectElement>('#weather').value = input.weather = next.weather
       el<HTMLSelectElement>('#lighting').value = input.lighting = next.lighting
