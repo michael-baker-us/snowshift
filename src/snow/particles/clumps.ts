@@ -1,4 +1,4 @@
-import type { Emission } from './spray.ts'
+import type { Emission, PowderSource } from './spray.ts'
 import type { SnowWake } from '../wake.ts'
 import type { WindField } from '../atmosphere/wind.ts'
 import type { Sled } from '../physics.ts'
@@ -6,15 +6,10 @@ import * as T from 'three/webgpu'
 import { blanket, height, powderDepth } from '../terrain.ts'
 import { random } from '../../shared/math.ts'
 
-interface Fragment {
+interface Fragment extends PowderSource {
   canopy?: boolean
   floor?: number
-  x: number
-  y: number
-  d: number
-  v: number
-  vx: number
-  vy: number
+  shedAt: number
   spin: number
   radius: number
   landed: boolean
@@ -23,7 +18,13 @@ interface Fragment {
 
 // Dense fragments separate from the spray. They move with the blade briefly,
 // tumble under gravity and settle back into the changing surface.
-export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry, styled = false) {
+export function clumps(
+  scene: T.Object3D,
+  wake: SnowWake,
+  ice: T.BufferGeometry,
+  shed: (source: PowderSource, behind: number, radius: number, clearance: number) => void,
+  styled = false,
+) {
   const capacity = 512
   const material = new T.MeshStandardMaterial({
     color: 0xeef6ff,
@@ -54,8 +55,9 @@ export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry,
         const front = (1 - rand() * 2) * e.reach
         const x = e.x - front * e.t + side * e.offset * e.c
         const d = e.d + front * e.c + side * e.offset * e.t
+        const size = rand()
         const radius =
-          (0.013 + rand() ** 2 * (0.033 + 0.048 * e.power)) *
+          (0.009 + size ** 2.5 * (0.027 + 0.035 * e.power)) *
           (0.86 + e.depth * 0.44) *
           (wake.bankCompression
             ? 0.095 + Math.min(1, e.power) * 0.15
@@ -76,6 +78,7 @@ export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry,
           vy: kick + e.gx * vx + e.gd * v,
           spin: rand() * 6.28,
           radius,
+          shedAt: size > 0.93 && e.power > 0.29 ? 0.065 : Infinity,
           landed: false,
           bounced: false,
         })
@@ -93,6 +96,7 @@ export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry,
           spin: rand() * 6.28,
           radius: 0.024 + rand() ** 2 * (0.069 + force * 0.043),
           canopy: true,
+          shedAt: 0.15,
           landed: false,
           bounced: false,
         })
@@ -117,6 +121,17 @@ export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry,
         const floor = height(p.x, p.d) + blanket(powderDepth(p.x, p.d)) + wake.offset(p.x, p.d)
         const floorSpeed = dt > 0 ? (floor - (p.floor ?? floor)) / dt : 0
         p.floor = floor
+        if (p.shedAt !== Infinity && !p.bounced && !p.landed && dt > 0) {
+          const speed = Math.hypot(p.vx, p.vy, p.v)
+          const travel = speed * dt
+          while (speed > 0 && p.shedAt <= travel) {
+            const behind = (travel - p.shedAt) / speed
+            const clearance = p.y - floor + (floorSpeed - p.vy) * behind
+            if (clearance > 0.065) shed(p, behind, p.radius, clearance)
+            p.shedAt += 0.165
+          }
+          p.shedAt -= travel
+        }
         if (p.landed || (p.y <= floor && p.vy < floorSpeed)) {
           p.y = floor
           const entry = Math.min(4.8, floorSpeed - p.vy)
@@ -128,7 +143,8 @@ export function clumps(scene: T.Object3D, wake: SnowWake, ice: T.BufferGeometry,
           } else {
             if (!p.landed) {
               if (p.canopy) wake.settle(p.x, p.d, p.radius)
-              else if (wake.bankCompression && p.radius > 0.009) wake.settle(p.x, p.d, p.radius * 0.68)
+              else if (wake.bankCompression && p.radius > 0.009)
+                wake.settle(p.x, p.d, p.radius * 0.68)
             }
             p.landed = true
           }

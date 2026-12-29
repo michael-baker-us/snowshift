@@ -1,5 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { BufferGeometry, Scene } from 'three/webgpu'
+import { WindField } from '../src/snow/atmosphere/wind.ts'
+import { clumps } from '../src/snow/particles/clumps.ts'
+import { powderFlow } from '../src/snow/particles/flow.ts'
 import { Sled, tick } from '../src/snow/physics.ts'
 import { height, blanket, powderDepth } from '../src/snow/terrain.ts'
 import { SnowWake } from '../src/snow/wake.ts'
@@ -70,4 +74,97 @@ test('a long skid never grows the pool and restart clears the wake', () => {
   assert.ok(cloud.pool.every((p) => p.active))
   cloud.reset()
   assert.ok(cloud.pool.every((p) => !p.active))
+})
+
+test('a loaded edge rolls powder outward, lifts the lip and folds it back over the spray', () => {
+  const flow = powderFlow()
+  const jet = { ...drive(1)[0], x: 0, d: 0, c: 1, t: 0, offset: 0, reach: 0, power: 1, flux: 1 }
+  function probe(x: number, clearance: number) {
+    const p = { x, clearance, d: 0, vx: 0, vy: 0, v: 0, angle: 0 }
+    flow.stir(p, tick)
+    return p
+  }
+  for (const side of [-1, 1]) {
+    flow.inject({ ...jet, side }, 0, 0)
+    assert.ok(probe(side * 0.22, 0.12).vx * side > 0)
+    assert.ok(probe(side * 0.65, 0.5).vy > 0)
+    assert.ok(probe(side * 0.22, 0.92).vx * side < 0)
+    assert.equal(probe(5, 0.12).vx, 0)
+    flow.reset()
+    assert.equal(probe(side * 0.22, 0.12).vx, 0)
+  }
+  const glide = { ...jet, speed: 0, jet: 0, power: 0.01, flux: 0.01 }
+  flow.inject(glide, 0, 0)
+  assert.equal(probe(0, 0.12).vx, 0)
+  flow.inject(glide, 0, 1)
+  assert.notEqual(probe(0, 0.12).vx, 0)
+  flow.advance(0.7, 0)
+  assert.equal(probe(0, 0.12).vx, 0)
+})
+
+test('dust trails follow the flight path, slow down and never displace the main spray', () => {
+  const cloud = powderCloud(48, 8)
+  const jet = drive(1)[0]
+  cloud.emit(jet, 0, tick, 2)
+  const source = { x: 0, y: height(0, 0) + 2, d: 0, vx: 4, v: 6, vy: 2 }
+  for (let i = 0; i < 100; i++) cloud.shed(source, 0.025, 0.05, 2)
+  const trails = () => cloud.pool.filter((p) => p.active && p.trail)
+  assert.equal(cloud.pool.length, 48)
+  assert.equal(trails().length, 8)
+  assert.equal(cloud.pool.filter((p) => p.active && !p.trail).length, 40)
+  for (const p of trails()) {
+    assert.equal(p.x, -0.1)
+    assert.equal(p.y, source.y - 0.05)
+    assert.equal(p.d, -6 * 0.025)
+    assert.ok(p.v > 0 && p.v < source.v)
+  }
+  const wake = new SnowWake()
+  for (let i = 0; i < 60; i++) cloud.update({ d: 0 }, tick, 0, wake)
+  assert.equal(trails().length, 0)
+})
+
+test('falling snow sheds by distance across frame rates and stops shedding on the ground', () => {
+  function count(hz: number) {
+    const s = new Sled()
+    const field = new WindField()
+    let samples = 0
+    const flakes = clumps(
+      new Scene(),
+      new SnowWake(),
+      new BufferGeometry(),
+      (_, behind, radius, clearance) => {
+        assert.ok(behind >= 0 && behind <= 1 / hz)
+        assert.ok(clearance > 0.065 && radius > 0)
+        samples++
+      },
+    )
+    flakes.release(0, height(0, 0) + 2, 0, 0.8, 4, 1)
+    for (let i = 0; i < 2 * hz; i++) flakes.update(s, 1 / hz, field)
+    const airborne = samples
+    assert.ok(airborne > 0)
+    for (let i = 0; i < hz; i++) flakes.update(s, 1 / hz, field)
+    assert.equal(samples, airborne)
+    return samples
+  }
+  assert.ok(Math.abs(count(30) / count(120) - 1) < 0.05)
+})
+
+test('a carve leaves many more airborne clump trails than a straight glide', () => {
+  function run(turn: number) {
+    const s = new Sled()
+    const wake = new SnowWake()
+    const wind = new WindField()
+    let samples = 0
+    const flakes = clumps(new Scene(), wake, new BufferGeometry(), () => samples++)
+    Object.assign(s, { x: 0, y: height(0, 0), v: 15 })
+    for (let i = 0; i < 120; i++) {
+      s.step({ turn, brake: false }, [], () => {})
+      wake.stamp(s)
+      s.runners.forEach((blade, k) => flakes.emit(launch(s, blade), k, tick, 0))
+      flakes.update(s, tick, wind)
+    }
+    return samples
+  }
+  const glide = run(0)
+  assert.ok(Math.min(run(-1), run(1)) > 3 * glide)
 })

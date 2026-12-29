@@ -1,19 +1,22 @@
 import type { SnowWake } from '../wake.ts'
-import type { WindField } from '../atmosphere/wind.ts'
+import { powderFlow, type Breeze } from './flow.ts'
 import type { Sled } from '../physics.ts'
 import type { Runner } from '../types.ts'
 import { blanket, grade, height, powderDepth } from '../terrain.ts'
 import { clamp, random } from '../../shared/math.ts'
 
 export type Emission = ReturnType<typeof launch>
-interface Particle {
+export interface PowderSource {
   x: number
   d: number
   y: number
   vx: number
   v: number
   vy: number
-  side: number
+}
+
+interface Particle extends PowderSource {
+  trail: boolean
   life: number
   angle: number
   spin: number
@@ -85,51 +88,82 @@ export function trackSpray(s: Sled, side: number, impact = 0) {
   return e
 }
 
-export function powderCloud(capacity: number) {
+export function powderCloud(capacity: number, trailSlots = 0) {
+  const flow = powderFlow()
+  trailSlots = clamp(Math.floor(trailSlots), 0, capacity - 1)
+  const main = capacity - trailSlots
+  let trailCursor = 0
+  let dustRand = random(8612)
   let rand = random(7241)
   const pool: Particle[] = Array.from({ length: capacity }, () => ({ active: false }) as Particle)
   const budget = [0, 0]
   let cursor = 0
   function puff(e: Emission) {
-    const p = pool[cursor++ % capacity]
+    const p = pool[cursor++ % main]
     // A dense low sheet breaks into a much slower, suspended cloud.
-    const low = rand() < 0.69
+    const low = rand() < 0.62
     const side = rand() < 0.95 ? e.side : -e.side
     const along = (rand() ** 1.48 * 2 - 1) * e.reach
     const across = side * (e.offset + 0.09 * rand())
     const dx = across * e.c - along * e.t,
       dd = along * e.c + across * e.t
-    const jet = e.jet * side * (0.28 + 0.83 * rand())
+    const jet = e.jet * side * (0.48 + 0.79 * rand())
     const forward = e.speed * (0.18 + 0.48 * rand())
     p.x = e.x + dx
     p.d = e.d + dd
     p.y = e.y + e.gx * dx + e.gd * dd + 0.045
     p.vx = jet * e.c - forward * e.t
     p.v = forward * e.c + jet * e.t
-    p.vy = p.vx * e.gx + p.v * e.gd + e.rise * (0.4 + 0.72 * rand()) * (low ? 0.61 : 1)
-    p.canopy = false
+    p.vy = p.vx * e.gx + p.v * e.gd + e.rise * (0.32 + 0.69 * rand()) * (low ? 0.52 : 0.91)
+    p.canopy = p.trail = false
     p.low = low
-    p.side = side
     p.life = (low ? 0.24 : 0.64) + rand() * (low ? 0.24 : 0.54)
     p.angle = (rand() - 0.5) * 1.24 + side * 0.28
     p.spin = (rand() - 0.5) * 2.9 - side * 0.61
     p.tile = Math.floor(rand() * 16)
     p.seed = rand() * 6.28
-    p.size = (0.44 + 0.54 * rand()) * (0.63 + e.power * 0.72)
-    p.opacity = (0.29 + 0.43 * e.power) * (low ? 0.96 : 0.46)
+    p.size = (0.47 + 0.54 * rand()) * (0.68 + e.power * 0.69)
+    p.opacity = (0.28 + 0.49 * e.power) * (low ? 0.89 : 0.64)
     p.clearance = 0
     p.age = 0
     p.active = true
   }
   return {
     pool,
+    // Keep a bounded share of the existing sprite budget for the wakes of
+    // large fragments. Sampling along the arc avoids gaps on a slow frame.
+    shed(source: PowderSource, behind: number, radius: number, clearance: number) {
+      if (!trailSlots) return
+      const p = pool[main + (trailCursor++ % trailSlots)]
+      p.x = source.x - source.vx * behind
+      p.y = source.y - source.vy * behind
+      p.d = source.d - source.v * behind
+      const carry = 0.24 + dustRand() * 0.23
+      p.vx = source.vx * carry
+      p.v = source.v * carry
+      p.vy = source.vy * carry + 0.32
+      p.seed = dustRand() * 6.28
+      p.tile = Math.floor(dustRand() * 16)
+      p.spin = (dustRand() - 0.5) * 4
+      p.angle = p.seed
+      p.life = 0.21 + dustRand() * 0.14
+      p.size = 0.17 + radius * 4.1
+      p.opacity = 0.74 + dustRand() * 0.31
+      p.age = behind
+      p.clearance = clearance
+      p.low = p.canopy = false
+      p.active = p.trail = true
+    },
     reset() {
       for (const p of pool) p.active = false
       budget.fill(0)
-      cursor = 0
+      flow.reset()
+      cursor = trailCursor = 0
       rand = random(7241)
+      dustRand = random(8612)
     },
     emit(e: Emission, i: number, dt: number, impact = 0) {
+      flow.inject(e, i, impact)
       budget[i] += dt * (e.speed * (1.8 + e.power * 5.2) + e.flux * 85) + impact * 23
       while (budget[i] >= 1) {
         budget[i]--
@@ -138,7 +172,7 @@ export function powderCloud(capacity: number) {
     },
     release(x: number, y: number, d: number, force: number, velocity: number, side: number) {
       for (let i = 0; i < 4 + force * 13; i++) {
-        const p = pool[cursor++ % capacity]
+        const p = pool[cursor++ % main]
         p.x = x + (rand() - 0.5) * 0.82
         p.d = d + (rand() - 0.5) * 0.91
         p.y = y + (rand() - 0.5) * 0.55
@@ -148,18 +182,18 @@ export function powderCloud(capacity: number) {
         p.angle = rand() * 2 - 1
         p.spin = rand() * 2 - 1
         p.seed = rand() * 6.28
-        p.side = side
         p.tile = Math.floor(rand() * 16)
         p.size = 0.81 + rand() * 1.15
         p.opacity = 0.23 + force * 0.39
         p.age = 0
         p.life = 1.07 + rand() * 1.29
         p.active = p.canopy = true
-        p.low = false
+        p.low = p.trail = false
         p.clearance = 1
       }
     },
-    update(s: Pick<Sled, 'd'>, dt: number, wind: number | WindField, wake: SnowWake) {
+    update(s: Pick<Sled, 'd'>, dt: number, wind: Breeze, wake: SnowWake) {
+      flow.advance(dt, wind)
       for (const p of pool) {
         if (!p.active) continue
         p.age += dt
@@ -171,15 +205,21 @@ export function powderCloud(capacity: number) {
         const local =
           typeof wind === 'number' ? wind : wind.at(p.x, p.d, p.clearance) * (p.low ? 0.38 : 0.66)
         const drag = 1 - Math.exp(-dt * (p.canopy ? 1.91 : p.low ? 2.5 : 3.7))
-        p.vx += (local + 1.42 * Math.cos(phase) - p.side * p.age * 1.75 - p.vx) * drag
+        p.vx += (local + 0.66 * Math.cos(phase) - p.vx) * drag
         p.v += (0.4 * Math.sin(phase) - p.v) * drag
-        p.vy += (-0.43 + 0.96 * Math.sin(phase + 0.12 * p.seed) - p.vy) * drag
-        p.vy -= (p.canopy ? 3.6 : p.low ? 6.2 : 0.87) * dt
+        p.vy += (0.52 * Math.sin(phase + p.seed) - p.vy) * drag
+        p.vy -= (p.canopy ? 4.4 : p.low ? 7.3 : 1.7) * dt
+        if (!p.canopy) flow.stir(p, dt)
         p.x += p.vx * dt
         p.d += p.v * dt
         p.y += p.vy * dt
         const floor = height(p.x, p.d) + blanket(powderDepth(p.x, p.d)) + wake.offset(p.x, p.d)
-        p.y = Math.max(floor + 0.035, p.y)
+        if (p.y < floor + 0.035) {
+          // Spread along the ground instead of accumulating downward speed.
+          p.y = floor + 0.035
+          p.vy = Math.max(0, p.vy)
+          p.age += dt * (p.low ? 0.45 : 0.24)
+        }
         p.clearance = p.y - floor
       }
     },

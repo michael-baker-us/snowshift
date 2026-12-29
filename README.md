@@ -128,6 +128,8 @@ You can also change **Ride settings → Weather** at the start or while paused. 
 
 Carve across the slope at golden hour and watch the sunlight catch the loose snow beside your tracks. High banks settle into the grooves. Fresh snowfall gradually fills them in, especially behind a ridge in a crosswind. Switch to **Clear** to keep the packed lines visible while nearby powder still moves. The settling and lighting were inspired by [wobble FX’s snow lab](https://github.com/dxu/wobble-fx/tree/main/snow).
 
+Try a hard stop, then let the wind carry the cloud away. Powder rolls up from the loaded edge and folds back over the spray. Look for little dust trails behind the larger clumps. Inspired by the [wobble FX powder experiment](https://github.com/dxu/wobble-fx/blob/main/snow/docs/powder/flow.mjs), Wildline models up to twelve short-lived vortices and lights the moving puffs using the Blender powder atlas. The trails share the same 320 puffs on mobile or 480 on desktop.
+
 Under **Ride settings → Wind**, choose Calm, Light breeze, Variable (the default), Strong gusts, Steady left, or Steady right. Variable brings stronger gusts in Blizzard and Thunderstorm. Other wind choices override those gusts. Left and right describe where the wind blows as you face downhill. You can change it while paused. The browser remembers both weather and wind when local storage is available.
 
 In **Ride settings**, choose **Start time** to jump to Dawn, Golden hour, Daylight, Sunset, Alpenglow, Moonlight, or Midnight. The clock beside the pass name advances even before you drop in. Restarting returns to the selected time.

@@ -64,8 +64,8 @@ export function effects(
   options: EffectOptions,
 ) {
   const { renderer, phone, mistScene, ice, spindrift, depth } = options
-  const fragments = clumps(scene, wake, ice, style !== 'original')
   const dust = mist(mistScene, spindrift, weather, depth, phone, style !== 'original')
+  const fragments = clumps(scene, wake, ice, dust.shed, style !== 'original')
   const grains = crystals(scene, renderer, weather, phone, options.snowHeight)
   let impact = 0
   let trackSide = 0
@@ -116,7 +116,7 @@ export function effects(
     contact(s: Sled, h: number) {
       grains.tick(h)
       const speed = Math.hypot(s.v, s.vx)
-      if (s.ground && (speed > 0.3 || impact)) {
+      if (s.ground && !s.grind && (speed > 0.3 || impact)) {
         for (let i = 0; i < 2; i++) {
           // Alternate one blade with one side of the track at 120 Hz.
           // The mobile GPU launch buffer still receives two events per tick.
@@ -179,12 +179,19 @@ export function effects(
         fragments.release(x, y, d, energy, velocity, dir)
       }
     },
-    update(s: Sled, dt: number, time: number, playing: boolean, eye: T.Vector3, rush: number) {
+    update(
+      s: Sled,
+      dt: number,
+      time: number,
+      playing: boolean,
+      camera: T.PerspectiveCamera,
+      rush: number,
+    ) {
       if (!playing) dust.advance(s, dt, weather.flow, wake)
       grains.update(s, s.wind * 0.49)
-      dust.update()
       fragments.update(s, dt, weather.flow)
-      snow.update(s, dt, time, eye, rush)
+      dust.update(s, camera)
+      snow.update(s, dt, time, camera.position, rush)
       debris.count = 0
       for (let j = chunks.length - 1; j >= 0; j--) {
         const p = chunks[j]
@@ -205,7 +212,9 @@ export function effects(
           }
         }
         scratch.position.set(p.x, p.y, -p.d)
-        scratch.scale.set(p.len, p.thick, p.thick * 1.35).multiplyScalar(Math.min(1, (4 - p.age) * 2))
+        scratch.scale
+          .set(p.len, p.thick, p.thick * 1.35)
+          .multiplyScalar(Math.min(1, (4 - p.age) * 2))
         scratch.rotation.set(
           p.settled ? -0.26 : p.age * p.spin,
           p.vx + Math.min(p.age, 1),

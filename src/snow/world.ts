@@ -216,10 +216,8 @@ export async function createWorld(
         player.step(input, course.props, hit)
         input.jump = false
         input.trick = null
-        if (!player.grind) {
-          wake.stamp(player)
-          fx.contact(player, tick)
-        }
+        if (!player.grind) wake.stamp(player)
+        fx.contact(player, tick)
       }
       runTime += dt
     }
@@ -297,7 +295,7 @@ export async function createWorld(
     const sun = updateLighting(time, s, machine, camera, dt, isometric)
     course.update(player, time, dt, fx.release, camera, sun)
     if (pipeline) lens.project(camera, s)
-    fx.update(s, dt, time, playing, camera.position, lens.rush)
+    fx.update(s, dt, time, playing, camera, lens.rush)
   }
   return {
     competition,
