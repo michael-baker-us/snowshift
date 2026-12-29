@@ -138,3 +138,32 @@ test('an interrupted shifty retains its pose until the snow takes the load', () 
   assert.ok(s.air.tuck > 0.6 && s.air.tuck < 0.7)
   assert.ok(s.air.shift > 0.45 && s.air.shift < 0.52)
 })
+
+test('a midair net strike keeps moving but saves the impact and push-off for snow', async () => {
+  const { pose, head } = await outfit()
+  const s = new Sled()
+  s.setRider('skier')
+  s.ground = false
+  s.y += 6
+  s.crash('Safety net', 1, 13)
+  let strikes = 0
+  const initial = s.tumble.remaining
+  const start = new T.Vector3()
+  for (let i = 0; i < 240; i++) {
+    s.step({}, [], (_, __, kind) => {
+      if (kind === 'tumble') {
+        assert.ok(s.ground)
+        strikes++
+      }
+    })
+    pose(s, i * tick, 1, tick)
+    if (i === 12) start.copy(head.position)
+    if (i === 83) {
+      assert.ok(!s.ground && !s.canRise)
+      assert.equal(s.tumble.remaining, initial)
+      assert.ok(head.position.distanceTo(start) > 0.17)
+    }
+  }
+  assert.equal(strikes, 1)
+  assert.ok(s.canRise)
+})

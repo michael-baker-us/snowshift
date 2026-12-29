@@ -80,7 +80,16 @@ export class Wipeout {
     this.crouch = smooth(this.extending / standTime)
   }
 
-  step(dt: number, recover: boolean) {
+  step(dt: number, recover: boolean, grounded: boolean) {
+    if (!grounded) {
+      // A rail or net can catch the rider well above the landing.
+      // Keep turning and reaching, reserving impact and the entire
+      // recovery window for actual snow contact.
+      this.age += (0.62 * this.dropTime - this.age) * (1 - Math.exp(-3.2 * dt))
+      this.twist += this.spin * 0.23 * dt
+      this.spin *= Math.exp(-1.35 * dt)
+      return false
+    }
     this.age += dt
     this.remaining = Math.max(0, this.remaining - dt)
     if (recover && this.canRise) this.remaining = this.push

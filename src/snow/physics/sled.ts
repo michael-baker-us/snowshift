@@ -166,7 +166,7 @@ export class Sled {
   }
   step(input: DriveCommand, props: Prop[], impact: Impact) {
     if (this.fallen) {
-      if (this.ground && this.tumble.step(tick, !!input.jump)) {
+      if (this.tumble.step(tick, !!input.jump, this.ground)) {
         const strike = this.tumble.strike
         const retained = 1 - strike * (this.motor ? 0.12 : 0.24)
         this.v *= retained
