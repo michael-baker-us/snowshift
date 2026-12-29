@@ -144,6 +144,17 @@ test('small ripples keep contact, while sustained crests launch all three rides'
   }
 })
 
+test('clearing an overlap with two rocks does not add two sideways kicks', () => {
+  const s = new Sled()
+  const rocks: Prop[] = [0.65, 0.94].map((x) => ({
+    type: 'Rock', x, d: 0, y: height(x, 0), yaw: 0, scale: 1,
+  }))
+  s.vx = -10
+  run(s, tick, {}, rocks)
+  const correction = s.x - s.vx * tick
+  assert.ok(correction < 0 && correction > -0.06)
+})
+
 test('a slow tree contact cannot launch the rider sideways and glances retain speed', () => {
   function hit(speed: number, offset: number) {
     const s = new Sled()

@@ -298,6 +298,8 @@ export function session(course: Course) {
       begin = onStart
       const best = profile.records[key]?.top[0]
       let instructions = touch.mobile ? '' : tips[course]
+      if (!touch.mobile && (course === 'park' || mountainCourse(course)))
+        instructions += ' · X to point downhill'
       if (run.escape)
         instructions += touch.mobile
           ? 'Hold Look back to check your lead.'

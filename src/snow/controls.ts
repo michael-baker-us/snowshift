@@ -41,17 +41,27 @@ export class RideControls {
   private spinning = false
   private backHeld = false
   private backflip = false
+  private alignTime = 0
+  private tapTime = 0
 
   stick: Stick | null = null
   speed: Stick | null = null
   reset() {
     this.stick = this.speed = null
+    this.alignTime = this.tapTime = 0
     this.steering.reset()
     this.spin = this.flip = null
     this.flying = this.spinning = this.backHeld = this.backflip = false
   }
 
+  // A tap requests one short correction. Releasing a carve never does.
+  pointDownhill(align: boolean) {
+    this.alignTime = align ? 2.5 : 0
+    if (align) this.steering.reset()
+  }
+
   keyDown(code: string) {
+    if (code === 'KeyX') this.pointDownhill(true)
     const turn = this.steering.keyDown(code)
     if (turn) this.queueSpin(turn)
     if (code === 'ArrowUp' || code === 'KeyW') this.queueFlip(1)
@@ -71,6 +81,7 @@ export class RideControls {
   press(id: number, x: number, y: number, width: number, height: number, sensitivity: number) {
     const slot = this.stick ? 'speed' : 'stick'
     if (this[slot]) return
+    this.tapTime = !this.stick && !this.speed ? 0.26 : 0
     this[slot] = {
       id,
       x,
@@ -118,6 +129,7 @@ export class RideControls {
       const reach = clamp((dy > 0 ? p.height - p.y : p.y) - 5, 26, p.rangeY)
       p.drive = axis(-dy, reach, 8 + 9 * smooth(Math.abs(p.turn)))
     }
+    if (p.turn || p.drive) this.tapTime = 0
     if (crossed(previousTurn, p.turn)) this.queueSpin(p.turn)
     if (crossed(previousDrive, p.drive)) this.queueFlip(p.drive)
     return p
@@ -133,6 +145,7 @@ export class RideControls {
         this.spin = null
         if (!this.speed) this.flip = null
       }
+      if (!cancelled && this.tapTime && !this.flying) this.pointDownhill(true)
       this.stick = null
     }
   }
@@ -179,11 +192,15 @@ export class RideControls {
   }
 
   read(
-    input: Pick<RideInput, 'turn' | 'turnResponse' | 'tuck' | 'brake' | 'throttle' | 'rider'>,
+    input: Pick<
+      RideInput,
+      'turn' | 'straighten' | 'turnResponse' | 'tuck' | 'brake' | 'throttle' | 'rider'
+    >,
     keys: ReadonlySet<string>,
     sensitivity: number,
     dt = 0,
     speed = 0,
+    vx?: number,
   ) {
     const direction = turnKeys(keys)
     if (direction === 0 && !this.stick) this.spin = null
@@ -198,6 +215,12 @@ export class RideControls {
     input.turnResponse = !this.stick && direction ? Math.max(1, sensitivity) : 1
     input.turn =
       this.stick?.turn ?? (direction !== undefined ? direction * scale : tap * (1 - 0.52 * fast))
+    // Finish as soon as the line settles. A fast traverse can need more
+    // than a second on the edge, so the timer is only an upper bound.
+    if (input.turn || this.flying || (vx !== undefined && Math.abs(vx) < 0.12)) this.alignTime = 0
+    input.straighten = !input.turn && (this.alignTime > 0 || keys.has('KeyX'))
+    this.alignTime = Math.max(0, this.alignTime - dt)
+    this.tapTime = Math.max(0, this.tapTime - dt)
     const drive = (this.speed ?? this.stick)?.drive ?? 0
     const stop = keys.has('Space') || backKey(keys)
     input.brake = stop ? 1 : Math.max(0, -drive)
@@ -219,9 +242,12 @@ export function swipeRide(
   dt: number,
 ) {
   const glacier = input.level === 'glacier'
+  const downhill = !glacier && input.level !== 'surf'
   if (flying) swipes.takeoff()
-  else if (turnKeys(keys) !== undefined) swipes.center()
-  const turn = swipes.sample(dt, glacier ? 1.12 : 1)
+  else if (turnKeys(keys) !== undefined || (downhill && keys.has('KeyX'))) swipes.center()
+  // A flick sets a new bearing. Keep its impulse short because the skis
+  // carry that bearing after the turn instead of unwinding immediately.
+  const turn = swipes.sample(dt, glacier ? 1.12 : downhill ? 0.64 : 1)
   if (turn) input.turn = turn * (1 - 0.22 * smooth((speed - 13) / 15) * (1 - Math.abs(turn)))
   // Only a deliberate hold can go into reverse once the sled stops.
   const brake = glacier && !swipes.holdingBrake ? Math.min(swipes.brake, 0.5) : swipes.brake

@@ -22,7 +22,7 @@ Start on **Frostline Pass** with skis, swipe to **Summit Park** for freestyle or
 **Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** on the event briefing or in Pause. The browser saves your choice across all thirteen courses. In Free Roam, use Pause or the course settings.
 
 - Flick sideways anywhere on the course and lift. A short flick trims your line. Swipe farther for a stronger turn, keep your thumb down to sustain it, or tap to end the turn early. You can also swipe back the other way without lifting.
-- On snow, swipe up once to tuck or apply throttle. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
+- On downhill snow runs, lift to glide along your new line. Tap to point downhill again. Swipe up once to tuck or apply throttle. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
 - Cars and the Glacier Run snowmobile cruise automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
 - On a surfboard, swipe left to climb the face and right to drop back down. Swipe up to pump or down to stall.
 - In a boat, each vertical swipe moves the throttle one step. It stops at neutral before changing direction. The slider still gives fine control.
@@ -153,7 +153,7 @@ On a short hop, a sideways swipe turns your feet across the slope and back for a
 
 Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To switch during a run, pause and change **Ride**. You keep your momentum and distance. The browser remembers your choice when local storage is available.
 
-Flick to adjust your line or hold a turn to traverse the slope. Release to glide, then steer the other way to load the new edge. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can go past the gates and weave through the trees. On Summit Park the safety nets mark the boundary.
+Flick to adjust your line or hold a turn to traverse the slope. Release to glide along the new line. Ease your thumb toward its starting point to relax the turn, then move past it to change edges. To face downhill again, tap the slope in either touch mode or press **X** on the keyboard. A new turn cancels the correction. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can go past the gates and weave through the trees. On Summit Park the safety nets mark the boundary.
 
 Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. Tap **Get up** to recover early or wait for the rider to stand up. You resume where you fell.
 

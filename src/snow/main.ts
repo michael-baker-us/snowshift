@@ -83,6 +83,10 @@ const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
 if (level === 'glacier') {
   el('#rides').style.display = 'none'
   el('#start').firstChild!.textContent = 'Ride out '
+} else {
+  el('#intro .swipe-only').textContent = 'Swipe to carve · Tap for downhill · ↑ Speed · ↓ Brake'
+  for (const hint of document.querySelectorAll('.help.keys'))
+    hint.insertAdjacentHTML('beforeend', '<i></i> <kbd>X</kbd> Downhill')
 }
 function updateHomeLinks() {
   el<HTMLAnchorElement>('header a').href = el<HTMLAnchorElement>('#wl-links a').href = homeLink(

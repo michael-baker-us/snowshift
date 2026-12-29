@@ -219,6 +219,97 @@ test('a flick carves on all three snow rides with no further contact', () => {
   }
 })
 
+test('ease out of a snow turn without changing edges until crossing neutral', () => {
+  const w = new Swipes('carve')
+  start(w)
+  assert.equal(w.move(1, 240, 410), 'right')
+  const full = w.sample(tick)
+  assert.equal(w.move(1, 205, 410), undefined)
+  const eased = w.sample(tick)
+  assert.ok(eased > 0 && eased < full)
+  w.move(1, 146, 410)
+  assert.equal(w.sample(tick), 0)
+  assert.equal(w.move(1, 115, 410), 'left')
+  for (let i = 0; i < 100; i++) assert.ok(w.sample(tick) < 0)
+  w.release(1)
+  assert.equal(w.sample(tick), 0, 'a held carve ends when the thumb lifts')
+  start(w)
+  for (let i = 0; i < 100; i++) w.sample(tick)
+  assert.equal(w.release(1), undefined, 'lifting a resting thumb is not a tap')
+})
+
+test('a released flick carries a line on both edges, then a tap points downhill', () => {
+  selectLevel('park')
+  for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
+    for (const sign of [-1, 1]) {
+      const s = new Sled()
+      s.setRider(rider)
+      s.v = 16
+      const w = new Swipes('carve')
+      const c = new RideControls()
+      const keys = new Set<string>()
+      const input = { rider, level: 'park' as const, turn: 0, tuck: 0, throttle: 0, brake: 0 }
+      function glide(seconds: number) {
+        for (let i = 0; i < seconds / tick; i++) {
+          const speed = Math.hypot(s.v, s.vx)
+          c.read(input, keys, 1, tick, speed, s.vx)
+          swipeRide(w, input, keys, speed, false, tick)
+          s.step(input, [], () => {})
+        }
+        return sign * Math.atan2(s.vx, s.v)
+      }
+      flick(w, 50 * sign)
+      const bearing = glide(0.5)
+      assert.ok(bearing > 0.07 && !input.turn, rider)
+      const coast = glide(0.8)
+      assert.ok(coast > bearing * 0.75 && coast < bearing * 1.05, rider)
+      assert.ok(Math.abs(s.edge) < 0.01)
+      start(w)
+      c.pointDownhill(w.release(1) === 'center')
+      const straight = glide(0.65)
+      assert.ok(Math.abs(straight) < 0.015, rider)
+      assert.equal(input.brake, 0)
+    }
+  }
+  selectLevel('pass')
+})
+
+test('releasing a key or joystick glides, a fresh turn cancels a downhill correction', () => {
+  const c = new RideControls()
+  const keys = new Set<string>()
+  const input = {
+    rider: 'skier' as const,
+    turn: 0,
+    tuck: 0,
+    throttle: 0,
+    brake: 0,
+    straighten: false,
+  }
+  const read = () => c.read(input, keys, 1, tick, 16)
+  c.press(1, 150, 410, 402, 840, 1)
+  c.move(1, 215, 410)
+  read()
+  c.release(1)
+  read()
+  assert.equal(input.straighten, false)
+  c.press(2, 150, 410, 402, 840, 1)
+  c.release(2)
+  read()
+  assert.ok(input.straighten)
+  keys.add('KeyA')
+  read()
+  assert.ok(input.turn < 0 && !input.straighten)
+  keys.clear()
+  read()
+  assert.ok(!input.turn && !input.straighten)
+  c.keyDown('KeyX')
+  read()
+  assert.ok(input.straighten)
+  c.reset()
+  read()
+  assert.equal(input.straighten, false)
+})
+
 test('Glacier cruises hands-free, but requires a deliberate hold to back up', () => {
   const w = new Swipes()
   const cruise = snowRun('snowmobile', 'glacier', w, 0)

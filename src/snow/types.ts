@@ -11,6 +11,7 @@ export type WindMode = 'variable' | 'calm' | 'left' | 'right' | 'breeze' | 'gust
 export interface Drive {
   turn: number
   turnResponse?: number
+  straighten?: boolean
   tuck: number
   throttle: number
   brake: number

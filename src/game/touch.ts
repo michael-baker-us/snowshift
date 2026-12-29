@@ -1,4 +1,4 @@
-import { boatCourse, carCourse } from '../shared/courseKinds.ts'
+import { boatCourse, carCourse, snowCourse } from '../shared/courseKinds.ts'
 import { el } from '../shared/dom.ts'
 import { clamp } from '../shared/math.ts'
 import { Swipes, type Gesture } from '../shared/swipes.ts'
@@ -20,6 +20,8 @@ function help(course: Course, swipe: boolean) {
       return 'Drag to steer. Slide up or down to set power. In Orbit, steer on the rudder scale.'
     if (course === 'glacier')
       return 'Drag to steer. Slide up for power or down to brake. Hold down to reverse.'
+    if (snowCourse(course))
+      return 'Drag to carve. Lift to glide. Tap to point downhill.\n↑ Speed · ↓ Brake · Second thumb for speed'
     return 'Drag to steer. Slide up for speed or down to brake. Use a second thumb for speed.'
   }
   const turn = 'Flick sideways to steer. Swipe farther for a tighter turn. Tap to straighten.\n'
@@ -28,7 +30,7 @@ function help(course: Course, swipe: boolean) {
     return turn + '↑ More power · ↓ Less power\nIn Orbit, steer on the rudder scale.'
   if (course === 'surf') return turn + '↑ Pump for speed · ↓ Stall'
   if (course === 'glacier') return turn + '↑ Full power · ↓ Brake and hold to reverse'
-  return turn + '↑ Hold speed · ↓ Brake'
+  return 'Swipe to carve. Lift to glide on that line. Tap to point downhill.\n↑ Hold speed · ↓ Brake'
 }
 
 // Shared by briefings, pause sheets and free roam. Desktop keeps its mouse
@@ -36,7 +38,7 @@ function help(course: Course, swipe: boolean) {
 export class TouchControls {
   readonly mobile = matchMedia('(pointer: coarse)').matches
   private readonly course: Course
-  private readonly input = new Swipes()
+  private readonly input: Swipes
   private enabled = false
   private readonly feedback = document.createElement('div')
   private fade?: Animation
@@ -45,6 +47,7 @@ export class TouchControls {
 
   constructor(course: Course) {
     this.course = course
+    this.input = new Swipes(snowCourse(course) ? 'carve' : 'flick')
     if (!this.mobile) return
     this.enabled = true
     try {

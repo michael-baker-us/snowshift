@@ -78,14 +78,14 @@ export function chaseCamera(camera: PerspectiveCamera, styled = false) {
     // starts before the traverse ends, without chasing the tips or tricks.
     const balance = clamp(s.vx * 0.031, -0.42, 0.42)
     lag = approach(lag, reduced || inGlacier ? 0 : balance, 9, dt)
-    const intent = s.ground && !s.grind && !inGlacier ? s.steer * clamp(s.v / 12, 0, 1) : 0
+    const intent = s.ground && !s.grind && !inGlacier ? s.edge * clamp(s.v / 12, 0, 1) : 0
     // On Glacier Run world X can be along the trail. Measure the skid
     // across the skis so a straight run on a diagonal is framed straight.
     const slip = s.vx * Math.cos(s.yaw) + s.v * Math.sin(s.yaw)
     const forward = s.v * Math.cos(s.yaw) - s.vx * Math.sin(s.yaw)
     const anticipation =
       clamp(
-        inGlacier ? s.steer * clamp(forward / 14, -1, 1) * 0.065 : s.vx * 0.006 + intent * 0.036,
+        inGlacier ? s.steer * clamp(forward / 14, -1, 1) * 0.065 : s.vx * 0.006 + intent * 0.016,
         -0.087,
         0.087,
       ) * motion

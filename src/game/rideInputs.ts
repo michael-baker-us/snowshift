@@ -37,6 +37,7 @@ export function bindRide(
     stick.style.display = speedStick.style.display = 'none'
     keys.clear()
     input.turn = input.tuck = input.throttle = 0
+    input.straighten = false
     input.brake = 0
   }
   window.addEventListener('keydown', (e) => {
@@ -144,6 +145,10 @@ export function bindRide(
     thumb.style.transform = `translate3d(${x}px, ${y}px, 0)`
   }
   touch.onGesture = (cue, tricks) => {
+    if (!tricks && input.level !== 'glacier' && input.level !== 'surf') {
+      if (cue === 'center') controls.pointDownhill(true)
+      else if (cue === 'left' || cue === 'right') controls.pointDownhill(false)
+    }
     if (tricks && cue !== 'center')
       input.trick = cue === 'up' ? 'front' : cue === 'down' ? 'back' : cue
   }
@@ -180,7 +185,7 @@ export function bindRide(
   function sampleDrive(s: Pick<AirBody, 'v' | 'vx' | 'ground' | 'air'>, dt: number) {
     const speed = Math.hypot(s.v, s.vx)
     const flying = input.level !== 'glacier' && !s.ground && s.air.jumping
-    controls.read(input, keys, preferences.sensitivity, dt, speed)
+    controls.read(input, keys, preferences.sensitivity, dt, speed, s.vx)
     if (input.level !== 'glacier')
       controls.applyTricks(input, flying ? s.air.airtime : 0, dt, keys.has('Space'))
     const swipes = touch.swipes

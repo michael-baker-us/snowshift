@@ -116,6 +116,7 @@ test('flicks initiate opposite rotations and real takeoffs provide enough time f
     fly(s)
     assert.ok(Math.abs(s.air[axis]) < 0.08)
     assert.match(s.air.label, /Landed/)
+    assert.equal(s.air.jumping, false)
   }
 })
 

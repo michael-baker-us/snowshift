@@ -115,7 +115,7 @@ test('every snow ride can outrun the avalanche on the actual course with swipes'
     const s = new Sled()
     s.setRider(rider)
     s.v = 10
-    const w = new Swipes()
+    const w = new Swipes('carve')
     const controls = new RideControls()
     const keys = new Set<string>()
     const input = { rider, level: 'pass' as const, turn: 0, tuck: 0, throttle: 0, brake: 0 }

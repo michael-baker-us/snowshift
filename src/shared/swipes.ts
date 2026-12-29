@@ -14,9 +14,11 @@ type Stroke = {
   held: number
   peak: number
   air: boolean
+  resting: number
 }
 
 export class Swipes {
+  private readonly carve: boolean
   private stroke?: Stroke
   private amount = 0
   private remaining = 0
@@ -25,6 +27,10 @@ export class Swipes {
   private pressure = 0
   power = false
   brake = 0
+
+  constructor(mode: 'flick' | 'carve' = 'flick') {
+    this.carve = mode === 'carve'
+  }
 
   reset() {
     this.stroke = undefined
@@ -48,7 +54,7 @@ export class Swipes {
   press(id: number, x: number, y: number, width: number, height: number, sensitivity: number) {
     if (this.stroke) return false
     const reach = clamp(Math.min(width, height) * 0.24, 78, 112) / Math.sqrt(sensitivity)
-    this.stroke = { id, x, y, reach, held: 0, peak: 0, air: false }
+    this.stroke = { id, x, y, reach, held: 0, peak: 0, air: false, resting: 0 }
     return true
   }
 
@@ -84,9 +90,27 @@ export class Swipes {
 
     let sign = p.direction === 'right' ? 1 : -1
     let distance = dx * sign
-    // Keep full travel through a little thumb recoil. A deliberate cut
-    // back from the furthest point immediately replaces the old stroke.
-    if (distance < p.peak - 22) {
+    if (this.carve) {
+      // Ease off the edge as the thumb relaxes. A new edge only starts
+      // across neutral. Follow overshoot to keep that point within reach.
+      if (distance <= -threshold) {
+        distance = -distance
+        sign = -sign
+        cue = p.direction = sign > 0 ? 'right' : 'left'
+        p.held = p.peak = 0
+      }
+      if (distance > p.reach) {
+        p.x = x - sign * p.reach
+        distance = p.reach
+      }
+      if (distance < threshold * 0.65) {
+        p.peak = p.held = 0
+        this.center()
+        return cue
+      }
+      p.peak = Math.min(p.peak, distance + 7)
+    } else if (distance < p.peak - 22) {
+      // Flick controls reverse from the furthest point of the stroke.
       p.x += p.peak * sign
       distance = p.peak - distance
       p.peak = 0
@@ -96,7 +120,10 @@ export class Swipes {
     }
     p.peak = Math.max(distance, p.peak)
     const strength = unit((p.peak - threshold) / (p.reach - threshold))
-    this.amount = sign * (0.23 + 0.77 * strength)
+    const pressure = this.carve
+      ? (0.16 + 0.84 * strength) * smooth(distance / threshold)
+      : 0.23 + 0.77 * strength
+    this.amount = sign * pressure
     this.duration = 0.22 + 0.55 * strength
     this.remaining = this.duration
     return cue
@@ -111,6 +138,8 @@ export class Swipes {
       return
     }
     if (!p.direction) {
+      // A resting thumb that never steered should not change the line.
+      if (this.carve && p.resting > 0.26) return
       this.center()
       return 'center'
     }
@@ -119,7 +148,8 @@ export class Swipes {
       this.stopping = Math.max(0.12, 0.27 + 0.53 * this.pressure - p.held)
     if (p.direction === 'left' || p.direction === 'right') {
       // A held turn has already delivered most of the requested arc.
-      this.remaining = Math.max(0.09, this.duration - p.held)
+      this.remaining = Math.max(this.carve ? 0 : 0.09, this.duration - p.held)
+      if (!this.remaining) this.center()
     }
   }
 
@@ -131,6 +161,7 @@ export class Swipes {
   // and end between rendered frames still get the full steering impulse.
   sample(dt: number, turnTime = 1) {
     const p = this.stroke
+    if (p && !p.direction) p.resting += dt
     if (p?.direction === 'down' && !p.air) p.held += dt
     else {
       this.brake = this.pressure * smooth(this.stopping / 0.2)

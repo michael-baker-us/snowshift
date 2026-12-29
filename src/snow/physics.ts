@@ -204,7 +204,7 @@ export class Sled {
     const slope = grade(this.x, this.d)
     this.prepareTakeoff(input, slope)
     const contact = this.updateControls(input)
-    this.integrate(slope, contact)
+    this.integrate(slope, contact, input)
     this.checkFence(impact)
     if (inPark && !this.motor) {
       if (!inPipe && this.railContact()) return
@@ -371,11 +371,13 @@ export class Sled {
       // The sidecut bends the path. The tips lead it slightly, with the
       // tails washing further out on hard cuts and in loose snow.
       const slipAngle =
-        this.steer * (ride.slip * (0.62 + 0.38 * sq(this.steer)) + 0.1 * this.powder)
+        this.steer * (ride.slip * (0.38 + 0.29 * sq(this.steer)) + 0.1 * this.powder)
       const angle = this.ground ? bearing + slipAngle : bearing + this.steer * 0.22
       const limit = inPark ? 1.35 : 1.89
       const desired = -clamp(angle, -limit, limit) * engaged
-      const rate = clamp((desired - this.yaw) * (this.ground ? 26 : 6), -4.3, 4.3)
+      // Let the tails settle behind the new bearing as the edge unloads.
+      const follow = mix(12, 26, smooth(Math.abs(turn) * 4))
+      const rate = clamp((desired - this.yaw) * (this.ground ? follow : 6), -4.3, 4.3)
       this.pivotRate = approach(this.pivotRate, rate, 45, tick)
       this.yaw += tick * this.pivotRate
       if (this.board) {
@@ -409,7 +411,7 @@ export class Sled {
     }
   }
 
-  private integrate([gx, gd]: number[], contact: Contact) {
+  private integrate([gx, gd]: number[], contact: Contact, input: DriveCommand) {
     const ride = this.ride
     const { speed, engaged, pressure, bearing, highSpeedDrag, sideSlip } = contact
     this.drag = 0
@@ -452,18 +454,36 @@ export class Sled {
       const weight = Math.abs(this.steer)
       const sideAngle = Math.sign(this.steer) * bearing
       const across = smooth((sideAngle - (inPark ? 0.76 : 1.12)) / 0.63)
-      const bite = this.steer * (0.85 + 0.15 * weight) * (1 - across)
-      const scrub = this.vx * 1.32 * (1 - weight + this.brake)
+      // Releasing pressure ends the cut before the rider finishes standing up.
+      const straighten = input.straighten && !input.turn
+      const pressureOnEdge = mix(0.38, 1, smooth(Math.abs(input.turn ?? 0) * 5))
+      const bite = this.steer * pressureOnEdge * (0.85 + 0.15 * weight) * (1 - across)
+      // Neutral means glide along the current velocity. Resist gravity
+      // across the runners while allowing full acceleration along them.
+      // Steep banks, powder and near-stalls still wash the edge downhill.
+      const traverse = smooth((Math.abs(bearing) - 0.64) / 0.78)
+      const hold = inPipe
+        ? 0
+        : smooth((speed - 3) / 6) * (1 - traverse) * traction * (1 - 0.46 * this.powder)
+      const crossSlope = (gravity * (gx * this.v - gd * this.vx)) / Math.max(1, speed)
+      // Near straight, damp small lateral drift. At low speeds a loaded
+      // edge skids more readily than a flat ski.
+      const carry = inPipe
+        ? 0
+        : smooth((speed - 3 - 9 * weight) / 6) * smooth(Math.abs(this.vx) / 1.2)
+      const resistance = mix(1.32, 0.09 + 0.16 * this.powder + 0.88 * traverse, carry)
+      const scrub = this.vx * (straighten ? 5 : resistance * (1 - weight) + 1.32 * this.brake)
+      const supportForce = crossSlope * hold * (1 - weight) * 0.9
       // Setting the opposite edge builds a bank of loose snow to push
       // against. Keep the same load and slope limits on the extra support.
       const bankForce = 5 * this.powder * traction
-      const force = (cap + bankForce) * bite * clamp(speed / (11 - 2 * weight), 0, 1) - scrub
+      const force =
+        (cap + bankForce) * bite * clamp(speed / (11 - 2 * weight), 0, 1) + supportForce - scrub
       const counter = smooth(-bearing * this.steer * 1.6)
       const available = cap + counter * bankForce
       const grip = this.fallen ? 0 : clamp(force, -available, available)
-      // Sideways drag straightens a glide without rolling the rider
-      // onto the opposite edge just because the thumb came off.
-      const bank = (grip / available) * (0.21 + 0.79 * smooth(weight * 3))
+      // Only a turn or an explicit correction rolls the rider onto an edge.
+      const bank = (grip / available) * (straighten ? 0.64 : smooth(weight * 4))
       this.edge = approach(this.edge, bank, 20, tick)
       this.skid = approach(
         this.skid,
@@ -661,6 +681,10 @@ export class Sled {
 
   private collide(props: Prop[], impact: Impact, [gx, gd]: number[], { speed, pressure }: Contact) {
     const ride = this.ride
+    // Landing partway over a rock can leave a deep overlap. Resolve the
+    // velocity immediately, then ease out along the contact normal with
+    // one separation budget per step, even between several obstacles.
+    let separation = 6 * tick
     for (const p of props) {
       if (p.broken || Math.abs(p.d - this.d) > 6) continue
       const dx = this.x - p.x,
@@ -712,7 +736,8 @@ export class Sled {
       const distance = Math.sqrt(distance2)
       const nx = distance ? dx / distance : 0
       const nd = distance ? -dd / distance : -1
-      const overlap = Math.min(0.16, r - distance)
+      const overlap = Math.min(separation, (r - distance) * 0.45)
+      separation -= overlap
       this.x += nx * overlap
       this.d += nd * overlap
       this.y = Math.max(this.y, height(this.x, this.d))
