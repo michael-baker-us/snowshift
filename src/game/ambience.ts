@@ -1,6 +1,3 @@
-import { waterCourse, carCourse } from '../shared/courseKinds.ts'
-import type { Course } from './career.ts'
-
 // A slowly shifting wind bed. Create the context on the first sound gesture.
 export function ambience() {
   const ctx = new AudioContext()
@@ -25,10 +22,9 @@ export function ambience() {
   noise.start()
   return {
     ctx,
-    tune(id: Course) {
-      const sea = waterCourse(id)
-      filter.frequency.setTargetAtTime(sea ? 850 : carCourse(id) ? 270 : 500, ctx.currentTime, 0.6)
-      gain.gain.setTargetAtTime(sea ? 0.22 : 0.16, ctx.currentTime, 0.45)
+    tune() {
+      filter.frequency.setTargetAtTime(500, ctx.currentTime, 0.6)
+      gain.gain.setTargetAtTime(0.16, ctx.currentTime, 0.45)
     },
   }
 }

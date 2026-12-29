@@ -92,14 +92,12 @@ function painterly(map: T.TextureNode) {
 
 // Keep snow, fabric and the athlete in focus. A restrained, depth-only
 // falloff separates distant scenery without washing out the entire frame.
-function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar, snow: boolean) {
+function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar) {
   const relative = viewZ.negate().div(focus.max(1))
-  const far = smoothstep(snow ? 1.18 : 3.8, snow ? 4.2 : 14, relative)
+  const far = smoothstep(1.18, 4.2, relative)
   const near = smoothstep(0.24, 0.49, relative).oneMinus()
   const defocus = far.max(near)
-  const blur = snow
-    ? far.mul(screenSize.y.mul(0.000245).clamp(0.18, 0.549)).max(near.mul(0.53))
-    : defocus.mul(0.53)
+  const blur = far.mul(screenSize.y.mul(0.000245).clamp(0.18, 0.549)).max(near.mul(0.53))
   const step = blur.add(1).div(screenSize)
   const dx = vec2(step.x, 0),
     dy = vec2(0, step.y)
@@ -148,25 +146,20 @@ function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar, snow: boole
     })
     return color
   })
-  const rgb = displayColor(snow ? lens() : resolved)
+  const rgb = displayColor(lens())
   const vignette = smoothstep(0.28, 0.72, screenUV.sub(0.5).length())
   return rgb
-    .add(rgb.sub(luminance(rgb)).mul(snow ? 0.047 : 0.23))
+    .add(rgb.sub(luminance(rgb)).mul(0.047))
     .mul(vec3(1.04, 1.011, 0.964))
-    .mul(float(1).sub(vignette.mul(snow ? 0.099 : 0.16)))
+    .mul(float(1).sub(vignette.mul(0.099)))
     .sub(0.36)
-    .mul(snow ? 1.04 : 1.055)
+    .mul(1.04)
     .add(0.36)
 }
 
 // Replace the standard display transform, rather than stacking effects or
 // keeping multiple renderers alive. Only the selected shader is constructed.
-export function artPass(
-  renderer: T.WebGPURenderer,
-  scene: T.Scene,
-  camera: T.PerspectiveCamera,
-  snow = false,
-) {
+export function artPass(renderer: T.WebGPURenderer, scene: T.Scene, camera: T.PerspectiveCamera) {
   if (style === 'original') return
   const beauty = pass(scene, camera)
   const image = beauty.getTextureNode('output')
@@ -178,7 +171,7 @@ export function artPass(
         ? painterly(image)
         : style === 'poly'
           ? poly(image.rgb)
-          : miniature(image, beauty.getViewZNode(), focus, snow)
+          : miniature(image, beauty.getViewZNode(), focus)
   const pipeline = new T.RenderPipeline(renderer, vec4(color.clamp(), 1))
   pipeline.outputColorTransform = false
   return {

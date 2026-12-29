@@ -15,11 +15,9 @@ import {
   survival,
   unlocked,
 } from '../src/game/career.ts'
-import { RallyCar } from '../src/rally/drive.ts'
-import { capture, playback, type Tape } from '../src/rally/recording.ts'
 
 const sample = { distance: 0, speed: 0 }
-function sprint(seconds: number, course: 'rally' | 'pass' = 'rally') {
+function sprint(seconds: number, course: 'pass' | 'park' = 'pass') {
   const run = new Run(course, calendar[course][0])
   run.update(seconds, { distance: run.event.distance, speed: 0 })
   return run
@@ -48,7 +46,7 @@ test('daily rotates by UTC day and a repeat cannot duplicate a daily or medal bo
     [0, 1, 2, 3, 4, 5, 6].map((i) => daily(i * day).course),
     ['pass', 'park', 'glacier', 'aurora', 'cinder', 'cloudbreak', 'pass'],
   )
-  assert.equal(record(p, sprint(30), 0).bonus, false)
+  assert.equal(record(p, sprint(30, 'park'), 0).bonus, false)
   const first = record(p, sprint(55, 'pass'), 0)
   assert.equal(first.credits, 425)
   assert.equal(first.bonus, true)
@@ -74,7 +72,7 @@ test('impacts break pending chains but preserve banked score and count once per 
   assert.equal(run.penalty, 4)
 })
 test('clean finish rejects simultaneous crash and stays terminal', () => {
-  const run = new Run('rally', calendar.rally[2])
+  const run = new Run('pass', calendar.pass[2])
   run.update(110, { distance: 2640, speed: 20, impact: true })
   run.update(1, sample)
   assert.equal(run.end, 'Crashed')
@@ -83,8 +81,8 @@ test('clean finish rejects simultaneous crash and stays terminal', () => {
   assert.equal(record(newProfile(), run).best, undefined)
 })
 test('survival grants decreasing time per checkpoint and only awards distance already covered', () => {
-  const e = survival('wave')
-  const run = new Run('wave', e)
+  const e = survival('pass')
+  const run = new Run('pass', e)
   run.update(18, { ...sample, distance: e.distance })
   assert.equal(run.checkpoint, 2)
   const first = run.remaining
@@ -93,7 +91,7 @@ test('survival grants decreasing time per checkpoint and only awards distance al
   run.update(run.remaining, sample)
   assert.equal(run.end, 'Time up')
   assert.equal(run.value, e.distance * 2)
-  const next = new Run('wave', e)
+  const next = new Run('pass', e)
   next.update(1, { ...sample, impact: true })
   assert.equal(next.end, 'Crashed')
 })
@@ -106,7 +104,7 @@ test('local records rank times ascending and scores descending, retaining five p
     run.update(44.9, sample)
     record(p, run)
   }
-  assert.deepEqual(p.records['rally.sprint'].top, [31, 32, 33, 34, 35])
+  assert.deepEqual(p.records['pass.sprint'].top, [31, 32, 33, 34, 35])
   assert.deepEqual(p.records[eventKey('park', calendar.park[1])].top, [700, 600, 500, 400, 300])
 })
 test('paints charge once, validate funds, and local storage can be unavailable', () => {
@@ -121,36 +119,4 @@ test('paints charge once, validate funds, and local storage can be unavailable',
   assert.equal(equip(p, 999), false)
   assert.equal(saveProfile(p), false)
   assert.deepEqual(loadProfile(), newProfile())
-})
-test('ghost interpolates between time samples without advancing the actual car', () => {
-  const tape: Tape = []
-  const car = new RallyCar()
-  const ghost = new RallyCar()
-  capture(tape, car)
-  car.time = 0.1
-  car.s = 3
-  car.r = -0.4
-  capture(tape, car)
-  assert.equal(playback(tape, 0.05, ghost), true)
-  assert.equal(ghost.s, 1.5)
-  assert.equal(ghost.r, -0.2)
-  assert.equal(car.s, 3)
-  assert.equal(playback(tape, 0.2, ghost), false)
-})
-
-test('a ghost with an impact pays its penalty while replay time stays continuous', () => {
-  const tape: Tape = [],
-    car = new RallyCar(),
-    other = new RallyCar()
-  capture(tape, car)
-  car.time = 0.1
-  car.penalty = 2
-  car.s = 2
-  capture(tape, car)
-  car.time = 0.2
-  car.s = 3
-  capture(tape, car)
-  assert.equal(playback(tape, 1, other, true), true)
-  assert.equal(other.s, 2)
-  assert.equal(playback(tape, 1, other), false)
 })

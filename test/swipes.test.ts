@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Swipes } from '../src/shared/swipes.ts'
-import { RallyControls } from '../src/rally/controls.ts'
-import { RallyCar, step } from '../src/rally/drive.ts'
-import { selectStage } from '../src/rally/stage.ts'
-import { Helm, swipePower } from '../src/sea/helm.ts'
-import { Cutter, step as seaStep } from '../src/sea/navigation.ts'
 import { swipeRide, RideControls } from '../src/snow/controls.ts'
 import { selectLevel } from '../src/snow/park.ts'
 import { Sled, tick } from '../src/snow/physics.ts'
@@ -40,10 +35,10 @@ test('lock to one axis, absorb recoil and accept a deliberate change of directio
   assert.equal(w.move(1, 205, 467), 'right')
   const amount = w.sample(tick)
   assert.ok(amount > 0)
-  assert.equal(w.move(1, 193, 555), undefined)
+  assert.equal(w.move(1, 200, 555), undefined)
   assert.equal(w.sample(tick), amount)
   assert.equal(w.brake, 0)
-  assert.equal(w.move(1, 153, 431), 'left')
+  assert.equal(w.move(1, 125, 431), 'left')
   w.release(1)
   w.release(1, true) // lostpointercapture follows pointerup
   assert.ok(w.sample(tick) < 0)
@@ -66,7 +61,7 @@ test('a between-frame flick travels the same arc on both clocks and in both orie
   const cut = travel(tick, 68)
   assert.ok(trim > 0 && cut > trim * 3)
   assert.equal(cut, -travel(tick, -68, 1, true))
-  assert.ok(Math.abs(cut - travel(seaStep, 68)) < 0.002)
+  assert.ok(Math.abs(cut - travel(1 / 90, 68)) < 0.002)
   assert.ok(travel(tick, 68, 1.5) > cut && travel(tick, 68, 0.5) < cut)
 })
 
@@ -138,59 +133,6 @@ test('only a fresh air stroke calls a trick, without braking or undoing the tuck
   assert.ok(w.power)
 })
 
-test('short rally flicks trim the line at speed, including on a slanted downhill start', () => {
-  for (const stage of ['rally', 'timber', 'plunge'] as const) {
-    selectStage(stage)
-    function run(dx: number) {
-      const car = new RallyCar()
-      const c = new RallyControls()
-      const w = new Swipes()
-      car.speed = 30
-      car.vy = car.speed * Math.sin(car.pitch)
-      flick(w, dx)
-      for (let i = 0; i < 2 / step; i++) car.advance(c.drive(car, true, w))
-      return car
-    }
-    const straight = run(0)
-    const trim = run(21)
-    const turn = run(65)
-    assert.ok(trim.r - straight.r > 0.15 && trim.r - straight.r < 1, stage)
-    assert.ok(Math.abs(trim.yaw - straight.yaw) < 0.025, stage)
-    assert.ok(turn.r - straight.r > 1.5 && turn.r - straight.r < 5, stage)
-  }
-  selectStage('rally')
-})
-
-test('one vertical swipe moves the throttle once and neutral catches a reversal', () => {
-  const w = new Swipes()
-  start(w)
-  let power = 0.29
-  for (let y = 409; y > 210; y--) {
-    if (w.move(1, 150, y) === 'up') power = swipePower(power, 1)
-  }
-  assert.equal(Math.round(power * 100), 65)
-  assert.equal(swipePower(power, 1), 1)
-  assert.equal(swipePower(0.29, -1), 0)
-  assert.equal(swipePower(0, -1), -0.36)
-  assert.equal(swipePower(-0.25, 1), 0)
-  assert.equal(swipePower(-0.36, -1), -0.5)
-})
-
-test('the helm returns to midships without changing power on open water and the wave', () => {
-  for (const wave of [false, true]) {
-    const w = new Swipes()
-    const helm = new Helm()
-    const boat = new Cutter(wave, 0.48)
-    const power = boat.throttle
-    flick(w, 85)
-    for (let i = 0; i < 2 / seaStep; i++)
-      boat.advance(helm.steer(undefined, boat.speed, wave, w), 0.48, [])
-    assert.ok(boat.x > 1)
-    assert.ok(Math.abs(boat.rudder) < 0.02)
-    assert.equal(boat.throttle, power)
-  }
-})
-
 function snowRun(rider: Rider, level: Level, w: Swipes, speed: number) {
   selectLevel(level)
   const c = new RideControls()
@@ -220,7 +162,7 @@ test('a flick carves on all three snow rides with no further contact', () => {
 })
 
 test('ease out of a snow turn without changing edges until crossing neutral', () => {
-  const w = new Swipes('carve')
+  const w = new Swipes()
   start(w)
   assert.equal(w.move(1, 240, 410), 'right')
   const full = w.sample(tick)
@@ -245,7 +187,7 @@ test('a released flick carries a line on both edges, then a tap points downhill'
       const s = new Sled()
       s.setRider(rider)
       s.v = 16
-      const w = new Swipes('carve')
+      const w = new Swipes()
       const c = new RideControls()
       const keys = new Set<string>()
       const input = { rider, level: 'park' as const, turn: 0, tuck: 0, throttle: 0, brake: 0 }

@@ -1,4 +1,4 @@
-import { snowKits } from '../src/game/vehicleAssets.ts'
+import { snowKits } from '../src/snow/models.ts'
 import { end as cableEnd } from '../src/snow/scenery/lift.ts'
 import { modelMesh } from '../src/shared/models.ts'
 import { test } from 'node:test'

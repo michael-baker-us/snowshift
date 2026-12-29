@@ -103,24 +103,9 @@ void main(){
   bool factory=team.r<0.;
   bool glass=kind==4;
   if(kind==1&&!factory)base=team*max(base.r,max(base.g,base.b));
-  if(kind==6){
-    vec3 body=local*4.566+vec3(0.,-.065,.026);
-    float s=body.x+body.z*.48+body.y*.26;
-    base=s<-.13?vec3(.007,.023,.052):(factory?vec3(.96):team);
-    if(abs(s-.04)<.16)base=factory?vec3(1.,.081,.007):vec3(.96);
-    if(abs(s+.26)<.052)base=vec3(.005,.63,.62);
-    // Apex 17 door plate, projected directly onto the side panels.
-    vec2 uv=vec2(-body.z*sign(body.x),body.y-.63)/.55+.5;
-    if(abs(body.x)>.92&&all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
-      base=uv.y>.82?vec3(1.,.12,.014):vec3(.005,.01,.022);
-      float x=uv.x-.13*uv.y;
-      if(uv.y>.12&&uv.y<.72&&((x>.18&&x<.31)||(x>.39&&x<.78&&uv.y>.61)||abs(x-.38-.45*uv.y)<.073||
-        (x>.076&&x<.2&&abs(uv.y-x-.49)<.065)))base=vec3(.9);
-    }
-  }
   vec3 key=normalize(vec3(-.62,.82,.48));
   float rim=pow(1.-clamp(dot(N,V),0.,1.),4.);
-  float gloss=glass?1.:(kind==6?.55:.12);
+  float gloss=glass?1.:.12;
   vec3 light=mix(vec3(.16,.19,.23),vec3(.56,.66,.82),N.y*.5+.5);
   light+=vec3(1.25,1.17,1.08)*max(0.,dot(N,key));
   light+=vec3(.88,1.05,1.4)*max(0.,dot(N,normalize(vec3(.8,.52,-.68))));
@@ -161,7 +146,11 @@ export function turntable(canvas: HTMLCanvasElement) {
   let disposed = false
   async function ready() {
     const deadline = performance.now() + 10000
-    while (!disposed && parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+    while (
+      !disposed &&
+      parallel &&
+      !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
+    ) {
       if (performance.now() > deadline) throw new Error('Garage shader timeout')
       await new Promise(requestAnimationFrame)
     }

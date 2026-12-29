@@ -1,4 +1,4 @@
-import { carCourse, mountainCourse } from '../shared/courseKinds.ts'
+import { mountainCourse } from '../snow/levels.ts'
 import './session.css'
 import { el, setText } from '../shared/dom.ts'
 import {
@@ -8,7 +8,6 @@ import {
   disciplines,
   escapeFor,
   cup,
-  collectionOf,
   courses,
   eventKey,
   level,
@@ -29,34 +28,20 @@ import { activityFor } from './activities.ts'
 import { TouchControls } from './touch.ts'
 
 const tips: Record<Course, string> = {
-  surf: 'A / D carve · W pump · S stall · Release J to jump, then steer to spin or flip',
-  timber: 'W power · A / D steer · S brake · Space drift',
-  strait: 'W power · A / D steer · S reduce thrust',
   glacier: 'W power · A / D steer · Hold S to reverse',
-  plunge: 'W power · A / D steer · S brake before a drop',
-  rally: 'W accelerate · A / D steer · S brake · Space drift',
   aurora: 'Carve between the birches · W tuck · S brake',
   cinder: 'Ride the banks · A / D turn · S brake',
   cloudbreak: 'Release J on a lip · Steer in the air to spin',
   pass: 'W for speed · A / D steer · Space brake',
   park: 'Release J to jump · Steer in the air to spin or flip',
-  sea: 'W for thrust · A / D steer toward 000°',
-  wave: 'W for thrust · A / D dodge wrecks and buoys',
 }
 const skills: Record<Course, string> = {
-  surf: 'Link cutbacks, barrel rides and aerials',
-  timber: 'Drift through the forest bends',
-  strait: 'Skim the headlands',
   glacier: 'Carve through the bends',
-  plunge: 'Land jumps and drift on gravel',
-  rally: 'Drift through turns',
   aurora: 'Link turns through the glades',
   cinder: 'Carve the banks and thread the spires',
   cloudbreak: 'Launch off the wind lips and land tricks',
   pass: 'Carve at speed',
   park: 'Land jumps and tricks',
-  sea: 'Skim the rocks',
-  wave: 'Clear rows of wrecks',
 }
 export function session(course: Course) {
   const touch = new TouchControls(course)
@@ -112,11 +97,9 @@ export function session(course: Course) {
   const key = eventKey(course, e)
   document.body.dataset.event = course
   if (e.kind === 'escape') document.body.dataset.escape = e.id
-  // Older links used cup=1 for the original Wildline Cup.
-  const tour = query.get('cup') === 'snow' ? 'snow' : 'extras'
   const touring = query.has('cup')
   const hub = touring
-    ? link({ home: collectionOf(course) === tour ? course : 'rally', tab: 'cup' })
+    ? link({ home: course, tab: 'cup' })
     : home + '&tab=events&group=' + activityFor(course, e)
   let run = new Run(course, e)
   let phase: 'brief' | 'play' | 'results' = 'brief'
@@ -142,7 +125,7 @@ export function session(course: Course) {
     bar = el('#wl-hud i'),
     score = el('#wl-hud b'),
     chain = el('#wl-hud small')
-  const label = `<small>${courses[course].name}　/　${e.brief ? (e.ride ?? (e.kind === 'haul' ? 'Fishing' : courses[course].sport)) : e.name}</small>`
+  const label = `<small>${courses[course].name}　/　${e.brief ? (e.ride ?? courses[course].sport) : e.name}</small>`
   const resultsLabel = `<small>${courses[course].name}　/　${e.name}</small>`
   const goHome = `<a href="${home}">Home</a>`
   const goals = e.marks
@@ -205,17 +188,15 @@ export function session(course: Course) {
     )
     setText(
       readout,
-      (timed(e) && e.kind !== 'haul' ? metric(e, run.value) : Math.ceil(run.remaining) + ' s') +
+      (timed(e) ? metric(e, run.value) : Math.ceil(run.remaining) + ' s') +
         (target ? '　' + Math.max(0, Math.ceil(target - run.distance)) + ' m left' : ''),
     )
     const fraction =
-      e.kind === 'haul'
-        ? run.progress
-        : e.kind === 'survival'
-          ? 1 - (target - run.distance) / e.distance
-          : target
-            ? run.distance / target
-            : 1 - run.remaining / scoreDuration
+      e.kind === 'survival'
+        ? 1 - (target - run.distance) / e.distance
+        : target
+          ? run.distance / target
+          : 1 - run.remaining / scoreDuration
     bar.style.width = Math.min(100, 100 * fraction) + '%'
     setText(score, run.detail || run.score + ' ADR' + (run.combo ? '　×' + run.multiplier : ''))
     setText(
@@ -240,11 +221,11 @@ export function session(course: Course) {
     const reward = record(p, run)
     const saved = saveProfile(p)
     const next = index >= 0 && run.medal ? events[index + 1] : undefined
-    const rounds = cup(p, tour).rounds
+    const rounds = cup(p).rounds
     const round = rounds.findIndex((r) => r.course === course && r.event === e)
     const onward = touring && round >= 0 && run.medal ? rounds[round + 1] : undefined
     const nextLink = onward
-      ? playLink(onward.course, onward.event.id) + '&cup=' + tour
+      ? playLink(onward.course, onward.event.id) + '&cup=snow'
       : next && !touring
         ? playLink(course, next.id)
         : undefined
@@ -304,24 +285,16 @@ export function session(course: Course) {
         instructions += touch.mobile
           ? 'Hold Look back to check your lead.'
           : ' · Hold V to look back'
-      else if (course === 'surf')
-        instructions =
-          'Climb left, then turn right for speed. ' +
-          (touch.mobile ? 'Release Jump and swipe in the air for tricks.' : instructions)
       else if (touch.mobile && (course === 'park' || mountainCourse(course)))
         instructions = 'Release Jump, then swipe in the air to spin or flip.'
-      if (e.kind === 'haul')
-        instructions = touch.mobile
-          ? 'Slow down near the yellow marker and tap Winch.'
-          : 'W / S thrust · Space neutral · E winch'
       if (e.kind === 'score' && e.ride)
         instructions += touch.mobile ? ' Hold Trick to grab.' : ' · Hold J in air to grab'
       card.innerHTML = `<div class="wl-brief">${label}<strong>${e.brief ? e.name : e.kind === 'score' ? 'Score attack' : e.kind === 'trial' ? 'Time trial' : e.kind === 'clean' ? 'Clean run' : 'Survival'}</strong>
-   <p>${objective(course, e)}</p>
+   <p>${objective(e)}</p>
    <div class="wl-goals">${goals}</div>
    ${e.kind === 'score' && !e.ride ? `<p>${skills[course]} and chain high speeds for up to 5×. Crash before banking and the chain is lost.</p>` : ''}
    ${instructions ? '<p>' + instructions + '</p>' : ''}
-   ${best !== undefined && !run.escape && ((carCourse(course) && e.id !== 'race') || (course === 'pass' && e.ride)) && timed(e) ? '<p>Chase your best run’s blue ghost.</p>' : ''}
+   ${best !== undefined && !run.escape && course === 'pass' && e.ride && timed(e) ? '<p>Chase your best run’s blue ghost.</p>' : ''}
    </div><div class="wl-start">
    <button id="wl-go">Start run　›</button>
    <div class="wl-options">${goHome}${best !== undefined ? '<span>Best ' + metric(e, best) + '</span>' : ''}<a href="${hub}">${touring ? 'Cup' : 'Events'}</a></div></div>`

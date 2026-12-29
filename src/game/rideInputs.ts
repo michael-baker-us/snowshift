@@ -3,7 +3,7 @@ import { RideControls, swipeRide, type RideInput, type Stick } from '../snow/con
 import type { TouchControls } from './touch.ts'
 import { el, onInterrupt } from '../shared/dom.ts'
 
-// Shared gestures and keyboard timing for skis, snowboard, snowmobile and surfboard.
+// Shared gestures and keyboard timing for skis, snowboard and snowmobile.
 export function bindRide(
   input: RideInput,
   touch: TouchControls,
@@ -145,7 +145,7 @@ export function bindRide(
     thumb.style.transform = `translate3d(${x}px, ${y}px, 0)`
   }
   touch.onGesture = (cue, tricks) => {
-    if (!tricks && input.level !== 'glacier' && input.level !== 'surf') {
+    if (!tricks && input.level !== 'glacier') {
       if (cue === 'center') controls.pointDownhill(true)
       else if (cue === 'left' || cue === 'right') controls.pointDownhill(false)
     }

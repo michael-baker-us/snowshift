@@ -1,4 +1,4 @@
-import type { Mountain } from '../shared/courseKinds.ts'
+import type { Mountain } from './levels.ts'
 import { mountainLine, routes, trailColors, valleyLength } from './trails.ts'
 export const difficulty = (i: number) => (i < 2 ? '● Easy' : i < 4 ? '■ Intermediate' : '◆ Expert')
 // The player heads up the map. Sample the actual fall line as well as

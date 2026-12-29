@@ -59,15 +59,9 @@ body dialog .touch-help,
   pointer-events: none;
   z-index: 20;
 }
-body[data-controls='swipes'] :is(#steer, .stick, .drag-only),
+body[data-controls='swipes'] :is(.stick, .drag-only),
 body:not([data-controls='swipes']) .swipe-only {
   display: none !important;
-}
-body[data-controls='swipes'] #rudder {
-  pointer-events: none;
-}
-body[data-controls='swipes'] #helm:has([data-view='Orbit']) #rudder {
-  pointer-events: auto;
 }
 
 /* Keep the primary action visible on landscape phones with short viewports. */

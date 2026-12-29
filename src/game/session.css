@@ -201,19 +201,6 @@ body[data-event] #message {
 body[data-event] #trickHint {
   display: none !important;
 }
-@media (max-width: 740px) and (min-height: 521px) {
-  body:is([data-event='sea'], [data-event='strait']) #course,
-  body[data-event='wave'] #course {
-    left: auto;
-    right: var(--right);
-    transform: none;
-    max-width: 39%;
-    font-size: 12px;
-  }
-  body:is([data-event='sea'], [data-event='strait']) #scale {
-    width: 135px;
-  }
-}
 @media (max-width: 380px) {
   #wl-hud strong {
     font-size: 18px;
@@ -231,11 +218,6 @@ body[data-event] #trickHint {
 @media (max-width: 740px) {
   body[data-event] #airLabel {
     top: calc(max(20px, env(safe-area-inset-top)) + 175px);
-  }
-}
-@media (max-height: 520px) {
-  body:is([data-event='sea'], [data-event='strait']) #wl-hud {
-    top: 78px;
   }
 }
 /* Shared shell for settings, race briefings and results. Avoid filtering
@@ -365,7 +347,7 @@ dialog :focus-visible {
 }
 
 body:has(#wl-overlay:not([hidden]))
-  > :is(header, #course, #speed, #helm, #power, .instruments, #airLabel, #jump, #status) {
+  > :is(header, #speed, #airLabel, #jump, #status) {
   visibility: hidden;
 }
 body dialog #resume {

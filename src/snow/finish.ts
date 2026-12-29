@@ -18,7 +18,7 @@ import {
 
 // Sample in object coordinates. Ice remains on each panel as the body rolls.
 export function finish(
-  car: T.Object3D,
+  machine: T.Object3D,
   environment: T.Texture,
   powder: T.Texture,
   atlas: T.Texture,
@@ -51,7 +51,7 @@ export function finish(
     .clamp()
   const frost = vec3(0.61, 0.72, 0.84)
   let brake: T.Color
-  car.traverse((m) => {
+  machine.traverse((m) => {
     if (!(m instanceof T.Mesh)) return
     m.castShadow = m.receiveShadow = true
     const base = m.material as T.MeshStandardMaterial
@@ -61,7 +61,7 @@ export function finish(
       brake = m.material.emissive
       return
     }
-    const suspended = m.parent === car && !(m instanceof T.InstancedMesh)
+    const suspended = m.parent === machine && !(m instanceof T.InstancedMesh)
     const key = id + Number(suspended)
     if (cache.has(key)) {
       m.material = cache.get(key)

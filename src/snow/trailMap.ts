@@ -1,6 +1,5 @@
 import { el, setText } from '../shared/dom.ts'
-import type { Mountain } from '../shared/courseKinds.ts'
-import { courses } from '../game/career.ts'
+import { courses, type Mountain } from './levels.ts'
 import { mountain } from './park.ts'
 import { gates } from './race.ts'
 import { center } from './terrain.ts'

@@ -97,7 +97,9 @@ export function weather() {
       cover.value = conditions.cover
       storm.value = conditions.storm
       const pulse =
-        0.5 + 0.32 * Math.sin(conditions.elapsed * 1.05) + 0.18 * Math.sin(conditions.elapsed * 2.41)
+        0.5 +
+        0.32 * Math.sin(conditions.elapsed * 1.05) +
+        0.18 * Math.sin(conditions.elapsed * 2.41)
       haze.value = conditions.haze + conditions.squall * (pulse - 0.5) * 0.35
       fogDensity.value = 0.00665 - clear.value * 0.0019 + haze.value * 0.035
       flash.value = conditions.flash
@@ -130,13 +132,13 @@ export function weather() {
     update(
       time: number,
       s: Pick<Sled, 'brake'>,
-      car: T.Object3D,
+      machine: T.Object3D,
       camera: T.PerspectiveCamera,
       sky: Pick<Sky, 'update'> & { sun: { value: T.Vector3 } },
       dt: number,
     ) {
-      braking.value = car.visible ? s.brake * 0.43 + 0.044 : 0
-      lamp.value.set(0, 0.38, 1.58).applyQuaternion(car.quaternion).add(car.position)
+      braking.value = machine.visible ? s.brake * 0.43 + 0.044 : 0
+      lamp.value.set(0, 0.38, 1.58).applyQuaternion(machine.quaternion).add(machine.position)
       // Wind aloft responds to sustained changes, not each gust at ground level.
       // Integrate distance so changing the speed never jumps to another sky.
       const reset = time < clock.value || clock.value === 0

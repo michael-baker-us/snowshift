@@ -1,4 +1,4 @@
-name: Publish Downhill
+name: Publish Wildline
 on:
   push:
     branches: [main]

@@ -125,7 +125,7 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
   return function updateLighting(
     time: number,
     s: Sled,
-    car: T.Object3D,
+    machine: T.Object3D,
     camera: T.PerspectiveCamera,
     dt: number,
     isometric: boolean,
@@ -143,10 +143,12 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
       key.normalize()
     }
     aimShadow(s, key)
-    air.update(time, s, car, camera, sky, dt)
+    air.update(time, s, machine, camera, sky, dt)
     const { x, y, z } = air.diffuse.value
     fill.color.setRGB(x, y, z)
-    fill.color.multiplyScalar(1 - 0.41 * air.conditions.storm).addScalar(air.conditions.flash * 0.92)
+    fill.color
+      .multiplyScalar(1 - 0.41 * air.conditions.storm)
+      .addScalar(air.conditions.flash * 0.92)
     fill.groundColor.copy(fill.color).multiplyScalar(0.46)
     fill.intensity = 1.12 - 0.13 * air.warmth.value
     return light

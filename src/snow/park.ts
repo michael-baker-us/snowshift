@@ -1,5 +1,5 @@
 import { smooth } from '../shared/math.ts'
-import { mountainCourse, type Mountain } from '../shared/courseKinds.ts'
+import { mountainCourse, type Mountain } from './levels.ts'
 import type { Level } from './types.ts'
 // The streamer, suspension, snow particles and collision probes sample
 // the same course. Switch only during a world reset.

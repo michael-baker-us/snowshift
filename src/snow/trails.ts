@@ -1,4 +1,4 @@
-import type { Mountain } from '../shared/courseKinds.ts'
+import type { Mountain } from './levels.ts'
 import { smooth, sq } from '../shared/math.ts'
 
 // Index 2 is the fall line. The outer runs share their approach with the

@@ -9,8 +9,6 @@ output = assets / "mobile"
 # from its own low mip also limits Three's intermediate cubemaps.
 limits = {
     "sky.jpg": 1536, "styles/alpine.webp": 1344, "trees.webp": 1020, "powder.jpg": 768,
-    "rally/gravel.jpg": 768, "rally/gravel-normal.jpg": 768,
-    "rally/conifers.webp": 768,
     "styles/miniature-village.webp": 960, "styles/miniature-summits.webp": 1344,
 }
 
@@ -23,7 +21,7 @@ def bake(image, name, limit):
     mip.save(target, quality=92, subsampling=0, optimize=True)
 
 
-for folder in (assets, assets / "rally", assets / "surfaces", assets / "styles"):
+for folder in (assets, assets / "surfaces", assets / "styles"):
     for path in sorted(folder.iterdir()):
         if path.suffix not in (".jpg", ".webp", ".png"):
             continue

@@ -24,7 +24,7 @@ export function createPasses(
   hazePass.setResolutionScale(phone ? 0.61 : 0.75)
   const spray = hazePass.getTextureNode('output')
   const depth = beauty.getTextureNode('depth')
-  const pipeline = optics(renderer, camera, beauty, 'alpine', phone, {
+  const pipeline = optics(renderer, camera, beauty, phone, {
     spray,
     flow: flowVector,
     shafts: air.shafts(depth, phone),

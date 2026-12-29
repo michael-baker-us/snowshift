@@ -65,10 +65,10 @@ test('cloud travel holds in calm conditions, reverses continuously and resets', 
   const camera = new T.PerspectiveCamera()
   const sky = { update: () => 0.5, sun: { value: sunDirection(0) } }
   let time = 0
-  const car = new T.Object3D()
+  const machine = new T.Object3D()
   function step(mode: WindMode) {
     air.flow.condition = mode
-    air.update((time += 0.1), { brake: 0 }, car, camera, sky, 0.1)
+    air.update((time += 0.1), { brake: 0 }, machine, camera, sky, 0.1)
     return air.wind.value
   }
   step('right')
@@ -92,11 +92,11 @@ test('changing cloud speed scales subsequent travel and leaves ground wind intac
   air.flow.condition = 'right'
   const camera = new T.PerspectiveCamera()
   const sky = { update: () => 0.5, sun: { value: sunDirection(0) } }
-  const car = new T.Object3D()
+  const machine = new T.Object3D()
   let time = 0
   const tick = (speed: number) => {
     air.cloudSpeed = speed
-    air.update((time += 0.1), { brake: 0 }, car, camera, sky, 0.1)
+    air.update((time += 0.1), { brake: 0 }, machine, camera, sky, 0.1)
     return air.wind.value
   }
   const offset = tick(1)

@@ -1,6 +1,5 @@
 import { guide } from './trailMap.ts'
-import { snowCourse, snowLevels } from '../shared/courseKinds.ts'
-import { courses } from '../game/career.ts'
+import { courses, snowCourse, snowLevels } from './levels.ts'
 import { Judge } from './judging.ts'
 import { center, height } from './terrain.ts'
 import { GateRun, setGates, gates } from './race.ts'
@@ -34,7 +33,7 @@ let judge = new Judge()
 type GameState = 'finished' | 'loading' | 'ready' | 'running' | 'paused'
 const canvas = el<HTMLCanvasElement>('#game')
 const dialog = el<HTMLDialogElement>('dialog')
-const cameras = bindCamera([])
+const cameras = bindCamera()
 const input: GameInput = {
   get isometric() {
     return cameras.current === 'Isometric'

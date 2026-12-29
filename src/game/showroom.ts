@@ -1,36 +1,28 @@
-import type { Model } from './vehicles.ts'
-import { posterURL, readCamera, readStyle, type CameraChoice, type ArtStyle } from '../shared/art.ts'
+import type { Rider } from '../snow/types.ts'
+import {
+  posterURL,
+  readCamera,
+  readStyle,
+  type CameraChoice,
+  type ArtStyle,
+} from '../shared/art.ts'
 import { query } from './links.ts'
 import { el } from '../shared/dom.ts'
 import type { Poster } from './career.ts'
 import type { decode, turntable } from './turntable.ts'
-import apex from '../assets/garage/apex.bin?url'
-import kestrel from '../assets/garage/kestrel.bin?url'
-import marlin from '../assets/garage/marlin.bin?url'
-import orca from '../assets/garage/orca.bin?url'
-import strada from '../assets/garage/strada.bin?url'
-import bison from '../assets/garage/bison.bin?url'
 import skier from '../assets/garage/skier.bin?url'
 import snowboarder from '../assets/garage/snowboarder.bin?url'
 import snowmobile from '../assets/garage/snowmobile.bin?url'
 
-import surfer from '../assets/garage/surfer.bin?url'
 const previews = {
-  surfer: { url: surfer, angle: 130 },
-  apex: { url: apex, angle: 55 },
-  strada: { url: strada, angle: 52 },
-  bison: { url: bison, angle: 54 },
-  marlin: { url: marlin, angle: -128 },
-  orca: { url: orca, angle: -123 },
-  kestrel: { url: kestrel, angle: -122 },
   skier: { url: skier, angle: 146 },
   snowboarder: { url: snowboarder, angle: 125 },
   snowmobile: { url: snowmobile, angle: 132 },
-} satisfies Record<Model, { url: string; angle: number }>
+} satisfies Record<Rider, { url: string; angle: number }>
 type Mesh = Awaited<ReturnType<typeof decode>>
 // Share in-flight requests and decoded geometry when switching back to a ride.
-const meshes = new Map<Model, Promise<Mesh>>()
-function prepare(model: Model, module: Promise<typeof import('./turntable.ts')>) {
+const meshes = new Map<Rider, Promise<Mesh>>()
+function prepare(model: Rider, module: Promise<typeof import('./turntable.ts')>) {
   let cached = meshes.get(model)
   if (!cached) {
     cached = Promise.all([
@@ -87,7 +79,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   let canvas: HTMLCanvasElement | undefined
   let studio: ReturnType<typeof turntable> | undefined
   let mesh: Mesh | undefined
-  let selected: Model | undefined
+  let selected: Rider | undefined
   let drawRequest = 0,
     version = 0,
     hint = 0
@@ -162,7 +154,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   }
   // Fetch and compile in parallel. Paint changes during load are picked up
   // by the first draw without restarting the request or resetting the angle.
-  async function show(model: Model) {
+  async function show(model: Rider) {
     const token = ++version
     selected = model
     mesh = undefined
@@ -222,7 +214,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
       look = style
       poster()
     },
-    configure(model: Model, swatch: number) {
+    configure(model: Rider, swatch: number) {
       paint = swatch
       if (model !== selected) void show(model)
       else if (mesh) schedule()

@@ -11,7 +11,7 @@ import {
   uv,
   vec2,
 } from 'three/tsl'
-import type { Mountain } from '../../shared/courseKinds.ts'
+import type { Mountain } from '../levels.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import { mountain } from '../park.ts'
 import { gates } from '../race.ts'

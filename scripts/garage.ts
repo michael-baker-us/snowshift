@@ -5,14 +5,10 @@ import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import { MeshoptEncoder } from 'meshoptimizer/encoder'
 import * as T from 'three/webgpu'
 import { readModel } from './readModel.ts'
-import { modelMesh } from '../src/shared/models.ts'
-import { riders, type Car, type Boat, type Model } from '../src/game/vehicles.ts'
-import { carKits, boatKits, snowKits, surfKit } from '../src/game/vehicleAssets.ts'
-import { assembleCar } from '../src/rally/chassis.ts'
+import { riders } from '../src/game/riders.ts'
+import { snowKits } from '../src/snow/models.ts'
 import { createRider } from '../src/snow/rider.ts'
 import { snowmobile } from '../src/snow/snowmobile.ts'
-import { Surfer } from '../src/surf/physics.ts'
-import { surferRig, teamPanel } from '../src/surf/rider.ts'
 import { Sled } from '../src/snow/physics.ts'
 import type { Rider } from '../src/snow/types.ts'
 
@@ -44,7 +40,7 @@ async function alpine(ride: Rider) {
   return group
 }
 
-function collect(name: Model, root: T.Object3D) {
+function collect(root: T.Object3D) {
   const points: T.Vector3[] = [],
     normals: T.Vector3[] = [],
     colors: T.Color[] = [],
@@ -54,11 +50,8 @@ function collect(name: Model, root: T.Object3D) {
   root.traverseVisible((m) => {
     if (!(m instanceof T.Mesh)) return
     const g = m.geometry as T.BufferGeometry
-    const car = Object.hasOwn(carKits, name) && m.name === carKits[name as Car].mesh
-    const boat = Object.hasOwn(boatKits, name) && m.name === boatKits[name as Boat].mesh
-    const apex = car && name === 'apex'
     const material = finishes.get(g) ?? (m.material as T.MeshStandardMaterial)
-    const { position, normal, color, uv } = g.attributes
+    const { position, normal, color } = g.attributes
     for (let j = 0; j < (m instanceof T.InstancedMesh ? m.count : 1); j++) {
       const matrix = new T.Matrix4()
       if (m instanceof T.InstancedMesh) m.getMatrixAt(j, matrix)
@@ -74,11 +67,6 @@ function collect(name: Model, root: T.Object3D) {
         normals.push(new T.Vector3(n.x, n.y, n.z).applyNormalMatrix(transform))
         const c = color ? new T.Color().fromBufferAttribute(color, i) : material.color.clone()
         let kind = 0
-        if (car || boat) {
-          const tag = Math.round(uv.getX(i))
-          if (tag === 6 && car) kind = apex ? 6 : 1
-          if (tag === 4 || tag === 5) kind = tag
-        }
         if (material.name === 'Canopy') kind = 4
         if (material.name === 'Tail') {
           kind = 5
@@ -95,8 +83,6 @@ function collect(name: Model, root: T.Object3D) {
         if (
           kind === 0 &&
           color &&
-          !apex &&
-          (name !== 'surfer' || teamPanel(c.r, c.g, c.b)) &&
           m.name !== 'Wheel' &&
           Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 0.15
         )
@@ -174,8 +160,8 @@ function occlusion({ points, normals, indices }: ReturnType<typeof collect>) {
   }
   return visibility
 }
-async function bake(name: Model, object: T.Object3D) {
-  const mesh = collect(name, object)
+async function bake(name: Rider, object: T.Object3D) {
+  const mesh = collect(object)
   const { points, normals, colors, kinds, size } = mesh
   // Keep silhouette and colour boundaries. Drop sub-pixel details like
   // bevels on the snowmobile's many identical moving track links.
@@ -232,18 +218,4 @@ async function bake(name: Model, object: T.Object3D) {
 
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready])
 if (!check) await mkdir('src/assets/garage', { recursive: true })
-for (const id of Object.keys(carKits) as Car[]) {
-  const kit = await readModel(carKits[id].file)
-  await bake(id, assembleCar(kit, id).root)
-}
-for (const id of Object.keys(boatKits) as Boat[]) {
-  const { file, mesh } = boatKits[id]
-  await bake(id, modelMesh(await readModel(file), mesh))
-}
 for (const ride of Object.keys(riders) as Rider[]) await bake(ride, await alpine(ride))
-
-const surf = surferRig(await readModel(surfKit))
-const surfer = new Surfer()
-surfer.pitch = surfer.roll = 0
-surf.draw(surfer)
-await bake('surfer', surf.root)

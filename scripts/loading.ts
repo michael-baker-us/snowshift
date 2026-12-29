@@ -54,13 +54,6 @@ export async function measureLoads(page: Page, url: string) {
     aurora: 'sprint',
     cinder: 'sprint',
     cloudbreak: 'sprint',
-    sea: 'pots',
-    wave: 'sprint',
-    rally: 'sprint',
-    plunge: 'sprint',
-    surf: 'sprint',
-    timber: 'race',
-    strait: 'race',
   }
   for (const [level, event] of Object.entries(events)) {
     await page.goto(url + '?' + new URLSearchParams({ level, event }))

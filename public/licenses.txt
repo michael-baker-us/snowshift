@@ -131,56 +131,6 @@ Wood Table 001 by Dimitrios Savva and Rico Cilliers
 https://polyhaven.com/a/wood_table_001
 Diffuse map.
 
-Coastal Cliff 02 by Rob Tuytel
-https://polyhaven.com/a/coastal_cliff_02
-Decimated and deformed mesh, diffuse and OpenGL normal maps.
-
-Cliff Side by James Ray Cock, Dario Barresi and Jenelle van Heerden
-https://polyhaven.com/a/cliff_side
-Diffuse and OpenGL normal maps.
-
-Aerial Grass Rock by Rob Tuytel
-https://polyhaven.com/a/aerial_grass_rock
-Diffuse map.
-
-Copper Ridge rally assets (CC0, https://polyhaven.com/license)
-
-Gravel Road by Amal Kumar
-https://polyhaven.com/a/gravel_road
-Diffuse and OpenGL normal maps.
-
-Sparse Grass by Amal Kumar
-https://polyhaven.com/a/sparse_grass
-Diffuse map.
-
-Fir Tree 01 by Rob Tuytel and Rico Cilliers
-https://polyhaven.com/a/fir_tree_01
-Twig color and opacity maps. Two distant crowns rendered in Blender from the original 1K glTF.
-
-Dry Ground Rocks by Rob Tuytel
-https://polyhaven.com/a/dry_ground_rocks
-Diffuse and OpenGL normal maps.
-
-Muddy Tracks by Amal Kumar
-https://polyhaven.com/a/muddy_tracks
-Displacement and OpenGL normal maps.
-
-Grass Medium 01 by Rob Tuytel and Rico Cilliers
-https://polyhaven.com/a/grass_medium_01
-Grass diffuse and opacity maps.
-
-Rock Moss Set 02 by Kless Gyzen
-https://polyhaven.com/a/rock_moss_set_02
-Simplified meshes, diffuse and OpenGL normal maps.
-
-Rock Face 03 by Dario Barresi and Rico Cilliers
-https://polyhaven.com/a/rock_face_03
-Diffuse and OpenGL normal maps.
-
-Rusty Painted Metal by Amal Kumar
-https://polyhaven.com/a/rusty_painted_metal
-Diffuse map.
-
 meshoptimizer
 
 MIT License

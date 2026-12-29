@@ -2,100 +2,18 @@
 
 ## Shared WebGPU effects
 
-[Drag the Copper Ridge comparison](optics.html) after opening the file locally, or view the [original frame](optics-before.jpg) and [updated frame](optics-after.jpg). The two browser captures use identical driving inputs and fixed simulation steps. The comparison files stay outside the shipped game.
+[Anderson Mancini’s starter](https://github.com/ektogamat/r3f-webgpu-starter/blob/main/src/components/WebGPUPostProcessing.js) separates emissive light, normals and metalness into multiple targets and composites reflection, bloom and antialiasing. WILDLINE keeps its native Three.js render loop. [The shared pipeline](../src/shared/optics.ts) reads the existing HDR color and depth targets.
 
-[Anderson Mancini’s starter](https://github.com/ektogamat/r3f-webgpu-starter/blob/main/src/components/WebGPUPostProcessing.js) separates emissive light, normals and metalness into multiple targets and composites reflection, bloom and antialiasing. WILDLINE keeps its native Three.js render loop. [The shared pipeline](../src/shared/optics.ts) reads the existing HDR color and depth targets. The ocean mirror and rally reflection camera keep detail beyond the main camera’s frame.
-
-- **Glow and color.** The [Three.js emissive bloom example](https://threejs.org/examples/webgpu_postprocessing_bloom_emissive.html) isolates emitters. Here a custom [bloom high-pass function](https://threejs.org/docs/pages/BloomNode.html) weighs both luminance and peak channel energy during downsampling. Bright colored lamps can bloom without making the whole snow surface glow. This approximation also admits specular glints. Gravel, water and alpine scenes have separate thresholds and shadow color balances. Three.js applies the ACES output transform once.
-- **Contact.** On desktop, half-resolution [GTAO](https://threejs.org/docs/pages/GTAONode.html) reconstructs normals from depth. Its contribution fades on distant or bright surfaces. On all backends, tire contact fades when the car leaves the ground and snow contact rotates with the ride. The brake lamps illuminate road material and suspended dust using the same local coordinates.
-- **Motion.** The [Three.js motion blur example](https://threejs.org/examples/webgpu_postprocessing_motion_blur.html) uses a velocity buffer. Snow and gravel use the camera’s projected travel and inverse scene depth to approximate motion at the edge of the frame. The center stays sharp. Tap spacing is limited in physical pixels to avoid repeated silhouettes. This approximation does not model every object's motion or camera rotation. Reduced motion disables the speed effect.
-- **Phone budget.** Coarse-pointer devices use five motion samples and skip screen-space ambient occlusion. Desktop uses nine motion samples. Water uses neither motion kernel. WebGL 2 and `&lite` bypass the shared post-processing pipeline. To compare, open `?level=rally` and `?level=rally&lite`. Lite also reduces other scene detail.
-
-## Copper Ridge
-
-[Watch the stage](copper-ridge.mp4) in a fixed-step browser capture. The clip cuts from chase view in the opening turns to the hood camera approaching the first bridge. Playback speed is independent of device performance.
-
-### Asset review
-
-The two runs use identical steering, brake, throttle and camera inputs. Open the images to compare the valley canopy and rear panel in the first row, then the bridge joints, exposed rock and hood reflections in the second.
-
-| Camera | Previous | Revised |
-| --- | --- | --- |
-| Chase at 0:06.033 | [![Previous valley](copper-ridge-before.jpg)](copper-ridge-before.jpg) | [![Revised valley](copper-ridge.jpg)](copper-ridge.jpg) |
-| Hood at 0:30.166 | [![Previous bridge](copper-ridge-bridge-before.jpg)](copper-ridge-bridge-before.jpg) | [![Revised bridge](copper-ridge-bridge.jpg)](copper-ridge-bridge.jpg) |
-
-- **Car.** [Blender builds the body and wheel](../art/rally.py) separately, with curved glass, formed roof and hood panels, wheel arches, brake rotors, quick-release pins and light guides. The [paint shader](../src/rally/car.ts) reads the surface identifiers exported with the mesh. Grime builds up over the lower panels with distance.
-- **Reflections.** A [second camera](../src/rally/render.ts) looks up from the rear glass in chase view and forward from the hood in hood view. It renders nearby trees, the sky and stage structures. The 192 px touch and 352 px desktop captures use mip levels to soften reflections on paint. Directions outside the camera view blend into a sky approximation. Lite skips this pass.
-- **Forest.** Nearby fir branches and grass move with gusts. For the valley, the [Blender bake](../art/rally_forest.py) renders two [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) crowns into one transparent atlas. The [distant trees](../src/rally/forest.ts) still use crossed planes. The mountains use the shared masked panorama.
-- **Rock.** Seven [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) scans are reduced to about 680 triangles each, retaining their UVs for the albedo and normal maps. The [steep banks on the approach to the third split](copper-ridge-cut.jpg) use a vertical projection of [Rock Face 03](https://polyhaven.com/a/rock_face_03). Terrain vertices carry contact shading near rocks and tree roots.
-- **Stage furniture.** [The first split](copper-ridge-split.jpg) shows the open span, piers and girders. [The truss](../src/rally/signs.ts) uses [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) at a common scale across different beam lengths. Pennants flex around their poles and the tape sags between stakes.
-
-To regenerate the crowns and low-polygon rocks, unpack the 1K glTF downloads for Fir Tree 01 and Rock Moss Set 02 with their binary and texture sidecars. From the project root, run `.venv/bin/python art/rally_forest.py /path/to/fir_tree_01.gltf /path/to/rock_moss_set_02.gltf`. The large source models stay outside the shipped game. [Asset credits](../public/licenses.txt) list the local maps.
-
-### Gravel and suspension
-
-[TheSixthAxis describes how traffic moves loose gravel to the outside of a corner](https://www.thesixthaxis.com/2019/01/28/getting-schooled-in-dirt-rally-2-0s-realistic-racing/). On Copper Ridge the [road profile](../src/rally/stage.ts) starts with two worn paths that cut toward the inside of each bend. The crown, banking, corrugations and raised gravel lips affect the four wheel heights sampled by the [120 Hz driving model](../src/rally/drive.ts). The front contacts sample loose material to adjust grip. The course starts in the same condition every run.
-
-The [surface shader](../src/rally/land.ts) blends the [Dry Ground Rocks](https://polyhaven.com/a/dry_ground_rocks) scan into the aggregate, and uses relief from [Muddy Tracks](https://polyhaven.com/a/muddy_tracks) to break up the clay. The mesh samples the central road every 12.5 cm across and 50 cm along its length. Normal maps carry finer texture. Damp hollows catch the sun and have an approximate sky reflection at grazing angles. The moving cloud field from North Sound shades the terrain, while nearby objects cast shadows from a directional light.
-
-Fresh [tire impressions](../src/rally/tracks.ts) use a 256 × 512 single-channel height texture covering 16 × 32 m. All four contact paths cut into it, leaving raised edges. Braking, sliding and wheelspin widen the cuts. The shader displaces vertices and derives the local slope from adjacent samples. These fresh impressions are visual and fade 19–26 m behind the car. The suspension follows the pre-existing ruts.
-
-### Spray and debris
-
-[NVIDIA’s discussion of translucent particle overdraw](https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-23-high-speed-screen-particles) informed the [spray budget](../src/rally/dust.ts). The touch configuration limits dust to 194 sprites and gravel to 170 instanced stones. Fine dust loses velocity, rises and drifts. Larger pieces arc back to the road and bounce. Emission varies with loose material, slip and wheelspin and falls off when the car lifts clear of the surface.
-
-### Browser checks
-
-The automated keyboard run finished in 1:49.808 with no penalties. Under a GitHub Pages project path, both mobile WebKit and desktop Chromium loaded the stage from the course selector, switched cameras, paused, recovered and restarted. A separate Chromium touch check exercised steering while holding Drift, then braking, with WebGL 2 and Lite enabled.
-
-In a 402 × 816 touch viewport on a Mac, the opening straight rendered into a 663 × 1346 buffer. Median browser frame intervals were 17 ms in WebKit on WebGPU and 16.7 ms in Chrome on WebGPU and forced WebGL 2. These short samples cover seconds 1.6–5.4 after launch. Sustained frame rates and thermals on a physical iPhone remain unmeasured.
-
-## North Sound
-
-[Compare the original and revised sea](north-sound-comparison.mp4) in a ten-second portrait WebGPU capture. Both runs use the same inputs at fixed simulation times. The camera starts behind the cutter, moves to the deck and ends in orbit. The recording uses two simulation frames per captured frame, so playback speed tells you nothing about device performance. The [earlier capture](north-sound.mp4) shows the original Kestrel at sea.
-
-### Maritime sky
-
-[Watch the light change](north-sound-sky.mp4) from 15:00 to just after midnight with the 30-second day setting. The [late afternoon](north-sound-sunset.jpg) and [moonlight](north-sound-moon.jpg) frames show the same channel. This WebGPU run uses Clear conditions, 0.32× swell, a lowered chase camera and a hidden HUD. The fixed simulation step makes the clip independent of device frame rate.
-
-The snow courses and North Sound share a [linear colour palette and star field](../src/shared/skyLight.ts), [clock](../src/shared/day.ts) and cloud density data. The [sea sky](../src/sea/sky.ts) projects the layers over a horizontal ocean. It marches 16 samples through low cloud on desktop WebGPU and nine on mobile and Lite. Sunward samples shade the cloud cores. A shorter two- or four-sample integration casts moving patches of light onto the cutter, cliffs and sea. The windows use the upper cloud layer for reflections. The water also reflects the fully drawn sky through the mirrored camera.
-
-The [sun and moon](../src/sea/sun.ts) follow an artistic path framed by the channel. They share a shadow camera that switches direction below the horizon. Frozen stops the astronomical clock while cloud movement, lightning and the lighthouse keep running.
-
-### Atlantic headlands
-
-[View the cliffs from sea level](north-sound-cliffs.jpg), [inspect the rock face up close](north-sound-wall.jpg) or [watch a seven-second run through the channel](north-sound-coast.mp4). The stills use test camera positions. The clip uses the chase camera with the HUD hidden and switches from Clear at 0.22× swell to Storm. These WebGPU captures show the coastline before the maritime sky update. The clip advances the simulation at fixed steps.
-
-The [water-level photograph of the Cliffs of Moher](https://commons.wikimedia.org/wiki/File:Cliffs_of_Moher_seen_from_water.jpg) and the [geopark’s account of the rock layers](https://www.cliffsofmoher.ie/unesco-global-geopark/conservation/geology/) informed the long, near-vertical faces and recessed horizontal seams. The sound is fictional.
-
-- The [headland generator](../src/sea/headlands.ts) spans straight faces between points on the chart. Vertical fractures and local setbacks change the silhouette. The photogrammetry mesh provides the low outcrops around the waterline. Small ledges and loose rocks are visual details. Navigation uses the continuous shoreline.
-- [Cliff materials](../src/sea/cliffs.ts) combine mapped scan detail with bedding at a consistent world scale, wet stone at the tide line and grass on the upper ledges. The [Blender script](../art/coast.py) simplifies [Coastal Cliff 02](https://polyhaven.com/a/coastal_cliff_02) to 5,400 triangles. Download the 1K glTF with its textures and binary sidecar, then run `.venv/bin/python art/coast.py /path/to/coastal_cliff_02.gltf`. The game ships the resulting mesh and local 1K scan textures. See [asset credits](../public/licenses.txt) for the scan and material sources.
-- Run `.venv/bin/python art/shale.py` with NumPy to rebuild the [fracture map](../src/assets/surfaces/shale.png). Four scales of irregular stone blocks and sloping beds create a relief field. The bake stores local slopes and an estimate of how much sky each crevice can see. The material projects that detail across the wall without building a separate mesh for each crack.
-- [Shadows](../src/sea/shelter.ts) come from a cached sun view of the coast and towers near the channel. It updates when the sun direction changes. The map fades at its outer edge. The cutter uses a separate close-range shadow map.
-- The water projects its displaced surface into a second camera reflected about mean sea level. Wave slopes distort the image less near the shore. The planar approximation can misalign reflections on steep waves. [Lighthouse lighting](../src/sea/lights.ts) estimates how far the beam travels before meeting rock and adds broken streaks across wave facets.
-
-### What the reference shows
-
-The [Thunder Passage showcase](https://www.reddit.com/r/vibecoding/comments/1yq3ahs/thunder_passage_threejs_webgpu_gpt_63_astra/) links to the [creator's preview](https://3ditions.com/notify/thunder-passage). In the [25-second preview](https://3ditions.com/notify-media/thunder-passage/preview-md.mp4), compare the lee of the cliff at 2.5 seconds with the silver path of reflected light around 17.5 seconds. The low viewpoint near 7.5 seconds shows how much of the hull the swell conceals. The wake is mostly darker aerated water with brighter gaps and streaks at 25 seconds. Those are visual observations from the preview.
-
-The [creator's implementation notes](https://www.reddit.com/r/threejs/comments/1ylc5a9/what_threejs_and_webgpu_can_achieve_right_in_a/) describe four 512² transforms, a JONSWAP spectrum with Donelan–Banner spreading, a 32² asynchronous surface probe and buoyancy integrated over hull triangles. The creator also reports that estimating drag from orbital flow improved the ship's sense of weight. Those details are self-reported. The preview alone cannot identify the solver.
-
-### North Sound implementation
-
-- [Swell](../src/sea/swell.ts) combines fifteen crossing Gerstner components. The [vertex shader](../src/sea/waves.ts) displaces water horizontally and vertically and transforms the slope through the deformation gradient. The CPU inverts horizontal displacement to find the water at a fixed hull position.
-- [Wind waves](../src/sea/fft.ts) use three live WebGPU inverse FFTs over 61, 14.3 and 3.1 metre patches. Each requires two compute dispatches. The [spectrum](../src/sea/spectrum.ts) uses a JONSWAP peak and a simplified directional cosine spread. The largest band adds short-wave height near the ship. Smaller bands contribute slopes. Grids are 256² on desktop and 128² on coarse-pointer devices. WebGL 2 and Lite load a [baked 9-second wind field](../art/windsea.py) on demand. Only that short-wave detail loops.
-- [Buoyancy](../src/sea/buoyancy.ts) integrates twelve waterplane samples across six sections of the hull at 90 Hz. Water particle velocities attenuate with depth. The keel resists motion relative to that flow. Bow immersion and the speed of re-entry determine the slam. This approximation excludes fine FFT chop from the hull forces and avoids GPU readback. It can still let water intersect the deck in heavy weather.
-- [Water shading](../src/sea/water.ts) combines a reflected scene, Fresnel reflection, a rough specular lobe and light transmitted through crests. Fine waves fade with distance as the specular lobe broadens. See [Bruneton, Neyret and Holzschuch](https://morpho.inrialpes.fr/Publications/2010/BNH10/article.pdf) for the geometry-to-reflectance principle.
-- [Foam](../src/sea/fft.ts) accumulates where wave orbits converge and fades between events. The live shader uses a first-order compression estimate. The bake uses the full horizontal determinant. [Dupuy and Bruneton](https://liris.cnrs.fr/Documents/Liris-5812.pdf) describe the deformation criterion. [Callaghan and colleagues](https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2012JC008147) measured wide variation in foam lifetimes. The game's decay constants are artistic choices.
-- [Wake history](../src/sea/wake.ts) keeps fourteen seconds of heading, engine and speed data. Diverging ridges and troughs change the surface geometry, while the screws leave aerated water. [Breaking crests and rocks](../src/sea/breakers.ts) throw spray downwind. See the [review of ship wake structure](https://www.mdpi.com/2072-4292/16/20/3775) and the [US Coast Guard's Cape Cod Bay storm footage](https://www.dvidshub.net/video/75552/coast-guard-cutter-escanaba-cape-cod-bay-december-2009-snowstorm) for context. The wake does not feed back into the hull forces.
-
-[Initial WebGL prototype](first-pass.jpg) · [Revised WebGPU render](frostline.jpg) · [iPhone simulator fallback](iphone-simulator.jpg)
+- **Glow and color.** The [Three.js emissive bloom example](https://threejs.org/examples/webgpu_postprocessing_bloom_emissive.html) isolates emitters. Here a custom [bloom high-pass function](https://threejs.org/docs/pages/BloomNode.html) weighs both luminance and peak channel energy during downsampling. Bright colored lamps can bloom without making the whole snow surface glow. This approximation also admits specular glints. Three.js applies the ACES output transform once.
+- **Contact.** On desktop, half-resolution [GTAO](https://threejs.org/docs/pages/GTAONode.html) reconstructs normals from depth. Its contribution fades on distant or bright surfaces. On all backends, the contact shadow rotates with the rider.
+- **Motion.** The [Three.js motion blur example](https://threejs.org/examples/webgpu_postprocessing_motion_blur.html) uses a velocity buffer. Snow courses use the camera’s projected travel and inverse scene depth to approximate motion at the edge of the frame. The center stays sharp. Tap spacing is limited in physical pixels to avoid repeated silhouettes. This approximation does not model every object's motion or camera rotation. Reduced motion disables the speed effect.
+- **Phone budget.** Coarse-pointer devices use five motion samples and skip screen-space ambient occlusion. Desktop uses nine motion samples. WebGL 2 and `&lite` bypass the shared post-processing pipeline. To compare, open `?level=pass` and `?level=pass&lite`. Lite also reduces other scene detail.
 
 ## What changed the picture
 
-The [Thunder Passage showcase](https://www.reddit.com/r/vibecoding/comments/1yq3ahs/thunder_passage_threejs_webgpu_gpt_63_astra/) establishes an atmospheric target. It doesn't establish the author's exact lighting techniques, performance on phones, or how much of the result comes from the graphics API. The comparisons above include changes to art, materials, camera, and rendering. For a closer comparison of the APIs alone, load the same build with `?lite&stats` and `?webgl&stats` on the same device.
+The [Thunder Passage showcase](https://www.reddit.com/r/vibecoding/comments/1yq3ahs/thunder_passage_threejs_webgpu_gpt_63_astra/) establishes an atmospheric target. It doesn't establish the author's exact lighting techniques, performance on phones, or how much of the result comes from the graphics API. For a closer comparison of the APIs alone, load the same build with `?lite&stats` and `?webgl&stats` on the same device.
 
-The most visible gains came from getting snow, forest silhouettes, glass, and distant terrain to agree on the direction and colour of the light. A red brake lamp against a cold sky, footprints of the runners, and powder that changes with grip also help communicate mass. WebGPU makes the extra image processing available in this build.
+The most visible gains came from getting snow, forest silhouettes, glass, and distant terrain to agree on the direction and colour of the light. Runner tracks and powder that changes with grip help communicate mass. WebGPU makes the extra image processing available in this build.
 
 ## Sky and moving weather
 

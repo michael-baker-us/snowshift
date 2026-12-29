@@ -4,7 +4,7 @@ import { isometricCamera } from '../shared/isometric.ts'
 import { plumeMap } from '../shared/plume.ts'
 import type { Escape } from './escape.ts'
 
-function rubble(snow: boolean) {
+function rubble() {
   const geo = new T.IcosahedronGeometry(1, 1)
   const p = geo.getAttribute('position')
   const tones = new Float32Array(p.count * 3)
@@ -15,7 +15,7 @@ function rubble(snow: boolean) {
     const k = 0.96 + 0.14 * Math.sin(8 * x + 13 * y) + 0.11 * Math.cos(19 * z - y)
     p.setXYZ(i, x * k, Math.max(-0.72, y * k), z * k)
     const band = Math.sin(19 * y + 4 * z + 2 * x)
-    const tone = (snow ? 0.9 : 0.72) + band * (snow ? 0.1 : 0.24)
+    const tone = 0.9 + band * 0.1
     tones.set([tone, tone, tone], 3 * i)
   }
   geo.setAttribute('color', new T.BufferAttribute(tones, 3))
@@ -32,7 +32,7 @@ export function escapeView(
   ground: (x: number, d: number) => number,
   compact: boolean,
 ) {
-  const { snow, finish } = read()
+  const { finish } = read()
   const map = plumeMap()
   const dust = new T.InstancedMesh(
     new T.PlaneGeometry(),
@@ -46,7 +46,7 @@ export function escapeView(
     208,
   )
   const chunks = new T.InstancedMesh(
-    rubble(snow),
+    rubble(),
     new T.MeshStandardMaterial({
       flatShading: true,
       vertexColors: true,
@@ -82,9 +82,9 @@ export function escapeView(
     scale: rand(),
     angle: rand() * 6.28,
   }))
-  const warm = new T.Color(snow ? 0xfffcf3 : 0xffce94)
-  const cold = new T.Color(snow ? 0x96b2d1 : 0x7e5948)
-  const stone = new T.Color(snow ? 0xb5d5ed : 0x766b61)
+  const warm = new T.Color(0xfffcf3)
+  const cold = new T.Color(0x96b2d1)
+  const stone = new T.Color(0xb5d5ed)
   const flare = new T.Color(0.04, 2.5, 0.65)
   const temp = new T.Object3D()
   const tint = new T.Color()
@@ -144,29 +144,29 @@ export function escapeView(
         x,
         y: y + 0.72,
         z: -d,
-        span: snow ? 24 : 32,
+        span: 24,
         heading: Math.PI,
-        grade: snow ? 0.31 : 0.43,
+        grade: 0.31,
         orbit: -0.7,
         preview: true,
       })
     } else if (rear) {
       const tall = brief && portrait
-      const reach = tall ? (snow ? 8.6 : 12.6) : (snow ? 4.9 : 7.3) + (portrait ? 1.6 : 0)
+      const reach = tall ? 8.6 : 4.9 + (portrait ? 1.6 : 0)
       const shift = brief ? reach * (portrait ? 0.06 : 0.25) : 0
-      const focus = tall ? (snow ? -1.1 : -1.82) : brief ? 1.35 : snow ? 2 : 2.35
-      camera.position.set(x + reach * 0.17, y + (tall ? 0.85 : snow ? 1.25 : 1.65), -d - reach)
+      const focus = tall ? -1.1 : brief ? 1.35 : 2
+      camera.position.set(x + reach * 0.17, y + (tall ? 0.85 : 1.25), -d - reach)
       camera.lookAt(x + shift, y + focus, -d)
       camera.fov = tall ? 71 : portrait ? 65 : 55
       camera.updateProjectionMatrix()
     }
     if (!brief && !reduced) {
-      const shake = run.pressure ** 2 * (snow ? 0.031 : 0.046)
+      const shake = run.pressure ** 2 * 0.031
       camera.position.x += shake * Math.sin(time * 39.7)
       camera.position.y += shake * Math.cos(time * 48.1)
     }
     for (const b of batches) b.count = 0
-    const gap = brief ? (overhead || portrait ? 11 : snow ? 19 : 24) : run.gap
+    const gap = brief ? (overhead || portrait ? 11 : 19) : run.gap
     const front = d - gap
     if (rear || gap < 54) {
       // The breaking crown trails the denser, faster ground flow. Successive
@@ -205,7 +205,7 @@ export function escapeView(
         const pd = front - 4 + phase * 9 + wing * (rear ? 5 : 24) + Math.sin(s.angle + time) * 1.6
         if (!rear && (pd < d - 10 || (wing < 0.29 && pd > d - 5))) continue
         const floor = ground(px, pd)
-        const size = 0.035 + s.scale ** 4 * (snow ? 0.78 : 1.68)
+        const size = 0.035 + s.scale ** 4 * 0.78
         const arc = 4 * phase * (1 - phase)
         const loft = arc * (size + (0.85 + s.phase * 3.4) / (1 + size * size))
         chunk(
@@ -279,7 +279,7 @@ export function escapeView(
       for (let i = 0; i < 6; i++) {
         const p = (time * 1.9 + i / 6) % 1
         const drift = run.bank
-        const tx = px + p * drift * (snow ? 4 : 6)
+        const tx = px + p * drift * 4
         const td = at - p * 3
         puff(
           camera,
@@ -294,7 +294,7 @@ export function escapeView(
     }
     if (finish - d < 180) {
       for (const side of [-1, 1]) {
-        const px = trail(finish) + side * (snow ? 8 : 10)
+        const px = trail(finish) + side * 8
         const floor = ground(px, finish)
         for (let i = 0; i < 14; i++) {
           const p = (time * 0.58 + i / 14) % 1

@@ -7,7 +7,7 @@ import { compact } from './launch.ts'
 const manager = new LoadingManager()
 if (compact) {
   const source = import.meta.glob<string>(
-    ['../assets/*.{jpg,png,webp}', '../assets/{rally,surfaces,styles,ranges}/*.{jpg,png,webp}'],
+    ['../assets/*.{jpg,png,webp}', '../assets/{surfaces,styles,ranges}/*.{jpg,png,webp}'],
     { eager: true, import: 'default' },
   )
   const mips = import.meta.glob<string>('../assets/mobile/**/*.{jpg,png,webp}', {

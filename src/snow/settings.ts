@@ -1,5 +1,5 @@
 import { query } from '../game/links.ts'
-import { selected, saveVehicle } from '../game/vehicles.ts'
+import { selectedRider, saveRider } from '../game/riders.ts'
 import { el } from '../shared/dom.ts'
 import { remember, savedSlider } from '../shared/preferences.ts'
 import { startHours, rateLabel } from './atmosphere/day.ts'
@@ -16,8 +16,8 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
       select.disabled = true
       for (const button of rides) button.disabled = true
     } else if (name === 'rider') {
-      select.value = selected('rider', query, input.level === 'park')
-      select.addEventListener('change', () => saveVehicle(query, select.value))
+      select.value = selectedRider(query, input.level === 'park')
+      select.addEventListener('change', () => saveRider(query, select.value))
     } else {
       if (climate) select.value = climate[name as keyof typeof climate]
       remember(select, climate ? input.level + '.' : '')
@@ -57,10 +57,7 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
   return rideSettings(input)
 }
 
-export function rideSettings(
-  input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'>,
-  surf = false,
-) {
+export function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'>) {
   const preferences = { sensitivity: 1, metric: true }
   savedSlider('cloudSpeed', (value) => {
     input.cloudSpeed = value / 100
@@ -71,7 +68,7 @@ export function rideSettings(
     el('#timeRate').textContent = rateLabel(value)
     el('#timeSpeed').setAttribute('aria-valuetext', rateLabel(value))
   })
-  savedSlider(surf ? 'surf-sensitivity' : 'sensitivity', (value) => {
+  savedSlider('sensitivity', (value) => {
     preferences.sensitivity = value / 100
     el('#percent').textContent = value + '%'
   })

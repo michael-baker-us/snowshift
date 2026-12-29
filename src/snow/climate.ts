@@ -1,4 +1,4 @@
-import { mountainCourse, type SnowLevel } from '../shared/courseKinds.ts'
+import { mountainCourse, type SnowLevel } from './levels.ts'
 import type { GameInput } from './types.ts'
 import { startHours, clockLabel } from '../shared/day.ts'
 

@@ -1,4 +1,4 @@
-import { snowKits } from '../src/game/vehicleAssets.ts'
+import { snowKits } from '../src/snow/models.ts'
 import { snowmobile } from '../src/snow/snowmobile.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

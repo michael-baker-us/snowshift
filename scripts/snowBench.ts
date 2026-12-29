@@ -1,5 +1,5 @@
 import type { Page } from 'playwright'
-import { snowLevels } from '../src/shared/courseKinds.ts'
+import { snowLevels } from '../src/snow/levels.ts'
 
 declare global {
   interface Window {

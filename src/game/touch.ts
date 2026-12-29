@@ -1,4 +1,3 @@
-import { boatCourse, carCourse, snowCourse } from '../shared/courseKinds.ts'
 import { el } from '../shared/dom.ts'
 import { clamp } from '../shared/math.ts'
 import { Swipes, type Gesture } from '../shared/swipes.ts'
@@ -14,21 +13,11 @@ const choice = `<div class="touch-choice" role="group" aria-label="Touch control
 
 function help(course: Course, swipe: boolean) {
   if (!swipe) {
-    if (carCourse(course))
-      return 'Drag to steer or use the pad. Pull down to brake. Release for auto throttle.'
-    if (boatCourse(course))
-      return 'Drag to steer. Slide up or down to set power. In Orbit, steer on the rudder scale.'
     if (course === 'glacier')
       return 'Drag to steer. Slide up for power or down to brake. Hold down to reverse.'
-    if (snowCourse(course))
-      return 'Drag to carve. Lift to glide. Tap to point downhill.\n↑ Speed · ↓ Brake · Second thumb for speed'
-    return 'Drag to steer. Slide up for speed or down to brake. Use a second thumb for speed.'
+    return 'Drag to carve. Lift to glide. Tap to point downhill.\n↑ Speed · ↓ Brake · Second thumb for speed'
   }
   const turn = 'Flick sideways to steer. Swipe farther for a tighter turn. Tap to straighten.\n'
-  if (carCourse(course)) return turn + 'Auto throttle · ↑ Full power · ↓ Brake'
-  if (boatCourse(course))
-    return turn + '↑ More power · ↓ Less power\nIn Orbit, steer on the rudder scale.'
-  if (course === 'surf') return turn + '↑ Pump for speed · ↓ Stall'
   if (course === 'glacier') return turn + '↑ Full power · ↓ Brake and hold to reverse'
   return 'Swipe to carve. Lift to glide on that line. Tap to point downhill.\n↑ Hold speed · ↓ Brake'
 }
@@ -47,7 +36,7 @@ export class TouchControls {
 
   constructor(course: Course) {
     this.course = course
-    this.input = new Swipes(snowCourse(course) ? 'carve' : 'flick')
+    this.input = new Swipes()
     if (!this.mobile) return
     this.enabled = true
     try {
@@ -55,10 +44,7 @@ export class TouchControls {
     } catch {
       // Private browsing can still switch modes for this run.
     }
-    el(carCourse(course) ? 'dialog #help' : 'dialog .row').insertAdjacentHTML(
-      carCourse(course) ? 'afterbegin' : 'afterend',
-      choice + '<div class="touch-help"></div>',
-    )
+    el('dialog .row').insertAdjacentHTML('afterend', choice + '<div class="touch-help"></div>')
     this.feedback.id = 'swipe-cue'
     this.feedback.setAttribute('aria-hidden', 'true')
     document.body.append(this.feedback)
@@ -133,8 +119,6 @@ export class TouchControls {
     const horizontal = cue === 'left' || cue === 'right'
     if (this.tricks) return horizontal ? 'Spin' : 'Flip'
     if (horizontal) return 'Turn'
-    if (boatCourse(this.course)) return 'Power'
-    if (this.course === 'surf') return cue === 'down' ? 'Stall' : 'Pump'
     if (cue === 'down') return 'Brake'
     const rider = document.body.dataset.vehicle
     return rider === 'skier' || rider === 'snowboarder' ? 'Tuck' : 'Power'

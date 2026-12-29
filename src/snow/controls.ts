@@ -5,8 +5,8 @@ import { comboWindow } from './aerial.ts'
 import { axis, clamp, smooth } from '../shared/math.ts'
 
 export type RideInput = Drive & {
-  level: GameInput['level'] | 'surf'
-  rider: GameInput['rider'] | 'surfer'
+  level: GameInput['level']
+  rider: GameInput['rider']
 }
 
 const push = 0.32
@@ -242,12 +242,12 @@ export function swipeRide(
   dt: number,
 ) {
   const glacier = input.level === 'glacier'
-  const downhill = !glacier && input.level !== 'surf'
+  const downhill = !glacier
   if (flying) swipes.takeoff()
   else if (turnKeys(keys) !== undefined || (downhill && keys.has('KeyX'))) swipes.center()
   // A flick sets a new bearing. Keep its impulse short because the skis
   // carry that bearing after the turn instead of unwinding immediately.
-  const turn = swipes.sample(dt, glacier ? 1.12 : downhill ? 0.64 : 1)
+  const turn = swipes.sample(dt, glacier ? 1.12 : 0.64)
   if (turn) input.turn = turn * (1 - 0.22 * smooth((speed - 13) / 15) * (1 - Math.abs(turn)))
   // Only a deliberate hold can go into reverse once the sled stops.
   const brake = glacier && !swipes.holdingBrake ? Math.min(swipes.brake, 0.5) : swipes.brake

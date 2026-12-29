@@ -2,17 +2,13 @@ import { readCamera, type CameraChoice } from '../shared/art.ts'
 import { el } from '../shared/dom.ts'
 import { query } from './links.ts'
 
-// Play saves the starting view. Cycling during a run stays local to the
-// course, including the cameras specific to cars and boats.
-export function bindCamera<T extends string>(
-  extras: readonly T[],
-  change?: (view: CameraChoice | T) => void,
-) {
-  const modes: (CameraChoice | T)[] = ['Chase', ...extras, 'Isometric']
+// Save the menu choice, but keep in-run camera changes local.
+export function bindCamera() {
+  const modes: CameraChoice[] = ['Chase', 'Isometric']
   const button = el<HTMLButtonElement>('#camera')
   const label = button.querySelector('span')
   const initial = readCamera(query)
-  let current: CameraChoice | T = initial
+  let current: CameraChoice = initial
   const nextMode = () => modes[(modes.indexOf(current) + 1) % modes.length]
   function update() {
     const next = nextMode()
@@ -22,10 +18,9 @@ export function bindCamera<T extends string>(
     button.setAttribute('aria-label', title)
     if (label) label.textContent = current
   }
-  function set(mode: CameraChoice | T) {
+  function set(mode: CameraChoice) {
     current = mode
     update()
-    change?.(current)
   }
   update()
   button.onclick = () => {

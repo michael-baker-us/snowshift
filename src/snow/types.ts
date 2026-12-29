@@ -6,7 +6,7 @@ import type { startHours } from './atmosphere/day.ts'
 import type { treeForm } from './scenery/woodland.ts'
 
 export type Rider = 'snowmobile' | 'skier' | 'snowboarder'
-export type Level = import('../shared/courseKinds.ts').SnowLevel
+export type Level = import('./levels.ts').SnowLevel
 export type WindMode = 'variable' | 'calm' | 'left' | 'right' | 'breeze' | 'gusty'
 export interface Drive {
   turn: number

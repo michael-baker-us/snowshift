@@ -1,4 +1,4 @@
-import { carCourse, boatCourse, mountainCourse, snowCourse } from '../shared/courseKinds.ts'
+import { mountainCourse } from '../snow/levels.ts'
 import './home.css'
 import { report } from '../snow/climate.ts'
 import { trailNames, trailColors } from '../snow/trails.ts'
@@ -7,7 +7,8 @@ import { readCamera, readStyle, posterURL } from '../shared/art.ts'
 import { stylePicker } from './stylePicker.ts'
 import './mountain.css'
 import { ambience } from './ambience.ts'
-import { machines, category, selected, saveVehicle, type Model } from './vehicles.ts'
+import { riders, selectedRider, saveRider } from './riders.ts'
+import type { Rider } from '../snow/types.ts'
 import { showroom } from './showroom.ts'
 import { el, setText } from '../shared/dom.ts'
 import {
@@ -17,10 +18,7 @@ import {
   posterFor,
   type Poster,
   cup,
-  cupTitles,
-  collections,
-  collectionOf,
-  type Collection,
+  cupTitle,
   courses,
   daily,
   equip,
@@ -41,7 +39,7 @@ import { playLink, query } from './links.ts'
 import {
   activities,
   activityEntries,
-  activitiesFor,
+  activityOrder,
   courseEntries,
   coursesFor,
   modeCourse,
@@ -62,8 +60,6 @@ const paths = {
   rider: 'M3 14C2 6 7 3 12 3c7 0 10 5 10 11l-12 1v3q0 3-3 2l-3-2zM22 11l-11 1-1 3M3 9l8 3',
   downhillArrow: 'M3 6l6 6-6 6M11 6l6 6-6 6',
 
-  folder: 'M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20',
-  back: 'M21 12H3m7-7-7 7 7 7',
   profile: 'M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
   arrow: 'M3 12h17m-7-7 7 7-7 7',
   next: 'm9 5 7 7-7 7',
@@ -87,17 +83,16 @@ function icon(name: keyof typeof paths) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`
 }
 const two = (n: number) => String(n).padStart(2, '0')
-const pages = ['Home', 'Events', 'Cup', 'Garage'] as const
+const pageLabels = { Home: 'Ride', Events: 'Events', Cup: 'Snow Cup', Garage: 'Gear' } as const
+const pages = Object.keys(pageLabels) as (keyof typeof pageLabels)[]
 type Page = (typeof pages)[number] | 'Profile'
-const vehicles = Object.entries(machines).map(([id, profile]) => [id, profile.name])
+const riderOptions = Object.entries(riders).map(([id, profile]) => [id, profile.name])
 let p = loadProfile()
 let mode = readMode(query.get('mode'))
 let course = modeCourse(
   mode,
   order.find((id) => id === query.get('home')),
 )
-let collection = collectionOf(course)
-let snowMenu = { course: collections.snow[0], mode: 'all' as Mode }
 let page: Page = 'Home'
 let swatch = p.paint
 let today = daily()
@@ -105,7 +100,7 @@ document.body.innerHTML = `
 <div id="scene" aria-hidden="true"></div><div id="veil"></div>
 <header>
  <div class="word"><img src="./wildline.svg" alt="">Wildline</div>
- <nav aria-label="Main">${pages.map((name) => `<button data-page="${name}">${name === 'Home' ? 'Play' : name}</button>`).join('')}<button id="collection"></button></nav>
+ <nav aria-label="Main">${pages.map((name) => `<button data-page="${name}">${pageLabels[name]}</button>`).join('')}</nav>
  <div class="wallet"><button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button><button data-page="Profile" id="account" aria-label="Open profile" title="Profile">${icon('profile')}<span id="rank"></span>${icon('credits')}<span id="balance"></span></button></div>
 </header>
 <main>
@@ -130,7 +125,6 @@ document.body.innerHTML = `
       </div>
       <h1 aria-live="polite"></h1>
       <div id="conditions"><div id="report"></div><button id="plan-trail" aria-haspopup="dialog">${icon('map')}Trail map ${icon('next')}</button></div>
-      <div id="spec"></div>
     </div>
     <section id="art" aria-label="Art style and camera"></section>
     <div id="drop">
@@ -204,7 +198,7 @@ wind.onclick = () => {
   wind.setAttribute('aria-pressed', String(enabled))
   wind.innerHTML = icon(enabled ? 'sound' : 'mute')
   if (enabled) {
-    sound.tune(course)
+    sound.tune()
     void sound.ctx.resume()
   } else void sound.ctx.suspend()
 }
@@ -225,7 +219,6 @@ function balance() {
 function summary(event: EventSpec) {
   if (event.kind === 'escape') return event.distance + ' m to safety'
   if (event.kind === 'survival') return event.distance + ' m checkpoints'
-  if (event.kind === 'haul') return 'Kestrel 07 · 8 pots · 5 min'
   if (event.kind === 'score') return '45 s · ' + (event.ride ?? 'Score attack')
   return (
     (event.distance >= 1000 ? event.distance / 1000 + ' km' : event.distance + ' m') +
@@ -293,13 +286,13 @@ function eventList(filter: string) {
     return `<section class="schedule" aria-label="${title}">
       <h3>${id ? tile(id) : ''}${title}<small>${two(entries.length)}</small></h3>${rows}</section>`
   }
-  const id = collections[collection].find((key) => key === filter)
+  const id = order.find((key) => key === filter)
   if (id) return schedule(courses[id].name, courseEntries(id), id)
-  const groups = activitiesFor(collection).filter((key) => filter === 'all' || filter === key)
-  return groups.map((key) => schedule(activities[key], activityEntries(key, collection))).join('')
+  const groups = activityOrder.filter((key) => filter === 'all' || filter === key)
+  return groups.map((key) => schedule(activities[key], activityEntries(key))).join('')
 }
 function championship() {
-  const { rounds, tier } = cup(p, collection)
+  const { rounds, tier } = cup(p)
   return (
     rounds
       .map(({ course: id, event, medal }, i) =>
@@ -316,12 +309,10 @@ function championship() {
   )
 }
 function profile(id: Course) {
-  const records = collections[collection].flatMap((c) =>
-    eventsFor(c).map((e) => p.records[eventKey(c, e)]),
-  )
+  const records = order.flatMap((c) => eventsFor(c).map((e) => p.records[eventKey(c, e)]))
   const count = records.filter((record) => record?.medal).length
   const stats = [
-    [collection === 'snow' ? 'Snow medals' : 'Extra medals', count + '/' + records.length],
+    ['Snow medals', count + '/' + records.length],
     ['Total runs', p.runs],
     ['Total distance', (p.meters / 1000).toFixed(1) + ' km'],
   ]
@@ -369,15 +360,12 @@ function configure() {
           ? 'Need ' + need + ' more CR'
           : 'Buy & equip · ' + paint.cost + ' CR',
   )
-  const model = picker.value as Model
-  setText(el('#context'), machines[model].role)
+  const model = picker.value as Rider
+  setText(el('#context'), riders[model].role)
   stage.configure(model, swatch)
 }
-function garageVehicle(): Model {
-  if (course === 'surf') return 'surfer'
-  if (carCourse(course)) return selected('car', query)
-  if (boatCourse(course)) return selected('boat', query, course === 'strait' ? 'marlin' : 'kestrel')
-  return course === 'glacier' ? 'snowmobile' : selected('rider', query, course === 'park')
+function garageVehicle(): Rider {
+  return course === 'glacier' ? 'snowmobile' : selectedRider(query, course === 'park')
 }
 function options(label: string, items: string[][], value: string) {
   picker.setAttribute('aria-label', label)
@@ -423,7 +411,7 @@ function updatePanel() {
   content.scrollTop = 0
 }
 function applyFilter() {
-  if (page === 'Garage') saveVehicle(query, picker.value)
+  if (page === 'Garage') saveRider(query, picker.value)
   updatePanel()
 }
 picker.onchange = applyFilter
@@ -436,11 +424,11 @@ el('#prev-option').onclick = () => stepOption(-1)
 el('#next-option').onclick = () => stepOption(1)
 function background(): Poster {
   if (page === 'Events' || page === 'Profile') {
-    const id = collections[collection].find((key) => key === picker.value)
+    const id = order.find((key) => key === picker.value)
     if (id) return id
-    const activity = activitiesFor(collection).find((key) => key === picker.value)
+    const activity = activityOrder.find((key) => key === picker.value)
     if (activity) {
-      const group = activityEntries(activity, collection)
+      const group = activityEntries(activity)
       const id = group.some((item) => item.course === course) ? course : group[0].course
       return posterFor(id, activity === 'escape')
     }
@@ -448,11 +436,7 @@ function background(): Poster {
   return posterFor(course, page === 'Home' && mode === 'escape')
 }
 function garageCourse(model: string): Course {
-  if (model === 'surfer') return 'surf'
-  const type = category(model)
-  if (type === 'boat' && !boatCourse(course)) return 'sea'
-  if (type === 'car' && !carCourse(course)) return 'rally'
-  if (type === 'rider' && course === 'glacier') {
+  if (course === 'glacier') {
     if (model === 'snowboarder') return 'park'
     if (model === 'skier') return 'pass'
     return 'glacier'
@@ -467,8 +451,6 @@ function openPage(next: Page, group?: string) {
       const id = garageCourse(picker.value)
       // Glacier Run only supports snowmobiles.
       if (mode === 'races' && (id === 'pass' || id === 'park')) mode = 'all'
-      if (mode === 'escape' && boatCourse(id)) mode = 'all'
-      if (id === 'surf' && !coursesFor(mode, collection).includes(id)) mode = 'all'
       select(modeCourse(mode, id))
     } else showVehicle()
   }
@@ -482,35 +464,27 @@ function openPage(next: Page, group?: string) {
   content.hidden = page === 'Garage'
   el('#filter').hidden = page === 'Cup'
   if (panel.hidden) return rememberMenu()
-  const courseOptions = collections[collection].map((id) => [id, courses[id].name])
+  const courseOptions = order.map((id) => [id, courses[id].name])
   let title = '',
     context = ''
   switch (page) {
     case 'Garage':
-      title = collection === 'snow' ? 'Gear' : 'Garage'
+      title = pageLabels.Garage
       context = 'Ride setup'
-      options(
-        'vehicle',
-        vehicles.filter(([id]) => (category(id) === 'rider') === (collection === 'snow')),
-        garageVehicle(),
-      )
+      options('vehicle', riderOptions, garageVehicle())
       break
     case 'Cup':
-      title = cupTitles[collection]
-      context =
-        cup(p, collection).completed +
-        ' of ' +
-        cup(p, collection).rounds.length +
-        ' rounds complete'
+      title = cupTitle
+      context = cup(p).completed + ' of ' + cup(p).rounds.length + ' rounds complete'
       content.innerHTML = championship()
       rememberMenu()
       break
     case 'Events':
       title = 'Events'
-      context = collection === 'snow' ? 'Snow' : 'Extras'
+      context = 'Snow'
       options('activity or course', [['all', 'All activities']], 'all')
       for (const [label, list] of [
-        ['By activity', activitiesFor(collection).map((key) => [key, activities[key]])],
+        ['By activity', activityOrder.map((key) => [key, activities[key]])],
         ['By course', courseOptions],
       ] as const) {
         const section = document.createElement('optgroup')
@@ -542,30 +516,15 @@ function showVehicle() {
         ? modes.downhill + ' · ' + event.distance + ' m'
         : summary(event),
   )
-  const name = machines[model].name
+  const name = riders[model].name
   setText(el('#machine span'), name)
-  el('#machine').setAttribute(
-    'aria-label',
-    name + (collection === 'snow' ? ' · Change rider' : ' · Change vehicle in Garage'),
-  )
+  el('#machine').setAttribute('aria-label', name + ' · Change rider')
 }
 el('#machine').onclick = () => openPage('Garage')
 function select(id: Course) {
   course = id
-  collection = collectionOf(id)
-  const snow = collection === 'snow'
-  if (snow) snowMenu = { course, mode }
-  if (document.body.dataset.collection !== collection) {
-    document.body.dataset.collection = collection
-    el('#daily').hidden = !snow
-    el('#collection').innerHTML = snow ? icon('folder') + 'Extras' : icon('back') + 'Snow'
-    el('#collection').setAttribute('aria-label', snow ? 'Extras' : 'Back to snow')
-    el('nav [data-page=Home]').textContent = snow ? 'Ride' : 'Extras'
-    el('nav [data-page=Garage]').textContent = snow ? 'Gear' : 'Garage'
-    el('nav [data-page=Cup]').textContent = snow ? 'Snow Cup' : 'Cup'
-  }
   rememberMenu()
-  const choices = coursesFor(mode, collection)
+  const choices = coursesFor(mode)
   pressed('mode', mode)
   const single = choices.length === 1
   el('#previous-course').hidden = el('#next-course').hidden = single
@@ -575,7 +534,6 @@ function select(id: Course) {
       ? 'Browse all courses'
       : 'Choose course, ' + (choices.indexOf(id) + 1) + ' of ' + choices.length,
   )
-  sound?.tune(course)
   styles.update(posterFor(course, mode === 'escape'))
   hero.dataset.course = course
   const data = courses[course]
@@ -586,40 +544,29 @@ function select(id: Course) {
   showVehicle()
   const escape = mode === 'escape' ? escapeFor(id) : undefined
   setText(el('h1'), escape?.name ?? data.name)
-  el('#conditions').hidden = !snow
-  el('#spec').hidden = snow
   el('#plan-trail').hidden = !mountainCourse(id) || !!escape
-  el('#discipline').innerHTML = icon(snow ? 'peaks' : 'races') + (escape ? 'Escape' : data.sport)
-  if (snowCourse(id)) {
-    const forecast = report(id)
-    const detail = escape
-      ? 'Avalanche'
-      : id === 'park'
-        ? 'Rails & jumps'
-        : id === 'glacier'
-          ? '5.4 km'
-          : '5 trails'
-    el('#report').innerHTML =
-      `<span>${icon('clock')}${forecast.time}</span><span>${icon(forecast.clear ? (forecast.night ? 'moon' : 'sun') : 'snow')}${forecast.weather}</span><span>${detail}</span>`
-  }
+  el('#discipline').innerHTML = icon('peaks') + (escape ? 'Escape' : data.sport)
+  const forecast = report(id)
   const detail = escape
-    ? data.name + ' · ' + (id === 'pass' ? 'Icefall' : 'Falling boulders')
-    : data.detail
-  el('#spec').innerHTML = detail
-    .split(' · ')
-    .map((t) => `<span>${t}</span>`)
-    .join('')
+    ? 'Avalanche'
+    : id === 'park'
+      ? 'Rails & jumps'
+      : id === 'glacier'
+        ? '5.4 km'
+        : '5 trails'
+  el('#report').innerHTML =
+    `<span>${icon('clock')}${forecast.time}</span><span>${icon(forecast.clear ? (forecast.night ? 'moon' : 'sun') : 'snow')}${forecast.weather}</span><span>${detail}</span>`
 }
 function play() {
   location.assign(playLink(course, startEvent(mode, course, garageVehicle())?.id, mode))
 }
 el('#play').onclick = play
-function browse(group: Collection, filter: Mode) {
+function browse(filter: Mode) {
   const tile = thumbnails()
   const escape = filter === 'escape'
-  const title = group === 'snow' ? 'Mountains' : 'Extras'
+  const title = 'Mountains'
   setText(el('#chooser-title'), filter === 'all' ? title : modes[filter])
-  el('#grid').innerHTML = coursesFor(filter, group)
+  el('#grid').innerHTML = coursesFor(filter)
     .map(
       (id) =>
         `<button data-course="${id}" data-preview="${id}" data-filter="${filter}" ${escape ? 'data-escape' : ''} aria-pressed="${id === course}">
@@ -630,16 +577,7 @@ function browse(group: Collection, filter: Mode) {
   const active = chooser.querySelector<HTMLButtonElement>('[aria-pressed=true]')
   ;(active ?? el('#grid button')).focus()
 }
-el('#course-list').onclick = () =>
-  browse(collection, coursesFor(mode, collection).length === 1 ? 'all' : mode)
-el('#collection').onclick = () => {
-  if (collection === 'snow') browse('extras', 'all')
-  else {
-    openPage('Home')
-    mode = snowMenu.mode
-    select(snowMenu.course)
-  }
-}
+el('#course-list').onclick = () => browse(coursesFor(mode).length === 1 ? 'all' : mode)
 el('#dismiss').onclick = () => chooser.close()
 chooser.onclick = (e) => {
   if (e.target === chooser) chooser.close()
@@ -718,8 +656,8 @@ document.addEventListener('click', (e) => {
     select(d.course as Course)
   }
   if (d.round !== undefined) {
-    const { course, event } = cup(p, collection).rounds[Number(d.round)]
-    location.assign(playLink(course, event.id) + '&cup=' + collection)
+    const { course, event } = cup(p).rounds[Number(d.round)]
+    location.assign(playLink(course, event.id) + '&cup=snow')
   }
   if (d.activity) location.assign(playLink(d.preview as Course, d.event, readMode(d.activity)))
   if (d.paint) {
@@ -733,7 +671,7 @@ document.addEventListener('click', (e) => {
   }
 })
 function cycle(delta: number) {
-  const choices = coursesFor(mode, collection)
+  const choices = coursesFor(mode)
   select(choices[(choices.indexOf(course) + choices.length + delta) % choices.length])
 }
 let start: PointerEvent | undefined
@@ -766,7 +704,7 @@ addEventListener('keydown', (e) => {
       const index = group.findIndex((b) => b === from)
       const button = group[(index + dir + group.length) % group.length]
       button.focus()
-      if (button.id !== 'collection') button.click()
+      button.click()
     } else if (page === 'Home') cycle(dir)
     else if (page !== 'Cup') stepOption(dir)
   }
@@ -799,4 +737,3 @@ openPage(
   query.get('group') ?? undefined,
 )
 document.body.dataset.state = 'home'
-if (query.get('home') === 'extras') browse('extras', 'all')

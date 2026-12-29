@@ -3,12 +3,14 @@ import { luminance, mix, screenSize, screenUV, smoothstep, uniform, vec3, vec4 }
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 
-const looks = {
-  gravel: { radius: 0.68, contact: 0.53, threshold: 1.36, glow: 0.26, vignette: 0.27, contrast: 0.12 },
-  ocean: { radius: 1.24, contact: 0.4, threshold: 1.18, glow: 0.23, vignette: 0.29, contrast: 0.075 },
-  alpine: { radius: 0.53, contact: 0.63, threshold: 1.51, glow: 0.16, vignette: 0.25, contrast: 0.085 },
+const style = {
+  radius: 0.53,
+  contact: 0.63,
+  threshold: 1.51,
+  glow: 0.16,
+  vignette: 0.25,
+  contrast: 0.085,
 }
-type Look = keyof typeof looks
 type RGB = T.Node<'vec3'>
 
 // Project world velocity through the camera. The fragment shader supplies
@@ -37,7 +39,6 @@ export function optics(
   renderer: T.WebGPURenderer,
   camera: T.PerspectiveCamera,
   beauty: T.PassNode,
-  look: Look,
   phone: boolean,
   layers: {
     flow?: T.Vector3
@@ -45,7 +46,6 @@ export function optics(
     shafts?: RGB
   } = {},
 ) {
-  const style = looks[look]
   const hdr = beauty.getTextureNode('output')
   const depth = beauty.getTextureNode('depth')
   const edge = screenUV.sub(0.5)
@@ -103,12 +103,7 @@ export function optics(
   const luma = luminance(lit)
   const shadows = smoothstep(0.015, 0.34, luma).oneMinus()
   const mid = smoothstep(0.045, 0.56, luma).sub(0.52).mul(style.contrast)
-  const balance =
-    look === 'gravel'
-      ? vec3(-0.068, 0.009, 0.103)
-      : look === 'ocean'
-        ? vec3(-0.04, 0.048, 0.069)
-        : vec3(-0.032, 0.013, 0.055)
+  const balance = vec3(-0.032, 0.013, 0.055)
   const graded = lit.mul(balance.mul(shadows).add(mid).add(1))
   const falloff = smoothstep(0.19, 0.78, radius).mul(style.vignette).oneMinus()
   return new T.RenderPipeline(renderer, vec4(graded.add(glow.rgb).mul(falloff), 1))

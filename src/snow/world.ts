@@ -68,8 +68,8 @@ export async function createWorld(
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
   const createMachine = () => snowmobile(gltf.scene, environment, powder, atlas, detail, peaks, air)
-  const { body: car, update: drive } = createMachine()
-  scene.add(car)
+  const { body: machine, update: drive } = createMachine()
+  scene.add(machine)
   // Ghosts and opponents use the same joint layout as the player.
   // Only the foreground rider needs individually modelled coat fibres.
   const createRival = (group: T.Group) =>
@@ -82,7 +82,7 @@ export async function createWorld(
   const isoTarget = new T.Vector3()
   const chase = chaseCamera(camera, style !== 'original')
   const { lens } = chase
-  const art = artPass(renderer, scene, camera, true)
+  const art = artPass(renderer, scene, camera)
   const { mistScene, depth, pipeline } = createPasses(scene, camera, display, air, lens.flow)
   if (includePark && !inPipe) air.dye = courseDye()
   const stadium = new T.Group()
@@ -229,7 +229,7 @@ export async function createWorld(
     // gate the feet and steering skis should already point down the line.
     const facing = preview ? 0 : 1
     drive(s, facing, s.brake)
-    pose(s, time, facing, dt, car)
+    pose(s, time, facing, dt, machine)
     // Keep the chase rig warm so returning from overhead has no stale lag.
     chase.follow(s, motion, input.zoom, portrait, motionPreference.matches, time, dt)
     if (input.isometric) {
@@ -276,7 +276,7 @@ export async function createWorld(
     signs?.(s.d)
     competition.update(player, runTime, playing ? dt : 0)
     if (inPark) arrange!(s)
-    const sun = updateLighting(time, s, car, camera, dt, input.isometric)
+    const sun = updateLighting(time, s, machine, camera, dt, input.isometric)
     course.update(player, time, dt, fx.release, camera, sun)
     if (pipeline) lens.project(camera, s)
     fx.update(s, dt, time, playing, camera.position, lens.rush)

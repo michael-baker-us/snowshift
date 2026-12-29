@@ -7,21 +7,13 @@ import { artStyles, cameraOptions, isStyle, posterFolder } from '../src/shared/a
 const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4392 } })
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
 const shots = [
-  ['rally', -0.79, -0.63, ''],
   ['pass', -0.52, -0.48, 'skier'],
   ['park', 0.45, 0.28, 'snowboarder'],
-  ['sea', -0.64, -0.36, ''],
-  ['wave', 0.5, 0.4, ''],
   ['glacier', 0.06, 0.06, ''],
-  ['timber', -0.38, -0.2, ''],
-  ['strait', -0.4, -0.22, ''],
-  ['plunge', -0.41, -0.18, ''],
-  ['surf', 0, 0, ''],
   ['aurora', -0.09, -0.08, 'skier'],
   ['cinder', 0.16, 0.03, 'snowboarder'],
   ['cloudbreak', -0.13, -0.02, 'skier'],
   ['avalanche', 0, 0, 'snowmobile'],
-  ['rockslide', 0, 0, ''],
 ] as const
 try {
   const [course, look, view] = process.argv.slice(2)
@@ -33,23 +25,14 @@ try {
       const folder = 'public/scenes/' + posterFolder(style, option)
       await mkdir(folder, { recursive: true })
       for (const [level, wide, tall, rider] of shots) {
-        const escape = level === 'avalanche' || level === 'rockslide'
+        const escape = level === 'avalanche'
         if (course && course !== 'all' && course !== level && !(escape && course === 'escape'))
           continue
         if (
           !escape &&
           camera === 'chase' &&
           style === 'original' &&
-          ![
-            'pass',
-            'plunge',
-            'timber',
-            'strait',
-            'surf',
-            'aurora',
-            'cinder',
-            'cloudbreak',
-          ].includes(level)
+          !['pass', 'aurora', 'cinder', 'cloudbreak'].includes(level)
         )
           continue
         const slalom = level === 'pass'
@@ -59,7 +42,7 @@ try {
         try {
           const client = await p.context().newCDPSession(p)
           if (rider) await p.addInitScript((r) => localStorage.setItem('downhill.rider', r), rider)
-          const terrain = level === 'avalanche' ? 'pass' : level === 'rockslide' ? 'plunge' : level
+          const terrain = escape ? 'pass' : level
           const base =
             server.resolvedUrls!.local[0] +
             '?level=' +

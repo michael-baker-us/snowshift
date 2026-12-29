@@ -9,9 +9,6 @@ The two rows are winter and summer. The three columns are Pixel art, Painterly a
 - `src/assets/styles/pixel-fir.webp`
 - `src/assets/styles/painterly-fir.webp`
 - `src/assets/styles/miniature-fir.webp`
-- `src/assets/styles/pixel-pine.webp`
-- `src/assets/styles/painterly-pine.webp`
-- `src/assets/styles/miniature-pine.webp`
 
 ### Generation prompt
 
@@ -92,8 +89,6 @@ The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `publi
 
 Poly uses procedural [faceted pines](../src/shared/polyPine.ts) with course-specific materials. All styles share the [Isometric camera](../src/shared/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all destinations.
 
-Use `npm run bake:styles -- escape` for Avalanche and Rockslide, or specify `avalanche` or `rockslide` individually. The camera faces uphill during the briefing to show the slide bearing down on the player.
+Use `npm run bake:styles -- avalanche` to capture the uphill view during the escape briefing.
 
 Use `npm run bake:styles -- pass` to recapture only Frostline Pass. The script holds forward on the first slalom approach for the same duration in all five styles, including Original. The portrait and landscape views feed the full-screen comparison. Play and Events use the smaller tiles for their lists.
-
-Use `npm run bake:styles -- surf` for Reef Break in Extras. The [surf preview](../src/surf/main.ts) steps the board through a fixed turn on the live wave for each style and camera. Rebuild the [shortboard and surfer](surf.py) with `.venv/bin/python art/surf.py` and run `npm run bake:garage` before capturing a new model.
