@@ -238,7 +238,10 @@ function snowMixer(ctx: BaseAudioContext) {
         : 0
     steel(
       m.rail * grit * (1 + 0.42 * weld),
-      (deck?.box ? 640 : 1310) + 1150 * m.pace + 270 * Math.abs(s.balance),
+      (deck?.box ? 640 : 1310) +
+        1150 * m.pace +
+        270 * Math.abs(s.balance) +
+        480 * Math.abs(s.rail.spin.lead),
       t,
       0.022,
     )

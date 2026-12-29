@@ -12,6 +12,7 @@ import type { DriveCommand, Impact } from '../types.ts'
 import { height } from '../terrain/heightfield.ts'
 import { gravityAcceleration } from './integration.ts'
 import { tick } from './physicsClock.ts'
+import { RailSpin } from './railSpin.ts'
 import type { Sled } from './sled.ts'
 
 // Offset of the ski/board base from the simulation point in flight.
@@ -63,15 +64,22 @@ export class Grind {
   private transfer = 0
   private line = 0
   private target = 0
-  angle = 0
+  readonly spin = new RailSpin()
+  slideAngle = 0
   weight = 0
+
+  get angle() {
+    return this.slideAngle + this.spin.angle
+  }
 
   reset(s: Sled) {
     if (this.deck) this.leave(s)
-    this.transfer = this.weight = this.balance = this.angle = 0
+    this.spin.reset()
+    this.transfer = this.weight = this.balance = this.slideAngle = 0
   }
 
   private leave(s: Sled) {
+    this.spin.finish(s)
     this.cooldown = 0.18
     this.deck = null
     this.distance = 0
@@ -80,10 +88,10 @@ export class Grind {
 
   private pose(amount: number, yaw: number) {
     this.weight = approach(this.weight, amount, amount ? 17 : 13, tick)
-    const turn = clamp((yaw - this.angle) * 15, -9.5, 9.5)
-    this.angle += turn * tick
-    if (!amount && this.weight < 0.0001 && Math.abs(this.angle) < 0.0001)
-      this.angle = this.weight = 0
+    const turn = clamp((yaw - this.slideAngle) * 15, -9.5, 9.5)
+    this.slideAngle += turn * tick
+    if (!amount && this.weight < 0.0001 && Math.abs(this.slideAngle) < 0.0001)
+      this.slideAngle = this.weight = 0
   }
 
   private orientation(s: Sled, f: ParkFeature, input: DriveCommand, facing: number) {
@@ -131,6 +139,7 @@ export class Grind {
   // Run after free integration. Test the swept base against the sloping
   // surface, not an axis-aligned proximity volume around the nose.
   contact(s: Sled, input: DriveCommand, hit: Impact) {
+    if (this.spin.angle || this.spin.lead) this.spin.release()
     if (s.ground || s.fallen) this.transfer = 0
     this.cooldown = Math.max(0, this.cooldown - tick)
     this.balance = approach(this.balance, 0, 12, tick)
@@ -204,7 +213,7 @@ export class Grind {
     if (s.skiing && s.air.switchStance && this.target)
       s.air.switchShoulder = -Math.sign(this.target)
     this.transfer = 0
-    this.angle += facing
+    this.slideAngle += facing
     s.air.spin = s.air.shift = s.air.flip = s.air.tip = 0
     s.revert.reset()
     this.deck = f
@@ -265,6 +274,7 @@ export class Grind {
     }
 
     if (!this.target && (input.slash ?? 0) > 0.45) this.target = this.orientation(s, f, input, 0)
+    this.spin.update(s, input, (f.end - s.d) / (s.v + 1))
     const pressure = Math.abs(this.balance)
     const across = Math.abs(Math.sin(this.angle))
     s.drag =

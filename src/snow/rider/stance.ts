@@ -54,7 +54,7 @@ export class RiderStance {
     this.fall.update(s)
     const motor = s.motor
     const board = s.board
-    const { weight, angle } = s.rail
+    const { weight, slideAngle, spin } = s.rail
     this.pace = clamp(s.v / 17, 0, 1)
     const air = s.air
     // Legs tip the skis first. The pelvis rolls through the turn and
@@ -181,7 +181,11 @@ export class RiderStance {
     )
     this.flex = mix(
       this.flex,
-      0.64 + 0.23 * this.landing + 0.11 * Math.abs(s.balance) + 0.17 * coil,
+      0.64 +
+        0.23 * this.landing +
+        0.11 * Math.abs(s.balance) +
+        0.17 * coil -
+        0.16 * Math.abs(spin.lead),
       weight,
     )
     const hand = s.grabSide
@@ -207,13 +211,16 @@ export class RiderStance {
         0.51 * this.unwind +
         this.tweak * (board ? 0.59 : 0.2) +
         (board ? -0.34 * this.transfer + 0.18 * this.step : 0.31 * this.step - 0.11 * this.transfer)
-    // Spot the end of the feature while the feet rotate beneath
-    // the hips. Stay on the same shoulder when coming in switch.
+    // Spot the exit from the slide. During a spin the head and shoulders
+    // lead the feet, without trying to counter-rotate a whole revolution.
     this.railLean = weight * (s.balance * (1.55 - 0.55 * Math.abs(s.balance)) + 0.17 * s.steer)
-    this.railLook = (board ? -Math.PI * this.switched : -Math.PI * this.open) - angle
+    this.railLook = (board ? -Math.PI * this.switched : -Math.PI * this.open) - slideAngle
     if (weight) {
-      const shoulder = board ? -Math.PI / 2 + 0.52 * this.lead - 0.34 * angle : 0.61 * this.railLook
-      this.twist = mix(this.twist, shoulder - 0.14 * this.railLean, weight)
+      const shoulder = board
+        ? -Math.PI / 2 + 0.52 * this.lead - 0.34 * slideAngle
+        : 0.61 * this.railLook
+      this.railLook += 0.74 * spin.lead
+      this.twist = mix(this.twist, shoulder - 0.14 * this.railLean + 0.4 * spin.lead, weight)
     }
   }
 }

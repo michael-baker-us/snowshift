@@ -21,6 +21,24 @@ function pointer(timeStamp: number, clientX = 150, clientY = 410, pointerId = 1)
   return { pointerId, clientX, clientY, timeStamp }
 }
 
+test('a held sideways swipe on a rail spins once, leaving normal flicks and pop-offs intact', () => {
+  const swipe = new JumpSwipe()
+  for (const dir of [-1, 1]) {
+    const x = 150 + dir * 60
+    swipe.press(pointer(0), false)
+    assert.equal(swipe.move(pointer(90, x), false, true), false)
+    swipe.press(pointer(0), false)
+    assert.equal(swipe.move(pointer(230, x), false), false)
+    swipe.press(pointer(0), false)
+    assert.equal(swipe.move(pointer(230, x), false, true), dir < 0 ? 'left' : 'right')
+    assert.equal(swipe.held(false, 250), false)
+    assert.equal(swipe.move(pointer(260, x, 314), false, true), false)
+    swipe.press(pointer(0), false)
+    assert.equal(swipe.move(pointer(230, x, 314), false, true), true)
+    assert.equal(Math.sign(swipe.lateral), dir)
+  }
+})
+
 test('only a stationary hold followed by an upward swipe jumps, once per stroke', () => {
   const jump = new JumpSwipe()
   jump.press(pointer(0), false)

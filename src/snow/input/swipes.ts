@@ -34,7 +34,7 @@ export class JumpSwipe {
     return (airborne || !p.air) && now - p.timeStamp >= holdMs
   }
 
-  move(e: Pointer, airborne: boolean) {
+  move(e: Pointer, airborne: boolean, grinding = false) {
     const p = this.start
     if (p?.pointerId !== e.pointerId) return false
     const cue = direction(e.clientX - p.clientX, e.clientY - p.clientY)
@@ -46,7 +46,11 @@ export class JumpSwipe {
       return false
     }
     this.reset()
-    if (p.air || airborne || cue !== 'up' || e.timeStamp - p.timeStamp < holdMs) return false
+    if (p.air || airborne || e.timeStamp - p.timeStamp < holdMs) return false
+    // Leave ordinary flicks for balance. Both touch modes can commit
+    // a spin with the same short hold used to charge a pop.
+    if (grinding && (cue === 'left' || cue === 'right')) return cue
+    if (cue !== 'up') return false
     // On steel, an upstroke angled to one side directs the pop. Read
     // its slope so the gesture works at different touch sample rates.
     const slope = (e.clientX - p.clientX) / (p.clientY - e.clientY)

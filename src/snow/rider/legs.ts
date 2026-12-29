@@ -2,7 +2,7 @@ import type { Sled } from '../physics/sled.ts'
 import type { RiderRig } from './rig.ts'
 import type { RiderStance } from './stance.ts'
 import * as T from 'three/webgpu'
-import { mix } from '../../shared/math.ts'
+import { mix, smooth } from '../../shared/math.ts'
 import { limb } from './limbs.ts'
 
 const hip = new T.Vector3()
@@ -89,6 +89,10 @@ export function poseEquipment(
       if (s.rail.weight) {
         const spread = Math.abs(Math.sin(s.rail.angle))
         ski.position.x += side * 0.071 * spread * s.rail.weight
+        // Draw the boots together as the skis pass through parallel,
+        // so the narrow rail doesn't run through the gap between them.
+        if (s.rail.deck && !s.rail.deck.box)
+          ski.position.x = mix(side * 0.096, ski.position.x, smooth(spread / 0.8))
         ski.position.z = mix(ski.position.z, side * 0.038 * spread, s.rail.weight)
         if (s.grind) ski.position.y = 0
       }

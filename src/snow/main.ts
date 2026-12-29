@@ -85,6 +85,7 @@ for (const id of ['#rider', '#weather', '#lighting'])
   el(id).addEventListener('change', updateHomeLinks)
 function chooseLevel(level: string | null) {
   input.level = snowCourse(level) ? level : 'pass'
+  el('#rail-controls').hidden = input.level !== 'park'
   for (const button of levels) {
     const active = button.dataset.level === input.level
     button.setAttribute('aria-pressed', String(active))

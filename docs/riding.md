@@ -78,6 +78,8 @@ From the Summit Park gate, aim left for the first wide box or right for the narr
 
 - **Ride a box** straight for a 50-50. To turn sideways on the box, hook a sideways swipe down or press **Shift**.
 - **Balance** with short left or right flicks or taps of **A / D**. Watch the hips. If they drift right, correct left. Holding a turn too long can tip you off.
+- **Spin** by holding still for a moment, then swiping left or right. On a keyboard, press **Q / E**. Start early for a 360°. With less room, the rider turns 180° or holds the slide if it's too late.
+- **Switch stance** with a double-tap or **Z**. The rider pivots 180° on the rail and keeps the new stance on exit.
 - **Exit** by riding off the end, or hold briefly and swipe diagonally up toward the side you want. On a keyboard, release **J** while steering. A straight hop can land back on the same rail.
 
 <details>

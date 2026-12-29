@@ -29,6 +29,7 @@ export function bindRide(
   const speedStick = el('#speedStick')
   const jump = new JumpSwipe()
   let fallen = false,
+    grinding = false,
     canRise = false,
     heldGrab = false
   function clearContact() {
@@ -38,7 +39,7 @@ export function bindRide(
     stick.style.display = speedStick.style.display = 'none'
   }
   function reset() {
-    fallen = canRise = heldGrab = false
+    fallen = grinding = canRise = heldGrab = false
     clearContact()
     input.slash = 0
     input.grab = input.jumpHeld = false
@@ -146,9 +147,11 @@ export function bindRide(
     else releaseStick(id, true)
   }
   function move(e: PointerEvent) {
-    if (jump.move(e, touch.tricks)) {
+    const action = jump.move(e, touch.tricks, grinding)
+    if (action) {
       discardStroke(e.pointerId)
-      input.jump = true
+      if (action === true) input.jump = true
+      else input.trick = action
       return
     }
     if (touch.swipes) return touch.move(e)
@@ -175,6 +178,7 @@ export function bindRide(
     dt: number,
   ) {
     if (s.fallen && !fallen) clearContact()
+    grinding = !!s.grind
     fallen = s.fallen
     canRise = s.canRise
     if (fallen) {
@@ -192,8 +196,8 @@ export function bindRide(
     controls.read(input, keys, preferences.sensitivity, dt, speed, s.vx)
     controls.applyTricks(input, inJump ? s.air.airtime : 0, dt, keys.has('Space'), s.air.duration)
     const swipes = touch.swipes
-    if (swipes) swipeRide(swipes, input, keys, speed, inJump, dt, !!s.grind)
-    if (s.grind && input.jump && jump.lateral) input.turn = jump.lateral
+    if (swipes) swipeRide(swipes, input, keys, speed, inJump, dt, grinding)
+    if (grinding && input.jump && jump.lateral) input.turn = jump.lateral
     jump.lateral = 0
   }
 

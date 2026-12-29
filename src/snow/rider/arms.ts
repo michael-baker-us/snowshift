@@ -184,9 +184,9 @@ export function poseArms(
       // catches a lean before the hips return over the feet.
       axis
         .set(
-          0.48 * side,
+          (0.48 - 0.14 * Math.abs(s.rail.spin.lead)) * side,
           -0.14 - side * (0.24 * stance.railLean + 0.065) + wave,
-          -0.15 + side * 0.11 * Math.sin(s.rail.angle),
+          -0.15 + side * 0.11 * stance.stanceSign * Math.sin(s.rail.angle),
         )
         .applyAxisAngle(up, stance.twist)
       glove.position.lerp(axis, s.rail.weight)

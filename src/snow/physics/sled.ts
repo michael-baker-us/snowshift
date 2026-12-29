@@ -160,7 +160,7 @@ export class Sled {
   // Spot a half-turn landing before the boots touch down. The same
   // blend opens the new shoulder on snow, in either direction.
   get switchWeight() {
-    let change = 0
+    let change = this.rail.spin.change
     if (this.revert.active) change = smooth((this.revert.phase - 0.07) / 0.77)
     else if (!this.ground) {
       const spin = this.air.spinMove

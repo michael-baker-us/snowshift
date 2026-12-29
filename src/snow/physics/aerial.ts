@@ -13,6 +13,7 @@ export type AirBody = Pick<
   | 'vx'
   | 'vy'
   | 'ground'
+  | 'grind'
   | 'motor'
   | 'board'
   | 'skiing'
@@ -182,7 +183,10 @@ export class Aerial {
     this.cooldown = Math.max(0, this.cooldown - h)
     this.resultTime = Math.max(0, this.resultTime - h)
     this.queueTime = Math.max(0, this.queueTime - h)
-    if (input.trick && Object.hasOwn(turns, input.trick)) {
+    // A spin on the deck belongs to the grind. Only a simultaneous
+    // pop should carry that command into the next flight.
+    const onRail = s.grind && !input.jump && (input.trick === 'left' || input.trick === 'right')
+    if (input.trick && !onRail && Object.hasOwn(turns, input.trick)) {
       this.queued = turns[input.trick]
       this.queueTime = 0.32
     }

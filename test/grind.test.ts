@@ -139,6 +139,71 @@ test('a quick swipe corrects balance and a held edge can still tip the rider off
   assert.equal(held.crashReason, 'Lost balance')
 })
 
+test('left and right spins stay planted, carry speed and preserve the starting stance', () => {
+  for (const rider of riders)
+    for (const f of [rail, box])
+      for (const trick of ['left', 'right'] as const) {
+        const s = ride(f, rider)
+        const switched = trick === 'right'
+        s.air.switchStance = switched
+        const speed = s.v
+        const sign = trick === 'left' ? 1 : -1
+        let arc = 0
+        for (let i = 0; i < 108; i++) {
+          const distance = s.grind
+          const yaw = s.rail.angle
+          step(s, { trick: i === 0 ? trick : null, turn: i < 16 ? 0.4 : 0 })
+          assert.ok(s.ground && s.grind > distance && !s.fallen)
+          assert.ok(Math.abs(s.y + baseLift - railHeight(f, s.d)) < 1e-8)
+          const delta = s.rail.angle - yaw
+          const rotation = Math.atan2(Math.sin(delta), Math.cos(delta))
+          assert.ok(Math.abs(rotation) < 0.13)
+          arc += sign * rotation
+        }
+        assert.ok(Math.abs(arc - 2 * Math.PI) < 0.1)
+        assert.ok(s.balance > 0 && s.v > speed * 0.95)
+        assert.equal(s.air.switchStance, switched)
+        assert.equal(s.air.queueTime, 0)
+        assert.equal(s.rail.spin.angle, 0)
+      }
+})
+
+test('a deliberate 180 or a late spin changes stance through the exit, with no last-instant snap', () => {
+  for (const f of [rail, box])
+    for (const [seconds, switched] of [
+      [1, true],
+      [0.6, true],
+      [0.2, false],
+    ] as const) {
+      const s = ride(f, 'skier')
+      while (s.grind && f.end - s.d > seconds * s.v) step(s)
+      assert.ok(s.grind)
+      step(s, seconds === 1 ? { switchStance: true } : { trick: 'left' })
+      for (let i = 0; i < 240 && (s.grind || !s.ground); i++) step(s)
+      assert.ok(!s.grind && s.ground && !s.fallen)
+      assert.equal(s.air.switchStance, switched)
+      assert.equal(s.air.moves.length, 0)
+      assert.ok(Math.abs(s.rail.angle) < 0.12)
+    }
+})
+
+test('popping during a rail spin carries the nearest stance without replaying the spin in flight', () => {
+  for (const i of [12, 51, 90]) {
+    const s = ride(rail, 'snowboarder')
+    step(s, { trick: 'right' })
+    for (let j = 1; j < i; j++) step(s)
+    const before = s.rail.angle
+    step(s, { jump: true, turn: 1 })
+    const after = s.rail.angle + (s.air.switchStance ? Math.PI : 0)
+    assert.ok(!s.grind && !s.ground && Math.cos(after - before) > 0.98)
+    assert.equal(s.air.switchStance, i === 51)
+    for (let j = 0; j < 130 && !s.ground; j++) step(s)
+    assert.ok(s.ground && !s.grind && !s.fallen)
+    assert.equal(s.air.moves.length, 0)
+    assert.ok(Math.abs(s.rail.angle) < 0.01)
+  }
+})
+
 test('a vertical pop can land back on steel, a diagonal swipe clears it to either side', () => {
   for (const direction of [0, -1, 1]) {
     const s = ride(rail, 'snowboarder')
@@ -171,6 +236,42 @@ test('a rider below deck height brushes the side or crashes on a fast crossing',
     assert.ok(s.vx >= 0 && !s.grind)
     assert.equal(s.fallen, speed === 8)
   }
+})
+
+test('the rider spins around the rail normal without lifting the gear or snapping on switch', async () => {
+  const scene = new Scene()
+  const map = new Texture()
+  const pose = createRider(scene, await readModel(snowKits.rider), map, map)
+  const root = scene.children[0]
+  const normal = new Vector3(0, 1, -parkGrade).normalize()
+  for (const rider of riders)
+    for (const spin of [{ trick: 'right' }, { switchStance: true }] as const) {
+      const s = ride(rail, rider)
+      const gear = root.children.filter((c) => c.name === (s.board ? 'Board' : 'Ski'))
+      assert.equal(gear.length, s.board ? 1 : 2)
+      pose(s, 0, 1, tick)
+      const last = root.quaternion.clone()
+      let turned = 0
+      for (let i = 0; i < 108; i++) {
+        step(s, i === 0 ? spin : {})
+        pose(s, (i + 1) * tick, 1, tick)
+        const delta = last.angleTo(root.quaternion)
+        assert.ok(delta < 0.13)
+        turned += delta
+        last.copy(root.quaternion)
+        for (const part of gear) {
+          const foot = part.getWorldPosition(new Vector3())
+          const up = new Vector3(0, 1, 0).transformDirection(part.matrixWorld)
+          assert.ok(up.dot(normal) > 0.99999)
+          assert.ok(Math.abs(foot.y - railHeight(rail, -foot.z)) < 0.01)
+          if (Math.abs(Math.sin(s.rail.angle)) < 0.1)
+            assert.ok(Math.abs(foot.x - rail.x) < rail.width / 2)
+        }
+      }
+      const half = 'switchStance' in spin
+      assert.ok(Math.abs(turned - Math.PI * (half ? 1 : 2)) < 0.05)
+      assert.equal(s.air.switchStance, half)
+    }
 })
 
 test('the real rig spots jump-ins without a hand hitch and keeps both bases flat under lean', async () => {
