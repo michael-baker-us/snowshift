@@ -3,6 +3,7 @@ import type { Sled } from '../physics/sled.ts'
 import { blanket, height, penetration } from '../terrain/heightfield.ts'
 import type { Runner } from '../types.ts'
 import { CarveMotion } from './carveMotion.ts'
+import { IdleMotion, type IdleMode } from './idleMotion.ts'
 
 function bootHeight(r: Runner, ice: number) {
   return blanket(r.depth) - penetration(r.depth, r.load, r.churn, ice)
@@ -12,6 +13,7 @@ function bootHeight(r: Runner, ice: number) {
 // These filters never feed back into the fixed-step handling model.
 export class RiderMotion {
   readonly carve = new CarveMotion()
+  readonly idle = new IdleMotion()
   absorb = 0
   flex = 0
   private flexRate = 0
@@ -28,7 +30,7 @@ export class RiderMotion {
   brakeEdge = 0
   recovery = 0
 
-  update(s: Sled, gx: number, gd: number, dt: number) {
+  update(s: Sled, gx: number, gd: number, dt: number, mode: IdleMode = 'riding') {
     const [left, right] = s.runners
     const speed = Math.hypot(s.v, s.vx)
     // The legs start the speed check and the upper body braces
@@ -89,6 +91,9 @@ export class RiderMotion {
     const hit = s.brushSide * unit(s.brush * 2.8)
     this.guard = approach(this.guard, hit, Math.abs(hit) > Math.abs(this.guard) ? 42 : 9, dt)
     this.look = approach(this.look, pace * clamp(s.steer - s.turnRate * 0.13, -1, 1), 14, dt)
-    if (!s.motor) this.carve.update(s, gx, gd, 1 - 2 * this.switchLook, this.absorb, dt)
+    if (!s.motor) {
+      this.carve.update(s, gx, gd, 1 - 2 * this.switchLook, this.absorb, dt)
+      this.idle.update(s, dt, mode)
+    }
   }
 }

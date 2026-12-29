@@ -190,7 +190,14 @@ export async function createWorld(
     // gate the feet and steering skis should already point down the line.
     const facing = preview ? 0 : 1
     drive(s, facing, s.brake)
-    pose(s, time, facing, dt, machine)
+    pose(
+      s,
+      time,
+      facing,
+      dt,
+      machine,
+      motionPreference.matches ? 'off' : playing ? 'riding' : 'summit',
+    )
     const isometric = input.isometric && riderAngle === undefined
     // Keep the chase rig warm so returning from overhead has no stale lag.
     chase.follow(

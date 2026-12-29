@@ -16,7 +16,7 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
   const { hips, pelvis, chest, gripPoint } = rig.anchors
   const { motor, board, air, grabSide: hand, wedgePressure: wedge } = s
   const { response } = stance
-  const { lift, absorb, look, guard, crosswind, carve } = response
+  const { lift, absorb, look, guard, crosswind, carve, idle } = response
   const coil = s.coil ?? 0
   const brace = Math.abs(guard)
   const miniatureSkier = miniature && s.skiing
@@ -90,10 +90,12 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
   // Move over the loaded ski before recovering the other foot. The
   // boarder moves fore and aft instead, leading the deck with the hips.
   if (board) {
-    hips.x -= 0.093 * stance.rise
-    hips.z += 0.155 * stance.transfer + 0.064 * stance.step
+    // Roll a little from toe to heel while settling over a binding.
+    hips.x -= 0.093 * stance.rise + 0.048 * idle.shift + 0.027 * idle.bend
+    hips.z += 0.155 * stance.transfer + 0.064 * stance.step + 0.091 * idle.shift
     hips.y += 0.038 * stance.rise
   } else {
+    hips.x += 0.085 * idle.shift
     hips.x -= 0.129 * stance.transfer + 0.038 * stance.step
     hips.z -= 0.088 * stance.push + 0.055 * stance.rise
   }
@@ -116,6 +118,7 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
         (board ? 0.15 * stance.step : 0.19 * stance.rise),
       stance.twist - 0.092 * look + 0.16 * guard,
       incline +
+        0.095 * idle.shoulder +
         stance.correction -
         hand * stance.hold * 0.32 +
         (board ? 0.22 : 0.12) * stance.transfer,
@@ -198,6 +201,7 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
   const headYaw =
     gaze +
     0.42 * stance.unwind -
+    0.34 * idle.glance -
     0.21 * look +
     0.28 * guard -
     0.16 * s.steer -
@@ -207,6 +211,7 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
     (board ? -0.12 * stance.transfer : 0.061 * stance.step)
   helmet.rotation.set(
     0.036 -
+      0.072 * idle.bend -
       0.19 * brace -
       0.095 * Math.abs(crosswind) -
       0.1 * stance.flex +

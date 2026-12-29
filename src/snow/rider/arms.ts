@@ -26,7 +26,7 @@ export function poseArms(
   const { hips, chest, gripPoint, localUp } = rig.anchors
   const { motor, board, air, stride, grabSide: hand } = s
   const { response } = stance
-  const { guard, balance, crosswind, stop: braking } = response
+  const { guard, balance, crosswind, stop: braking, idle } = response
   const crouch = s.tumble.crouch
   const miniatureSkier = miniature && s.skiing
   const shaft = miniature ? 1.12 : 1.15
@@ -154,6 +154,13 @@ export function poseArms(
     }
     const free = (1 - stance.push) * (1 - stance.airborne) * (1 - s.fall) * (1 - s.rail.weight)
     const swingRoom = free * (board ? 1 : 1 - 0.58 * stance.tuck)
+    // Let the loose arm swing a little wider. On skis the hands stay
+    // over the grips while the knees dip beneath the shoulders.
+    const shrug = side * idle.shoulder
+    const loose = Math.max(0, shrug)
+    glove.position.x += board ? 0.055 * idle.bend - 0.064 * shrug : side * 0.067 * loose
+    glove.position.y += (board ? 0.043 : 0.107) * idle.bend + 0.073 * shrug
+    glove.position.z += board ? side * 0.091 * loose : 0.058 * shrug
     glove.position.y += response.flex * 0.85
     swing.followHand(glove.position, shoulder, swingRoom, board ? 0.72 : 0.44)
     if (stance.hold) {

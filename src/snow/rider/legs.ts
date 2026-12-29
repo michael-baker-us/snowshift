@@ -136,7 +136,7 @@ export function poseLegs(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>) 
     anchors: { hips, pelvis },
   } = rig
   const { motor, board, wedgePressure: wedge } = s
-  const { carve } = stance.response
+  const { carve, idle } = stance.response
   const miniatureSkier = miniature && s.skiing
   const outfit = outfits[Number(board)]
   for (let i = 0; i < 2; i++) {
@@ -180,7 +180,8 @@ export function poseLegs(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>) 
               0.27 * stance.heels -
               0.17 * stance.toes +
               0.16 * carve.bend) -
-            stance.lead * (0.09 * stance.moving * (1 - stance.hold) + 0.29 * carve.drive),
+            stance.lead * (0.09 * stance.moving * (1 - stance.hold) + 0.29 * carve.drive) +
+            0.18 * idle.shift,
         )
         .applyQuaternion(deck.quaternion)
     } else {
@@ -189,6 +190,7 @@ export function poseLegs(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>) 
       const spread = (miniature ? -0.024 : 0.035) - 0.2 * wedge + 0.13 * Math.abs(carve.pressure)
       knee.set(
         side * spread +
+          0.12 * idle.shift +
           stance.edge * 0.22 +
           stance.load * 0.16 +
           0.13 * carve.pressure -

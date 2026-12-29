@@ -6,6 +6,7 @@ import { railSlope } from '../terrain/park.ts'
 import { grade } from '../terrain/heightfield.ts'
 import { buildRig } from './rig.ts'
 import { RiderStance } from './stance.ts'
+import type { IdleMode } from './idleMotion.ts'
 import { placeRider, supportFall } from './placement.ts'
 import { poseEquipment, poseLegs } from './legs.ts'
 import { poseBody } from './body.ts'
@@ -23,9 +24,16 @@ export function createRider(
   const rig = buildRig(scene, kit, powder, environment, detail, air, style)
   const stance = new RiderStance()
 
-  return function pose(s: Sled, time: number, motion: number, dt: number, vehicle?: T.Object3D) {
+  return function pose(
+    s: Sled,
+    time: number,
+    motion: number,
+    dt: number,
+    vehicle?: T.Object3D,
+    mode: IdleMode = 'riding',
+  ) {
     const [gx, gd] = s.grind ? railSlope : grade(s.x, s.d, s.ground && !s.motor)
-    stance.update(s, motion, dt, gx, gd, style)
+    stance.update(s, motion, dt, gx, gd, style, mode)
     const bed = placeRider(rig, s, motion, gx, gd, stance.landing, vehicle)
 
     // Bindings and grab targets constrain the torso. Solve the limbs only

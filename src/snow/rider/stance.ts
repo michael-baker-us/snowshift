@@ -2,6 +2,7 @@ import type { ArtStyle } from '../../shared/art.ts'
 import { approach, clamp, mix, smooth } from '../../shared/math.ts'
 import type { Sled } from '../physics/sled.ts'
 import { FallPose } from './fallPose.ts'
+import type { IdleMode } from './idleMotion.ts'
 import { RiderMotion } from './riderMotion.ts'
 
 // One per rig. All joints read the same filtered motion, even when the
@@ -51,7 +52,15 @@ export class RiderStance {
   railLook = 0
   railLean = 0
 
-  update(s: Sled, motion: number, dt: number, gx: number, gd: number, style: ArtStyle) {
+  update(
+    s: Sled,
+    motion: number,
+    dt: number,
+    gx: number,
+    gd: number,
+    style: ArtStyle,
+    mode: IdleMode = 'riding',
+  ) {
     this.fall.update(s)
     if (this.previous !== s || this.previousRide !== s.ride || !motion) {
       this.airborne = this.load = this.follow = this.landing = this.extension = this.release = 0
@@ -84,8 +93,8 @@ export class RiderStance {
 
     // Different response times for the feet, hips and shoulders. Let the
     // poles and trailing arm finish a swing after an edge change.
-    if (motion) this.response.update(s, gx, gd, dt)
-    const { absorb, guard, balance, crosswind, carve } = this.response
+    if (motion) this.response.update(s, gx, gd, dt, mode)
+    const { absorb, guard, balance, crosswind, carve, idle } = this.response
     // The binding frame stays fixed on the rider. Transfer the leading
     // knee and shoulder across it as the other end comes downhill.
     this.switched = this.response.switchLook
@@ -161,6 +170,7 @@ export class RiderStance {
       0.06 * Math.abs(crosswind) +
       0.35 * Math.abs(this.load) +
       carve.bend +
+      0.34 * idle.bend +
       0.13 * this.heelSide +
       0.36 * s.slash +
       0.24 * braking +
@@ -213,6 +223,7 @@ export class RiderStance {
             1.27 * this.open) +
         this.counter +
         (board ? -0.21 * this.lead : 0.14) * carve.change +
+        (board ? 0.19 : 0.13) * idle.shoulder +
         0.51 * this.unwind +
         this.tweak * (board ? 0.59 : 0.2) +
         (board ? -0.34 * this.transfer + 0.18 * this.step : 0.31 * this.step - 0.11 * this.transfer)
