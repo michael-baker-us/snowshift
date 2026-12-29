@@ -2,6 +2,7 @@ import { approach, clamp, unit } from '../../shared/math.ts'
 import type { Sled } from '../physics/sled.ts'
 import { blanket, height, penetration } from '../terrain/heightfield.ts'
 import type { Runner } from '../types.ts'
+import { CarveMotion } from './carveMotion.ts'
 
 function bootHeight(r: Runner, ice: number) {
   return blanket(r.depth) - penetration(r.depth, r.load, r.churn, ice)
@@ -10,6 +11,7 @@ function bootHeight(r: Runner, ice: number) {
 // Secondary motion follows the same contact patch that cuts the tracks.
 // These filters never feed back into the fixed-step handling model.
 export class RiderMotion {
+  readonly carve = new CarveMotion()
   absorb = 0
   flex = 0
   private flexRate = 0
@@ -87,5 +89,6 @@ export class RiderMotion {
     const hit = s.brushSide * unit(s.brush * 2.8)
     this.guard = approach(this.guard, hit, Math.abs(hit) > Math.abs(this.guard) ? 42 : 9, dt)
     this.look = approach(this.look, pace * clamp(s.steer - s.turnRate * 0.13, -1, 1), 14, dt)
+    if (!s.motor) this.carve.update(s, gx, gd, 1 - 2 * this.switchLook, this.absorb, dt)
   }
 }

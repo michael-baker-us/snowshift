@@ -16,11 +16,12 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
   const { hips, pelvis, chest, gripPoint } = rig.anchors
   const { motor, board, air, grabSide: hand, wedgePressure: wedge } = s
   const { response } = stance
-  const { lift, absorb, look, guard, crosswind } = response
+  const { lift, absorb, look, guard, crosswind, carve } = response
   const coil = s.coil ?? 0
   const brace = Math.abs(guard)
   const miniatureSkier = miniature && s.skiing
-  const breathe = 0.006 * Math.sin(time * 2.3) + stance.pace * 0.004 * Math.sin(s.travel * 0.71)
+  const breathe =
+    0.006 * Math.sin(time * 2.3) + (motor ? stance.pace * 0.004 * Math.sin(s.travel * 0.71) : 0)
   const outfit = outfits[Number(board)]
   const lean = motor
     ? 0.36 +
@@ -64,6 +65,8 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
     (board ? stance.lead : 1) *
     (0.082 * s.slash - 0.066 * air.look + 0.065 * (stance.heelSide - stance.toeSide))
   hips.y -= response.flex
+  hips.z -= stance.lead * (board ? 0.115 : 0.072) * carve.drive
+  hips.x += 0.03 * carve.change - 0.037 * carve.bank
   hips.y += (0.59 - hips.y) * stance.hold
   hips.z += ((board ? 0.019 : 0.13) - hips.z) * stance.hold
   hips.x += 0.085 * response.recovery * Math.sign(air.spin)
@@ -121,7 +124,7 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
   )
   pelvis.setFromEuler(
     angles.set(
-      -0.035 - 0.12 * stance.tuck,
+      -0.035 - 0.12 * stance.tuck - (board ? 0.22 * stance.lead * carve.drive : 0),
       board
         ? -Math.PI / 2 + 0.14 * stance.lead + stance.tweak * 0.86 + 0.13 * stance.transfer
         : 0.06 * stance.load +
@@ -129,7 +132,10 @@ export function poseBody(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>, 
             0.21 * stance.step -
             0.34 * stance.hockey * (1 - stance.switched) -
             0.52 * stance.open,
-      -0.09 * stance.load + lift * 1.45 + 0.064 * stance.transfer,
+      -0.09 * stance.load +
+        lift * 1.45 +
+        0.064 * stance.transfer +
+        (board ? 0 : 0.17 * carve.pressure),
       'ZYX',
     ),
   )

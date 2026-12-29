@@ -23,7 +23,7 @@ export function poseEquipment(
     anchors: { gripPoint },
   } = rig
   const { motor, board, air, stride, grabSide: hand, wedgePressure: wedge } = s
-  const { lift } = stance.response
+  const { lift, carve } = stance.response
   // Move the equipment first. Both bindings, the grabbing wrist and
   // the knee bend all use the same local frame, even riding switch.
   const fold = air.tuck * stance.airborne
@@ -75,7 +75,7 @@ export function poseEquipment(
           0.088 * stance.hold +
           0.14 * taken +
           foot,
-        side * (s.stagger - 0.093 * stance.load) +
+        side * (s.stagger - 0.093 * stance.load - 0.056 * carve.pressure + 0.045 * carve.change) +
           side * 0.081 * air.tuck -
           0.115 * taken +
           motion * stride.skateBack(side),
@@ -136,6 +136,7 @@ export function poseLegs(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>) 
     anchors: { hips, pelvis },
   } = rig
   const { motor, board, wedgePressure: wedge } = s
+  const { carve } = stance.response
   const miniatureSkier = miniature && s.skiing
   const outfit = outfits[Number(board)]
   for (let i = 0; i < 2; i++) {
@@ -166,6 +167,8 @@ export function poseLegs(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>) 
     ankle.set(0, 0.148, 0.018).applyQuaternion(boot.quaternion).add(boot.position)
     if (motor) knee.set(side * 0.35, 0, -1)
     else if (board) {
+      // Feed the front knee towards the nose on entry, then let the
+      // rear knee fold under the hip as pressure moves back.
       knee
         .set(
           1,
@@ -175,15 +178,21 @@ export function poseLegs(rig: RiderRig, s: Sled, stance: Readonly<RiderStance>) 
               stance.heelSide * 0.14 -
               stance.toeSide * 0.11 -
               0.27 * stance.heels -
-              0.17 * stance.toes) -
-            0.09 * stance.lead * stance.moving * (1 - stance.hold),
+              0.17 * stance.toes +
+              0.16 * carve.bend) -
+            stance.lead * (0.09 * stance.moving * (1 - stance.hold) + 0.29 * carve.drive),
         )
         .applyQuaternion(deck.quaternion)
     } else {
+      // Keep the outside knee over its boot while the inside leg
+      // shortens. Let the slope open or close the angle between them.
+      const spread = (miniature ? -0.024 : 0.035) - 0.2 * wedge + 0.13 * Math.abs(carve.pressure)
       knee.set(
-        side * ((miniature ? -0.024 : 0.035) - 0.2 * wedge) +
-          stance.edge * 0.41 +
-          stance.load * 0.1 -
+        side * spread +
+          stance.edge * 0.22 +
+          stance.load * 0.16 +
+          0.13 * carve.pressure -
+          0.17 * carve.bank -
           0.47 * stance.steel,
         0,
         -1,

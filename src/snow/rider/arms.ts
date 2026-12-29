@@ -47,17 +47,17 @@ export function poseArms(
       continue
     }
     const reach = 0.343 + 0.102 * Math.abs(stance.load) + 0.065 * stance.airborne
-    const wave = 0.027 * Math.sin(s.travel * 0.52 + side) + 0.012 * Math.sin(3 * time)
+    const swing = response.carve.arms[i]
     if (board) {
       glove.position.set(
         0.149 - side * stance.lead * 0.166 + 0.13 * stance.swing - 0.082 * stance.load,
-        -0.343 - side * stance.lead * 0.037 - 0.113 * inside + 0.061 * stance.pace + wave,
+        -0.343 - side * stance.lead * 0.037 - 0.113 * inside + 0.061 * stance.pace,
         side * reach + 0.08 * stance.swing,
       )
     } else {
       glove.position.set(
         side * (0.138 + 0.14 * Math.abs(stance.load) + 0.105 * stance.airborne),
-        -0.36 - 0.062 * inside + 0.074 * stance.pace + wave,
+        -0.36 - 0.062 * inside + 0.074 * stance.pace,
         -0.31 + 0.088 * inside + 0.18 * side * stance.swing - 0.06 * stance.pace,
       )
     }
@@ -143,11 +143,7 @@ export function poseArms(
           Math.abs(stance.open),
         )
       }
-      const polePlant = side * stance.swing * (1 - stance.airborne)
-      glove.position.y -= 0.057 * polePlant
-      glove.position.z -= 0.105 * polePlant
-    }
-    if (board) {
+    } else {
       if (side * stance.lead < 0) {
         glove.position.lerp(axis.set(-0.29, -0.46, side * 0.19), stance.heelSide)
         glove.position.lerp(axis.set(0.21, -0.14, side * 0.49), stance.toeSide)
@@ -156,7 +152,10 @@ export function poseArms(
         glove.position.z += side * (0.15 * stance.heelSide - 0.12 * stance.toeSide)
       }
     }
+    const free = (1 - stance.push) * (1 - stance.airborne) * (1 - s.fall) * (1 - s.rail.weight)
+    const swingRoom = free * (board ? 1 : 1 - 0.58 * stance.tuck)
     glove.position.y += response.flex * 0.85
+    swing.followHand(glove.position, shoulder, swingRoom, board ? 0.72 : 0.44)
     if (stance.hold) {
       if (side === hand) axis.copy(gripPoint).sub(shoulder)
       else axis.set(side * 0.455, 0.17, board ? side * 0.27 : -0.21)
@@ -180,6 +179,7 @@ export function poseArms(
       }
     }
     if (s.rail.weight) {
+      const wave = 0.027 * Math.sin(s.travel * 0.52 + side) + 0.012 * Math.sin(3 * time)
       // Open the hands across the line of travel. The high arm
       // catches a lean before the hips return over the feet.
       axis
@@ -194,6 +194,7 @@ export function poseArms(
     const fall = stance.fall
     const plant = fall.hand(rig, s, i, shoulder, clearance)
     glove.position.clampLength(0, 0.562).add(shoulder)
+    const elbow = swing.elbow * swingRoom * (1 - stance.hold) * (1 - plant)
     limb(
       arm,
       shoulder,
@@ -203,8 +204,11 @@ export function poseArms(
       board
         ? -0.8 + 0.62 * plant
         : side *
-            (0.32 + (miniature ? 0.201 : 0.35) * stance.tuck + 3.4 * stance.tuck * stance.push),
-      board ? side * (0.62 + fall.brace * 0.55) : 1 - plant * 0.78,
+            (0.32 +
+              elbow +
+              (miniature ? 0.201 : 0.35) * stance.tuck +
+              3.4 * stance.tuck * stance.push),
+      board ? side * (0.62 + elbow + fall.brace * 0.55) : 1 - plant * 0.78,
       stance.twist,
       miniature && !board ? 0.041 * stance.tuck : 0,
     )
@@ -234,12 +238,17 @@ export function poseArms(
       }
       const trail = Math.acos(clamp(pole.position.y / (1.15 * Math.cos(0.12)), 0.22, 0.996))
       const angle = trail + 0.121 * stance.pace + 0.05 * inside + 0.09 * side * stance.swing
+      // Lower the baskets as the arms open so the shafts pass below
+      // the elbows, even with the knees tucked against the chest.
+      const tucked =
+        (style === 'original' ? 1.43 : miniature ? 1.373 : 1.36) - 0.17 * response.carve.catchWeight
       const swingBack =
-        angle + stance.tuck * ((style === 'original' ? 1.43 : miniature ? 1.373 : 1.36) - angle)
+        blend(angle, tucked, stance.tuck) + swing.pole * swingRoom * (1 - 0.75 * stance.tuck)
       pole.rotation.set(
         -swingBack - stance.hold * (1.65 - swingBack),
         side * (0.15 + (style === 'original' ? 0.052 : miniature ? 0.162 : 0.121) * stance.tuck) -
-          0.23 * stance.follow -
+          0.23 * stance.follow +
+          side * 0.36 * elbow * (1 - stance.tuck) -
           0.97 * stance.hockey * (1 - stance.switched) +
           side * 2.48 * Math.abs(stance.open),
         side * 0.12,
@@ -270,7 +279,7 @@ export function poseArms(
           pole.quaternion.slerp(spin, anchor)
         }
       }
-      if (anchor || s.fallen || stance.skid > 0.01 || stance.open || stance.pivoting) {
+      if (s.ground || s.fallen || stance.skid > 0.01 || stance.open || stance.pivoting) {
         // Limit the basket's arc even while rolling across the slope.
         const normal = s.fallen ? localUp : up
         const height = s.fallen

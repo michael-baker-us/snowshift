@@ -4,6 +4,7 @@ import { Sled } from '../src/snow/physics/sled.ts'
 import { tick } from '../src/snow/physics/physicsClock.ts'
 import { RiderStance } from '../src/snow/rider/stance.ts'
 import { RiderMotion } from '../src/snow/rider/riderMotion.ts'
+import { CarveMotion } from '../src/snow/rider/carveMotion.ts'
 import { grade, height } from '../src/snow/terrain/heightfield.ts'
 
 function posture(side: number, hz: number) {
@@ -83,6 +84,51 @@ test('the knees catch one landing impulse and settle at the same rate across ref
     for (let i = 0; i < hz; i++) pose.update(s, 0, -0.2, 1 / hz)
     assert.ok(Math.abs(pose.flex) < 0.0001)
   }
+})
+
+test('the same edge carries the rider forward on entry and settles into a deeper bend under load', () => {
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    for (const hz of [30, 60, 120]) {
+      const s = new Sled()
+      s.setRider(rider)
+      s.v = 17
+      s.steer = s.edge = 0.8
+      for (const runner of s.runners) runner.load = 1 + runner.side * (s.board ? 0.42 : -0.42)
+      const motion = new CarveMotion()
+      const advance = (frames: number) => {
+        for (let i = 0; i < frames; i++) motion.update(s, 0, -0.23, 1, 0, 1 / hz)
+      }
+      advance(hz / 5)
+      assert.ok(motion.drive > 0.8 && motion.bend < -0.08)
+      if (s.skiing) assert.ok(motion.arms[1].pole < 0 && motion.arms[0].pole > 0)
+      advance(hz)
+      assert.ok(motion.drive < -0.2 && motion.bend > 0.09)
+      assert.ok(Math.abs(motion.change) < 0.04)
+      const settled = motion.drive
+      const brace = motion.catchWeight
+      s.powder = 0.8
+      s.skid = 0.6
+      advance(hz / 2)
+      assert.ok(motion.drive < settled - 0.25 && motion.catchWeight > brace + 0.3)
+      s.ground = false
+      advance(hz)
+      assert.ok(Math.abs(motion.drive) + Math.abs(motion.bend) + motion.catchWeight < 0.001)
+    }
+  }
+})
+
+test('changing equipment on the same player clears the previous turn and pole swing', () => {
+  const { s } = posture(1, 60)
+  const pose = new RiderStance()
+  for (let i = 0; i < 10; i++) pose.update(s, 1, 1 / 60, 0, -0.2, 'original')
+  assert.ok(pose.response.carve.change > 0.1)
+  s.setRider('snowboarder')
+  pose.update(s, 1, 0, 0, -0.2, 'original')
+  assert.equal(pose.load, 0)
+  const { change, drive, arms } = pose.response.carve
+  assert.equal(change, 0)
+  assert.equal(drive, 0)
+  assert.ok(arms.every((arm) => arm.elbow === 0 && arm.pole === 0))
 })
 
 test('a stationary preview starts without the previous rider’s lean or landing load', () => {

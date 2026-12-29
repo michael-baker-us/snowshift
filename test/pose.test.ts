@@ -86,6 +86,51 @@ for (const style of ['original', 'miniature'] as const)
     },
   )
 
+test('rapid edge changes keep the wrists smooth and the shins attached through takeoff', async () => {
+  const scene = new T.Scene()
+  const tex = new T.Texture()
+  const pose = createRider(scene, await readModel(snowKits.rider), tex, tex)
+  const parts = (name: string) => scene.children[0].children.filter((part) => part.name === name)
+  const hands = parts('Glove')
+  try {
+    for (const level of ['pass', 'park'] as const) {
+      selectLevel(level)
+      for (const rider of ['skier', 'snowboarder'] as const) {
+        const s = new Sled()
+        s.setRider(rider)
+        s.v = 18
+        s.air.switchStance = level === 'park'
+        const legs = parts(s.board ? 'BoardLeg' : 'SkiLeg')
+        const boots = parts(s.board ? 'BoardBoot' : 'Boot')
+        const last = hands.map(() => new T.Vector3())
+        let tookOff = false
+        for (let frame = 0; frame < 180; frame++) {
+          const turn =
+            level === 'park' ? Math.sign(Math.sin(frame * 0.136)) : Math.sin(frame * 0.034)
+          for (let step = 0; step < 2; step++) s.step({ turn }, [], () => {})
+          pose(s, frame / 60, 1, 1 / 60)
+          tookOff ||= !s.ground
+          for (const i of [0, 1]) {
+            const leg = legs[i]
+            assert.ok(leg instanceof T.SkinnedMesh)
+            const knee = leg.skeleton.bones[1].position
+            const ankle = new T.Vector3(0, 0.148, 0.018)
+              .applyQuaternion(boots[i].quaternion)
+              .add(boots[i].position)
+            assert.ok(Math.abs(knee.distanceTo(ankle) - 0.43) < 0.001)
+            const wrist = hands[i].position
+            if (frame) assert.ok(wrist.distanceTo(last[i]) < 0.115, rider + ' snapped at ' + frame)
+            last[i].copy(wrist)
+          }
+        }
+        if (level === 'park') assert.ok(tookOff)
+      }
+    }
+  } finally {
+    selectLevel('pass')
+  }
+})
+
 test('the exported snowmobile steers both skis and advances the tread while keeping the driver on the grips', async () => {
   const [assets, kit] = await Promise.all([readModel(snowKits.alpine), readModel(snowKits.rider)])
   const scene = new T.Scene(),

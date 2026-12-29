@@ -8,6 +8,7 @@ import { RiderMotion } from './riderMotion.ts'
 // renderer draws between fixed steps or switches to a stationary preview.
 export class RiderStance {
   private previous?: Sled
+  private previousRide?: Sled['ride']
   private extension = 0
   readonly fall = new FallPose()
   response = new RiderMotion()
@@ -52,6 +53,12 @@ export class RiderStance {
 
   update(s: Sled, motion: number, dt: number, gx: number, gd: number, style: ArtStyle) {
     this.fall.update(s)
+    if (this.previous !== s || this.previousRide !== s.ride || !motion) {
+      this.airborne = this.load = this.follow = this.landing = this.extension = this.release = 0
+      if (this.previous) this.response = new RiderMotion()
+    }
+    this.previous = motion ? s : undefined
+    this.previousRide = s.ride
     const motor = s.motor
     const board = s.board
     const { weight, slideAngle, spin } = s.rail
@@ -77,13 +84,8 @@ export class RiderStance {
 
     // Different response times for the feet, hips and shoulders. Let the
     // poles and trailing arm finish a swing after an edge change.
-    if (this.previous !== s || !motion) {
-      this.airborne = this.load = this.follow = this.landing = this.extension = 0
-      if (this.previous) this.response = new RiderMotion()
-    }
-    this.previous = motion ? s : undefined
     if (motion) this.response.update(s, gx, gd, dt)
-    const { absorb, guard, balance, crosswind } = this.response
+    const { absorb, guard, balance, crosswind, carve } = this.response
     // The binding frame stays fixed on the rider. Transfer the leading
     // knee and shoulder across it as the other end comes downhill.
     this.switched = this.response.switchLook
@@ -138,15 +140,16 @@ export class RiderStance {
     const settle = Math.abs(bite) * this.moving
     // Extend slightly as the old edge unloads, then bend the
     // outside leg again as pressure builds across the new edge.
-    this.release =
+    const unloading =
       !motor && s.ground ? Math.abs(this.load - this.edge) * (1 - Math.abs(this.edge)) : 0
+    this.release = approach(this.release, unloading, 16, dt)
     this.tuck = downhill * (1 - this.airborne) * (1 - 0.73 * this.landing) + air.tuck * 0.83
     this.swing = this.load - this.follow
     // Toe turns reach down the fall line. On heels, sit back over the
     // highbacks and lower the leading glove towards the snow.
-    const carve = board ? this.pace * (1 - this.airborne) * (1 - s.fall) : 0
-    this.toeSide = carve * smooth((this.load - 0.22) / 0.74)
-    this.heelSide = carve * smooth((-this.load - 0.22) / 0.74)
+    const edging = board ? this.pace * (1 - this.airborne) * (1 - s.fall) : 0
+    this.toeSide = edging * smooth((this.load - 0.22) / 0.74)
+    this.heelSide = edging * smooth((-this.load - 0.22) / 0.74)
     const settlePivot = smooth((s.revert.phase - 0.5) / 0.29) * smooth((1 - s.revert.phase) / 0.21)
     const stance =
       0.29 * settlePivot -
@@ -157,6 +160,7 @@ export class RiderStance {
       0.14 * brace +
       0.06 * Math.abs(crosswind) +
       0.35 * Math.abs(this.load) +
+      carve.bend +
       0.13 * this.heelSide +
       0.36 * s.slash +
       0.24 * braking +
@@ -208,6 +212,7 @@ export class RiderStance {
             0.96 * this.hockey * (1 - this.switched) -
             1.27 * this.open) +
         this.counter +
+        (board ? -0.21 * this.lead : 0.14) * carve.change +
         0.51 * this.unwind +
         this.tweak * (board ? 0.59 : 0.2) +
         (board ? -0.34 * this.transfer + 0.18 * this.step : 0.31 * this.step - 0.11 * this.transfer)
