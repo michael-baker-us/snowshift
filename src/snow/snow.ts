@@ -1,3 +1,4 @@
+import { finishPiste } from './pisteGrid.ts'
 import { batting, pileScale, pileBase, pileMip } from './batting.ts'
 import { bladeMargin } from './miniatureSnow.ts'
 import { flock } from './flock.ts'
@@ -381,29 +382,50 @@ export function* buildPiste(
   items: Prop[],
   miniature = false,
 ) {
-  const points = [],
-    indices = [],
-    lateral = [],
-    ice = [],
-    loose = [],
-    occlusion = []
   const w = pisteOffsets.length
+  const rows = (end - start) * 2 + 1
+  const count = rows * w
+  const points = new Float32Array(count * 3)
+  const lateral = new Float32Array(count)
+  const ice = new Float32Array(count)
+  const loose = new Float32Array(count)
+  const occlusion = new Float32Array(count)
+  // Scatter contact shade and drifts only under nearby props. Each row
+  // gets the same seven metre neighbourhood on both sides of a tile seam.
+  const pillows = new Float32Array(w),
+    contacts = new Float32Array(w),
+    banks = new Float32Array(w)
   const shaded = items.filter((p) => ['Lodge', 'Rock', 'Spruce', 'Snag', 'Birch'].includes(p.type))
-  for (let j = 0; j <= (end - start) * 2; j++) {
+  for (let j = 0; j < rows; j++) {
     if (j && j % 10 === 0) yield
     const d = start + j / 2
     const frozen = inGlacier ? lake(d) : 0
-    const row = shaded.filter((p) => Math.abs(p.d - d) < 7)
-    for (let i = 0; i < w; i++) {
-      const u = pisteOffsets[i],
-        x = u + center(d)
-      let pillow = 0
-      let contact = 0,
-        drifts = 0
-      for (const p of row) {
-        const r = p.type === 'Lodge' ? 4.56 : p.type === 'Rock' ? 1.27 : 1.43
-        const r2 = (r * p.scale) ** 2
-        const t = ((x - p.x) ** 2 + (d - p.d) ** 2) / r2
+    const mid = center(d)
+    pillows.fill(0)
+    contacts.fill(0)
+    banks.fill(0)
+    for (const p of shaded) {
+      const dz = p.d - d
+      if (Math.abs(dz) >= 7) continue
+      const r = p.type === 'Lodge' ? 4.56 : p.type === 'Rock' ? 1.27 : 1.43
+      const r2 = (r * p.scale) ** 2
+      const margin = 3.6 * r2 - dz * dz
+      if (margin <= 0) continue
+      const span = Math.sqrt(margin),
+        offset = p.x - mid
+      let lo = 0,
+        hi = w
+      while (lo < hi) {
+        const k = (lo + hi) >>> 1
+        if (pisteOffsets[k] < offset - span) lo = k + 1
+        else hi = k
+      }
+      for (let i = lo; i < w && pisteOffsets[i] <= offset + span; i++) {
+        const x = mid + pisteOffsets[i]
+        let pillow = pillows[i],
+          contact = contacts[i],
+          drifts = banks[i]
+        const t = ((x - p.x) ** 2 + dz * dz) / r2
         if (t < 3.6) {
           contact = Math.max(contact, Math.exp(-t * 1.39))
           drifts = Math.max(drifts, 0.26 * p.scale * Math.exp(-t * 0.68))
@@ -427,38 +449,42 @@ export function* buildPiste(
             pillow = Math.max(pillow, depth * (0.72 + lee * 0.56) * Math.exp(-t * 1.39))
           }
         }
+        pillows[i] = pillow
+        contacts[i] = contact
+        banks[i] = drifts
       }
+    }
+    for (let i = 0; i < w; i++) {
+      const u = pisteOffsets[i],
+        x = mid + u
+      const k = j * w + i
       const lane = mountain ? trailGap(mountain, u, d) : Math.abs(u)
       const edge = Math.min(1, Math.max(0, (lane - 6) * 0.41))
       const roughness =
         0.12 * Math.sin(x * 2 + d) * Math.cos(1.76 * d - x * 0.83) +
         0.14 * Math.sin(x * 0.82 + 0.38 * d)
       const depth = powderDepth(x, d)
-      points.push(
-        x,
+      points[3 * k] = x
+      points[3 * k + 1] =
         height(x, d) +
-          drifts * edge +
-          pillow +
-          roughness * edge * edge * 0.54 * (1 - frozen) +
-          blanket(depth),
-        -d,
-      )
-      ice.push(frozen)
-      loose.push(depth)
-      occlusion.push(1 - 0.87 * contact - 0.1 * edge)
-      lateral.push(u)
-      const k = j * w + i
-      if (i && j) indices.push(k - w - 1, k - w, k, k - w - 1, k, k - 1)
+        banks[i] * edge +
+        pillows[i] +
+        roughness * edge * edge * 0.54 * (1 - frozen) +
+        blanket(depth)
+      points[3 * k + 2] = -d
+      ice[k] = frozen
+      loose[k] = depth
+      occlusion[k] = 1 - 0.87 * contacts[i] - 0.1 * edge
+      lateral[k] = u
     }
   }
   const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  geo.setAttribute('ice', new T.Float32BufferAttribute(ice, 1))
-  geo.setAttribute('powder', new T.Float32BufferAttribute(loose, 1))
-  geo.setAttribute('ao', new T.Float32BufferAttribute(occlusion, 1))
-  geo.setAttribute('lateral', new T.Float32BufferAttribute(lateral, 1))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
+  geo.setAttribute('position', new T.BufferAttribute(points, 3))
+  geo.setAttribute('ice', new T.BufferAttribute(ice, 1))
+  geo.setAttribute('powder', new T.BufferAttribute(loose, 1))
+  geo.setAttribute('ao', new T.BufferAttribute(occlusion, 1))
+  geo.setAttribute('lateral', new T.BufferAttribute(lateral, 1))
+  finishPiste(geo, rows)
   const obj = new T.Mesh(geo, material)
   obj.receiveShadow = true
   return obj

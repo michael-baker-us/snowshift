@@ -1,3 +1,4 @@
+import { RiderMotion } from './riderMotion.ts'
 import { miniatureKit } from './miniatureKit.ts'
 import type { ArtStyle } from '../shared/art.ts'
 import { dye } from '../game/paint.ts'
@@ -134,7 +135,12 @@ export function createRider(
 ) {
   const root = new T.Group()
   scene.add(root)
-  const dust = uniform(0)
+  // Powder shed by a tree stays on the shoulder that brushed it.
+  // Project onto the rider's lateral axis even as the arms and head turn.
+  const coating = uniform(new T.Vector2())
+  const lateral = uniform(new T.Vector4())
+  const sideMask = smoothstep(-0.115, 0.115, positionWorld.xz.sub(lateral.xy).dot(lateral.zw))
+  const dust = mix(coating.x, coating.y, sideMask)
   const miniature = style === 'miniature'
   const p = positionGeometry
   const flecks = texture(powder, p.xy.add(p.z.mul(0.68)).mul(2.8)).g
@@ -142,8 +148,8 @@ export function createRider(
   const fibre = weave.gb.sub(0.5)
   const fabric = new T.MeshStandardNodeMaterial({ roughness: 0.84 })
   const base = dye(attribute('color', 'vec3'))
-  const frost = smoothstep(0.69, 0.91, flecks)
-    .mul(smoothstep(0.03, 0.76, normalWorld.y))
+  const frost = smoothstep(0.594, 0.886, flecks)
+    .mul(smoothstep(-0.21, 0.75, normalWorld.y))
     .mul(dust)
   fabric.colorNode = mix(
     base.mul(flecks.mul(0.39).add(0.72).add(weave.r.mul(0.135))),
@@ -153,7 +159,11 @@ export function createRider(
   fabric.roughnessNode = weave.r.mul(0.29).add(0.651)
   fabric.normalNode = normalize(normalView.add(vec3(fibre.x, fibre.y, 0).mul(0.147)))
   // Grazing skylight on nylon helps read the far arm against a dark jacket.
-  const rim = normalize(cameraPosition.sub(positionWorld)).dot(normalWorld).clamp().oneMinus().pow(3)
+  const rim = normalize(cameraPosition.sub(positionWorld))
+    .dot(normalWorld)
+    .clamp()
+    .oneMinus()
+    .pow(3)
   fabric.emissiveNode = rim.mul(vec3(0.037, 0.057, 0.081)).add(base.mul(0.042))
   // Anchor the reflective stripe to the unskinned jacket. Its folds follow
   // the waist bones and it stays clear of the pack and sleeve materials.
@@ -185,10 +195,13 @@ export function createRider(
         )
     }
   }
-  const raceStripe = style === 'painterly'
+  const raceStripe = style === 'painterly' || style === 'original'
   const jacket = raceStripe ? fabric.clone() : fabric
   if (raceStripe) {
-    const band = smoothstep(0.016, 0.023, p.y.abs())
+    const band =
+      style === 'original'
+        ? smoothstep(0.011, 0.018, p.y.sub(0.083).add(p.x.abs().mul(0.28)).abs())
+        : smoothstep(0.016, 0.023, p.y.abs())
     jacket.colorNode = mix(vec3(0.96, 0.88, 0.7), fabric.colorNode, band)
     jacket.emissiveNode = rim
       .mul(vec3(0.39, 0.16, 0.055))
@@ -214,7 +227,7 @@ export function createRider(
   hard.roughnessNode = weave.r.mul(0.186).add(0.254).add(crust.mul(0.46))
   const shovel = uniform(0)
   const equipment = hard.clone()
-  if (miniature) {
+  if (role === 'player') {
     // A loaded ski flexes upwards in front of the toe piece as the
     // blade pushes a bow of loose powder ahead of the binding.
     const flex = smoothstep(0.164, 0.786, p.z.negate())
@@ -296,6 +309,15 @@ export function createRider(
     base.mul(vec3(0.065, 0.095, 0.13)),
     helmetTint.mul(smoothstep(0.3, 0.52, base.b)),
   )
+  if (style === 'original') {
+    // Twin racing stripes in helmet space, clear of the strap and goggles.
+    const stripe = smoothstep(0.007, 0.01, p.x.abs().sub(0.032).abs())
+      .oneMinus()
+      .mul(smoothstep(0.117, 0.131, p.y))
+    enamel.colorNode = mix(enamel.colorNode, vec3(0.96, 0.18, 0.032), stripe)
+    enamel.emissiveNode = rim.mul(vec3(0.085, 0.12, 0.161))
+  }
+  enamel.colorNode = mix(enamel.colorNode, vec3(0.81, 0.91, 1), frost)
   if (miniature) {
     enamel.emissiveNode = rim
       .mul(vec3(0.329, 0.224, 0.118))
@@ -319,7 +341,7 @@ export function createRider(
     const seatBlend: [number, number] = fitted ? [-0.289, -0.18] : [-0.23, -0.038]
     const torso = garment(
       geometry(i ? 'Anorak' : 'Jacket'),
-      i ? fabric : jacket,
+      i && style !== 'original' ? fabric : jacket,
       0.035,
       fitted ? 0.192 : 0.126,
     )
@@ -356,6 +378,7 @@ export function createRider(
     chest = new T.Quaternion()
   const pelvis = new T.Quaternion(),
     angles = new T.Euler()
+  let response = new RiderMotion()
   let previous: Sled | undefined
   let airborne = 0,
     load = 0,
@@ -379,8 +402,17 @@ export function createRider(
 
     // Different response times for the feet, hips and shoulders. Let the
     // poles and trailing arm finish a swing after an edge change.
-    if (previous !== s || !motion) airborne = load = follow = landing = extension = 0
-    previous = s
+    if (previous !== s || !motion) {
+      airborne = load = follow = landing = extension = 0
+      if (previous) response = new RiderMotion()
+    }
+    previous = motion ? s : undefined
+    const [gx, gd] = grade(s.x, s.d)
+    if (motion && role === 'player') response.update(s, gx, gd, dt)
+    const { absorb, lift, guard, balance, crosswind, look, push } = response
+    const brace = Math.abs(guard)
+    const correction = stanceSign * (0.12 * crosswind + 0.16 * guard + 0.095 * balance)
+    const plant = Math.sin(s.travel * 1.38) * push
     extension = approach(extension, air.extension, air.extension > extension ? 24 : 10, dt)
     const spread = extension + air.recovery + 0.55 * s.fall
     load = approach(load, edge, board ? 12 : 15, dt)
@@ -393,6 +425,9 @@ export function createRider(
     const swing = load - follow
     const stance =
       0.32 * pace +
+      0.19 * absorb +
+      0.14 * brace +
+      0.06 * Math.abs(crosswind) +
       0.35 * Math.abs(load) +
       0.37 * s.brake +
       (style === 'original' || board ? 0.48 : 0.58) * s.tuck
@@ -407,7 +442,6 @@ export function createRider(
     )
     const breathe = 0.006 * Math.sin(time * 2.3) + pace * 0.004 * Math.sin(s.travel * 0.71)
     const yaw = s.contactYaw + (1 - motion) * (board ? 0.74 : -0.61)
-    const [gx, gd] = grade(s.x, s.d)
     const pitch = s.ground ? Math.atan(gd * Math.cos(yaw) - gx * Math.sin(yaw)) : s.pitch
     const roll = s.ground
       ? Math.atan((gx * Math.cos(yaw) + gd * Math.sin(yaw)) * Math.cos(pitch))
@@ -418,8 +452,12 @@ export function createRider(
       Math.max(s.runners[0].churn, s.runners[1].churn),
     )
     shovel.value =
-      s.skiing && s.ground ? 0.012 + s.brake * 0.047 + Math.abs(s.edge) * 0.019 + s.powder * 0.035 : 0
-    const bed = s.ground ? blanket(powderDepth(s.x, s.d)) - Math.min(pressed * 0.74, s.travel) : 0.062
+      s.skiing && s.ground
+        ? 0.012 + s.brake * 0.047 + Math.abs(s.edge) * 0.019 + s.powder * 0.035
+        : 0
+    const bed = s.ground
+      ? blanket(powderDepth(s.x, s.d)) - Math.min(pressed * 0.74, s.travel)
+      : 0.062
     root.position.set(s.x, s.y + bed + 0.005, -s.d)
     root.rotation.set(
       pitch,
@@ -432,7 +470,12 @@ export function createRider(
       root.position.copy(vehicle.position)
       root.quaternion.copy(vehicle.quaternion)
     }
-    dust.value = Math.min(1, Math.max(...s.coating) + s.powder * 0.46 + s.skid * 0.31 + landing * 0.34)
+    const spray = s.powder * 0.34 + s.skid * 0.18 + landing * 0.34
+    coating.value.set(
+      Math.min(1, s.coating[0] + spray + 0.25 * s.runners[0].churn),
+      Math.min(1, s.coating[1] + spray + 0.25 * s.runners[1].churn),
+    )
+    lateral.value.set(s.x, -s.d, Math.cos(yaw), -Math.sin(yaw))
     for (let i = 0; i < outfits.length; i++) {
       const visible = i === Number(board)
       outfits[i].torso.visible = visible
@@ -460,7 +503,7 @@ export function createRider(
         ? -0.44 * load + 0.12 * heel
         : -0.19 * load + 0.055 * swing
     hips.set(
-      (board ? -0.087 - 0.114 * heel : 0) + load * (board ? 0.351 : 0.366) - 0.024 * s.brush,
+      (board ? -0.087 - 0.114 * heel : 0) + load * (board ? 0.351 : 0.366),
       (board ? 0.912 : 0.935) - flex * 0.285 + breathe,
       board ? -0.02 + 0.091 * s.brake : 0.124 + 0.12 * flex,
     )
@@ -472,9 +515,10 @@ export function createRider(
     hips.x += 0.085 * air.recovery * Math.sign(air.spin)
     if (motor)
       hips.set(
-        0.064 * load,
+        0.146 * load,
         0.878 +
-          0.058 * Math.abs(load) +
+          0.091 * Math.abs(load) +
+          0.081 * Math.max(0, absorb) +
           0.034 * s.throttle -
           0.035 * landing +
           breathe +
@@ -482,8 +526,34 @@ export function createRider(
           0.07 * coil,
         0.25,
       )
+    // Keep the centre of mass over the contact patch while the shoulders
+    // counter-rotate. On a sled the feet and grips stay on the machine.
+    hips.x -= correction * (motor ? 0.19 : 0.31)
+    hips.z += 0.062 * absorb + 0.058 * plant
     // Lean along the chest's local forward axis, then bank across the piste.
-    chest.setFromEuler(angles.set(-lean, twist, incline, 'ZYX'))
+    chest.setFromEuler(
+      angles.set(
+        -lean - 0.12 * brace - 0.089 * plant - (motor ? 0.13 * absorb : 0),
+        twist - 0.092 * look + 0.16 * guard,
+        incline + correction,
+        'ZYX',
+      ),
+    )
+    if (motor) {
+      // A hard turn moves the outside grip away. Shift the pelvis and
+      // shoulders together before solving either arm, keeping both hands
+      // planted without stretching a sleeve past its bone length.
+      for (let i = 0; i < 2; i++) {
+        const side = sides[i].side
+        shoulder
+          .set(side * 0.204, 0.413, 0)
+          .applyQuaternion(chest)
+          .add(hips)
+        grip(axis, side, s.steering).sub(shoulder)
+        const reach = axis.length()
+        if (reach > 0.56) hips.addScaledVector(axis, 1 - 0.56 / reach)
+      }
+    }
     if (miniatureSkier) {
       hips.y -= 0.032 * tuck
       hips.z -= 0.082 * tuck
@@ -495,7 +565,12 @@ export function createRider(
       )
     pack.quaternion.copy(chest)
     pelvis.setFromEuler(
-      angles.set(-0.035 - 0.12 * tuck, board ? -1.43 : 0.06 * load, -0.09 * load, 'ZYX'),
+      angles.set(
+        -0.035 - 0.12 * tuck,
+        board ? -1.43 : 0.06 * load,
+        -0.09 * load + lift * 1.45,
+        'ZYX',
+      ),
     )
     axis.set(0, 0.035, 0).applyQuaternion(chest).add(hips)
     align(outfit.torso, axis, chest, pelvis)
@@ -504,14 +579,21 @@ export function createRider(
       .applyQuaternion(chest)
       .add(hips)
     helmet.rotation.set(
-      0.036 - 0.1 * flex + (miniature ? -0.024 : 0.14) * tuck + 0.37 * air.look,
-      -0.16 * s.steer -
+      0.036 -
+        0.19 * brace -
+        0.095 * Math.abs(crosswind) -
+        0.1 * flex +
+        (miniature ? -0.024 : 0.14) * tuck +
+        0.37 * air.look,
+      -0.21 * look +
+        0.28 * guard -
+        0.16 * s.steer -
         0.085 * load -
         (board ? 0.19 + 0.76 * s.brake : 0) +
         counter +
         air.lead * 0.38 +
         (air.switchStance ? 1.16 : 0),
-      -0.09 * follow,
+      -0.09 * follow + correction * 0.51,
       'YXZ',
     )
     lens.position.copy(helmet.position)
@@ -533,7 +615,7 @@ export function createRider(
       } else {
         ski.position.set(
           (s.spacing - 0.082 * air.tuck) * side,
-          0.024 * Math.abs(edge),
+          0.024 * Math.abs(edge) + side * lift,
           -0.093 * inside + side * 0.081 * air.tuck,
         )
         ski.rotation.set(0, side * s.wedge, -edge * 0.49, 'YXZ')
@@ -598,7 +680,20 @@ export function createRider(
       } else {
         axis.set(-side * 0.087, -0.108, -0.34)
       }
-      glove.position.lerp(axis, tuck)
+      glove.position.lerp(axis, tuck * (1 - push))
+      // Reach and drive both poles in the first strides, then fold into
+      // the tuck. Widen the stance on a skid and shield the near arm.
+      const shield = Math.max(0, guard * side)
+      const reachOut = 0.11 * Math.abs(balance) + 0.07 * Math.abs(crosswind)
+      glove.position.y += 0.254 * shield + reachOut + 0.062 * side * balance
+      if (board) {
+        glove.position.z += side * (reachOut - 0.165 * shield)
+        glove.position.x -= correction
+      } else {
+        glove.position.x += side * (reachOut - 0.13 * shield)
+        glove.position.y -= 0.099 * push * Math.cos(s.travel * 1.38)
+        glove.position.z += 0.31 * plant + 0.14 * push - 0.109 * shield
+      }
       // Lead with the shoulders, draw the hands towards the knees and
       // spread them to arrest the rotation as the landing comes into view.
       glove.position.y += 0.13 * spread - 0.13 * air.tuck
@@ -641,7 +736,8 @@ export function createRider(
         const trail = Math.acos(clamp(pole.position.y / (1.15 * Math.cos(0.12)), 0.22, 0.996))
         const angle = trail + 0.121 * pace + 0.05 * inside + 0.09 * side * swing
         pole.rotation.set(
-          -angle - tuck * ((style === 'original' ? 1.43 : miniature ? 1.373 : 1.36) - angle),
+          -angle -
+            tuck * (1 - push) * ((style === 'original' ? 1.43 : miniature ? 1.373 : 1.36) - angle),
           side * (0.15 + (style === 'original' ? 0.052 : miniature ? 0.162 : 0.121) * tuck) -
             0.23 * follow,
           side * 0.12,

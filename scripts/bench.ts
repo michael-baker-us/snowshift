@@ -1,3 +1,4 @@
+import { measureSnow } from './snowBench.ts'
 import { measureLoads } from './loading.ts'
 import { preview } from 'vite'
 import { chromium, webkit, type Page } from 'playwright'
@@ -5,6 +6,7 @@ const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1',
 const url = server.resolvedUrls!.local[0]
 const menu = process.argv.includes('--menu')
 const loads = process.argv.includes('--load')
+const snow = process.argv.includes('--snow')
 const garage = process.argv.includes('--garage')
 
 // Count from tab selection through a paint opportunity after the real model
@@ -92,7 +94,7 @@ const configs = [
 ] as const
 try {
   for (const [name, engine, mobile, path] of configs) {
-    if (loads && (!mobile || path)) continue
+    if ((loads || snow) && (!mobile || path)) continue
     if ((garage || menu) && path) continue
     const browser = await engine.launch(
       engine === chromium ? { channel: process.env.CHROME_CHANNEL || undefined } : {},
@@ -112,6 +114,10 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
+      if (snow) {
+        await measureSnow(page, url)
+        continue
+      }
       if (loads) {
         await measureLoads(page, url)
         continue

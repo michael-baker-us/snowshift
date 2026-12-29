@@ -1,7 +1,11 @@
-import { carCourse, boatCourse } from '../shared/courseKinds.ts'
+import { carCourse, boatCourse, mountainCourse, snowCourse } from '../shared/courseKinds.ts'
 import './home.css'
+import { report } from '../snow/climate.ts'
+import { trailNames, trailColors } from '../snow/trails.ts'
+import { difficulty, draw } from '../snow/trailDrawing.ts'
 import { readCamera, readStyle, posterURL } from '../shared/art.ts'
 import { stylePicker } from './stylePicker.ts'
+import './mountain.css'
 import { ambience } from './ambience.ts'
 import { machines, category, selected, saveVehicle, type Model } from './vehicles.ts'
 import { showroom } from './showroom.ts'
@@ -50,6 +54,14 @@ import {
 } from './activities.ts'
 
 const paths = {
+  peaks: 'M1 20 10 4l4.4 7.8L17 8l6 12ZM6 11.1l3.1 1.4 2-2 3.3 1.3M12 16l2.4-4.2',
+  map: 'M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15',
+  snow: 'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4M18 19l-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1',
+  sun: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
+  moon: 'M21 15a9.6 9.6 0 0 1-12-12 9.6 9.6 0 1 0 12 12Z',
+  rider: 'M3 14C2 6 7 3 12 3c7 0 10 5 10 11l-12 1v3q0 3-3 2l-3-2zM22 11l-11 1-1 3M3 9l8 3',
+  downhillArrow: 'M3 6l6 6-6 6M11 6l6 6-6 6',
+
   folder: 'M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20',
   back: 'M21 12H3m7-7-7 7 7 7',
   profile: 'M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
@@ -114,12 +126,17 @@ document.body.innerHTML = `
         <button id="course-list" aria-haspopup="dialog">${icon('list')}<span id="position"></span></button>
         <button id="next-course" aria-label="Next course">${icon('next')}</button>
        </div>
-       <button id="machine"><span></span>${icon('next')}</button>
+       <div id="discipline"></div>
       </div>
-      <h1 aria-live="polite"></h1><div id="spec"></div>
+      <h1 aria-live="polite"></h1>
+      <div id="conditions"><div id="report"></div><button id="plan-trail" aria-haspopup="dialog">${icon('map')}Trail map ${icon('next')}</button></div>
+      <div id="spec"></div>
     </div>
     <section id="art" aria-label="Art style and camera"></section>
-    <button class="launch" id="play"><span><small></small><strong></strong></span>${icon('arrow')}</button>
+    <div id="drop">
+      <button id="machine">${icon('rider')}<span></span>${icon('next')}</button>
+      <button class="launch" id="play"><span><small></small><strong></strong></span>${icon('downhillArrow')}</button>
+    </div>
   </section>
  </div>
  <section hidden id="panel" aria-labelledby="panel-name">
@@ -142,11 +159,36 @@ document.body.innerHTML = `
   </div>
  </section>
 </main>
-<dialog id="chooser" aria-labelledby="chooser-title">
+<dialog id="trail-picker" aria-labelledby="trail-title">
+ <div class="panel-head"><div><div class="kicker">Free roam · Follow a trail</div><h2 id="trail-title"></h2></div><button id="plan-close" aria-label="Close trail map">${icon('close')}</button></div>
+ <div class="route-plan"><canvas width="440" height="570"></canvas><div id="route-list"></div></div>
+ <p>Pick a run to highlight it on your map. You can change course anywhere.</p>
+</dialog>
+<dialog id="chooser"  aria-labelledby="chooser-title">
  <div class="panel-head"><div><div class="kicker">Choose course</div><h2 id="chooser-title"></h2></div>
  <button id="dismiss" aria-label="Back to play">${icon('close')}</button></div>
  <div id="grid"></div>
 </dialog>`
+const planner = el<HTMLDialogElement>('#trail-picker')
+el('#plan-close').onclick = () => planner.close()
+el('#plan-trail').onclick = () => {
+  if (!mountainCourse(course)) return
+  const id = course
+  setText(el('#trail-title'), courses[id].name)
+  const canvas = planner.querySelector('canvas')!
+  const preview = (route = -1) => draw(canvas, id, 0, 0, true, route)
+  el('#route-list').replaceChildren(
+    ...trailNames[id].map((name, i) => {
+      const button = document.createElement('button')
+      button.innerHTML = `<b style="background:${trailColors[i]}">${i + 1}</b><span>${name}<small>${difficulty(i)}</small></span>${icon('next')}`
+      button.onpointerenter = button.onfocus = () => preview(i)
+      button.onclick = () => location.assign(playLink(id, undefined, 'free') + '&trail=' + (i + 1))
+      return button
+    }),
+  )
+  preview()
+  planner.showModal()
+}
 const chooser = el<HTMLDialogElement>('#chooser')
 const panel = el('#panel'),
   content = el('#content'),
@@ -445,7 +487,7 @@ function openPage(next: Page, group?: string) {
     context = ''
   switch (page) {
     case 'Garage':
-      title = 'Garage'
+      title = collection === 'snow' ? 'Gear' : 'Garage'
       context = 'Ride setup'
       options(
         'vehicle',
@@ -502,7 +544,10 @@ function showVehicle() {
   )
   const name = machines[model].name
   setText(el('#machine span'), name)
-  el('#machine').setAttribute('aria-label', name + ' · Change vehicle in Garage')
+  el('#machine').setAttribute(
+    'aria-label',
+    name + (collection === 'snow' ? ' · Change rider' : ' · Change vehicle in Garage'),
+  )
 }
 el('#machine').onclick = () => openPage('Garage')
 function select(id: Course) {
@@ -515,7 +560,9 @@ function select(id: Course) {
     el('#daily').hidden = !snow
     el('#collection').innerHTML = snow ? icon('folder') + 'Extras' : icon('back') + 'Snow'
     el('#collection').setAttribute('aria-label', snow ? 'Extras' : 'Back to snow')
-    el('nav [data-page=Home]').textContent = snow ? 'Play' : 'Extras'
+    el('nav [data-page=Home]').textContent = snow ? 'Ride' : 'Extras'
+    el('nav [data-page=Garage]').textContent = snow ? 'Gear' : 'Garage'
+    el('nav [data-page=Cup]').textContent = snow ? 'Snow Cup' : 'Cup'
   }
   rememberMenu()
   const choices = coursesFor(mode, collection)
@@ -539,6 +586,22 @@ function select(id: Course) {
   showVehicle()
   const escape = mode === 'escape' ? escapeFor(id) : undefined
   setText(el('h1'), escape?.name ?? data.name)
+  el('#conditions').hidden = !snow
+  el('#spec').hidden = snow
+  el('#plan-trail').hidden = !mountainCourse(id) || !!escape
+  el('#discipline').innerHTML = icon(snow ? 'peaks' : 'races') + (escape ? 'Escape' : data.sport)
+  if (snowCourse(id)) {
+    const forecast = report(id)
+    const detail = escape
+      ? 'Avalanche'
+      : id === 'park'
+        ? 'Rails & jumps'
+        : id === 'glacier'
+          ? '5.4 km'
+          : '5 trails'
+    el('#report').innerHTML =
+      `<span>${icon('clock')}${forecast.time}</span><span>${icon(forecast.clear ? (forecast.night ? 'moon' : 'sun') : 'snow')}${forecast.weather}</span><span>${detail}</span>`
+  }
   const detail = escape
     ? data.name + ' · ' + (id === 'pass' ? 'Icefall' : 'Falling boulders')
     : data.detail
@@ -554,7 +617,7 @@ el('#play').onclick = play
 function browse(group: Collection, filter: Mode) {
   const tile = thumbnails()
   const escape = filter === 'escape'
-  const title = group === 'snow' ? 'Snow courses' : 'Extras'
+  const title = group === 'snow' ? 'Mountains' : 'Extras'
   setText(el('#chooser-title'), filter === 'all' ? title : modes[filter])
   el('#grid').innerHTML = coursesFor(filter, group)
     .map(
@@ -687,7 +750,8 @@ hero.onpointerup = (e) => {
   start = undefined
 }
 addEventListener('keydown', (e) => {
-  if (styles.dialog.open || chooser.open || e.metaKey || e.altKey || e.ctrlKey) return
+  if (planner.open || styles.dialog.open || chooser.open || e.metaKey || e.altKey || e.ctrlKey)
+    return
   if (e.code === 'Escape') {
     openPage('Home')
     el('#play').focus()

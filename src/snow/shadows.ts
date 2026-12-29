@@ -1,7 +1,7 @@
 import type { Position } from './types.ts'
 import type * as T from 'three/webgpu'
 import { Vector3 } from 'three/webgpu'
-import { center } from './terrain.ts'
+import { center, height } from './terrain.ts'
 
 // At golden hour the light runs almost parallel to the course. A tree
 // or gondola well beyond the visible shadow can still cover nearby snow.
@@ -39,7 +39,11 @@ export function shadowRig(light: T.DirectionalLight, size: number) {
     // Snap in the light's own axes so a fixed sun keeps the same texel
     // lattice on the snow as the rider advances and changes direction.
     const d = s.d + 26
-    target.set(0.5 * (s.x + center(d)), -0.315 * d + 0.6, -d)
+    // On a side trail the fall line can be 180 m away. Follow the
+    // rider's corridor and terrain without chasing airborne height.
+    const x = s.x + Math.max(-7, Math.min(7, (center(d) - s.x) * 0.5))
+    const y = height(s.x, s.d) * 0.25 + height(x, d) * 0.75
+    target.set(x, y - 1.45, -d)
     right.set(sun.z, 0, -sun.x).normalize()
     up.crossVectors(sun, right)
     snap(right, halfWidth)

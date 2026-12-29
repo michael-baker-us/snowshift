@@ -1,3 +1,4 @@
+import { drawPiste } from './pisteGrid.ts'
 import { mountainLimit } from './trails.ts'
 import * as T from 'three/webgpu'
 import { center } from './terrain.ts'
@@ -6,18 +7,19 @@ import { float, uniform, texture, vec2 } from 'three/tsl'
 
 // Refine only the stretch around the sled, using the same underlying slope,
 // drifts and tree occlusion as the distant piste. All distances in metres.
-const coarse = pisteColumns,
-  across = 3,
-  along = 6
+const coarse = pisteColumns
 const span = 18,
   advance = 3
-const columns = (coarse - 1) * across + 1,
-  rows = span * 2 * along + 1
 const fields = { position: 3, normal: 3, powder: 1, ice: 1, ao: 1, lateral: 1 }
-const stride = 10,
-  pitch = columns * stride
+const stride = 10
 
 export function surface(material?: T.Material, refine = false) {
+  // Spend the extra vertices on the track, not the entire 430 m face.
+  // Miniature needs a denser grid for the individually displaced fibres.
+  const along = refine ? 6 : 4
+  const columns = refine ? (coarse - 1) * 3 + 1 : coarse + 136
+  const rows = span * 2 * along + 1
+  const pitch = columns * stride
   const geo = new T.BufferGeometry()
   const data = new Float32Array(rows * pitch)
   // DynamicDrawUsage forces a transfer every frame in the node renderer.
@@ -28,7 +30,8 @@ export function surface(material?: T.Material, refine = false) {
     geo.setAttribute(name, new T.InterleavedBufferAttribute(buffer, size, offset))
     offset += size
   }
-  const indices = new Uint32Array((columns - 1) * (rows - 1) * 6)
+  const Index = rows * columns >= 65535 ? Uint32Array : Uint16Array
+  const indices = new Index((columns - 1) * (rows - 1) * 6)
   const split = new Uint16Array(coarse)
   const join = new Uint16Array(columns)
   const index = new T.BufferAttribute(indices, 1)
@@ -56,9 +59,7 @@ export function surface(material?: T.Material, refine = false) {
     for (let i = 0; i < coarse; i++) {
       const x = pisteOffsets[i] - focus
       const band = (r: number) => T.MathUtils.clamp(0.5 + x / (2 * r), 0, 1)
-      split[i] = refine
-        ? i + Math.round(extra * (0.6 * band(4) + 0.25 * band(9) + 0.15 * band(24)))
-        : i * across
+      split[i] = i + Math.round(extra * (0.6 * band(4) + 0.25 * band(9) + 0.15 * band(24)))
     }
     for (let i = 0; i < coarse - 1; i++) join.fill(split[i], split[i], split[i + 1])
     join[columns - 1] = columns - 1
@@ -119,15 +120,11 @@ export function surface(material?: T.Material, refine = false) {
   function follow(
     d: number,
     sections: ReadonlyMap<number, { mesh: T.Mesh; rear?: T.Mesh }>,
-    x = 0,
+    x = center(d),
   ) {
     const start = Math.floor(d / advance) * advance - 12
-    if (refine) {
-      const lateral = T.MathUtils.clamp(x - center(d), -mountainLimit, mountainLimit)
-      if (Math.abs(lateral - focus) > 2.6) {
-        regrid(Math.round(lateral / 2) * 2)
-      }
-    }
+    const lateral = T.MathUtils.clamp(x - center(d), -mountainLimit, mountainLimit)
+    if (Math.abs(lateral - focus) > 2.6) regrid(Math.round(lateral / 2) * 2)
     if (origin === start) {
       if (Math.abs(x - bounds.value.x - halfSpan) > 12) updateBed(start, x)
       return
@@ -148,7 +145,7 @@ export function surface(material?: T.Material, refine = false) {
       }
       const skip = Math.max(0, end - id * length)
       mesh.visible = skip < length
-      if (mesh.visible) mesh.geometry.setDrawRange(skip * 2 * (coarse - 1) * 6, Infinity)
+      if (mesh.visible) drawPiste(mesh.geometry, skip, id * length - end >= 108)
     }
     for (let j = first; j < rows; j++) {
       if (j % along) continue

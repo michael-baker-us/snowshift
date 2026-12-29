@@ -1,0 +1,94 @@
+import type { Page } from 'playwright'
+import { snowLevels } from '../src/shared/courseKinds.ts'
+
+declare global {
+  interface Window {
+    snowDraws?: { vertices: number; calls: number }
+  }
+}
+
+// Include shadows and instanced scenery. Renderer.info can reset between
+// passes. Count actual draw submissions at the API boundary in this tab only.
+function trackDraws() {
+  if (typeof GPURenderPassEncoder === 'undefined') return
+  const pass = GPURenderPassEncoder.prototype
+  const stats = { vertices: 0, calls: 0 }
+  window.snowDraws = stats
+  const draw = pass.draw,
+    indexed = pass.drawIndexed
+  pass.draw = function (count, instances = 1, ...args) {
+    stats.vertices += count * instances
+    stats.calls++
+    draw.call(this, count, instances, ...args)
+  }
+  pass.drawIndexed = function (count, instances = 1, ...args) {
+    stats.vertices += count * instances
+    stats.calls++
+    indexed.call(this, count, instances, ...args)
+  }
+}
+
+export async function measureSnow(page: Page, base: string) {
+  await page.setViewportSize({ width: 402, height: 844 })
+  await page.addInitScript(trackDraws)
+  for (const level of snowLevels) {
+    const url = new URL(base)
+    url.searchParams.set('level', level)
+    url.searchParams.set(
+      'rider',
+      level === 'park' ? 'snowboarder' : level === 'glacier' ? 'snowmobile' : 'skier',
+    )
+    await page.goto(url.href)
+    await page.click('#start')
+    await page.keyboard.down('w')
+    const result = await page.evaluate(async () => {
+      const canvas = document.querySelector<HTMLCanvasElement>('#game')!
+      const size = () => canvas.width + '×' + canvas.height
+      const initial = size()
+      const start = performance.now()
+      const deltas: number[] = []
+      const stats = window.snowDraws
+      let last = 0,
+        vertices = 0,
+        draws = 0,
+        next = 0
+      const turns: [number, string | null][] = [
+        [2800, 'ArrowRight'],
+        [3200, 'ArrowLeft'],
+        [3950, 'ArrowRight'],
+        [4480, null],
+      ]
+      while (performance.now() - start < 6600) {
+        const t = await new Promise<number>(requestAnimationFrame)
+        if (last && t - start > 1100) {
+          deltas.push(t - last)
+          vertices += stats?.vertices ?? 0
+          draws += stats?.calls ?? 0
+        }
+        if (stats) stats.calls = stats.vertices = 0
+        if (next < turns.length && t - start >= turns[next][0]) {
+          const old = turns[next - 1]?.[1],
+            code = turns[next++][1]
+          if (old) window.dispatchEvent(new KeyboardEvent('keyup', { code: old }))
+          if (code) window.dispatchEvent(new KeyboardEvent('keydown', { code }))
+        }
+        last = t
+      }
+      deltas.sort((a, b) => a - b)
+      const n = deltas.length
+      return {
+        api: canvas.dataset.renderer,
+        initial,
+        final: size(),
+        frames: n,
+        medianMs: Math.round(deltas[Math.floor(n * 0.5)]),
+        p95Ms: Math.round(deltas[Math.floor(n * 0.95)]),
+        triangles: draws ? Math.round(vertices / (3 * n)) : null,
+        draws: draws ? Math.round(draws / n) : null,
+        metres: document.querySelector('#meters')?.textContent,
+      }
+    })
+    await page.keyboard.up('w')
+    console.log(level, JSON.stringify(result))
+  }
+}

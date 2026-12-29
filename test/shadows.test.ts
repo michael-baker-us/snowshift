@@ -1,4 +1,13 @@
-import { InstancedMesh, Mesh, type Node } from 'three/webgpu'
+import { shadowBatch } from '../src/snow/scenery/shadowBatch.ts'
+import {
+  BoxGeometry,
+  Frustum,
+  Matrix4,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Mesh,
+  type Node,
+} from 'three/webgpu'
 import type { Position } from '../src/snow/types.ts'
 import { Sled } from '../src/snow/physics.ts'
 import { test } from 'node:test'
@@ -104,12 +113,9 @@ test('the same spruce keeps casting when its extra boughs load, and porch light 
     barkNormal: map,
   })
   function advance(d: number) {
-    course.update(
-      Object.assign(new Sled(), { x: center(d), y: height(center(d), d), d }),
-      0,
-      0,
-      () => {},
-    )
+    const s = Object.assign(new Sled(), { x: center(d), y: height(center(d), d), d })
+    course.prepare(s, 0)
+    course.update(s, 0, 0, () => {})
   }
   const tree = section(2).find((p) => p.type === 'Spruce' && Math.abs(p.x - center(p.d)) < 8)
   function spruce(d: number) {
@@ -144,4 +150,45 @@ test('the same spruce keeps casting when its extra boughs load, and porch light 
   assert.ok(air.porch.value.w > 0 && air.porch.value.w < 1)
   advance(146)
   assert.equal(air.porch.value.w, 1)
+})
+
+test('the sun tracks a side trail even near the outer tree line', () => {
+  const aim = rig(1536)
+  for (const d of [212, 360, 702])
+    for (const side of [-186, 186]) {
+      const x = center(d) + side
+      const y = height(x, d)
+      for (const hour of [startHours.golden, startHours.day, startHours.sunset]) {
+        const matrix = aim({ x, d, y }, sunDirection(1, hour))
+        for (const offset of [0, 18, 35]) {
+          const p = new Vector3(x, height(x, d + offset), -d - offset).applyMatrix4(matrix)
+          assert.ok(p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1, JSON.stringify({ d, side, hour, p }))
+        }
+      }
+    }
+})
+
+test('shadow ordering keeps the correct wind and fade data attached to each tree', () => {
+  const geometry = new BoxGeometry()
+  const wind = new InstancedBufferAttribute(new Float32Array([1, 2, 3, 4, 5, 6]), 2)
+  const fade = new InstancedBufferAttribute(new Float32Array([0, 0.5, 1]), 1)
+  geometry.setAttribute('weatherMotion', wind)
+  geometry.setAttribute('rangeWeight', fade)
+  const batch = new InstancedMesh(geometry, undefined, 3)
+  for (const [i, x] of [45, -25, 0].entries())
+    batch.setMatrixAt(i, new Matrix4().makeTranslation(x, 0, 0))
+  const order = shadowBatch(batch)
+  order(new Frustum().setFromProjectionMatrix(new Matrix4()))
+  Reflect.apply(batch.onBeforeShadow, batch, [])
+  assert.equal(batch.count, 1)
+  assert.equal(batch.instanceMatrix.getX(0), 1)
+  assert.equal(batch.instanceMatrix.array[12], 0)
+  assert.equal(wind.getX(0), 5)
+  assert.equal(wind.getY(0), 6)
+  assert.equal(fade.getX(0), 1)
+  Reflect.apply(batch.onAfterShadow, batch, [])
+  assert.equal(batch.count, 3)
+  assert.equal(batch.instanceMatrix.array[44], 45)
+  assert.equal(wind.getY(2), 2)
+  assert.equal(fade.getX(2), 0)
 })

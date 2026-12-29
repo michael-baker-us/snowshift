@@ -108,9 +108,11 @@ for (const button of levels)
     if (state !== 'ready' || !snowCourse(level)) return
     if (level !== input.level) {
       query.set('level', level)
+      const guided = query.has('trail')
+      query.delete('trail')
       // Only Pass and Park share their sky, asset set and saved weather.
       const shared = (id: string) => id === 'pass' || id === 'park'
-      if (!shared(level) || !shared(input.level)) {
+      if (guided || !shared(level) || !shared(input.level)) {
         location.assign('?' + query + location.hash)
         return
       }

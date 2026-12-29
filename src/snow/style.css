@@ -181,20 +181,18 @@ strong {
   text-align: center;
 }
 .primary {
-  background: linear-gradient(#ff6f23, #ff4909);
-  border: 1px solid #ff9358;
-  border-radius: 17px;
-  box-shadow:
-    0 4px 0 #c53d09,
-    0 12px 27px #9e3b104d,
-    inset 0 1px 1px #ffffff52;
+  background: #ff5c24;
+  color: #0a1d2e;
+  border: 0;
+  border-radius: 7px;
+  box-shadow: 0 6px 22px #041c3338;
   height: 66px;
   min-width: 234px;
-  font: italic 900 27px Barlow;
-  letter-spacing: 0.02em;
+  padding: 0 20px;
+  font: italic 800 28px/1 'Barlow Condensed', sans-serif;
   text-transform: uppercase;
   gap: 15px;
-  transform: skew(-7deg);
+  white-space: nowrap;
   margin: auto;
 }
 .primary svg {
@@ -204,7 +202,7 @@ strong {
   height: 25px;
 }
 .primary:active {
-  transform: skew(-7deg) translateY(3px);
+  transform: translateY(2px);
 }
 .help {
   display: flex;
@@ -387,7 +385,7 @@ body:is([data-state='ready'], [data-state='loading']) :is(#again, #hold, #reset)
   }
   .primary:hover {
     filter: brightness(1.08);
-    transform: skew(-7deg) translateY(-2px);
+    transform: translateY(-2px);
   }
 }
 @media (pointer: coarse) {
@@ -525,11 +523,9 @@ body:is([data-state='ready'], [data-state='loading']) :is(#again, #hold, #reset)
   top: max(env(safe-area-inset-top), clamp(26px, 4vh, 54px));
   transform: translateX(-50%);
   padding: 3px;
-  background: #102742b8;
+  background: #081c30e8;
   border: 1px solid #ffffff52;
-  border-radius: 28px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  border-radius: 8px;
   box-shadow: 0 4px 20px #0d27472b;
 }
 body[data-state='ready'] #rides {
@@ -539,11 +535,12 @@ body[data-state='ready'] #rides {
   padding: 0 clamp(12px, 4vw, 20px);
   height: 44px;
   font-size: 15px;
-  border-radius: 24px;
+  border-radius: 5px;
 }
 #rides [aria-pressed='true'] {
-  background: #f5faff;
-  color: #102742;
+  background: #f0f5f7;
+  color: #0a2033;
+  box-shadow: inset 0 -3px #ff5c24;
 }
 @media (max-width: 930px) {
   #rides {
@@ -707,19 +704,17 @@ body[data-state='ready'] #rides {
 #levels {
   top: max(calc(env(safe-area-inset-top) + 75px), 112px);
   left: max(env(safe-area-inset-left), var(--edge));
-  background: #102742c7;
+  background: #081c30e8;
   border: 1px solid #ffffff54;
   padding: 3px;
-  border-radius: 26px;
+  border-radius: 8px;
   box-shadow: 0 4px 20px #0d27472b;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 body[data-state='ready'] #levels {
   display: flex;
 }
 #levels button {
-  border-radius: 23px;
+  border-radius: 5px;
   font-weight: 700;
   height: 44px;
   font-size: 15px;
@@ -728,8 +723,9 @@ body[data-state='ready'] #levels {
   padding: 0 15px;
 }
 #levels [aria-pressed='true'] {
-  color: #102742;
-  background: #f5faff;
+  background: #f0f5f7;
+  color: #0a2033;
+  box-shadow: inset 0 -3px #ff5c24;
 }
 body[data-state='running'] #jump {
   display: flex;
@@ -770,8 +766,8 @@ body[data-state='running'] #jump {
   transform: translateX(-50%);
   white-space: nowrap;
   padding: 7px 14px;
-  background: #102742bf;
-  border-radius: 22px;
+  background: #081c30d9;
+  border-radius: 6px;
   pointer-events: none;
   font-size: 13px;
 }
@@ -897,7 +893,7 @@ body #trail-sheet[open] {
 }
 #trail-sheet .plan {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: 1fr 1.1fr;
   align-items: center;
   gap: 12px;
   margin: 10px 0;
@@ -907,10 +903,20 @@ body #trail-sheet[open] {
   padding: 0;
   list-style: none;
 }
-#trail-sheet li {
+#trail-sheet li button {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border-bottom: 1px solid #fff2;
+  text-align: left;
+  padding: 3px 5px;
   font-size: clamp(13px, 3.2vw, 17px);
-  margin: 11px 0;
 }
+#trail-sheet li [aria-pressed='true'] {
+  background: #17364f;
+  box-shadow: inset -3px 0 #ff612c;
+}
+#trail-sheet p { margin: 9px 0; }
 #trail-sheet li b {
   color: #071625;
   float: left;
@@ -946,8 +952,9 @@ body #trail-sheet[open] {
   #trail-sheet .plan {
     margin: 0;
   }
-  #trail-sheet li {
-    margin: 5px 0;
+  #trail-sheet li button {
+    min-height: 37px;
+    font-size: 14px;
   }
   #trail-sheet p {
     display: none;
@@ -967,4 +974,17 @@ body #trail-sheet[open] {
     font-size: clamp(11px, 1.55vw, 14px);
     padding: 0 1.3vw;
   }
+}
+
+#wl-card {
+  background: #0b2035f5;
+  border-top: 4px solid #ff5c24;
+}
+#wl-go {
+  clip-path: none;
+  border-radius: 6px;
+}
+@media (max-height: 390px) {
+  #trail-sheet .primary { height: 40px; }
+  #trail-sheet .row { height: 40px; }
 }

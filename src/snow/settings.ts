@@ -3,17 +3,11 @@ import { selected, saveVehicle } from '../game/vehicles.ts'
 import { el } from '../shared/dom.ts'
 import { remember, savedSlider } from '../shared/preferences.ts'
 import { startHours, rateLabel } from './atmosphere/day.ts'
-import { mountainCourse } from '../shared/courseKinds.ts'
+import { localClimate } from './climate.ts'
 import type { GameInput } from './types.ts'
 
 export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
-  const climates = {
-    aurora: { lighting: 'night', weather: 'clear', wind: 'breeze' },
-    cinder: { lighting: 'sunset', weather: 'flurry', wind: 'gusty' },
-    cloudbreak: { lighting: 'day', weather: 'clear', wind: 'variable' },
-  } satisfies Record<string, Pick<GameInput, 'lighting' | 'weather' | 'wind'>>
-  const climate =
-    mountainCourse(input.level) && input.level !== 'pass' ? climates[input.level] : null
+  const climate = localClimate(input.level)
   const rides = document.querySelectorAll<HTMLButtonElement>('[data-ride]')
   function bindSetting<K extends 'rider' | 'weather' | 'wind' | 'lighting'>(name: K) {
     const select = el<HTMLSelectElement>('#' + name)

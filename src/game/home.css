@@ -159,7 +159,6 @@ header,
 nav,
 .wallet,
 #account,
-#daily,
 .kicker,
 #spec,
 .launch,
@@ -282,123 +281,17 @@ main,
   touch-action: pan-y;
   container-type: inline-size;
 }
-#daily {
-  position: absolute;
-  right: 0;
-  top: clamp(12px, 2.8vh, 44px);
-  gap: 14px;
-  background: linear-gradient(110deg, #08101bf0, #101a28db);
-  padding: 12px 16px;
-  text-align: left;
-  font-size: clamp(14px, 1.1vw, 19px);
-  font-weight: 700;
-}
-#daily svg:first-child {
-  color: var(--gold);
-  width: 26px;
-  height: 26px;
-}
-#daily small {
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  line-height: 1.4;
-  color: #c7d0de;
-  font-size: 0.73em;
-  margin-bottom: 2px;
-}
-#daily b {
-  color: var(--gold);
-}
-#daily svg:last-child {
-  width: 16px;
-}
-#selection {
-  width: 100%;
-}
-#browse,
-.course-switch,
 #filter {
   display: flex;
   align-items: center;
 }
-#browse {
-  gap: clamp(14px, 1.6vw, 28px);
-  margin-bottom: 6px;
-}
-.course-switch {
-  background: #071222a8;
-  border: 1px solid var(--fine);
-}
-.course-switch button,
 #filter button {
   width: 44px;
   display: grid;
   place-items: center;
 }
-#previous-course svg,
 #prev-option svg {
   transform: rotate(180deg);
-}
-#position {
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 700;
-  word-spacing: 3px;
-}
-#modes {
-  display: flex;
-  align-items: stretch;
-  width: fit-content;
-  background: #081422ed;
-  border: 1px solid var(--fine);
-}
-#modes button {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.55em;
-  padding-inline: clamp(14px, 1.28vw, 28px);
-  min-height: clamp(50px, 6vh, 76px);
-  color: #d7e3f0;
-  font: var(--display);
-  font-size: clamp(17px, 1.36vw, 26px);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-#modes svg {
-  width: 1.08em;
-  height: 1.08em;
-}
-#modes button[aria-pressed='true'] {
-  color: #0b1523;
-  background: var(--hot);
-}
-#course-list {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: auto;
-  padding-inline: 7px;
-  border-inline: 1px solid var(--fine);
-}
-#course-list svg {
-  width: 16px;
-  color: var(--hot);
-}
-#play small {
-  display: block;
-  font:
-    700 clamp(11px, 0.86vw, 16px)/1.2 Barlow,
-    sans-serif;
-  letter-spacing: 0.14em;
-  margin-bottom: 6px;
-}
-#play strong {
-  display: block;
-  font: inherit;
-  white-space: nowrap;
 }
 #filter {
   margin: 14px 5%;
@@ -490,7 +383,6 @@ body[data-page='Events'] #content {
     var(--hot) 92%
   );
 }
-h1,
 h2,
 .launch,
 .event strong,
@@ -498,12 +390,6 @@ h2,
   font: var(--display);
   text-transform: uppercase;
   letter-spacing: -0.02em;
-}
-h1 {
-  font-size: clamp(62px, min(8.5vw, 13vh), 164px);
-  margin: 0.07em 0 0.17em -0.02em;
-  line-height: 0.95;
-  text-shadow: 0 3px 20px #080e1866;
 }
 #spec {
   font-size: clamp(13px, 1vw, 18px);
@@ -527,13 +413,6 @@ h1 {
   color: #0c1118;
   letter-spacing: 0.005em;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
-}
-#play {
-  padding: 0 clamp(16px, 1.55vw, 34px);
-  text-align: left;
-  height: var(--card-height);
-  font-size: clamp(26px, 3vw, 52px);
-  margin-top: 0;
 }
 .launch svg {
   width: 1em;
@@ -747,10 +626,8 @@ body[data-page='Garage'] #panel {
   .event:hover:not(:disabled),
   #reset-view:enabled:hover,
   #retry-preview:hover,
-  #modes button[aria-pressed='false']:hover,
   #grid button[aria-pressed='false']:hover,
   #dismiss:hover,
-  .course-switch button:hover,
   #filter button:hover,
   #wind:hover,
   #close:hover {
@@ -762,9 +639,6 @@ body[data-page='Garage'] #panel {
   }
   .launch:hover:not(:disabled) {
     background: #ff804d;
-  }
-  #daily:hover {
-    background: #142439;
   }
 }
 @media (orientation: portrait) {
@@ -823,21 +697,6 @@ body[data-page='Garage'] #panel {
       #060d19 92%
     );
   }
-  #daily {
-    top: 1.6vh;
-    left: 0;
-    right: auto;
-    padding: 8px 11px;
-    gap: 10px;
-    font-size: 14px;
-  }
-  #daily svg:first-child {
-    width: 22px;
-  }
-  h1 {
-    font-size: clamp(42px, 14.4vw, 107px);
-    margin-block: 0.07em 0.13em;
-  }
   #spec,
   .kicker {
     font-size: clamp(11px, 2.94vw, 16px);
@@ -888,17 +747,6 @@ body[data-page='Garage'] #panel {
 @media (orientation: portrait) and (max-height: 720px) {
   nav {
     height: 44px;
-  }
-  #daily {
-    font-size: 12px;
-    top: 8px;
-    padding: 4px 8px;
-  }
-  h1 {
-    font-size: min(13vw, 7.5vh);
-  }
-  #play {
-    font-size: 22px;
   }
   body[data-page='Garage'] #panel {
     max-height: 56vh;
@@ -956,24 +804,9 @@ body[data-page='Garage'] #panel {
   header {
     height: 44px;
   }
-  #daily {
-    font-size: 12px;
-    top: 10px;
-    gap: 8px;
-    padding: 6px 10px;
-  }
-  #daily svg:first-child {
-    width: 19px;
-  }
-  h1 {
-    font-size: min(7.4vw, 12.6vh);
-  }
   .kicker,
   #spec {
     font-size: 11px;
-  }
-  #play {
-    font-size: min(3.55vw, 23px);
   }
   #panel {
     top: 8px;
@@ -1038,14 +871,6 @@ body[data-page='Garage'] #panel {
 }
 
 @media (orientation: portrait) {
-  #browse {
-    justify-content: space-between;
-    flex-direction: row-reverse;
-  }
-  #position {
-    font-size: 12px;
-    word-spacing: 0;
-  }
   #filter {
     margin-block: 10px;
   }
@@ -1056,18 +881,6 @@ body[data-page='Garage'] #panel {
   }
 }
 @media (max-width: 360px), (orientation: landscape) and (max-height: 600px) {
-  #browse {
-    margin-bottom: 0;
-    gap: 6px;
-  }
-  #course-list {
-    gap: 4px;
-    padding-inline: 5px;
-  }
-  #browse #machine {
-    padding-inline: 8px;
-    gap: 4px;
-  }
   #filter {
     margin-inline: 3.5%;
   }
@@ -1141,26 +954,6 @@ body[data-page='Garage'] #panel {
   }
 }
 
-#machine {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  height: 42px;
-  background: #071222a8;
-  border: 1px solid var(--fine);
-  font-size: clamp(11px, 1vw, 15px);
-  letter-spacing: 0.055em;
-  white-space: nowrap;
-}
-#machine svg {
-  color: var(--hot);
-  width: 15px;
-}
-#machine:hover {
-  border-color: var(--hot);
-}
-
 #chooser {
   background: #0c1828;
   color: white;
@@ -1230,62 +1023,12 @@ body[data-page='Garage'] #panel {
   color: var(--hot);
   stroke-width: 3;
 }
-@media (orientation: landscape) {
-  #play strong {
-    white-space: normal;
-    text-wrap: balance;
-  }
-  #play small {
-    font-size: clamp(11px, 0.98vw, 18px);
-    letter-spacing: 0.1em;
-  }
-  #modes {
-    position: absolute;
-    top: clamp(12px, 2.8vh, 44px);
-    left: 0;
-  }
-}
-@media (orientation: landscape) and (max-width: 1060px) {
-  #modes button {
-    padding-inline: 1cqw;
-    font-size: 1.95cqw;
-    gap: 0.4em;
-  }
-}
 @media (orientation: landscape) and (max-height: 600px) {
-  #modes,
-  #daily {
-    top: 6px;
-  }
-  #modes button {
-    min-height: 44px;
-  }
   #chooser .panel-head {
     padding-block: 2px;
   }
   #chooser .kicker {
     display: none;
-  }
-}
-@media (orientation: portrait) {
-  #modes {
-    width: 100%;
-    margin-bottom: clamp(6px, 1.2dvh, 18px);
-  }
-  #modes button {
-    flex: 1 1 auto;
-    min-width: 44px;
-    font-size: clamp(11px, 3.26vw, 21px);
-    flex-direction: column;
-    gap: 4px;
-    padding: 4px 0.8vw;
-    min-height: clamp(44px, 6.2dvh, 70px);
-  }
-}
-@media (orientation: portrait) and (max-width: 359px) {
-  #modes button {
-    padding-inline: 0;
-    font-size: 3.25vw;
   }
 }
 @media (max-width: 720px), (max-height: 520px) {
@@ -1317,67 +1060,6 @@ body[data-page='Garage'] #panel {
     grid-template-columns: 1fr;
     gap: 4px;
     padding: 8px;
-  }
-}
-@media (orientation: landscape) {
-  #daily {
-    max-width: 30cqw;
-  }
-  #daily span {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  @container (max-width: 815px) {
-    #modes svg,
-    #daily svg:last-child {
-      display: none;
-    }
-    #modes button {
-      font-size: 2.32cqw;
-    }
-    #daily {
-      max-width: 37cqw;
-      padding-inline: 6px;
-      font-size: 12px;
-    }
-  }
-  @container (max-width: 620px) {
-    #play small {
-      font-size: 10px;
-    }
-    #play svg {
-      display: none;
-    }
-    #play strong {
-      font-size: 3cqw;
-      white-space: nowrap;
-    }
-    #play {
-      padding-inline: 8px;
-    }
-    #daily svg:first-child {
-      display: none;
-    }
-  }
-}
-@media (orientation: landscape) and (max-height: 600px) {
-  #play {
-    font-size: min(3.4vw, 6.25vh);
-  }
-  #play small {
-    margin-bottom: 3px;
-  }
-}
-@media (orientation: landscape) and (max-height: 360px) {
-  #play {
-    font-size: 2.55vw;
-  }
-  #play svg {
-    display: none;
-  }
-  #play small {
-    font-size: 10px;
   }
 }
 

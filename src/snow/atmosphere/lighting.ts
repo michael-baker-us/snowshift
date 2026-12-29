@@ -149,5 +149,6 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
     fill.color.multiplyScalar(1 - 0.41 * air.conditions.storm).addScalar(air.conditions.flash * 0.92)
     fill.groundColor.copy(fill.color).multiplyScalar(0.46)
     fill.intensity = 1.12 - 0.13 * air.warmth.value
+    return light
   }
 }

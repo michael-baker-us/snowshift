@@ -4,70 +4,15 @@ import { courses } from '../game/career.ts'
 import { mountain } from './park.ts'
 import { gates } from './race.ts'
 import { center } from './terrain.ts'
-import { closestTrail, routes, trailColors, trailGap, trailNames, valleyLength } from './trails.ts'
-
-// The player heads up the map. Sample the actual fall line as well as
-// its branches so the display shows bends before the next stand of trees.
-function draw(canvas: HTMLCanvasElement, id: Mountain, x: number, d: number, full: boolean) {
-  const g = canvas.getContext('2d')!
-  const w = canvas.width,
-    h = canvas.height
-  const start = full ? Math.floor(d / valleyLength) * valleyLength : d - 37
-  const span = full ? valleyLength : 308
-  const scale = (w - 24) / (full ? 446 : 391)
-  const origin = full ? 0 : x * 0.71
-  const screenX = (world: number) => w / 2 + (world - origin) * scale
-  const screenY = (dist: number) => h - 11 - ((dist - start) / span) * (h - 22)
-  const points = full ? 160 : 32
-  g.clearRect(0, 0, w, h)
-  g.lineJoin = g.lineCap = 'round'
-  const lines = Array.from({ length: 7 }, () => new Path2D())
-  for (let j = 0; j <= points; j++) {
-    const dist = start + (span * j) / points
-    const offsets = routes(id, dist),
-      mid = center(dist)
-    for (let i = 0; i < 7; i++) {
-      const left = screenX(mid + offsets[i]),
-        top = screenY(dist)
-      if (j === 0) lines[i].moveTo(left, top)
-      else lines[i].lineTo(left, top)
-    }
-  }
-  for (const i of [5, 6, 0, 4, 1, 3, 2]) {
-    const line = lines[i]
-    g.lineWidth = i < 5 ? 10 : 3
-    g.strokeStyle = i === 4 ? '#e9effa' : '#021024'
-    g.stroke(line)
-    g.lineWidth = i < 5 ? 6 : 2.6
-    g.strokeStyle = trailColors[i]
-    g.stroke(line)
-    if (full && i < 5) {
-      const mid = start + 0.48 * span
-      const px = screenX(center(mid) + routes(id, mid)[i]),
-        py = screenY(mid)
-      g.fillStyle = trailColors[i]
-      g.strokeStyle = '#fff'
-      g.lineWidth = 2
-      g.beginPath()
-      g.arc(px, py, 16, 0, 2 * Math.PI)
-      g.fill()
-      g.stroke()
-      g.fillStyle = i === 4 ? 'white' : '#041429'
-      g.font = 'bold 22px Barlow, sans-serif'
-      g.textAlign = 'center'
-      g.fillText(String(i + 1), px, py + 7)
-    }
-  }
-  g.beginPath()
-  g.arc(screenX(x), screenY(d), full ? 11 : 8, 0, 2 * Math.PI)
-  g.fillStyle = '#ff612c'
-  g.strokeStyle = 'white'
-  g.lineWidth = 4
-  g.fill()
-  g.stroke()
-}
+import { closestTrail, routes, trailColors, trailGap, trailNames } from './trails.ts'
+import { draw, difficulty } from './trailDrawing.ts'
+import { query } from '../game/links.ts'
 
 export function guide(pause: () => void, resume: () => void) {
+  const requested = query.get('trail')
+  let route = mountain && requested && /^[1-5]$/.test(requested) ? Number(requested) - 1 : -1
+  if (mountain && route >= 0)
+    el('#start').firstChild!.textContent = 'Ride ' + trailNames[mountain][route] + ' '
   const toggle = document.createElement('button')
   toggle.id = 'trail-guide'
   toggle.hidden = true
@@ -79,7 +24,7 @@ export function guide(pause: () => void, resume: () => void) {
   sheet.id = 'trail-sheet'
   sheet.setAttribute('aria-label', 'Trail map')
   sheet.innerHTML = `<div class="row"><h3></h3><button class="round" aria-label="Resume"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
-  <div class="plan"><canvas width="440" height="570"></canvas><div><ol></ol><p>Follow the signs or cut through the powder. The trails meet again downhill.</p></div></div>
+  <div class="plan"><canvas width="440" height="570"></canvas><div><ol></ol><p>Tap a trail to follow it. Tap it again to clear the route.</p></div></div>
   <button class="primary">Resume</button>`
   document.body.append(sheet)
   const mini = toggle.querySelector('canvas')!,
@@ -88,21 +33,37 @@ export function guide(pause: () => void, resume: () => void) {
     lastX = NaN,
     previous: Mountain | null
   toggle.onclick = () => {
-    if (!mountain || !Number.isFinite(lastD)) return
+    const id = mountain
+    if (!id || !Number.isFinite(lastD)) return
     pause()
-    sheet.querySelector('h3')!.textContent = courses[mountain].name
-    sheet.querySelector('ol')!.innerHTML = trailNames[mountain]
+    sheet.querySelector('h3')!.textContent = courses[id].name
+    const list = sheet.querySelector('ol')!
+    list.innerHTML = trailNames[id]
       .map(
         (name, i) =>
-          `<li><b style="background:${trailColors[i]}">${i + 1}</b>${name}<small>${i < 2 ? '● Easy' : i < 4 ? '■ Intermediate' : '◆ Expert'}</small></li>`,
+          `<li><button aria-pressed="${route === i}"><b style="background:${trailColors[i]}">${i + 1}</b>${name}<small>${difficulty(i)}</small></button></li>`,
       )
       .join('')
-    draw(sheet.querySelector('canvas')!, mountain, lastX, lastD, true)
+    const refresh = () => draw(sheet.querySelector('canvas')!, id, lastX, lastD, true, route)
+    const choices = list.querySelectorAll('button')
+    choices.forEach((choice, i) => {
+      choice.onclick = () => {
+        route = route === i ? -1 : i
+        if (route < 0) query.delete('trail')
+        else query.set('trail', String(route + 1))
+        history.replaceState(null, '', '?' + query + location.hash)
+        choices.forEach((b, j) => b.setAttribute('aria-pressed', String(j === route)))
+        previous = null
+        update(lastX, lastD)
+        refresh()
+      }
+    })
+    refresh()
     sheet.showModal()
   }
   for (const b of sheet.querySelectorAll('button')) b.onclick = () => sheet.close()
   sheet.onclose = resume
-  return (x: number, d: number) => {
+  function update(x: number, d: number) {
     const id = mountain
     const hidden = !id || !!gates.length
     if (hidden !== toggle.hidden) toggle.hidden = hidden
@@ -115,10 +76,17 @@ export function guide(pause: () => void, resume: () => void) {
     lastD = d
     lastX = x
     previous = id
-    const u = x - center(d)
-    const trail = closestTrail(id, u, d)
-    const name = trailGap(id, u, d) > 10 ? 'Off piste' : (trailNames[id][trail] ?? 'Traverse')
-    setText(label, name)
-    draw(mini, id, x, d, false)
+    if (route >= 0) {
+      const ahead = d + 26
+      const delta = center(ahead) + routes(id, ahead)[route] - x
+      const arrow = delta < -6 ? '↖' : delta > 6 ? '↗' : '↑'
+      setText(label, arrow + ' ' + trailNames[id][route])
+    } else {
+      const u = x - center(d)
+      const trail = closestTrail(id, u, d)
+      setText(label, trailGap(id, u, d) > 10 ? 'Off piste' : (trailNames[id][trail] ?? 'Traverse'))
+    }
+    draw(mini, id, x, d, false, route)
   }
+  return update
 }

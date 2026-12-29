@@ -1,0 +1,51 @@
+import { approach, clamp, unit } from '../shared/math.ts'
+import type { Sled } from './physics.ts'
+import { blanket, height, penetration } from './terrain.ts'
+import type { Runner } from './types.ts'
+
+function bootHeight(r: Runner) {
+  return blanket(r.depth) - penetration(r.depth, r.load, r.churn)
+}
+
+// Secondary motion follows the same contact patch that cuts the tracks.
+// These filters never feed back into the fixed-step handling model.
+export class RiderMotion {
+  absorb = 0
+  crosswind = 0
+  guard = 0
+  lift = 0
+  balance = 0
+  look = 0
+  push = 0
+
+  update(s: Sled, gx: number, gd: number, dt: number) {
+    const [left, right] = s.runners
+    const speed = Math.hypot(s.v, s.vx)
+    const riding = s.ground && !s.grind && !s.fallen
+    const pace = riding ? unit(speed / 10) : 0
+    // Read about one ski length ahead at normal pace. Compare with the
+    // tangent, so a steep but straight descent doesn't compress the legs.
+    let bump = 0
+    if (pace > 0) {
+      const horizon = Math.min(0.17, 3 / speed)
+      const dx = s.vx * horizon,
+        dd = s.v * horizon
+      bump = height(s.x + dx, s.d + dd) - (s.y + dx * gx + dd * gd)
+    }
+    const plow = (left.plow + right.plow) * 0.5
+    const pressure = clamp(3.8 * bump + 0.32 * plow - 0.22 * s.unload, -0.64, 1)
+    this.absorb = approach(this.absorb, pace * pressure, pressure > this.absorb ? 22 : 10, dt)
+    // Independent leg lengths on split surfaces. Don't tilt a rigid deck.
+    const split = s.skiing ? clamp((bootHeight(right) - bootHeight(left)) * 0.5, -0.046, 0.046) : 0
+    this.lift = approach(this.lift, split * pace, 28, dt)
+    const drag = 0.55 * (right.plow - left.plow) + 1.8 * (right.depth - left.depth)
+    const skid = clamp((right.slip + left.slip) * 0.09, -1, 1)
+    this.balance = approach(this.balance, pace * clamp(drag + skid, -1, 1), 12, dt)
+    const wind = clamp((s.wind * Math.cos(s.contactYaw)) / 13, -1, 1)
+    this.crosswind = approach(this.crosswind, wind * (1 - 0.65 * s.tuck), 5, dt)
+    const hit = s.brushSide * unit(s.brush * 2.8)
+    this.guard = approach(this.guard, hit, Math.abs(hit) > Math.abs(this.guard) ? 42 : 9, dt)
+    this.look = approach(this.look, pace * clamp(s.steer - s.turnRate * 0.19, -1, 1), 24, dt)
+    this.push = approach(this.push, riding && s.skiing ? s.tuck * unit(1 - speed / 10) : 0, 9, dt)
+  }
+}

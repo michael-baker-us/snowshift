@@ -34,3 +34,28 @@ test('the moving snow mesh meets the piste across section changes and restart', 
     assert.equal(sections.get(id - 1)!.mesh.visible, false)
   }
 })
+
+test('distant snow uses fewer triangles and preserves the full-width seams at both ends', () => {
+  const layer = surface()
+  const sections = new Map<number, { mesh: ReturnType<typeof piste> }>()
+  for (let i = -1; i <= 3; i++)
+    sections.set(i, { mesh: piste(undefined, i * length, (i + 1) * length, []) })
+  const geo = sections.get(3)!.mesh.geometry
+  const full = geo.drawRange.count
+  const index = geo.index!
+  layer.follow(0, sections)
+  const { start, count } = geo.drawRange
+  assert.equal(count, full / 3)
+  for (let i = 0; i < pisteColumns; i++) {
+    const head = i === 0 ? 0 : (i - 1) * 6 + 1
+    const tail = i === 0 ? 5 : (i - 1) * 6 + 2
+    assert.equal(index.getX(start + head), i)
+    const quad = start + count - (pisteColumns - 1) * 6
+    assert.equal(index.getX(quad + tail), 2 * length * pisteColumns + i)
+  }
+  layer.follow(2 * length, sections, 181)
+  assert.equal(geo.drawRange.start, 0)
+  assert.equal(geo.drawRange.count, full)
+  const pos = layer.mesh.geometry.attributes.position
+  assert.ok(pos.count < 55000)
+})

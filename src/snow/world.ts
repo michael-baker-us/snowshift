@@ -75,7 +75,7 @@ export async function createWorld(
   const createRival = (group: T.Group) =>
     style === 'miniature'
       ? createRider(group, kit.scene, powder, environment, detail, air, style, 'rival')
-      : createRider(group, kit.scene, powder, environment)
+      : createRider(group, kit.scene, powder, environment, powder, undefined, 'original', 'rival')
   const competition = contest(scene, createMachine, createRival, key)
   const pose = createRider(scene, kit.scene, powder, environment, detail, air, style)
   const wake = style === 'miniature' ? new SnowWake(1.34, 28) : new SnowWake()
@@ -206,7 +206,7 @@ export async function createWorld(
     air.flow.condition = input.wind
     air.cloudSpeed = input.cloudSpeed ?? 1
     sky.setLighting(input.hour)
-    course.update(player, time, dt, fx.release)
+    course.prepare(player, time)
     if (playing) {
       physics.add(dt)
       while (physics.take()) {
@@ -276,7 +276,8 @@ export async function createWorld(
     signs?.(s.d)
     competition.update(player, runTime, playing ? dt : 0)
     if (inPark) arrange!(s)
-    updateLighting(time, s, car, camera, dt, input.isometric)
+    const sun = updateLighting(time, s, car, camera, dt, input.isometric)
+    course.update(player, time, dt, fx.release, camera, sun)
     if (pipeline) lens.project(camera, s)
     fx.update(s, dt, time, playing, camera.position, lens.rush)
   }

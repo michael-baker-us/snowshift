@@ -1,3 +1,4 @@
+import { shadowBatch } from './shadowBatch.ts'
 import { mountainLimit } from '../trails.ts'
 import { polyPine } from '../../shared/polyPine.ts'
 import type { ArtStyle } from '../../shared/art.ts'
@@ -596,6 +597,10 @@ export function forest(
     heaps[name] = obj
   }
   const batches = Object.values(heaps)
+  // Suspension cables have per-instance endpoints in the vertex shader.
+  const orderShadows = batches
+    .filter((mesh) => mesh.castShadow && mesh !== heaps.Cable)
+    .map(shadowBatch)
   function put(
     type: string,
     x: number,
@@ -658,6 +663,24 @@ export function forest(
       weight,
     )
   }
+  // The camera and the sun see different things. A spruce behind the
+  // rider can still cast a long shadow onto their trail at sunrise.
+  const view = new T.Frustum(),
+    sunlight = new T.Frustum()
+  const matrix = new T.Matrix4()
+  const sphere = new T.Sphere()
+  function frustum(out: T.Frustum, camera: T.Camera) {
+    matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    out.setFromProjectionMatrix(matrix, camera.coordinateSystem)
+  }
+  function inRange(x: number, y: number, d: number, dist: number, r: number) {
+    sphere.center.set(x, y, -d)
+    sphere.radius = r
+    return (
+      view.intersectsSphere(sphere) ||
+      (dist < shadowRange.casterEnd + r && sunlight.intersectsSphere(sphere))
+    )
+  }
   const active: Prop[] = []
   let lastShed = -1
   const trees: Prop[] = []
@@ -693,17 +716,19 @@ export function forest(
       lastShed = -1
       for (const list of lists.values())
         for (const p of list.items) {
-          p.broken = p.struck = false
+          p.broken = p.struck = p.brushed = false
           if (p.type === 'Spruce') resetTree(p)
           if (p.type === 'Flag') p.angle = p.tension = undefined
         }
     },
-    update(sled: Sled, time: number, dt: number, release: Release) {
+    prepare(sled: Sled, time: number) {
       stream.follow(sled.d)
       layer.follow(sled.d, lists, sled.x)
-      trees.length = 0
+      active.length = trees.length = 0
       for (const l of lists.values())
         for (const p of l.items) {
+          // The broad phase must include objects outside the field of view.
+          if (!p.broken && Math.abs(p.d - sled.d) < 9 && Math.abs(p.x - sled.x) < 15) active.push(p)
           if (
             (p.type === 'Spruce' || p.type === 'Birch') &&
             Math.abs(p.x - sled.x) < 32 &&
@@ -713,6 +738,23 @@ export function forest(
         }
       air.flow.update(time, sled, trees)
       sled.wind = air.flow.at(sled.x, sled.d, Math.max(0, sled.y - height(sled.x, sled.d)))
+    },
+    update(
+      sled: Sled,
+      time: number,
+      dt: number,
+      release: Release,
+      camera?: T.PerspectiveCamera,
+      sun?: T.DirectionalLight,
+    ) {
+      if (camera && sun) {
+        camera.updateMatrixWorld()
+        sun.updateMatrixWorld()
+        sun.target.updateMatrixWorld()
+        sun.shadow.updateMatrices(sun)
+        frustum(view, camera)
+        frustum(sunlight, sun.shadow.camera)
+      }
       smoke.advance(dt)
       air.porch.value.w = 0
       function shed(...args: Parameters<Release>) {
@@ -720,7 +762,6 @@ export function forest(
         release(...args)
       }
       for (const obj of batches) obj.count = 0
-      active.length = 0
       // Exponential fog transmits less than 0.1% of the light by this
       // distance. Keep streaming the full pass as the weather clears.
       const fogEnd = 2.8 / air.fogDensity.value + 20
@@ -737,6 +778,8 @@ export function forest(
         for (const p of l.margins) {
           const dist = p.d - sled.d
           if (dist < -(inGlacier ? 165 : inPark ? retain : 64) || dist >= limit) continue
+          if (camera && sun && !inRange(p.x, p.y + 5 * p.scale, p.d, dist, 8 * p.scale + 2))
+            continue
           const weight =
             (p.ridge ? visibility('Spruce', dist, p.scale) : fade(dist, 73, 118)) *
             fade(dist, fogEnd - 16, fogEnd)
@@ -766,7 +809,16 @@ export function forest(
           const dist = p.d - sled.d
           if (p.broken || dist < -(inGlacier ? 165 : inPark ? retain : 64) || dist >= limit)
             continue
-          if (dist < 7 && dist > -7) active.push(p)
+          if (camera && sun && p.type !== 'Lodge') {
+            const tree = p.type === 'Spruce' || p.type === 'Birch' || p.type === 'Snag'
+            const height = tree
+              ? p.scale * 6
+              : p.type === 'Rock'
+                ? (p.rock?.top ?? p.scale) * 0.5
+                : 1.8 * p.scale
+            const radius = tree ? 8 * p.scale + 2 : 3 + height + 1.7 * p.scale
+            if (!inRange(p.x, p.y + height, p.d, dist, radius)) continue
+          }
           const weight =
             fade(-dist, 105, 163) *
             visibility(p.type, dist, p.scale) *
@@ -912,6 +964,7 @@ export function forest(
         }
       }
       smoke.sync()
+      for (const order of orderShadows) order(camera && sun ? sunlight : undefined)
       for (const obj of batches) {
         const count = obj.count
         obj.visible = count > 0

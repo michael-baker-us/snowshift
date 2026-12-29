@@ -243,9 +243,13 @@ try {
       assert.equal(await page.textContent('#color-name'), 'Volt')
       assert.equal(await page.isVisible('#preview-label'), true)
       // Check the rendered canvas, not just the name or pressed state.
-      assert.notDeepEqual(await preview.screenshot(), firstColor)
+      // Compare the PNGs byte for byte without constructing a potentially
+      // enormous line-by-line assertion diff of two binary buffers.
+      const secondColor = await preview.screenshot()
+      assert.ok(!secondColor.equals(firstColor), 'Changing paint should update the 3D preview')
       await page.click('[data-paint="1"]')
-      assert.deepEqual(await preview.screenshot(), firstColor)
+      const repeat = await preview.screenshot()
+      assert.ok(repeat.equals(firstColor), 'Returning to the first paint should restore the preview')
       const angle = Number(await page.inputValue('#orbit'))
       await page.focus('#orbit')
       await page.keyboard.press('ArrowRight')
@@ -804,6 +808,20 @@ try {
           stopped,
         )
       }
+      await page.goto(url + '?home=aurora&style=original')
+      await press('plan-trail')
+      assert.equal(await page.locator('#route-list button').count(), 5)
+      await page.click('#route-list button:first-child')
+      await page.waitForSelector('body[data-state=ready]')
+      assert.match((await page.textContent('#start')) ?? '', /Hearthside/)
+      await press('start')
+      await page.waitForSelector('body[data-state=running] #trail-guide')
+      assert.match((await page.textContent('#trail-guide span')) ?? '', /Hearthside/)
+      await press('trail-guide')
+      await page.click('#trail-sheet li:nth-child(3) button')
+      await page.click('#trail-sheet .primary')
+      await page.waitForSelector('body[data-state=running] #trail-guide')
+      assert.match((await page.textContent('#trail-guide span')) ?? '', /North Star/)
       await page.goto(url + '?home=surf&style=original')
       await page.waitForSelector('#scene img[data-course=surf]')
       assert.equal(await page.textContent('#play strong'), 'Ride the reef')

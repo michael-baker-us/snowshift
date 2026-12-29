@@ -6,9 +6,9 @@
 
 ![Wildline home screen with Frostline Pass selected](docs/wildline.jpg)
 
-Start on **Frostline Pass** with skis, swipe to **Summit Park** for freestyle or race a snowmobile on **Glacier Run**. Choose a mode on Play, then swipe or use the arrows to change course. Tap the counter for the course list. The orange button starts the selected run. Tap the Wildline logo in a run to return.
+Start on **Frostline Pass** with skis, swipe to **Summit Park** for freestyle or race a snowmobile on **Glacier Run**. The **Ride** screen shows the starting time and weather for each mountain. Choose a mode, then swipe or use the arrows to change course. Tap the counter for the mountain list. The orange button starts the featured run. Tap the Wildline logo in a run to return.
 
-| Play mode | Snow |
+| Ride mode | Snow |
 | --- | --- |
 | [All](https://michael-baker-us.github.io/wildline/) | Pick a mountain. The featured event follows your ride. |
 | [Races](https://michael-baker-us.github.io/wildline/?mode=races) | Take on three snowmobiles in the 5.4 km Glacier Grand Prix. |
@@ -28,13 +28,13 @@ Start on **Frostline Pass** with skis, swipe to **Summit Park** for freestyle or
 - In a boat, each vertical swipe moves the throttle one step. It stops at neutral before changing direction. The slider still gives fine control.
 - **Joystick** keeps continuous drag steering, the rally steering pad and the two-thumb controls for snow and surfing. Each sport has its own **Steering sensitivity** for both modes.
 
-**Art style** shows five views of your course on Play. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all thirteen courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Art style** shows five views of your course on **Ride**. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all thirteen courses. The garage keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
 For the reference view, start Slalom on Frostline Pass in portrait and hold forward through the first red gate. Pixel art clusters the crust into blocks, Painterly follows the slope with brush marks, and Miniature builds a layer of soft, fibrous snow. Watch the tufts around the gate and behind the bindings. The skis flatten the pile in two grooves and lift it along the edges. Loose snow rolls back into steep cuts, and a second pass meets less resistance. Carving, braking and landing change the powder fan. Nearby gate cloth ripples in the slipstream and struck poles spring back.
 
-**Camera** is independent of art style. Choose **Chase** (the default) or **Isometric** on Play. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera. Rally also has Hood. Boat courses have Deck and Orbit.
+**Camera** is independent of art style. Choose **Chase** (the default) or **Isometric** on **Ride**. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera. Rally also has Hood. Boat courses have Deck and Orbit.
 
 Try [Poly in Chase](https://michael-baker-us.github.io/wildline/?home=pass&style=poly&camera=chase) or [Miniature in Isometric](https://michael-baker-us.github.io/wildline/?home=pass&style=miniature&camera=isometric). Poly has faceted spruce trees, blue ski tracks, banded grass and white glints on the water. The Isometric view follows the course from a high diagonal angle and leaves room for touch controls in portrait.
 
@@ -44,7 +44,7 @@ Use `?level=pass&event=slalom&style=painterly` to try a look without changing th
 
 **Adrenaline** rewards drifts, carving, landed tricks, close calls, clean passes and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
 
-**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates between the six snow courses at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Garage** to choose a vehicle or equip a team color. The 3D turntable shows the three snow riders on the mountain and seven more rides in Extras. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
+**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates between the six snow courses at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Gear** on snow or **Garage** in Extras to choose your ride or equip a team color. The 3D turntable shows the three snow riders on the mountain and seven more rides in Extras. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
 
 Tap your level and credits to open **Profile**. It lists the five best results per event on this browser. Use the course selector to browse your records. Progress, ski race ghosts and rally ghosts for timed events are saved in local storage. Clearing site data removes them. Car courses offer a slow-motion replay of the last five seconds. Escape runs have no ghosts or replay. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
 
@@ -64,20 +64,20 @@ Open [Events](https://michael-baker-us.github.io/wildline/?tab=events) for the a
 | Breaker Strait | [Breaker Grand Prix](https://michael-baker-us.github.io/wildline/?level=strait&event=race) | Race three boats over 3 km. Start at full power, then steer between 25 buoy pairs. The yellow pair and the bearing arrow indicate the next gate. |
 | North Sound | `?level=sea&event=pots` | Haul eight pots and get back to port in five minutes. The plot points bow-up. Follow the yellow target, come within 14 m and slow to about 7 knots. Tap Winch or press E. Let the line pull for three seconds. Heavy throttle, drifting away or hitting rocks interrupts the haul. Return to the cyan marker at low speed. |
 
-Choose **Escape** on Play for two downhill chases. The slide accelerates even when you brake. The HUD shows your lead in metres and warns which side debris is coming from. Hold **Look back** or **V** to glance uphill. Impacts cost momentum without adding time penalties. If your lead reaches zero, you're caught. Only escapes count toward your best times.
+Choose **Escape** for a downhill chase on snow or in Extras. The slide accelerates even when you brake. The HUD shows your lead in metres and warns which side debris is coming from. Hold **Look back** or **V** to glance uphill. Impacts cost momentum without adding time penalties. If your lead reaches zero, you're caught. Only escapes count toward your best times.
 
 - [Avalanche](https://michael-baker-us.github.io/wildline/?level=pass&event=avalanche&mode=escape) starts 34 m ahead of the snow. Ski, snowboard or take the snowmobile down a 960 m chute. Steer around the falling ice or jump it. Beat 44, 42 and 40 seconds for bronze, silver and gold.
 - [Rockslide](https://michael-baker-us.github.io/wildline/?level=plunge&event=rockslide&mode=escape) gives you a 52 m head start on a 1.44 km quarry descent. Pick any rally car and time your turns between bouncing boulders. The medal times are 44, 40 and 36 seconds.
 
-Choose **Races** on Play to enter a Grand Prix. The field runs without contact, as on Glacier Run. Position tracks crossing order. Missed gates add five seconds to your medal time and impacts add two. Choose a car or boat in the Garage. Breaker Strait defaults to the Marlin 24 if you have no boat selected.
+Choose **Races** to enter a Grand Prix. The field runs without contact, as on Glacier Run. Position tracks crossing order. Missed gates add five seconds to your medal time and impacts add two. Choose a car or boat in the Garage. Breaker Strait defaults to the Marlin 24 if you have no boat selected.
 
 **Snow Cup** takes you through Slalom, Giant slalom, Board slopestyle, Superpipe, Avalanche and the Glacier Grand Prix. You can earn every tier entirely on snow.
 
 In Extras, the original [Wildline Cup](https://michael-baker-us.github.io/wildline/?home=rally&tab=cup) combines Shakedown, Giant Slalom, Board Slopestyle, Deadliest Waters, Over the Edge and Glacier Grand Prix. Both Cups use your existing event records. Your lowest medal across the six rounds sets the tier for that Cup. Each new tier pays 500 CR once per Cup.
 
-## Garage and ride selection
+## Gear and ride selection
 
-Tap the ride name above any course on Play to open Garage. Choosing a model saves it immediately. The game remembers your boat, car and snow rider separately. Return to Play and choose Free Roam to try it.
+Tap the rider name above the orange button to open **Gear**. Choosing a model saves it immediately. The game remembers your snow rider and your choices of boat and car in the Extras garage. Return to **Ride** and choose Free Roam to try your gear.
 
 On snow, **All** matches the featured event to your rider. Try [Board slopestyle](https://michael-baker-us.github.io/wildline/?level=park&event=slopestyle), [Glacier Grand Prix](https://michael-baker-us.github.io/wildline/?level=glacier&event=race) or [a snowboard descent on Frostline Pass](https://michael-baker-us.github.io/wildline/?level=pass&rider=snowboarder). On Frostline Pass and Summit Park, use `rider=skier`, `rider=snowboarder` or `rider=snowmobile` in a Free Roam link to try a different ride without changing your preference. Glacier Run always supplies a snowmobile.
 
@@ -102,7 +102,9 @@ Choose one of six courses on the Free Roam start screen. The four open mountains
 | [Cinder Chute](https://michael-baker-us.github.io/wildline/?level=cinder) | Gusts and snow flurries at sunset | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
 | [Cloudbreak](https://michael-baker-us.github.io/wildline/?level=cloudbreak) | Midday sun above a moving cloud layer | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
 
-**Reading the mountain** · Tap the small map during a run to pause and see the current section. The orange dot marks your position. Green circles mark easier trails, blue squares mark intermediate trails and black diamonds mark expert terrain. The thin lines are connecting traverses. The five runs meet about every 1.15 km in Free Roam. Gated ski events and Avalanche use their own routes.
+**Planning a run** · On any of the four open mountains, tap **Trail map** on the Ride screen. Pick one of five named trails to enter Free Roam with an orange line and a direction arrow. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora&mode=free&trail=1). You steer the entire way and can leave the line anywhere.
+
+**Reading the mountain** · Tap the small map during a run to pause and see the current section. Choose a different trail to change the guidance, or tap the active trail again to clear it. The orange dot marks your position. Green circles mark easier trails, blue squares mark intermediate trails and black diamonds mark expert terrain. The thin lines are connecting traverses. The five runs meet about every 1.15 km in Free Roam. Gated ski events and Avalanche use their own routes.
 
 **Ride settings** · Aurora Vale, Cinder Chute and Cloudbreak each remember their own weather, light and wind choices on this browser.
 
@@ -154,6 +156,8 @@ Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To swi
 Flick to adjust your line or hold a turn to traverse the slope. Release to glide, then steer the other way to load the new edge. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can go past the gates and weave through the trees. On Summit Park the safety nets mark the boundary.
 
 Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. Tap **Get up** to recover early or wait for the rider to stand up. You resume where you fell.
+
+Push forward from a slow glide on skis to plant the poles, then settle into a tuck. The rider looks into the turn and bends ahead of a bump. Crossing a bank of powder slows one ski before the other. A snowboarder reaches out for balance in a skid, while the snowmobile rider lifts off the seat to absorb a rise. Brush a snow-covered spruce to see the near arm react and powder cling to that shoulder. Holding an edge or tucking reduces the effect of a gust.
 
 The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, and brakes by pushing the ski tails apart. The [snowboarder](docs/snowboarder.jpg) leans into longer turns, presses one track, and swings the board across the slope to brake on the heel edge.
 
@@ -286,8 +290,8 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 | Handling | [Steering](src/shared/steering.ts) tracks keyboard holds and missed taps. [Touch controls](src/game/touch.ts) connect the mode picker and canvas gestures to [Swipes](src/shared/swipes.ts). [PhysicsClock](src/shared/physicsClock.ts) runs snow, surfing and rally at 120 Hz and boats at 90 Hz. Tune response curves and touch gestures in [snow controls](src/snow/controls.ts), [rally controls](src/rally/controls.ts) and the [helm](src/sea/helm.ts). |
 | Vehicles | [Vehicles](src/game/vehicles.ts) defines selectable rides and car and boat tuning. [Vehicle assets](src/game/vehicleAssets.ts) maps these IDs to Blender exports for both the renderer and the Garage bake. [Chassis](src/rally/chassis.ts) attaches the wheels at the same mounts used by the suspension. |
 | Rally | [Drive](src/rally/drive.ts) handles vehicle dynamics. [Recording](src/rally/recording.ts) stores and interpolates poses for ghosts and replays. |
-| Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Course](src/snow/course.ts) places obstacles. The [trail network](src/snow/trails.ts) drives the terrain, [signs](src/snow/scenery/wayfinding.ts) and [live map](src/snow/trailMap.ts). |
-| Snow rendering | [World](src/snow/world.ts) connects the [camera](src/snow/chase.ts), [lighting](src/snow/atmosphere/lighting.ts), [render passes](src/snow/passes.ts), [scenery](src/snow/scenery/) and [particles](src/snow/particles/). |
+| Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Rider motion](src/snow/riderMotion.ts) samples the approach to a bump and the load under each foot to drive the [rig](src/snow/rider.ts). [Course](src/snow/course.ts) places obstacles. The [trail network](src/snow/trails.ts) drives the terrain, [signs](src/snow/scenery/wayfinding.ts) and [live map](src/snow/trailMap.ts). |
+| Snow rendering | [World](src/snow/world.ts) connects the [camera](src/snow/chase.ts), [lighting](src/snow/atmosphere/lighting.ts), [render passes](src/snow/passes.ts), [scenery](src/snow/scenery/) and [particles](src/snow/particles/). The [local surface](src/snow/surface.ts) follows the rider across the face. [Distant tiles](src/snow/pisteGrid.ts) keep the same seams with fewer rows, and the [shadow pass](src/snow/scenery/shadowBatch.ts) draws only the instances inside the light volume. |
 | Reef Break | The [wave surface](src/surf/wave.ts) drives both the [board physics](src/surf/physics.ts) and the [water mesh](src/surf/water.ts). Surfing and snow share [controls](src/game/rideInputs.ts) and [aerials](src/snow/aerial.ts). |
 | North Sound | [Navigation](src/sea/navigation.ts) advances the cutter. The [chart](src/sea/chart.ts) supplies the shoreline for both collisions and [rendering](src/sea/render.ts). |
 | Common code | [Shared modules](src/shared/) handle renderer setup, cloud textures, model lookup, math and DOM updates. They have no dependencies on either sandbox. |
@@ -315,12 +319,15 @@ For automated browser tests, run the following separately after building. Both s
 npx playwright install chromium webkit
 npm run smoke
 npm run bench
+npm run bench -- --snow
 npm run bench -- --load
 npm run bench -- --menu
 npm run bench -- --garage
 npm run bench -- --carve --blizzard
 npm run bench -- --park
 ```
+
+The snow benchmark rides all six courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records the median and 95th-percentile frame interval after warmup. It also logs the render size, distance and, on WebGPU, the average draw calls and estimated triangles submitted per frame across all passes. Compare runs on the same hardware at the same render size.
 
 Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens all thirteen event briefings at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Garage benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
 

@@ -159,6 +159,7 @@ export class Sled {
   }
   wind = 0
   brush = 0
+  brushSide = 0
   coating = [0, 0]
   compression = 0
   coil = 0
@@ -501,7 +502,12 @@ export class Sled {
           clamp(1 - speed / 34, 0, 1) *
           (1 - 0.41 * this.powder - 0.25 * this.skid)
       const along = Math.max(0, speed + (push + drive - drag) * tick)
-      const heading = bearing + (grip * tick) / Math.max(speed, 1)
+      // A runner entering loose snow slows first. Turn towards it without
+      // adding energy or pulling a stationary rider downhill. Edging
+      // deliberately across a drift resists the yaw.
+      const split = contact.right - contact.left
+      const pull = split * Math.min(4.5, 0.012 * speed * speed) * (1 - 0.7 * weight)
+      const heading = bearing + ((grip + (this.fallen ? 0 : pull)) * tick) / Math.max(speed, 1)
       const glide = along * Math.cos(heading) - gd * gravity * tick
       this.v = Math.max(
         inPark ? 0 : -speed,
@@ -523,7 +529,8 @@ export class Sled {
     }
     // Edge grip resists the crosswind. Airborne the entire sled can drift.
     const cross = this.wind - this.vx
-    this.vx += tick * engaged * cross * Math.abs(cross) * (this.ground ? 0.0021 : 0.009)
+    const exposure = this.ground ? 1 - 0.46 * this.tuck - 0.32 * Math.abs(this.edge) : 1
+    this.vx += tick * engaged * cross * Math.abs(cross) * (this.ground ? 0.0021 * exposure : 0.009)
     this.d += tick * this.v
     this.x += tick * this.vx
     this.y += tick * this.vy
@@ -687,9 +694,16 @@ export class Sled {
         this.y + 1.35 > p.y
       ) {
         p.brushed = true
-        const force = clamp(speed / 26, 0.12, 0.55)
+        // Measure the nearest pass along the incoming path, not just
+        // penetration on the first frame inside the canopy.
+        const miss = Math.abs(dx * this.v + dd * this.vx) / speed
+        const reach = clamp((ride.radius + 2.19 * p.scale - miss) / (1.75 * p.scale), 0, 1)
+        const force = clamp(speed / 26, 0.12, 0.62) * (0.42 + 0.58 * reach)
         this.brush = force
-        this.v *= 1 - 0.064 * force
+        this.brushSide = -Math.sign(dx)
+        this.v *= 1 - 0.078 * force
+        // A brush cannot steer the player clear of a trunk impact.
+        if (miss > r) this.vx -= this.brushSide * force * Math.min(1.25, speed * 0.08)
         impact(p, force, 'brush')
       }
       if (distance2 > r * r || (stone && this.y > p.y + (p.rock?.top ?? 1.06 * p.scale))) continue
