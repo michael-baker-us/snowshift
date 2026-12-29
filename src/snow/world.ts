@@ -7,7 +7,7 @@ import { center, height } from './terrain.ts'
 import { fixtures } from './scenery/competition.ts'
 import { contest } from './contest.ts'
 import { forecastPreview } from '../shared/launch.ts'
-import { preview, orbit } from '../game/links.ts'
+import { preview, orbit, query } from '../game/links.ts'
 import { loadAssets } from './assets.ts'
 import { isometricCamera } from '../shared/isometric.ts'
 import { artPass } from '../shared/artPass.ts'
@@ -211,6 +211,8 @@ export async function createWorld(
     }
   }
 
+  // The poster baker frames the trail ahead, with the rider behind the camera.
+  const vista = preview && query.has('vista')
   let focusDistance = 5
   function update(dt: number, playing: boolean, input: GameInput, riderAngle?: number | 'uphill') {
     updateResolution(dt, playing)
@@ -273,19 +275,24 @@ export async function createWorld(
       camera.lookAt(s.x, s.y + 0.91 - 0.2 * front, -s.d)
       camera.updateProjectionMatrix()
     } else if (isometric) {
+      const d = vista ? s.d + 42 : s.d
+      const x = vista ? center(d) + (inGlacier || inPark ? 0 : 11) : s.x
       isometricCamera(camera, isoTarget, {
-        x: s.x,
-        y: s.y + 0.72,
-        z: -s.d,
+        x,
+        y: vista ? height(x, d) : s.y + 0.72,
+        z: -d,
         heading: inGlacier ? Math.atan((center(s.d + 25) - center(s.d - 6)) / 31) : 0,
         grade: inGlacier ? 0 : -0.31,
         zoom: input.zoom,
-        span: (s.motor ? 32 : 26) + lens.rush * (s.motor ? 20 : 13),
+        span: vista ? 47 : (s.motor ? 32 : 26) + lens.rush * (s.motor ? 20 : 13),
         orbit: preview ? (orbit ?? -0.64) : 0,
         preview,
       })
     } else {
-      if (preview) {
+      if (vista) {
+        camera.position.set(s.x, s.y + 3.5, -s.d - 2)
+        camera.lookAt(center(s.d + 32), s.y - (inGlacier ? 0.5 : 5), -s.d - 32)
+      } else if (preview) {
         const a = orbit ?? 0.32 + 0.14 * Math.sin(time * 0.32)
         const summit = mountain && mountain !== 'pass'
         const radius = (s.motor ? 5.1 : 3.8) + portrait * 0.7

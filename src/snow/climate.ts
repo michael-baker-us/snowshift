@@ -14,6 +14,8 @@ export function localClimate(level: SnowLevel) {
   return mountainCourse(level) && level !== 'pass' ? climates[level] : null
 }
 
+export const weatherKey = 'wildline.weather'
+
 export const weatherNames = {
   clear: 'Clear',
   flurry: 'Flurries',
@@ -49,9 +51,14 @@ export function isLighting(value: unknown): value is Forecast['lighting'] {
 export function readForecast(level: SnowLevel, params: URLSearchParams): Forecast {
   const defaults = defaultForecast(level)
   function read(field: keyof Forecast) {
-    if (params.has(field)) return params.get(field)
+    const override = params.get(field)
+    if (field === 'weather' ? isWeather(override) : isLighting(override)) return override
     try {
-      // Pass, Park and Glacier used to share a single preference.
+      if (field === 'weather') {
+        const saved = localStorage.getItem(weatherKey)
+        if (isWeather(saved)) return saved
+      }
+      // Older versions saved forecasts by mountain.
       return (
         localStorage.getItem('downhill.' + level + '.' + field) ??
         (!localClimate(level) ? localStorage.getItem('downhill.' + field) : null)
@@ -68,18 +75,19 @@ export function readForecast(level: SnowLevel, params: URLSearchParams): Forecas
   }
 }
 
-export function clearMountainLink(params: URLSearchParams) {
-  params.delete('lighting')
-  params.delete('weather')
-  params.delete('rider')
-}
-
-export function saveForecast(level: SnowLevel, value: Forecast, params: URLSearchParams) {
+export function saveForecast(
+  level: SnowLevel,
+  value: Forecast,
+  params: URLSearchParams,
+  changed?: keyof Forecast,
+) {
   // A blocked storage API should still let the rider launch with this setup.
   const before = params.toString()
   for (const field of ['weather', 'lighting'] as const) {
+    if (changed && changed !== field) continue
+    const key = field === 'weather' ? weatherKey : 'downhill.' + level + '.lighting'
     try {
-      localStorage.setItem('downhill.' + level + '.' + field, value[field])
+      localStorage.setItem(key, value[field])
       params.delete(field)
     } catch {
       params.set(field, value[field])

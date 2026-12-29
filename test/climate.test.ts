@@ -6,10 +6,10 @@ import {
   isWeather,
   readForecast,
   saveForecast,
-  clearMountainLink,
   lightNames,
   weatherNames,
 } from '../src/snow/climate.ts'
+import { changeMountain } from '../src/game/rideSetup.ts'
 import { startHours } from '../src/shared/day.ts'
 import { snowLevels } from '../src/snow/levels.ts'
 
@@ -27,7 +27,7 @@ test('menu presets and start times are valid for every mountain', () => {
   }
 })
 
-test('preserve legacy choices, separate mountains, and leave wind alone', () => {
+test('weather follows the rider while lighting and wind retain their own settings', () => {
   const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const stored = new Map([
     ['downhill.lighting', 'sunset'],
@@ -50,7 +50,13 @@ test('preserve legacy choices, separate mountains, and leave wind alone', () => 
     const setup = { lighting: 'day', weather: 'blizzard' } as const
     saveForecast('pass', setup, params)
     assert.deepEqual(readForecast('pass', params), setup)
-    assert.deepEqual(readForecast('park', params), old)
+    assert.deepEqual(readForecast('park', params), { lighting: 'sunset', weather: 'blizzard' })
+    assert.deepEqual(readForecast('aurora', params), { lighting: 'night', weather: 'blizzard' })
+    const linked = new URLSearchParams('weather=fog')
+    saveForecast('park', { lighting: 'dawn', weather: 'fog' }, linked, 'lighting')
+    assert.equal(linked.get('weather'), 'fog')
+    assert.deepEqual(readForecast('park', params), { lighting: 'dawn', weather: 'blizzard' })
+    assert.deepEqual(readForecast('pass', params), setup)
     assert.equal(stored.get('downhill.wind'), 'left')
     saveForecast('pass', defaultForecast('pass'), params)
     assert.deepEqual(readForecast('pass', params), { lighting: 'golden', weather: 'flurry' })
@@ -60,9 +66,10 @@ test('preserve legacy choices, separate mountains, and leave wind alone', () => 
   }
 })
 
-test('launch overrides transfer the forecast without changing the next mountain', () => {
+test('mountain switches carry linked choices and let the destination set the time', () => {
   const q = new URLSearchParams('weather=fog&lighting=midnight&rider=snowmobile&style=poly')
   assert.deepEqual(readForecast('cloudbreak', q), { lighting: 'midnight', weather: 'fog' })
-  clearMountainLink(q)
-  assert.equal(q.toString(), 'style=poly')
+  changeMountain(q, 'cloudbreak')
+  assert.equal(q.toString(), 'weather=fog&rider=snowmobile&style=poly')
+  assert.deepEqual(readForecast('aurora', q), { lighting: 'night', weather: 'fog' })
 })

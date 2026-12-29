@@ -6,6 +6,7 @@ import {
   type CameraChoice,
   type ArtStyle,
 } from '../shared/art.ts'
+import { competition } from './experience.ts'
 import { query } from './links.ts'
 import { el } from '../shared/dom.ts'
 import type { Poster } from './career.ts'
@@ -69,7 +70,8 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
     slide = undefined
     const id = ++generation
     if (!artwork) return
-    const source = posterURL(artwork, tall.matches, look, camera)
+    // While the live mountain warms up, never flash a different rider.
+    const source = posterURL(artwork, competition ? tall.matches : 'vista', look, camera)
     const src = still?.source === source ? still.url : source
     // Cancel a pending preview even when the desired image is already on screen.
     if (stage.querySelector('img')?.getAttribute('src') === src) return

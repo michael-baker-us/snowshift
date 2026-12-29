@@ -58,7 +58,7 @@ Choose one of six courses on the mountain picker. The four open mountains have 4
 
 **Reading the mountain** · Tap the small map during a run to pause and see the current section. Choose a different trail to change the guidance, or tap the active trail again to clear it. The orange dot marks your position. Green circles mark easier trails, blue squares mark intermediate trails and black diamonds mark expert terrain. The thin lines are connecting traverses. The five runs meet about every 1.15 km in Free Roam.
 
-**Ride settings** · Each mountain remembers its rider, weather and start time when browser storage is available. Changes from Pause use the same settings. Wind is independent for Aurora Vale, Cinder Chute and Cloudbreak. Frostline Pass, Summit Park and Glacier Run share a wind setting.
+**Ride settings** · Your rider, art style and weather follow you across mountains. Glacier Run uses a snowmobile for the circuit and restores your preferred rider when you leave. Each mountain keeps its own start time. Changes from Pause carry over too. Wind is independent for Aurora Vale, Cinder Chute and Cloudbreak. Frostline Pass, Summit Park and Glacier Run share a wind setting.
 
 **Summit Park** has numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. **Glacier Run** uses a dedicated snowmobile for the circuit through mountain passes and frozen lakes.
 
@@ -232,7 +232,7 @@ Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwri
 
 Run `.venv/bin/python art/ranges.py` with NumPy and Pillow to generate the desktop and mobile mountain panoramas. [The sky shader](src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
 
-Run `npm run build`, then `npm run bake:styles -- aurora` to capture the mountain previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Build again to include the new previews.
+Run `npm run build`, then `npm run bake:styles -- aurora` to capture the mountain previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Run `npm run bake:styles -- vista` to capture rider-free trail views for the mountain carousel. Build again to include the new previews.
 
 ## Rebuild the models
 

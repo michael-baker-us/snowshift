@@ -50,7 +50,7 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
     sync()
     select.onchange = () => {
       sync()
-      if (name === 'lighting' || name === 'weather') saveForecast(input.level, input, query)
+      if (name === 'lighting' || name === 'weather') saveForecast(input.level, input, query, name)
     }
     return sync
   }

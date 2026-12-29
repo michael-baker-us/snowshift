@@ -3,7 +3,7 @@ import { mountainCourse } from '../snow/levels.ts'
 import './home.css'
 import { competition } from './experience.ts'
 import { rideColor, saveRideColor } from './finishColor.ts'
-import { clearMountainLink } from '../snow/climate.ts'
+import { changeMountain } from './rideSetup.ts'
 import { mountainPreview } from './mountainPreview.ts'
 import { trailNames, trailColors } from '../snow/trails.ts'
 import { difficulty, draw } from '../snow/trailDrawing.ts'
@@ -587,7 +587,7 @@ function showVehicle() {
   )
 }
 function select(id: Course) {
-  if (id !== course) clearMountainLink(query)
+  if (id !== course) changeMountain(query, course)
   course = id
   rememberMenu()
   const choices = coursesFor(mode)

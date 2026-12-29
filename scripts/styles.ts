@@ -17,6 +17,7 @@ const shots = [
 ] as const
 try {
   const [course, look, view] = process.argv.slice(2)
+  const vista = course === 'vista'
   for (const option of cameraOptions) {
     const camera = option.toLowerCase()
     if (view && view !== camera) continue
@@ -28,22 +29,33 @@ try {
         const escape = level === 'avalanche'
         // Avalanche is only available in a competition build.
         if (escape && course !== 'avalanche' && course !== 'escape') continue
-        if (course && course !== 'all' && course !== level && !(escape && course === 'escape'))
+        if (
+          !vista &&
+          course &&
+          course !== 'all' &&
+          course !== level &&
+          !(escape && course === 'escape')
+        )
           continue
         if (
+          !vista &&
           !escape &&
           camera === 'chase' &&
           style === 'original' &&
           !['pass', 'aurora', 'cinder', 'cloudbreak'].includes(level)
         )
           continue
-        const moving = level === 'pass'
+        const moving = !vista && level === 'pass'
         const p = await browser.newPage({
-          viewport: moving ? { width: 1600, height: 900 } : { width: 1280, height: 720 },
+          viewport: vista
+            ? { width: 1024, height: 832 }
+            : moving
+              ? { width: 1600, height: 900 }
+              : { width: 1280, height: 720 },
         })
         try {
           const client = await p.context().newCDPSession(p)
-          if (rider) await p.addInitScript((r) => localStorage.setItem('downhill.rider', r), rider)
+
           const terrain = escape ? 'pass' : level
           const base =
             server.resolvedUrls!.local[0] +
@@ -52,14 +64,15 @@ try {
             '&style=' +
             style +
             '&camera=' +
-            camera
+            camera +
+            (rider ? '&rider=' + rider : '')
           if (escape) {
             await p.goto(base + '&event=' + level)
             await p.waitForSelector('#wl-go')
             await p.evaluate(() => document.body.classList.add('wl-photo'))
           } else if (moving) await p.clock.install()
           else {
-            await p.goto(base + '&preview')
+            await p.goto(base + (vista ? '&preview&vista' : '&preview'))
             await p.waitForSelector('body[data-state=ready] canvas[data-style=' + style + ']')
           }
           for (const portrait of [false, true]) {
@@ -94,10 +107,14 @@ try {
             async function shot(suffix: string, scale: number) {
               const { data } = await client.send('Page.captureScreenshot', {
                 format: 'webp',
-                quality: style === 'pixel' ? 94 : 86,
+                quality: vista ? 79 : style === 'pixel' ? 94 : 86,
                 clip: { x: 0, y: 0, width, height, scale },
               })
               await writeFile(folder + level + suffix + '.webp', Buffer.from(data, 'base64'))
+            }
+            if (vista) {
+              await shot('-vista', 1)
+              break
             }
             await shot(portrait ? '-tall' : '', 1)
             if (!portrait) await shot('-tile', 384 / width)

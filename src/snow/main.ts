@@ -1,6 +1,6 @@
 import { rideHost } from '../shared/rideHost.ts'
 import { forecastPreview } from '../shared/launch.ts'
-import { clearMountainLink } from './climate.ts'
+import { changeMountain } from '../game/rideSetup.ts'
 import { bindForecastPreview } from './forecastPreview.ts'
 import { guide } from './trailMap.ts'
 import { courses, snowCourse, snowLevels } from './levels.ts'
@@ -109,7 +109,8 @@ function updateHomeLinks() {
     input.level,
   )
 }
-el('#rider').addEventListener('change', updateHomeLinks)
+for (const id of ['#rider', '#weather', '#lighting'])
+  el(id).addEventListener('change', updateHomeLinks)
 function chooseLevel(level: string | null) {
   input.level = snowCourse(level) ? level : 'pass'
   for (const button of levels) {
@@ -133,7 +134,7 @@ for (const button of levels)
       query.set('level', level)
       const guided = query.has('trail')
       query.delete('trail')
-      clearMountainLink(query)
+      changeMountain(query, input.level)
       // Only Pass and Park share their sky and asset set.
       const shared = (id: string) => id === 'pass' || id === 'park'
       if (guided || !shared(level) || !shared(input.level)) {

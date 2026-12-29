@@ -7,7 +7,7 @@ export const riders = {
   snowboarder: { name: 'Snowboarder', role: 'Single board · Carves and tricks' },
 } satisfies Record<Rider, { name: string; role: string }>
 
-const key = (level: Level) => 'downhill.' + level + '.rider'
+export const riderKey = 'wildline.rider'
 
 export function isRider(id: unknown): id is Rider {
   return typeof id === 'string' && Object.hasOwn(riders, id)
@@ -17,16 +17,18 @@ export function defaultRider(level: Level): Rider {
   return level === 'park' ? 'snowboarder' : 'skier'
 }
 export function saveRider(query: URLSearchParams, level: Level, id: string) {
-  if (level !== 'glacier' && isRider(id)) saveChoice(query, 'rider', key(level), id)
+  if (level !== 'glacier' && isRider(id)) saveChoice(query, 'rider', riderKey, id)
 }
 export function selectedRider(query: URLSearchParams, level: Level): Rider {
   if (level === 'glacier') return 'snowmobile'
   const override = query.get('rider')
   if (isRider(override)) return override
   try {
-    // Seed each mountain from the old shared Gear preference.
-    const saved = localStorage.getItem(key(level)) ?? localStorage.getItem('downhill.rider')
+    const saved = localStorage.getItem(riderKey)
     if (isRider(saved)) return saved
+    const previous =
+      localStorage.getItem('downhill.' + level + '.rider') ?? localStorage.getItem('downhill.rider')
+    if (isRider(previous)) return previous
   } catch {
     // Private browsing can still use a link or the course default.
   }

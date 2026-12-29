@@ -42,6 +42,25 @@ body[data-roam][data-page='Home'] #scene img[data-course] {
   mask-image: none;
   animation: none;
 }
+/* Match visibility on the trail photo until the live weather takes over. */
+#scene[data-sky='fog'] {
+  --haze: #94b2c8b3;
+}
+#scene[data-sky='snow'] {
+  --haze: #bed2e666;
+}
+#scene[data-sky='blizzard'] {
+  --haze: #d1e5f7cc;
+}
+#scene[data-sky='thunder'] {
+  --haze: #132940b8;
+}
+#scene[data-sky]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--haze), var(--haze) 33%, transparent 85%);
+}
 #mountain {
   position: fixed;
   inset: 0;

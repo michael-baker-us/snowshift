@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultRider, isRider, selectedRider } from '../src/game/riders.ts'
+import { changeMountain } from '../src/game/rideSetup.ts'
+import { readForecast } from '../src/snow/climate.ts'
 import { snowLevels } from '../src/snow/levels.ts'
 
 test('rider defaults and overrides respect the snowmobile circuit', () => {
@@ -14,27 +16,62 @@ test('rider defaults and overrides respect the snowmobile circuit', () => {
     assert.equal(isRider(id), false)
 })
 
-test('mountain rider choices override the old Gear preference independently', () => {
+test('first mountain switch carries legacy settings and a circuit visit leaves them intact', () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const stored = new Map([
     ['downhill.rider', 'snowmobile'],
     ['downhill.pass.rider', 'snowboarder'],
     ['downhill.park.rider', 'skier'],
+    ['downhill.pass.weather', 'fog'],
+    ['downhill.park.weather', 'clear'],
   ])
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
-    value: { getItem: (key: string) => stored.get(key) ?? null },
+    value: {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => stored.set(key, value),
+    },
   })
   try {
     const params = new URLSearchParams()
     assert.equal(selectedRider(params, 'pass'), 'snowboarder')
     assert.equal(selectedRider(params, 'park'), 'skier')
     assert.equal(selectedRider(params, 'cinder'), 'snowmobile')
+    changeMountain(params, 'pass')
+    assert.equal(selectedRider(params, 'park'), 'snowboarder')
+    assert.equal(readForecast('park', params).weather, 'fog')
+    assert.equal(selectedRider(params, 'glacier'), 'snowmobile')
+    changeMountain(params, 'glacier')
+    assert.equal(selectedRider(new URLSearchParams(), 'cinder'), 'snowboarder')
+    assert.equal(readForecast('aurora', new URLSearchParams()).weather, 'fog')
     params.set('rider', 'skier')
+    changeMountain(params, 'park')
+    assert.equal(selectedRider(new URLSearchParams(), 'park'), 'snowboarder')
     assert.equal(selectedRider(params, 'pass'), 'skier')
     assert.equal(selectedRider(params, 'glacier'), 'snowmobile')
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+})
+
+test('a first swipe retains the starting setup even with storage blocked', () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() {
+      throw new Error('Storage unavailable')
+    },
+  })
+  try {
+    const params = new URLSearchParams()
+    changeMountain(params, 'pass')
+    assert.equal(selectedRider(params, 'park'), 'skier')
+    assert.equal(readForecast('aurora', params).weather, 'flurry')
+    changeMountain(params, 'glacier')
+    assert.equal(selectedRider(params, 'park'), 'skier')
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before)
     else Reflect.deleteProperty(globalThis, 'localStorage')
   }
 })

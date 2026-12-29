@@ -92,12 +92,11 @@ export function posterFolder(style: ArtStyle, camera: CameraChoice) {
 
 export function posterURL(
   level: string,
-  portrait: boolean | 'tile',
+  shape: boolean | 'tile' | 'vista',
   style: ArtStyle,
   camera: CameraChoice = 'Chase',
 ) {
   const folder = posterFolder(style, camera)
-  return (
-    './scenes/' + folder + level + (portrait === 'tile' ? '-tile' : portrait ? '-tall' : '') + '.webp'
-  )
+  const suffix = typeof shape === 'string' ? '-' + shape : shape ? '-tall' : ''
+  return './scenes/' + folder + level + suffix + '.webp'
 }

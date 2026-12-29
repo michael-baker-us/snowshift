@@ -53,7 +53,8 @@ test('every course has exactly the menu artwork it needs', () => {
   for (const course of posters)
     for (const style of Object.keys(artStyles).filter(isStyle))
       for (const view of cameraOptions)
-        for (const shape of [false, true, 'tile'] as const) {
+        for (const shape of [false, true, 'tile', 'vista'] as const) {
+          if (course === 'avalanche' && shape === 'vista') continue
           const path = posterURL(course, shape, style, view)
           assert.ok(existsSync('public/' + path), path)
           paths.add(path)

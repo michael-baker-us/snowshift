@@ -114,6 +114,7 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
 
   function report(course: SnowLevel) {
     const { lighting, weather } = readForecast(course, query)
+    if (wheel) el('#scene').dataset.sky = weather
     const hour = startHours[lighting]
     const symbol =
       weather === 'clear' && (hour < 6 || hour > 19)
@@ -177,7 +178,7 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
     setText(el('#sky-clock'), wheel ? clockLabel(startHours[draft.lighting]) : label)
     time.setAttribute('aria-valuetext', label)
     if (wheel && !initializing) {
-      saveForecast(level, draft, query)
+      saveForecast(level, draft, query, dialog.dataset.section === 'time' ? 'lighting' : 'weather')
       report(level)
       refresh()
     } else send()
