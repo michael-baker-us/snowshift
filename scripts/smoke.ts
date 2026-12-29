@@ -243,13 +243,52 @@ try {
       assert.equal(await page.textContent('#color-name'), 'Volt')
       assert.equal(await page.isVisible('#preview-label'), true)
       // Check the rendered canvas, not just the name or pressed state.
-      // Compare the PNGs byte for byte without constructing a potentially
-      // enormous line-by-line assertion diff of two binary buffers.
       const secondColor = await preview.screenshot()
-      assert.ok(!secondColor.equals(firstColor), 'Changing paint should update the 3D preview')
       await page.click('[data-paint="1"]')
       const repeat = await preview.screenshot()
-      assert.ok(repeat.equals(firstColor), 'Returning to the first paint should restore the preview')
+      // Desktop MSAA can round a few edge samples up or down by one
+      // channel value. A compressed byte comparison can turn that into
+      // a huge diff. Check the visible paint change and restoration.
+      const [change, restored] = await page.evaluate(
+        async (photos) => {
+          const pixels = async (data: string) => {
+            const image = new Image()
+            image.src = 'data:image/png;base64,' + data
+            await image.decode()
+            const canvas = document.createElement('canvas')
+            canvas.width = image.naturalWidth
+            canvas.height = image.naturalHeight
+            const g = canvas.getContext('2d')!
+            g.drawImage(image, 0, 0)
+            return g.getImageData(0, 0, canvas.width, canvas.height)
+          }
+          const first = await pixels(photos[0])
+          const diffs = []
+          for (const photo of photos.slice(1)) {
+            const frame = await pixels(photo)
+            if (frame.width !== first.width || frame.height !== first.height)
+              throw Error('The preview changed size during a paint change')
+            let peak = 0,
+              changed = 0
+            for (let i = 0; i < first.data.length; i++) {
+              const delta = Math.abs(first.data[i] - frame.data[i])
+              if (delta) changed++
+              peak = Math.max(peak, delta)
+            }
+            diffs.push({ peak, fraction: changed / first.data.length })
+          }
+          return diffs
+        },
+        [firstColor, secondColor, repeat].map((photo) => photo.toString('base64')),
+      )
+      assert.ok(
+        change.fraction > 0.01 && change.peak > 20,
+        'Changing paint should update the model',
+      )
+      assert.ok(
+        restored.peak <= 1 && restored.fraction < 0.0001,
+        'The first paint should be restored',
+      )
       const angle = Number(await page.inputValue('#orbit'))
       await page.focus('#orbit')
       await page.keyboard.press('ArrowRight')
