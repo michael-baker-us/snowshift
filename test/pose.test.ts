@@ -11,7 +11,8 @@ import { createRider } from '../src/snow/rider.ts'
 
 for (const style of ['original', 'miniature'] as const)
   test(
-    style + ' rider rig keeps ankles in the boots and wrists at the gloves through turns and landings',
+    style +
+      ' rider rig keeps ankles in the boots and wrists at the gloves through turns and landings',
     async () => {
       const kit = await readModel(style === 'miniature' ? snowKits.figurine : snowKits.rider)
       const scene = new T.Scene()
@@ -95,7 +96,9 @@ test('the exported snowmobile steers both skis and advances the tread while keep
   const skis = body.children.filter((child) => child.name === 'SteeringSki')
   assert.equal(skis.length, 2)
   assert.equal(hands.length, 2)
-  const tread = body.children.find((child) => child instanceof T.InstancedMesh && child.count === 36)
+  const tread = body.children.find(
+    (child) => child instanceof T.InstancedMesh && child.count === 36,
+  )
   // A custom suspension position would override the lug instance transforms.
   assert.ok(tread instanceof T.InstancedMesh)
   assert.equal(tread.material.positionNode, null)
@@ -178,14 +181,20 @@ test('miniature tuck keeps the grips in the mittens and the pole shafts clear of
       const elbow = arm.skeleton.bones[0].position
       if (!edge) assert.ok(elbow.x * (2 * i - 1) > 0.18)
       const tip = new T.Vector3(0, -1.12, 0).applyQuaternion(pole.quaternion).add(pole.position)
-      const nearest = new T.Line3(pole.position, tip).closestPointToPoint(elbow, true, new T.Vector3())
+      const nearest = new T.Line3(pole.position, tip).closestPointToPoint(
+        elbow,
+        true,
+        new T.Vector3(),
+      )
       // The elbow radius is 93 mm and the pole radius is 12 mm.
       assert.ok(nearest.distanceTo(elbow) > 0.105, `pole ${i}, edge ${edge}`)
       const grip = pole.position
         .clone()
         .sub(hands[i].position)
         .applyQuaternion(hands[i].quaternion.clone().invert())
-      assert.ok(Math.abs(grip.x) < 0.03 && Math.abs(grip.z) < 0.04 && grip.y < -0.03 && grip.y > -0.1)
+      assert.ok(
+        Math.abs(grip.x) < 0.03 && Math.abs(grip.z) < 0.04 && grip.y < -0.03 && grip.y > -0.1,
+      )
     }
   }
 })
@@ -336,5 +345,73 @@ test('a missed flip rolls through impact without snapping upright or burying the
     }
     assert.equal(s.crashReason, 'Missed flip')
     assert.ok(braced && !s.fallen && s.ground)
+  }
+})
+
+test('heel and toe slides move the hips over the cutting edge, including switch', async () => {
+  const scene = new T.Scene()
+  const tex = new T.Texture()
+  const pose = createRider(scene, await readModel(snowKits.rider), tex, tex)
+  const board = scene.getObjectByName('Board')!
+  const pack = scene.getObjectByName('Pack')!
+  const boots = scene.children[0].children.filter((o) => o.name === 'BoardBoot')
+  assert.equal(boots.length, 2)
+  for (const switched of [true, false]) {
+    for (const turn of [-1, 1]) {
+      const s = new Sled()
+      s.setRider('snowboarder')
+      s.air.switchStance = switched
+      s.v = 17
+      for (let i = 0; i < 78; i++) {
+        s.step({ brake: 1, brakeTurn: turn }, [], () => {})
+        pose(s, i * tick, 1, tick)
+        for (const [j, boot] of boots.entries()) {
+          const binding = new T.Vector3(0, 0, j ? 0.298 : -0.298)
+          binding.applyQuaternion(board.quaternion).add(board.position)
+          assert.ok(binding.distanceTo(boot.position) < 0.001)
+        }
+      }
+      const toes = switched ? -turn : turn
+      assert.ok(board.rotation.z * toes < -0.45 && pack.position.x * toes > 0.12)
+      assert.ok(s.runners.find((r) => r.side === turn)!.load > 1.8)
+      assert.ok(s.runners.find((r) => r.side !== turn)!.load < 0.2)
+    }
+  }
+})
+
+test('ski brakes keep the tips apart in a wedge and counter-rotate the torso during a slide', async () => {
+  const scene = new T.Scene()
+  const tex = new T.Texture()
+  const pose = createRider(scene, await readModel(snowKits.rider), tex, tex)
+  const skis = scene.children[0].children.filter((o) => o.name === 'Ski')
+  const pack = scene.getObjectByName('Pack')!
+  assert.equal(skis.length, 2)
+  for (const turn of [-1, 0, 1]) {
+    const s = new Sled()
+    s.setRider('skier')
+    s.v = turn ? 16 : 7
+    for (let i = 0; i < 76; i++) {
+      s.step({ brake: 1, brakeTurn: turn }, [], () => {})
+      pose(s, i * tick, 1, tick)
+    }
+    for (const [i, ski] of skis.entries()) {
+      const side = i ? 1 : -1
+      assert.ok(Math.abs(ski.rotation.y + s.contactYaw - s.runners[i].yaw!) < 0.001)
+      if (turn) {
+        assert.ok(ski.rotation.z * turn < -0.45)
+      } else {
+        assert.ok(ski instanceof T.Mesh)
+        ski.updateMatrix()
+        const points = ski.geometry.getAttribute('position')
+        for (let j = 0; j < points.count; j++) {
+          const p = new T.Vector3().fromBufferAttribute(points, j).applyMatrix4(ski.matrix)
+          assert.ok(side * p.x > 0, 'ski crosses the centre of the wedge')
+        }
+      }
+    }
+    if (turn) {
+      const facing = new T.Vector3(0, 0, -1).applyQuaternion(pack.quaternion)
+      assert.ok(s.contactYaw * turn < -1.3 && facing.x * turn < -0.4)
+    }
   }
 })

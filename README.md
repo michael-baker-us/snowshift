@@ -131,7 +131,7 @@ Flick to adjust your line or hold a turn to traverse the slope. Release to glide
 
 For a **slash**, steer sideways and hook down without lifting, or hold **Shift** as you turn. On the snowmobile this starts a drift. A deeper hook swings the tail farther out and scrubs more speed. Lift to glide on the new line. In Swipes, your previous tuck or throttle resumes. Start a separate downward stroke to brake.
 
-[Watch the skier and snowboarder turn, land a trick and recover from a fall](docs/rider-motion.mp4). Change edges and the rider rises a little before settling into the next turn. A quick brake checks your speed. Hold it to spread the ski tails or bring the board across the slope. In the air, the shoulders lead a spin and the legs draw in to speed it up. Leave time to open up for the landing.
+[Watch the skier and snowboarder turn, land a trick and recover from a fall](docs/rider-motion.mp4). Change edges and the rider rises a little before settling into the next turn. A quick brake checks your speed. In the air, the shoulders lead a spin and the legs draw in to speed it up. Leave time to open up for the landing.
 
 Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. On skis or a board the rider rolls onto a shoulder, slides, then plants a hand and pushes up. Tap the slope or press **J** when prompted to recover early, or wait for the rider to get up. You can steer again from a crouch before the legs fully straighten.
 
@@ -139,7 +139,10 @@ Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough a
 
 The rider looks into the turn and bends ahead of a bump. Crossing a bank of powder slows one ski before the other. A snowboarder reaches out for balance in a skid, while the snowmobile rider lifts off the seat to absorb a rise. Brush a snow-covered spruce to see the near arm react and powder cling to that shoulder. Holding an edge or tucking reduces the effect of a gust.
 
-The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, and brakes by pushing the ski tails apart. The [snowboarder](docs/snowboarder.jpg) leans into longer turns, presses one track, and swings the board across the slope to brake on the heel edge.
+[Compare the stops side by side](docs/braking.mp4). To pick a side, swipe mostly down and angle the stroke left or right. On a joystick pull down and across. On a keyboard press **Space** with **←** or **→**. Once the edges bite, the rider holds that side until you ease off.
+
+- **Skis.** A light brake or a slow straight stop spreads the tails into a wedge (“pizza”). Brake firmly at speed or steer into the brake while moving to slide both skis across the slope. The legs turn beneath the shoulders and the downhill ski takes more weight. These poses draw on [REI’s wedge guide](https://www.rei.com/learn/expert-advice/how-to-ski.html) and [PSIA’s hockey stop](https://psia-c.org/education/alpine/alpine-resources/hockey-stops/).
+- **Snowboard.** From the starting stance, brake left to sit back on the heels or right to flex the knees over the toe edge. The directions swap after landing switch. Brake straight down from a glide to favour the heels. The rider shifts the hips onto the working edge, following [REI’s heel and toe traverses](https://www.rei.com/learn/expert-advice/how-to-snowboard.html).
 
 **Joystick with one thumb** — Drag anywhere on the slope. Steer sideways, slide up to apply throttle or tuck, and pull down to brake. A short pull feathers the brake. A longer pull brings you to a stop. Drag diagonally to combine steering and speed. The control follows long swipes so you can reverse direction without going back across the screen.
 

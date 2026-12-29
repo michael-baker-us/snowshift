@@ -306,8 +306,10 @@ export class SnowWake {
         : (track ? 0.203 : narrow ? 0.059 : s.ride.width) * (1 + 0.428 * churn + 0.263 * depth)
       const dig = (255 * penetration(depth, load, churn, s.ice)) / cutScale
       const rock = sliding ? 0 : s.stride.boardContact
-      const cx = ((single ? s.x + rock * t : runner.x) - this.x) * density - 0.5
-      const cy = ((single ? s.d - rock * c : runner.d) - this.d) * density - 0.5
+      // A tilted deck pushes the raised bank from its uphill edge.
+      const edgeOffset = s.board && !sliding ? -s.brakeEdge * s.ride.spacing : 0
+      const cx = ((single ? s.x + rock * t + edgeOffset * c : runner.x) - this.x) * density - 0.5
+      const cy = ((single ? s.d - rock * c + edgeOffset * t : runner.d) - this.d) * density - 0.5
       const reach = sliding ? (s.motor ? 1.12 : 0.61) : track ? 0.71 : s.ride.reach - Math.abs(rock)
       const tail = reach - 0.08
       const rx = (halfWidth * 1.16 + reach * Math.abs(t)) * density

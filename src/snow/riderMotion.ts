@@ -22,6 +22,8 @@ export class RiderMotion {
   look = 0
   switchLook = 0
   stop = 0
+  slide = 0
+  brakeEdge = 0
   recovery = 0
 
   update(s: Sled, gx: number, gd: number, dt: number) {
@@ -30,7 +32,12 @@ export class RiderMotion {
     // The legs start the speed check and the upper body braces
     // behind them. A heavy touchdown spreads the arms progressively.
     this.switchLook = approach(this.switchLook, s.air.switchStance ? 1 : 0, 8, dt)
-    this.stop = approach(this.stop, s.brake, s.brake > this.stop ? 15 : 9, dt)
+    const brake = s.ground && !s.grind && !s.fallen ? s.brake : 0
+    this.stop = approach(this.stop, brake, brake > this.stop ? 15 : 9, dt)
+    // The boots pivot first. The pelvis follows as both feet take
+    // pressure, then crosses back over them on release.
+    this.slide = approach(this.slide, s.slide, 13, dt)
+    this.brakeEdge = approach(this.brakeEdge, s.brakeEdge, 15, dt)
     this.recovery = approach(this.recovery, s.air.recovery, 12, dt)
     const riding = s.ground && !s.grind && !s.fallen
     const pace = riding ? unit(speed / 10) : 0

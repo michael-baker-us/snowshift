@@ -17,6 +17,7 @@ export interface Drive {
   tuck: number
   throttle: number
   brake: number
+  brakeTurn?: number
   jump: boolean
   jumpHeld: boolean
   trick: Trick | null

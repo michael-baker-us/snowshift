@@ -387,3 +387,28 @@ test('a held preload followed by a joystick flick preserves its pending flip', (
   assert.equal(jump.release(pointer(912, 150, 482)), false)
   assert.equal(jump.held(true, 930), false)
 })
+
+test('downward diagonals pick either braking edge without steering or starting a slash', () => {
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    for (const side of [-1, 1]) {
+      const w = new Swipes()
+      const s = new Sled()
+      s.setRider(rider)
+      s.v = 9
+      const input = { rider, level: 'pass' as const, turn: 0, tuck: 0, throttle: 0, brake: 0 }
+      assert.equal(flick(w, side * 38, 72), 'down')
+      for (let i = 0; i < 55; i++) {
+        swipeRide(w, input, new Set(), s.v, false, tick)
+        s.step(input, [], () => {})
+      }
+      assert.ok(s.brakeEdge * side < -0.9)
+      assert.equal(s.steer, 0)
+      assert.equal(s.slash, 0)
+      assert.ok(Math.abs(s.vx) < 0.1)
+      w.takeoff()
+      assert.equal(w.brakeTurn, 0)
+      flick(w, 4, 72)
+      assert.equal(w.brakeTurn, 0)
+    }
+  }
+})

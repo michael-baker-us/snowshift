@@ -50,16 +50,24 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
       1.22,
     )
   const bias = Math.tanh(blade.slip * 0.44)
-  const side = blade.side
+  // Across the fall line both tips shed downhill. Fade the opposing
+  // jet as it turns over. A pizza keeps two separate fans at the tails.
+  const bite = Math.abs(s.brakeEdge)
+  const reversing = s.brakeEdge * blade.side < 0
+  const side = reversing && bite > 0.34 ? -blade.side : blade.side
+  const deflect = reversing ? clamp(Math.abs(bite - 0.34) / 0.34, 0, 1) : 1
   const [gx, gd] = grade(blade.x, blade.d)
   const c = Math.cos(blade.yaw ?? s.yaw)
   const t = Math.sin(blade.yaw ?? s.yaw)
   const reach = s.ride.reach - 0.14 - Math.abs(s.stride.boardContact)
-  const tail = s.motor ? 0 : s.slash * reach * 0.69
+  const tail = s.motor ? 0 : Math.max(s.slash * 0.69, s.wedge * 1.42) * reach
+  const across = s.board ? -bite * s.ride.spacing * (blade.side + Math.sign(s.brakeEdge)) : 0
+  const dx = tail * t + across * c
+  const dd = -tail * c + across * t
   return {
-    x: blade.x + tail * t,
-    d: blade.d - tail * c,
-    y: height(blade.x, blade.d) + blanket(blade.depth) + tail * (gx * t - gd * c),
+    x: blade.x + dx,
+    d: blade.d + dd,
+    y: height(blade.x, blade.d) + blanket(blade.depth) + gx * dx + gd * dd,
     c,
     t,
     reach: reach - tail,
@@ -69,6 +77,7 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
     speed,
     snow,
     power,
+    bite,
     side,
     depth: blade.depth,
     jet:
@@ -76,8 +85,10 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
         2.3 * outside +
         (4.51 + 0.83 * bias * side) * power +
         Math.min(2.3, Math.abs(blade.slip) * 0.28)) *
-      (0.54 + pace * 0.59),
-    rise: (0.46 * drive + 3.94 * power) * (0.51 + 0.55 * pace),
+      (0.54 + pace * 0.59) *
+      deflect *
+      (1 + 0.31 * bite),
+    rise: (0.46 * drive + 3.94 * power) * (0.51 + 0.55 * pace) * (1 - 0.24 * bite),
     flux: snow * clamp((0.028 + 0.57 * power * power + blade.depth * 0.13) * pace + impact, 0, 1),
   }
 }
@@ -113,14 +124,14 @@ export function powderCloud(capacity: number, trailSlots = 0) {
   function puff(e: Emission) {
     const p = pool[cursor++ % main]
     // A dense low sheet breaks into a much slower, suspended cloud.
-    const low = rand() < 0.62
+    const low = rand() < 0.62 + 0.23 * e.bite
     const side = rand() < 0.95 ? e.side : -e.side
     const along = (rand() ** 1.48 * 2 - 1) * e.reach
     const across = side * (e.offset + 0.09 * rand())
     const dx = across * e.c - along * e.t,
       dd = along * e.c + across * e.t
     const jet = e.jet * side * (0.48 + 0.79 * rand())
-    const forward = e.speed * (0.18 + 0.48 * rand())
+    const forward = e.speed * (0.18 + 0.48 * rand()) * (1 - 0.72 * e.bite)
     p.x = e.x + dx
     p.d = e.d + dd
     p.y = e.y + e.gx * dx + e.gd * dd + 0.045
@@ -129,13 +140,15 @@ export function powderCloud(capacity: number, trailSlots = 0) {
     p.vy = p.vx * e.gx + p.v * e.gd + e.rise * (0.32 + 0.69 * rand()) * (low ? 0.52 : 0.91)
     p.canopy = p.trail = false
     p.low = low
-    p.life = (low ? 0.24 : 0.64) + rand() * (low ? 0.24 : 0.54)
+    p.life = ((low ? 0.24 : 0.64) + rand() * (low ? 0.24 : 0.54)) * (1 - 0.23 * e.bite)
     p.angle = (rand() - 0.5) * 1.24 + side * 0.28
     p.spin = (rand() - 0.5) * 2.9 - side * 0.61
     p.tile = Math.floor(rand() * 16)
     p.seed = rand() * 6.28
-    p.size = (0.47 + 0.54 * rand()) * (0.68 + e.power * 0.69)
-    p.opacity = (0.28 + 0.49 * e.power) * (low ? 0.89 : 0.64)
+    // An edged skid sheds a low ribbon of crystals. Keep the
+    // suspended fraction thin enough to see the legs through it.
+    p.size = (0.47 + 0.54 * rand()) * (0.68 + e.power * 0.69) * (1 - 0.23 * e.bite)
+    p.opacity = (0.28 + 0.49 * e.power) * (low ? 0.89 : 0.64) * (1 - 0.28 * e.bite)
     p.clearance = 0
     p.age = 0
     p.active = true

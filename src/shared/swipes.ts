@@ -120,12 +120,15 @@ export class Swipes {
   private pressure = 0
   power = false
   brake = 0
+  // Lateral intent within a downward stroke only picks the skid side.
+  // It never applies a steering pulse or starts a slash.
+  brakeTurn = 0
 
   reset() {
     this.stroke = undefined
     this.center()
     this.power = false
-    this.stopping = this.brake = this.pressure = 0
+    this.stopping = this.brake = this.pressure = this.brakeTurn = 0
   }
 
   center() {
@@ -139,7 +142,7 @@ export class Swipes {
     // can start a trick, and the old turn must not resume on landing.
     if (this.stroke?.direction) this.stroke.air = true
     this.center()
-    this.stopping = this.brake = 0
+    this.stopping = this.brake = this.brakeTurn = 0
   }
 
   press(id: number, x: number, y: number, width: number, height: number, sensitivity: number) {
@@ -168,11 +171,12 @@ export class Swipes {
       }
       if (cue === 'up' || cue === 'down') {
         this.power = cue === 'up'
-        this.brake = this.stopping = 0
+        this.brake = this.stopping = this.brakeTurn = 0
       }
     }
     if (p.direction === 'up') return cue
     if (p.direction === 'down') {
+      if (!this.brakeTurn && Math.abs(dx) >= Math.max(17, dy * 0.32)) this.brakeTurn = Math.sign(dx)
       p.peak = Math.max(p.peak, dy)
       this.pressure = 0.36 + 0.64 * unit((p.peak - threshold) / 52)
       this.brake = this.pressure

@@ -18,6 +18,7 @@ function help(course: Course, swipe: boolean) {
   return (
     hook +
     '\nTap for downhill · ↑ Speed · ↓ Brake' +
+    '\nAngle ↓ left or right to choose a side.' +
     '\nHold, then swipe ↑ to jump.' +
     '\nIn air, ' +
     steer.toLowerCase() +

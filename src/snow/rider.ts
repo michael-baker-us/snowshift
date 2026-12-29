@@ -460,8 +460,14 @@ export function createRider(
     // the pole hands trail behind it as the new outside foot loads.
     // After a 180 the rig faces the other way. Keep the loaded edge on
     // the same side of the trail as the snow contact and spray.
-    const stanceSign = board && air.switchStance ? -1 : 1
-    const edge = stanceSign * (s.edge * 0.48 + s.steer * 0.52) * (1 - 0.78 * airborne)
+    const stanceSign = air.switchStance ? -1 : 1
+    const skid = Math.abs(s.slide)
+    const steel = stanceSign * s.brakeEdge
+    const edge =
+      stanceSign *
+      (s.edge * 0.48 + s.steer * 0.52) *
+      (1 - 0.78 * airborne) *
+      (1 - smooth(skid / 0.65))
     const coil = s.coil ?? 0
     const counter = air.windup * 0.35 + air.lead * 0.28 - air.shift * 0.85
 
@@ -494,6 +500,17 @@ export function createRider(
     // held forward still extends at release and reaches for the landing.
     const downhill = s.tuck * (1 - push) * (1 - crouch) * (1 - s.fall)
     const braking = response.stop
+    const pivot = stanceSign * response.slide
+    const bite = stanceSign * response.brakeEdge
+    const hockey = s.skiing ? pivot : 0
+    const wedge = s.wedgePressure
+    const heels = board ? Math.max(0, bite) : 0
+    const toes = board ? Math.max(0, -bite) : 0
+    const moving = smooth(Math.hypot(s.v, s.vx) / 6)
+    // Briefly unweight to free the tails, absorb the edge set with
+    // the knees, then relax into a balanced stance at rest.
+    const unweight = Math.max(0, skid - Math.abs(pivot))
+    const settle = Math.abs(bite) * moving
     // Extend slightly as the old edge unloads, then bend the
     // outside leg again as pressure builds across the new edge.
     const release = !motor && s.ground ? Math.abs(load - edge) * (1 - Math.abs(edge)) : 0
@@ -512,7 +529,11 @@ export function createRider(
       0.35 * Math.abs(load) +
       0.13 * heelSide +
       0.36 * s.slash +
-      0.45 * braking -
+      0.24 * braking +
+      0.18 * wedge +
+      0.14 * heels +
+      0.31 * settle -
+      0.5 * unweight -
       0.29 * release +
       (style === 'original' || board ? 0.48 : 0.58) * downhill +
       (board ? 0.54 : 0.43) * push -
@@ -578,13 +599,12 @@ export function createRider(
     if (board) pack.scale.multiply(axis.set(1.03, 0.86, 1.03))
     helmetTint.value = board || motor || style !== 'original' ? 1 : 0
     deck.visible = board
-    const heel = stanceSign * s.heel
     // Move the equipment first. Both bindings, the grabbing wrist and
     // the knee bend all use the same local frame, even riding switch.
     const hand = s.grabSide
     const hold = smooth(s.grab)
     const fold = air.tuck * airborne
-    const rollEdge = -0.51 * edge * (1 - Math.abs(heel)) + heel * 0.46
+    const rollEdge = -0.51 * edge + steel * (0.32 + 0.21 * moving + 0.065 * heels)
     const tweak = -hand * 0.96 * hold
     deck.rotation.set(
       0.12 * hold + 0.088 * fold,
@@ -612,10 +632,17 @@ export function createRider(
       for (const { side, ski } of sides) {
         const taken = side === hand ? hold : 0
         const foot = motion * stride.lift(side)
+        const cant = steel * (0.32 + 0.24 * moving) + side * 0.16 * wedge
         ski.position.set(
           (s.spacing - 0.082 * air.tuck + 0.061 * hold + motion * stride.spread(side)) * side,
-          0.024 * Math.abs(edge) + side * lift + 0.078 * fold + 0.088 * hold + 0.14 * taken + foot,
-          -0.093 * load * side +
+          0.024 * Math.abs(edge) +
+            0.055 * Math.abs(Math.sin(cant)) +
+            side * lift +
+            0.078 * fold +
+            0.088 * hold +
+            0.14 * taken +
+            foot,
+          side * (s.stagger * stanceSign - 0.093 * load) +
             side * (0.081 * air.tuck + 0.18 * sprawl) -
             0.115 * taken +
             motion * stride.skateBack(side),
@@ -623,7 +650,7 @@ export function createRider(
         ski.rotation.set(
           0.12 * fold - 0.32 * taken + 0.55 * foot,
           side * (s.wedge + 0.19 * s.fall) + 0.2 * tweak + motion * stride.skateYaw(side),
-          -edge * 0.49 + side * 0.56 * taken - side * 0.73 * foot,
+          cant - edge * 0.49 + side * 0.56 * taken - side * 0.73 * foot,
           'YXZ',
         )
       }
@@ -639,8 +666,8 @@ export function createRider(
     const twist = motor
       ? -0.1 * load + counter * 0.24
       : (board
-          ? -0.71 - 0.15 * follow - 0.22 * braking - 0.17 * heelSide + 0.12 * toeSide
-          : 0.18 * load + 0.13 * follow) +
+          ? -0.71 - 0.15 * follow - 0.62 * heels - 0.48 * toes - 0.17 * heelSide + 0.12 * toeSide
+          : 0.18 * load + 0.13 * follow - 0.96 * hockey) +
         counter +
         0.51 * unwind +
         tweak * (board ? 0.59 : 0.2) +
@@ -648,22 +675,37 @@ export function createRider(
     const lean = motor
       ? 0.36 + 0.13 * pace + 0.13 * s.throttle + 0.085 * landing + 0.115 * coil - 0.11 * air.look
       : board
-        ? 0.36 + 0.18 * flex + 0.16 * toeSide - 0.074 * heelSide + 0.34 * tuck - 0.17 * air.look
-        : 0.33 + 0.51 * flex + (miniature ? 0.311 : 0.27) * tuck - 0.18 * air.look
+        ? 0.36 +
+          0.18 * flex +
+          0.16 * toeSide -
+          0.074 * heelSide -
+          0.13 * toes -
+          0.07 * heels +
+          0.34 * tuck -
+          0.17 * air.look
+        : 0.33 +
+          0.51 * flex -
+          0.27 * Math.abs(hockey) -
+          0.12 * wedge +
+          (miniature ? 0.311 : 0.27) * tuck -
+          0.18 * air.look
     const incline = motor
       ? -0.24 * load
       : board
-        ? -0.44 * load + 0.12 * heel
-        : -0.19 * load + 0.055 * swing
+        ? -0.44 * load + 0.13 * heels - 0.16 * toes
+        : -0.19 * load + 0.055 * swing + 0.085 * hockey
     hips.set(
-      (board ? -0.087 - 0.114 * heel : 0) + load * (board ? 0.351 : 0.366),
+      (board
+        ? -0.087 - (0.23 + 0.075 * moving) * heels + 0.25 * toes
+        : -hockey * (0.1 + 0.14 * moving)) +
+        load * (board ? 0.351 : 0.366),
       (board ? 0.912 : 0.935) - flex * 0.285 + breathe,
-      board ? -0.02 + 0.091 * braking : 0.124 + 0.12 * flex,
+      board ? -0.02 - 0.21 * unweight * stanceSign : 0.124 + 0.12 * flex - 0.13 * Math.abs(hockey),
     )
     hips.z += 0.082 * s.slash - 0.066 * air.look
     hips.z += 0.065 * heelSide - 0.065 * toeSide
     hips.y -= response.flex
-    hips.z += 0.063 * braking - 0.12 * crouch
+    hips.z -= 0.12 * crouch
     hips.y -= 0.05 * crouch
     hips.y += (0.59 - hips.y) * hold
     hips.z += ((board ? 0.019 : 0.13) - hips.z) * hold
@@ -756,7 +798,9 @@ export function createRider(
     pelvis.setFromEuler(
       angles.set(
         -0.035 - 0.12 * tuck,
-        board ? -1.43 + tweak * 0.86 + 0.13 * transfer : 0.06 * load + tweak * 0.27 - 0.21 * step,
+        board
+          ? -1.43 + tweak * 0.86 + 0.13 * transfer
+          : 0.06 * load + tweak * 0.27 - 0.21 * step - 0.34 * hockey,
         -0.09 * load + lift * 1.45 + 0.064 * transfer,
         'ZYX',
       ),
@@ -779,11 +823,11 @@ export function createRider(
         0.28 * guard -
         0.16 * s.steer -
         0.085 * load -
-        (board ? 0.19 + 0.76 * braking : 0) +
+        (board ? 0.19 + 1.12 * heels + 0.33 * toes : 1.3 * hockey) +
         counter +
         air.lead * 0.38 +
         (board ? -0.12 * transfer : 0.061 * step) +
-        1.16 * response.switchLook,
+        (board ? -1.16 : 1.16) * response.switchLook,
       -0.09 * follow + correction * 0.51,
       'YXZ',
     )
@@ -840,10 +884,21 @@ export function createRider(
       if (motor) knee.set(side * 0.35, 0, -1)
       else if (board) {
         knee
-          .set(1, 0.82 * hold, side * (0.56 + heelSide * 0.14 - toeSide * 0.11))
+          .set(
+            1,
+            0.82 * hold,
+            side * (0.56 + heelSide * 0.14 - toeSide * 0.11 - 0.27 * heels - 0.17 * toes),
+          )
           .applyQuaternion(deck.quaternion)
       } else {
-        knee.set(side * (miniature ? -0.024 : 0.035) + edge * 0.41 + load * 0.1, 0, -1)
+        knee.set(
+          side * ((miniature ? -0.024 : 0.035) - 0.2 * wedge) +
+            edge * 0.41 +
+            load * 0.1 -
+            0.47 * steel,
+          0,
+          -1,
+        )
         if (hold) knee.applyQuaternion(ski.quaternion)
       }
       limb(
@@ -917,8 +972,34 @@ export function createRider(
       // spread them to arrest the rotation as the landing comes into view.
       glove.position.y += 0.13 * spread - 0.13 * air.tuck + 0.085 * release
       glove.position.z -= 0.12 * crouch
-      if (board) glove.position.z += side * 0.125 * braking
-      else glove.position.x += side * (0.12 * braking + 0.08 * release)
+      if (board) {
+        // Heels sit into the highbacks, arms balancing over the toes.
+        // On toes keep the chest tall, with the hands along the board.
+        const leading = -side * stanceSign
+        glove.position.lerp(
+          axis.set(
+            0.22 + 0.07 * moving,
+            -0.46 + (0.18 + leading * 0.07) * moving,
+            side * (0.15 + 0.19 * moving),
+          ),
+          heels,
+        )
+        glove.position.lerp(
+          axis.set(0.09, -0.48 + (0.18 - leading * 0.08) * moving, side * (0.18 + 0.26 * moving)),
+          toes,
+        )
+      } else {
+        glove.position.x += side * (0.12 * braking + 0.08 * release)
+        // Keep the pole hands facing downhill as the feet turn across.
+        glove.position.lerp(
+          axis.set(
+            side * 0.14 + (0.21 + 0.11 * moving) * hockey,
+            -0.4 + 0.09 * moving + side * 0.074 * hockey,
+            -0.13 + side * 0.21 * hockey,
+          ),
+          Math.abs(hockey),
+        )
+      }
       if (board) glove.position.z += side * 0.18 * spread - 0.13 * counter
       else {
         glove.position.x += side * 0.21 * spread
@@ -1014,7 +1095,8 @@ export function createRider(
         pole.rotation.set(
           -swingBack - hold * (1.65 - swingBack),
           side * (0.15 + (style === 'original' ? 0.052 : miniature ? 0.162 : 0.121) * tuck) -
-            0.23 * follow,
+            0.23 * follow -
+            0.97 * hockey,
           side * 0.12,
           'YXZ',
         )
@@ -1036,7 +1118,7 @@ export function createRider(
             pole.quaternion.slerp(spin, anchor)
           }
         }
-        if (anchor || s.fallen) {
+        if (anchor || s.fallen || skid > 0.01) {
           // Limit the basket's arc even while rolling across the slope.
           const normal = s.fallen ? localUp : up
           const height = s.fallen

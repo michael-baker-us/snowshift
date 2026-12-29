@@ -205,6 +205,7 @@ export class RideControls {
       | 'slash'
       | 'grab'
       | 'straighten'
+      | 'brakeTurn'
       | 'turnResponse'
       | 'tuck'
       | 'brake'
@@ -242,6 +243,7 @@ export class RideControls {
     const drive = (this.speed ?? this.stick)?.drive ?? 0
     const stop = keys.has('Space') || backKey(keys)
     input.brake = stop ? 1 : Math.max(0, -drive)
+    input.brakeTurn = 0
     const forward = forwardKey(keys)
     const power = input.brake ? 0 : forward ? 1 : Math.max(0, drive)
     input.throttle = input.rider === 'snowmobile' ? power : 0
@@ -253,7 +255,10 @@ export class RideControls {
 // approach must never start a rotation on takeoff.
 export function swipeRide(
   swipes: Swipes,
-  input: Pick<RideInput, 'turn' | 'slash' | 'throttle' | 'brake' | 'tuck' | 'rider' | 'level'>,
+  input: Pick<
+    RideInput,
+    'turn' | 'slash' | 'throttle' | 'brake' | 'brakeTurn' | 'tuck' | 'rider' | 'level'
+  >,
   keys: ReadonlySet<string>,
   speed: number,
   flying: boolean,
@@ -272,7 +277,11 @@ export function swipeRide(
   if (turn) input.turn = turn * (1 - 0.22 * smooth((speed - 13) / 15) * (1 - Math.abs(turn)))
   // Only a deliberate hold can go into reverse once the sled stops.
   const brake = glacier && !swipes.holdingBrake ? Math.min(swipes.brake, 0.5) : swipes.brake
-  if (!flying && !forwardKey(keys)) input.brake = Math.max(input.brake, brake)
+  input.brakeTurn = 0
+  if (!flying && !forwardKey(keys)) {
+    input.brake = Math.max(input.brake, brake)
+    if (brake && input.rider !== 'snowmobile') input.brakeTurn = swipes.brakeTurn
+  }
   const power = input.brake ? 0 : swipes.power ? 1 : glacier ? 0.76 : 0
   if (input.rider === 'snowmobile')
     input.throttle = input.brake ? 0 : Math.max(input.throttle, power)

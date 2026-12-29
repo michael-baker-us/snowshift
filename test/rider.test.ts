@@ -5,11 +5,11 @@ import { Sled } from '../src/snow/physics.ts'
 import { launch } from '../src/snow/particles/spray.ts'
 import { SnowWake } from '../src/snow/wake.ts'
 
-function ride(name: Rider, turn = 0, brake = false) {
+function ride(name: Rider, turn = 0, brake = false, speed = 15) {
   const s = new Sled()
   const wake = new SnowWake()
   s.setRider(name)
-  s.v = 15
+  s.v = speed
   for (let i = 0; i < 25; i++) {
     s.step({ turn, brake }, [], () => {})
     wake.stamp(s)
@@ -45,9 +45,9 @@ test('skis engage sooner and the loaded edge changes with the stance', () => {
 })
 
 test('a ski wedge and a transverse board stop change both drag and spray direction', () => {
-  const ski = ride('skier', 0, true).s
+  const ski = ride('skier', 0, true, 7).s
   const board = ride('snowboarder', 0, true).s
-  assert.ok(ski.v < ride('skier').s.v && board.v < ride('snowboarder').s.v)
+  assert.ok(ski.v < ride('skier', 0, false, 7).s.v && board.v < ride('snowboarder').s.v)
   assert.ok(ski.spacing > 0.3)
   assert.ok(launch(ski, ski.runners[0]).t < -0.2)
   assert.ok(launch(ski, ski.runners[1]).t > 0.2)
@@ -167,10 +167,49 @@ test('a snowboard speed check stays on the active edge and unwinds without snapp
       }
     }
     check(true)
-    assert.ok(s.contactYaw * turn < -1 && s.heel * turn < -0.5)
+    assert.ok(s.contactYaw * turn < -1 && s.slide * turn < -0.5)
     check(false)
-    assert.ok(Math.abs(s.heel) < 0.08)
+    assert.ok(Math.abs(s.slide) < 0.08)
     check(false, 23)
-    assert.ok(Math.abs(s.heel) < 0.01)
+    assert.ok(Math.abs(s.slide) < 0.01)
   }
+})
+
+test('a skier can feather a wedge, pivot both skis and hold the same side to rest', () => {
+  for (const turn of [-1, 1]) {
+    const s = new Sled()
+    s.setRider('skier')
+    s.v = 17
+    for (let i = 0; i < 40; i++) s.step({ brake: 0.46 }, [], () => {})
+    assert.ok(s.wedge > 0.1 && Math.abs(s.slide) < 0.01)
+    for (let i = 0; i < 220; i++) {
+      s.step({ brake: 1, turn: i < 45 ? turn : -turn }, [], () => {})
+      assert.ok(Math.abs(s.turnRate) <= 4.751)
+      if (i === 12) assert.ok(s.slide * turn < -0.1 && Math.abs(s.brakeEdge) < 0.1)
+      if (i === 52) {
+        const outside = s.runners.find((r) => r.side === -turn)!
+        assert.ok(outside.load > 1.35)
+        for (const ski of s.runners) {
+          assert.ok(Math.abs(ski.yaw! - s.contactYaw) < 0.001)
+          const spray = launch(s, ski)
+          assert.ok(spray.t * spray.side > 0.85)
+        }
+      }
+      if (i > 60) assert.ok(s.brakeEdge * turn < -0.85 && s.wedge < 0.001)
+    }
+    assert.ok(s.v === 0 && s.vx === 0)
+    for (let i = 0; i < 75; i++) s.step({}, [], () => {})
+    assert.ok(Math.abs(s.slide) < 0.01 && s.v > 0)
+  }
+})
+
+test('a firm straight brake selects a parallel stop at speed and a wedge at walking pace', () => {
+  const fast = ride('skier', 0, true).s
+  const slow = ride('skier', 0, true, 4).s
+  assert.ok(Math.abs(fast.slide) > 0.45 && fast.wedge === 0)
+  assert.ok(slow.wedge > 0.2 && Math.abs(slow.slide) < 0.01)
+  fast.setRider('snowmobile')
+  assert.equal(fast.slide, 0)
+  assert.equal(fast.brakeEdge, 0)
+  assert.equal(fast.contactYaw, fast.yaw)
 })

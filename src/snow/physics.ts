@@ -114,12 +114,15 @@ export class Sled {
   steer = 0
   private steerRate = 0
   private pivotRate = 0
-  private heelRate = 0
+  private slideRate = 0
   turnRate = 0
   private brakeRate = 0
   private tuckRate = 0
-  private stopSide = 1
-  heel = 0
+  private stopSide = 0
+  // Signed rotation across the line of travel and subsequent edge set.
+  slide = 0
+  brakeEdge = 0
+  wedgePressure = 0
   tuck = 0
   throttle = 0
   trackDistance = 0
@@ -188,7 +191,8 @@ export class Sled {
     this.stride.reset()
     if (this.motor) this.air.switchStance = false
     this.throttle = this.tuck = this.tuckRate = 0
-    this.turnRate = this.heel = this.heelRate = this.pivotRate = 0
+    this.stopSide = this.slide = this.slideRate = this.brakeEdge = this.wedgePressure = 0
+    this.turnRate = this.pivotRate = 0
     this.slash = this.grab = this.grabTime = 0
     this.contactYaw = this.yaw
     this.track.plow = 0
@@ -207,10 +211,13 @@ export class Sled {
     return this.ride === rides.skier
   }
   get spacing() {
-    return this.ride.spacing + (this.skiing ? 0.082 * this.brake : 0)
+    return this.ride.spacing + 0.32 * this.wedge - (this.skiing ? 0.044 * Math.abs(this.slide) : 0)
   }
   get wedge() {
-    return this.skiing ? 0.245 * this.brake : 0
+    return 0.278 * this.wedgePressure
+  }
+  get stagger() {
+    return this.skiing ? 0.086 * this.brakeEdge : 0
   }
   step(input: DriveCommand, props: Prop[], impact: Impact) {
     if (this.fallen) {
@@ -316,7 +323,8 @@ export class Sled {
     this.ground = true
     this.unload = this.vx = 0
     this.vy = -0.315 * this.v
-    this.turnRate = this.heel = this.heelRate = this.pivotRate = this.yaw = this.contactYaw = 0
+    this.stopSide = this.slide = this.slideRate = this.brakeEdge = this.wedgePressure = 0
+    this.turnRate = this.pivotRate = this.yaw = this.contactYaw = 0
     this.pitch = -0.305
     this.roll = this.balance * 0.25
     this.travel += this.v * tick
@@ -362,6 +370,45 @@ export class Sled {
       }
     }
     this.slope = slope
+  }
+
+  private setBrakeEdge(pressure: number, turn: number, speed: number, bearing: number) {
+    const planted = this.ground && !this.fallen && !this.grind
+    if (!planted || (!pressure && this.brake < 0.05)) this.stopSide = 0
+    // Read intent as the brake goes on. A skier can progress from
+    // a wedge to a pivot, but slowing down never reopens a hockey stop.
+    if (planted && pressure && speed > 0.5 && Math.abs(this.slide) < 0.16) {
+      const intent = Math.abs(turn) > 0.2 ? turn : this.steer
+      const directed = Math.abs(intent) > 0.2
+      const hockey =
+        (speed > 4 && pressure >= 0.48 && directed) || (speed >= 11 && pressure >= 0.75)
+      if (this.board || this.air.switchStance || hockey) {
+        // Keep the current edge when possible. From straight, favour
+        // heels on a board and finish a traverse in its direction on skis.
+        if (directed) this.stopSide = -Math.sign(intent)
+        else if (!this.stopSide) {
+          if (Math.abs(this.edge) > 0.22) this.stopSide = -Math.sign(this.edge)
+          else if (this.board) this.stopSide = this.air.switchStance ? -1 : 1
+          else this.stopSide = bearing > 0.08 ? -1 : 1
+        }
+      }
+    }
+
+    // Pivot with relatively flat bases, then roll up onto the uphill
+    // edge. Limit the actual contact rotation on both entry and release.
+    const wedge = planted && this.skiing && !this.stopSide && !this.air.switchStance && pressure
+    this.wedgePressure = approach(this.wedgePressure, wedge ? this.brake : 0, wedge ? 27 : 20, tick)
+    // Bring the tails together first when converting a wedge mid-stop.
+    const parallel = smooth(1 - this.wedgePressure * 3)
+    const across = 1.42
+    const target = this.stopSide
+      ? clamp(this.stopSide - (bearing + this.yaw) / across, -1, 1) * this.brake * parallel
+      : 0
+    this.slideRate = springRate(this.slide, target, this.slideRate, this.board ? 21 : 23)
+    const yaw = this.yaw + across * (this.slide + tick * this.slideRate)
+    this.contactYaw += clamp(yaw - this.contactYaw, -4.75 * tick, 4.75 * tick)
+    this.slide = (this.contactYaw - this.yaw) / across
+    this.brakeEdge = Math.sign(this.slide) * smooth((Math.abs(this.slide) - 0.14) / 0.79)
   }
 
   private updateControls(input: DriveCommand): Contact {
@@ -414,12 +461,6 @@ export class Sled {
     )
     this.coating[0] *= retained
     this.coating[1] *= retained
-    // Set the stop on the current edge and hold it through the skid.
-    // A switch rider uses the opposite heel on a straight approach.
-    if (this.board && pressure && this.brake < 0.035) {
-      const intent = Math.abs(this.steer) > 0.12 ? this.steer : turn
-      this.stopSide = Math.abs(intent) > 0.12 ? -Math.sign(intent) : this.air.switchStance ? -1 : 1
-    }
     this.brakeRate = springRate(this.brake, pressure, this.brakeRate, this.motor ? 27 : 20.5)
     this.brake = clamp(this.brake + tick * this.brakeRate, 0, 1)
     // A tight carve opens the stance for balance. Drive both the pose and
@@ -450,7 +491,9 @@ export class Sled {
           0.1 * this.powder +
           0.16 * this.ice +
           this.slash * (this.motor ? 0.29 : 0.49))
-      const angle = this.ground ? bearing + slipAngle : bearing + this.steer * 0.22
+      const angle = this.ground
+        ? bearing + slipAngle * (1 - Math.abs(this.slide))
+        : bearing + this.steer * 0.22
       const limit = inPark ? 1.35 : 1.89
       const desired = -clamp(angle, -limit, limit) * engaged
       // Let the tails settle behind the new bearing as the edge unloads.
@@ -461,24 +504,17 @@ export class Sled {
       const rate = clamp((desired - this.yaw) * (this.ground ? follow : 6), -pivot, pivot)
       this.pivotRate = approach(this.pivotRate, rate, this.motor ? 45 : 26, tick)
       this.yaw += tick * this.pivotRate
-      if (this.board) {
-        // A speed check sweeps the tail through the snow. Limit the
-        // rotation on entry and release so the boots and tracks agree.
-        const weight = this.ground ? this.brake : 0
-        const stop = this.stopSide * 1.1 - bearing * engaged
-        const heel = clamp((stop - this.yaw) / 1.1, -1, 1) * weight
-        this.heelRate = springRate(this.heel, heel, this.heelRate, 24)
-        const target = this.yaw + 1.1 * (this.heel + tick * this.heelRate)
-        this.contactYaw += clamp(target - this.contactYaw, -4.75 * tick, 4.75 * tick)
-        this.heel = (this.contactYaw - this.yaw) / 1.1
-      } else this.contactYaw = this.yaw
+      if (this.motor) this.contactYaw = this.yaw
+      else this.setBrakeEdge(pressure, input.brakeTurn || turn, speed, bearing * engaged)
     }
     this.turnRate = (this.contactYaw - previousYaw) / tick
     const cosine = Math.cos(this.contactYaw),
       sine = Math.sin(this.contactYaw)
     const sideSlip = this.vx * cosine + this.v * sine
-    const left = powderDepth(this.x - this.spacing * cosine, this.d - this.spacing * sine)
-    const right = powderDepth(this.x + this.spacing * cosine, this.d + this.spacing * sine)
+    const dx = this.spacing * cosine + this.stagger * sine
+    const dd = this.spacing * sine - this.stagger * cosine
+    const left = powderDepth(this.x - dx, this.d - dd)
+    const right = powderDepth(this.x + dx, this.d + dd)
     this.powder = (left + right) * 0.5
     this.ice = surfaceIce(this.x, this.d, this.powder)
     return {
@@ -552,7 +588,9 @@ export class Sled {
         : turn * this.steer < 0
           ? 0.12
           : mix(0.54, 1, smooth(Math.abs(turn) * 4))
-      const bite = this.steer * pressureOnEdge * (0.85 + 0.15 * weight) * (1 - across)
+      const edgeSet = Math.abs(this.brakeEdge)
+      const bite =
+        this.steer * pressureOnEdge * (0.85 + 0.15 * weight) * (1 - across) * (1 - 0.92 * edgeSet)
       // Neutral means glide along the current velocity. Resist gravity
       // across the runners while allowing full acceleration along them.
       // Steep banks, powder and near-stalls still wash the edge downhill.
@@ -607,7 +645,12 @@ export class Sled {
       // Freshly displaced volume per metre from the preceding contact step.
       const plow = (this.runners[0].plow + this.runners[1].plow) * 0.5 + this.track.plow * 0.4
       const tuck = pressure ? 0 : this.tuck
-      const braking = ride.brake * (1 - this.ice * 0.49)
+      // Once the bases are across the slope, increasing edge angle
+      // converts the sideslip into a stop. A wedge scrubs more gently.
+      const braking =
+        ride.brake *
+        (1 - this.ice * 0.49) *
+        (this.motor ? 1 : this.board ? 0.67 + 0.51 * edgeSet : 0.77 + 0.55 * edgeSet)
       const drag =
         (this.fallen ? 4.2 + 3.7 * this.powder + speed * (0.27 + 0.19 * this.fall) : 0.047) *
           (1 - 0.48 * this.ice) +
@@ -933,8 +976,8 @@ export class Sled {
   private updateRunners({ cosine, sine, left, right, sideSlip, engaged }: Contact) {
     const ride = this.ride
     for (const blade of this.runners) {
-      blade.x = this.x + blade.side * this.spacing * cosine
-      blade.d = this.d + blade.side * this.spacing * sine
+      blade.x = this.x + blade.side * (this.spacing * cosine + this.stagger * sine)
+      blade.d = this.d + blade.side * (this.spacing * sine - this.stagger * cosine)
       if (this.motor) {
         blade.x -= ride.axle * sine
         blade.d += ride.axle * cosine
@@ -946,6 +989,13 @@ export class Sled {
       blade.load = this.ground
         ? 1 + (this.board ? 1 : -1) * blade.side * this.edge * 0.53 + this.compression * 0.69
         : 0
+      // The downhill ski carries most of a hockey stop. On a board,
+      // the uphill steel edge cuts and the downhill edge clears the snow.
+      if (this.ground && this.brakeEdge) {
+        const bias = this.board ? -0.93 : 0.54
+        const support = 1 + bias * blade.side * Math.sign(this.brakeEdge) + this.compression * 0.69
+        blade.load = mix(blade.load, support, Math.abs(this.brakeEdge))
+      }
       if (this.stride.boardContact) {
         blade.x += this.stride.boardContact * sine
         blade.d -= this.stride.boardContact * cosine

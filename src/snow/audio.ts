@@ -15,7 +15,10 @@ export function snowMix(s: Sled) {
   const plow = unit((left.plow + right.plow) * 0.5)
   const shear = unit(Math.abs(left.slip + right.slip) / 15)
   const soft = unit(s.powder * 0.87 + plow * 0.21)
-  const cut = unit(0.23 * Math.abs(s.edge) + 0.56 * shear + s.brake * 0.61 + 0.56 * s.slash)
+  // A gentle wedge hisses at both tails. The scrape builds after the
+  // feet turn across the hill and the uphill edges take pressure.
+  const brake = s.motor ? 0.61 : 0.29 + 0.19 * s.wedgePressure + 0.32 * Math.abs(s.brakeEdge)
+  const cut = unit(0.23 * Math.abs(s.edge) + 0.56 * shear + s.brake * brake + 0.56 * s.slash)
   const load = contact * (0.14 + 0.86 * pace) * (1 - 0.44 * unit(s.unload))
   const rush = unit(Math.hypot(s.v, s.vx - s.wind, s.vy) / 31)
   const rub = load * (s.fallen ? 0.08 : s.motor ? 0.43 : 1)
