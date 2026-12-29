@@ -223,7 +223,7 @@ function animate(t: number) {
   }
   if (summit) {
     if (summit.visible && !document.hidden) {
-      world.frame(dt, false, input, menuAngle)
+      world.menuFrame(dt, input, menuAngle)
       if (dirty) {
         const { dataset } = world.canvas
         dataset.rider = input.rider

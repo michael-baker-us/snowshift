@@ -39,18 +39,18 @@ body {
   height: 100%;
   display: block;
 }
+/* Anchor the vignette to the screen corners. A soft tail keeps it from
+   drawing horizontal lines across the snow as the mountain moves. */
 .shade {
+  --reach: clamp(390px, 82vw, 720px);
+  --top: calc(clamp(142px, 23dvh, 245px) + var(--safe-top, env(safe-area-inset-top)));
+  --foot: calc(clamp(142px, 22dvh, 240px) + var(--bottom));
+  --falloff: #071d369c, #071d3685 20%, #071d364d 45%, #071d361b 68%, #071d3606 85%, #071d3600;
   pointer-events: none;
   background:
-    linear-gradient(
-      180deg,
-      rgba(5, 29, 61, 0.34),
-      transparent 18%,
-      transparent 74%,
-      rgba(23, 54, 84, 0.08) 84%,
-      rgba(9, 31, 59, 0.63)
-    ),
-    radial-gradient(ellipse at 7% 22%, rgba(255, 204, 118, 0.16), transparent 37%);
+    radial-gradient(ellipse var(--reach) var(--top) at left top, var(--falloff)),
+    radial-gradient(ellipse var(--reach) var(--foot) at left bottom, var(--falloff)),
+    radial-gradient(ellipse var(--reach) var(--foot) at right bottom, var(--falloff));
 }
 header,
 .instruments {
@@ -84,8 +84,11 @@ header #wl-hud {
 .logo img {
   width: 1.5em;
 }
-.brand {
-  filter: drop-shadow(0 2px 7px #08294444);
+.brand,
+.instruments {
+  text-shadow:
+    0 1px 3px #00152b8c,
+    0 2px 10px #061c3580;
 }
 .pass {
   margin: 8px 0 0 4px;
@@ -125,7 +128,7 @@ svg {
   stroke-linejoin: round;
 }
 .round {
-  background: #0d274761;
+  background: #0d27478c;
   border: 1px solid #ffffff55;
   border-radius: 50%;
   width: 48px;
@@ -139,7 +142,6 @@ svg {
 .instruments {
   bottom: var(--bottom);
   align-items: end;
-  text-shadow: 0 2px 10px #06255552;
   font: italic 800 18px Barlow;
   letter-spacing: 0.025em;
 }
@@ -218,7 +220,7 @@ strong {
   gap: 6px;
   margin-top: 23px;
   white-space: nowrap;
-  text-shadow: 0 1px 4px #162b4f70;
+  text-shadow: 0 1px 3px #061d35, 0 1px 9px #061d35;
 }
 .help.split-hint {
   white-space: normal;
@@ -457,16 +459,6 @@ body:is([data-state='ready'], [data-state='loading']) :is(#again, #hold, #reset)
   }
   .instruments {
     bottom: calc(var(--bottom) + 2px);
-  }
-  .shade {
-    background: linear-gradient(
-      180deg,
-      #0d3c6954,
-      transparent 16%,
-      transparent 74%,
-      #1c3a6021 85%,
-      #0b294bc9
-    );
   }
 }
 @media (max-height: 610px) {
@@ -853,16 +845,6 @@ body[data-summit] > :not(#slope) {
 }
 
 body[data-mounted] { background: #051829; }
-body[data-summit] #game { translate: 0 -8dvh; }
-@media (max-height: 710px) and (orientation: portrait) {
-  body[data-summit] #game { translate: 0 -12dvh; }
-}
-@media (max-height: 580px) and (orientation: landscape) {
-  body[data-summit] #game { translate: 0 -4dvh; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  body[data-mounted]:not([data-summit]) #game { transition: translate 0.18s ease-out; }
-}
 
 body[data-vehicle='snowmobile'] .stance-hint {
   display: none;

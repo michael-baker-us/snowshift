@@ -139,6 +139,12 @@ try {
         const canvas = await scene.waitForSelector(
           '#game[data-weather=flurry][data-lighting=sunset]',
         )
+        const fillsViewport = () =>
+          canvas.evaluate((element) => {
+            const { top, bottom, left, right } = element.getBoundingClientRect()
+            return top <= 0 && bottom >= innerHeight && left <= 0 && right >= innerWidth
+          })
+        assert.ok(await fillsViewport(), 'The mountain picker exposed a canvas edge')
         await dragPreview(-84)
         await scene.waitForSelector('#game[data-weather=snow]')
         await page.click('[data-weather=blizzard]')
@@ -183,6 +189,7 @@ try {
         })
         await dragPreview(0, -110)
         assert.ok((await drop()) === scene, 'Launch must reuse the live mountain')
+        assert.ok(await fillsViewport(), 'Drop-in exposed a canvas edge')
         await page.waitForSelector('html[data-foley=ready]')
         assert.ok(await canvas.evaluate((c) => c === document.querySelector('#game')))
         assert.equal(await scene.inputValue('#rider'), 'snowboarder')

@@ -74,15 +74,26 @@ body[data-roam][data-page='Home'] #scene img[data-course] {
 #mountain[data-live] {
   opacity: 1;
 }
+/* Round off the light at the logo and the picker. Abrupt linear
+   transitions leave visible horizontal bands across bright snow. */
 body[data-roam][data-page='Home'] #veil {
-  background: linear-gradient(
-    180deg,
-    #04162999,
-    transparent 20%,
-    transparent 45%,
-    #04172aa8 70%,
-    #051829fb 92%
-  );
+  background:
+    radial-gradient(
+      ellipse 350px 160px at var(--sides) var(--safe-top),
+      #061a30a3,
+      #061a3075 39%,
+      #061a301f 74%,
+      #061a3000
+    ),
+    radial-gradient(
+      ellipse max(760px, 108vw) min(74dvh, 760px) at 50% 108%,
+      #051829,
+      #051829f5 21%,
+      #051829c2 42%,
+      #05182957 66%,
+      #05182914 84%,
+      #05182900
+    );
 }
 body[data-roam][data-state='riding'] #mountain {
   z-index: 1;

@@ -308,7 +308,28 @@ export async function createWorld(
     update(0, false, input)
     await display.renderer.compileAsync(scene, camera)
   }
+  // Leave room for the picker without translating the canvas and exposing
+  // its bottom edge. Offsets are fractions of the full viewport height.
+  let menuLift = 0
+  function liftView(amount: number) {
+    const { aspect } = camera
+    camera.setViewOffset(aspect, 1, 0, amount, aspect, 1)
+  }
+  function menuFrame(dt: number, input: GameInput, angle?: number) {
+    const tall = camera.aspect <= 1
+    menuLift = tall && innerHeight <= 710 ? 0.12 : !tall && innerHeight <= 580 ? 0.04 : 0.08
+    liftView(menuLift)
+    frame(dt, false, input, angle)
+  }
   function frame(dt: number, playing: boolean, input: GameInput, riderAngle?: number | 'uphill') {
+    if (playing && menuLift) {
+      const remaining = motionPreference.matches ? 0 : Math.max(0, 1 - (runTime + dt) / 0.18)
+      if (remaining) liftView(menuLift * remaining ** 2)
+      else {
+        camera.clearViewOffset()
+        menuLift = 0
+      }
+    }
     update(dt, playing, input, riderAngle)
     const { art, pipeline, display, scene } = graphics
     if (art) art.render(focusDistance)
@@ -374,6 +395,7 @@ export async function createWorld(
       return graphics.display.style
     },
     prepare,
+    menuFrame,
     frame,
     reset,
     conditions,
