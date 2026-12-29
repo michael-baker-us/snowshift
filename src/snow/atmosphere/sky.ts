@@ -3,7 +3,7 @@ import { polyRange } from './polyRange.ts'
 import type { Landscape } from './landscape.ts'
 import { aurora, inversion } from './ranges.ts'
 import { skyline } from './skyline.ts'
-import { cloudTextures, cloudSize as size } from './clouds.ts'
+import { cloudTextures, cloudSize } from './clouds.ts'
 import type { Sky } from '../rendering/renderTypes.ts'
 import type { Air } from './weather.ts'
 import { cloudOrigin, mountainGrade } from './conditions.ts'
@@ -80,6 +80,7 @@ export function atmosphere(
   // WebKit's WebGL path pays heavily for repeated 3D texture filtering.
   // Sample fixed slices of the same volume on that backend. Each layer
   // retains its world-space intersection, lighting and wind displacement.
+  const size = cloudSize(bytes)
   function slice(z: number) {
     const offset = Math.floor(size * z) * size * size
     const layer = new T.DataTexture(

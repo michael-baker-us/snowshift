@@ -13,8 +13,8 @@ export function createPasses(
   air: Air,
   flowVector: T.Vector3,
 ) {
-  const { renderer, style, mobile: phone, gpu, lite } = display
-  if (!gpu || lite || style !== 'original')
+  const { renderer, style, mobile: phone, gpu, compact } = display
+  if (!gpu || compact || style !== 'original')
     return { mistScene: scene, depth: undefined, pipeline: undefined }
   const beauty = pass(scene, camera)
   const mistScene = new T.Scene()

@@ -31,10 +31,6 @@ function indices(rows: number) {
 const tile = indices(length * 2 + 1)
 export function finishPiste(geometry: BufferGeometry, rows: number) {
   const { data, full } = rows === length * 2 + 1 ? tile : indices(rows)
-  // Compute normals once on the fine grid. Each mesh owns its attribute
-  // for independent disposal, with one read-only index array on the CPU.
-  geometry.setIndex(new BufferAttribute(data.subarray(0, full), 1))
-  geometry.computeVertexNormals()
   geometry.setIndex(new BufferAttribute(data, 1))
   geometry.setDrawRange(0, full)
 }
@@ -43,4 +39,58 @@ export function drawPiste(geometry: BufferGeometry, skip: number, distant: boole
   const start = skip * 2 * indicesPerRow
   if (distant) geometry.setDrawRange(tile.full, tile.data.length - tile.full)
   else geometry.setDrawRange(start, Math.max(0, tile.full - start))
+}
+
+// Integrate area-weighted face normals while the streamer has this pair of
+// rows in cache. A completed row never needs to be visited by a later batch.
+export function normalRow(p: Float32Array, out: Float32Array, row: number, last: boolean) {
+  const pitch = pisteColumns * 3
+  const start = (row - 1) * pitch
+  function face(a: number, b: number, c: number) {
+    const ux = p[b] - p[a],
+      uy = p[b + 1] - p[a + 1],
+      uz = p[b + 2] - p[a + 2]
+    const vx = p[c] - p[a],
+      vy = p[c + 1] - p[a + 1],
+      vz = p[c + 2] - p[a + 2]
+    const x = uy * vz - uz * vy,
+      y = uz * vx - ux * vz,
+      z = ux * vy - uy * vx
+    out[a] += x
+    out[a + 1] += y
+    out[a + 2] += z
+    out[b] += x
+    out[b + 1] += y
+    out[b + 2] += z
+    out[c] += x
+    out[c + 1] += y
+    out[c + 2] += z
+  }
+  for (let i = start + 3; i < start + pitch; i += 3) {
+    face(i - 3, i, i + pitch)
+    face(i - 3, i + pitch, i + pitch - 3)
+  }
+  const end = start + (last ? 2 : 1) * pitch
+  for (let i = start; i < end; i += 3) {
+    const x = out[i],
+      y = out[i + 1],
+      z = out[i + 2]
+    const scale = 1 / Math.sqrt(x * x + y * y + z * z)
+    out[i] *= scale
+    out[i + 1] *= scale
+    out[i + 2] *= scale
+  }
+}
+
+export function drawRear(
+  geometry: BufferGeometry,
+  start: number,
+  back: number,
+  visibleFrom: number,
+) {
+  const first = Math.max(0, Math.floor((visibleFrom - start) * 2))
+  const last = Math.min(length, back - start) * 2
+  if (first >= last) return false
+  geometry.setDrawRange(first * indicesPerRow, (last - first) * indicesPerRow)
+  return true
 }

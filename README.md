@@ -2,7 +2,7 @@
 
 Wildline is a **snow sports tech demo** that runs in your browser. It explores snow physics, rider animation and real-time lighting across five art styles.
 
-**[Try the demo](https://michael-baker-us.github.io/wildline/)** · [Riding guide](docs/riding.md) · [Development](docs/development.md)
+**[Try the demo](https://michael-baker-us.github.io/wildline/)** · [Lite demo](https://michael-baker-us.github.io/wildline/?lite) · [Riding guide](docs/riding.md) · [Development](docs/development.md)
 
 <img src="docs/runs/styles.jpg" width="760" alt="A skier in red carves beneath a gondola in Original, past a blue peak in Painterly, into a Pixel art sunset, beside a glowing cabin in Miniature and through sunlit peaks in Poly.">
 

@@ -63,7 +63,7 @@ export function effects(
   options: EffectOptions,
 ) {
   const { display, mistScene, ice, spindrift, depth } = options
-  const { style, mobile: phone } = display
+  const { style, compact: phone } = display
   const dust = mist(mistScene, spindrift, weather, depth, phone, style !== 'original')
   const fragments = clumps(scene, wake, ice, dust.shed, style !== 'original')
   const grains = crystals(scene, display, weather, options.snowHeight)

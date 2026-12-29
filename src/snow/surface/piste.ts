@@ -1,4 +1,4 @@
-import { finishPiste } from './pisteGrid.ts'
+import { finishPiste, normalRow } from './pisteGrid.ts'
 import { pisteOffsets } from '../terrain/course.ts'
 import type { Prop } from '../types.ts'
 import { trailGap } from '../terrain/trails.ts'
@@ -18,6 +18,8 @@ export function* buildPiste(
   const rows = (end - start) * 2 + 1
   const count = rows * w
   const points = new Float32Array(count * 3)
+  const normals = new Float32Array(points.length)
+  const bounds = new T.Box3()
   const lateral = new Float32Array(count)
   const ice = new Float32Array(count)
   const loose = new Float32Array(count)
@@ -94,11 +96,11 @@ export function* buildPiste(
       const roughness =
         0.12 * Math.sin(x * 2 + d) * Math.cos(1.76 * d - x * 0.83) +
         0.14 * Math.sin(x * 0.82 + 0.38 * d)
-      const depth = powderDepth(x, d)
+      const depth = powderDepth(x, d, u, lane)
       const frozen = surfaceIce(x, d, depth)
       points[3 * k] = x
       points[3 * k + 1] =
-        height(x, d) +
+        height(x, d, u, lane) +
         banks[i] * edge +
         pillows[i] +
         roughness * edge * edge * 0.54 * (1 - frozen) +
@@ -108,9 +110,20 @@ export function* buildPiste(
       loose[k] = depth
       occlusion[k] = 1 - 0.87 * contacts[i] - 0.1 * edge
       lateral[k] = u
+      const y = points[3 * k + 1]
+      bounds.min.y = Math.min(bounds.min.y, y)
+      bounds.max.y = Math.max(bounds.max.y, y)
     }
+    bounds.min.x = Math.min(bounds.min.x, points[j * w * 3])
+    bounds.max.x = Math.max(bounds.max.x, points[((j + 1) * w - 1) * 3])
+    if (j) normalRow(points, normals, j, j === rows - 1)
   }
   const geo = new T.BufferGeometry()
+  bounds.min.z = -end
+  bounds.max.z = -start
+  geo.boundingBox = bounds
+  geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
+  geo.setAttribute('normal', new T.BufferAttribute(normals, 3))
   geo.setAttribute('position', new T.BufferAttribute(points, 3))
   geo.setAttribute('ice', new T.BufferAttribute(ice, 1))
   geo.setAttribute('powder', new T.BufferAttribute(loose, 1))

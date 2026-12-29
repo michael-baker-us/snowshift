@@ -3,7 +3,8 @@ import { NodeIO, Primitive } from '@gltf-transform/core'
 import { EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { readFile, writeFile } from 'node:fs/promises'
-import { snowKits } from '../src/snow/rendering/kits.ts'
+import { compactKit } from './compactKit.ts'
+import { mobileAlpine, snowKits } from '../src/snow/rendering/kits.ts'
 
 // Keep the original bind space and pivots. Rounding the low float bits
 // improves the delta stream before meshopt and HTTP compression. Do not
@@ -75,3 +76,9 @@ for (const [name, path] of Object.entries(snowKits)) {
   await writeFile(path, packed)
   console.log(name, data.length, '→', packed.length, 'bytes')
 }
+
+const alpine = await io.readBinary(await readFile(snowKits.alpine))
+await compactKit(alpine)
+const mobile = await io.writeBinary(alpine)
+await writeFile(mobileAlpine, mobile)
+console.log('mobile alpine', mobile.length, 'bytes')

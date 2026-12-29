@@ -46,6 +46,40 @@ export function streamCourse<Part>(
     if (!props.has(i)) props.set(i, section(i))
     return props.get(i)!
   }
+  function follow(d: number, resume?: ReadonlyMap<number, Prop[]>, deadline?: number) {
+    const first = Math.floor((d - (inPark ? retain : 72)) / length)
+    const last = Math.floor((d + preload) / length)
+    for (const [i, part] of live) {
+      if (i >= first && i <= last) continue
+      release(part)
+      live.delete(i)
+    }
+    for (const i of props.keys()) if (i < first - 1 || i > last + 1) props.delete(i)
+    if (pending && (pending.i < first || pending.i > last)) pending = null
+    for (let i = first; i <= last; i++) {
+      if (live.has(i)) continue
+      if (pending?.i !== i) {
+        // Don't keep impacts, felled gates or wind state in the cache
+        // used for the snow drifts of a neighbouring section.
+        const objects = resume?.get(i) ?? items(i).map((p) => ({ ...p }))
+        const nearby = [...items(i - 1), ...objects, ...items(i + 1)]
+        pending = { i, builder: prepare(i, objects, nearby) }
+      }
+      const urgent = i * length < d + horizon + 12
+      let step
+      do {
+        step = pending.builder.next()
+        if (urgent && !step.done && deadline !== undefined && performance.now() >= deadline)
+          return false
+      } while (urgent && !step.done)
+      if (!step.done) break
+      const part = step.value
+      live.set(i, part)
+      attach(part)
+      pending = null
+    }
+    return true
+  }
   return {
     live,
     clear() {
@@ -54,35 +88,15 @@ export function streamCourse<Part>(
       live.clear()
       props.clear()
     },
-    follow(d: number, resume?: ReadonlyMap<number, Prop[]>) {
-      const first = Math.floor((d - (inPark ? retain : 72)) / length)
-      const last = Math.floor((d + preload) / length)
-      for (const [i, part] of live) {
-        if (i >= first && i <= last) continue
-        release(part)
-        live.delete(i)
-      }
-      for (const i of props.keys()) if (i < first - 1 || i > last + 1) props.delete(i)
-      if (pending && (pending.i < first || pending.i > last)) pending = null
-      for (let i = first; i <= last; i++) {
-        if (live.has(i)) continue
-        if (pending?.i !== i) {
-          // Don't keep impacts, felled gates or wind state in the cache
-          // used for the snow drifts of a neighbouring section.
-          const objects = resume?.get(i) ?? items(i).map((p) => ({ ...p }))
-          const nearby = [...items(i - 1), ...objects, ...items(i + 1)]
-          pending = { i, builder: prepare(i, objects, nearby) }
-        }
-        const urgent = i * length < d + horizon + 12
-        let step
-        do step = pending.builder.next()
-        while (urgent && !step.done)
-        if (!step.done) break
-        const part = step.value
-        live.set(i, part)
-        attach(part)
-        pending = null
-      }
+    follow,
+    // Allow input and paint between batches at startup. Live movement
+    // must still fill the visible region synchronously after a teleport.
+    async prime(
+      d: number,
+      yieldToBrowser: () => Promise<void>,
+      resume?: ReadonlyMap<number, Prop[]>,
+    ) {
+      while (!follow(d, resume, performance.now() + 7)) await yieldToBrowser()
     },
   }
 }

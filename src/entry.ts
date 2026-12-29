@@ -3,7 +3,8 @@ import { snowCourse } from './snow/terrain/levels.ts'
 import './game/loading.css'
 import { freeRoamQuery } from './game/experience.ts'
 import { readCamera, readStyle, posterURL } from './shared/art.ts'
-import { launch, launchParams as params } from './game/launch.ts'
+import { warmKits } from './snow/rendering/kits.ts'
+import { compact, launch, launchParams as params, recovery } from './game/launch.ts'
 const before = params.toString()
 freeRoamQuery(params)
 if (before !== params.toString())
@@ -27,5 +28,9 @@ else if (!rideHost && snowCourse(level)) {
 if (!snowCourse(level)) {
   void import('./menu/home.ts')
 } else {
-  void launch(() => import('./snow/main.ts'))
+  void launch(() => {
+    const main = import('./snow/main.ts')
+    warmKits(compact, !recovery && readStyle(params) === 'miniature')
+    return main
+  })
 }

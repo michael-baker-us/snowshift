@@ -230,3 +230,14 @@ test('cloud lighting interpolates across midnight, fills in stages and resets on
   assert.notEqual(portrait.a, next.a)
   assert.deepEqual(portrait.b, bakeShadow(volume, sunDirection(1, 0.5)))
 })
+
+test('compact cloud maps match GPU and CPU sampling and cast varying shadows', async () => {
+  const small = await readFile(new URL('../src/assets/mobile/clouds.bin', import.meta.url))
+  const upper = await readFile(new URL('../src/assets/mobile/cirrus.bin', import.meta.url))
+  const { field, cirrus } = cloudTextures(small, upper)
+  assert.equal(field.image.width, 48)
+  assert.equal(cirrus.image.width, 384)
+  assert.equal(cloudSample(small, 0.5 / 48, 0.5 / 48, 0.5 / 48), small[0] / 255)
+  const shadows = bakeShadow(small, sunDirection(12))
+  assert.ok(Math.max(...shadows) - Math.min(...shadows) > 40)
+})

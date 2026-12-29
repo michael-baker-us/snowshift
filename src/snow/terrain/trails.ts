@@ -94,8 +94,12 @@ export function shoulderRise(u: number) {
   return (1.45 * sq(edge)) / (12 + edge) - 0.041 * sq(crest)
 }
 
-export function mountainHeight(id: Exclude<Mountain, 'pass'>, u: number, d: number) {
-  const gap = trailGap(id, u, d)
+export function mountainHeight(
+  id: Exclude<Mountain, 'pass'>,
+  u: number,
+  d: number,
+  gap = trailGap(id, u, d),
+) {
   const left = smooth((-u - 8) / 63)
   const right = smooth((u - 46) / 110)
   const bank = smooth((gap - 3) / (id === 'cinder' ? 17 : 31))

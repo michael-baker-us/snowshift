@@ -49,7 +49,9 @@ function trackRequests() {
 export async function measureLoads(page: Page, url: string) {
   await page.addInitScript(trackRequests)
   for (const level of snowLevels) {
-    await page.goto(url + '?' + new URLSearchParams({ level }))
+    const target = new URL(url)
+    target.searchParams.set('level', level)
+    await page.goto(target.href)
     await page.waitForSelector('#start')
     const metrics = await page.evaluate(async () => {
       for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)

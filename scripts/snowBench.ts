@@ -3,7 +3,7 @@ import { snowLevels } from '../src/snow/terrain/levels.ts'
 
 declare global {
   interface Window {
-    snowDraws?: { vertices: number; calls: number }
+    snowDraws?: { vertices: number; calls: number; upload: number }
   }
 }
 
@@ -12,8 +12,14 @@ declare global {
 function trackDraws() {
   if (typeof GPURenderPassEncoder === 'undefined') return
   const pass = GPURenderPassEncoder.prototype
-  const stats = { vertices: 0, calls: 0 }
+  const stats = { vertices: 0, calls: 0, upload: 0 }
   window.snowDraws = stats
+  const write = GPUQueue.prototype.writeBuffer
+  GPUQueue.prototype.writeBuffer = function (buffer, offset, data, start, size) {
+    const stride = 'BYTES_PER_ELEMENT' in data ? Number(data.BYTES_PER_ELEMENT) : 1
+    stats.upload += size === undefined ? data.byteLength - (start ?? 0) * stride : size * stride
+    write.call(this, buffer, offset, data, start, size)
+  }
   const draw = pass.draw,
     indexed = pass.drawIndexed
   pass.draw = function (count, instances = 1, ...args) {
@@ -48,7 +54,8 @@ export async function measureSnow(page: Page, base: string) {
       const size = () => canvas.width + '×' + canvas.height
       const initial = size()
       const start = performance.now()
-      const deltas: number[] = []
+      const deltas: number[] = [],
+        uploads: number[] = []
       const stats = window.snowDraws
       let last = 0,
         vertices = 0,
@@ -66,8 +73,9 @@ export async function measureSnow(page: Page, base: string) {
           deltas.push(t - last)
           vertices += stats?.vertices ?? 0
           draws += stats?.calls ?? 0
+          if (stats) uploads.push(stats.upload)
         }
-        if (stats) stats.calls = stats.vertices = 0
+        if (stats) stats.calls = stats.vertices = stats.upload = 0
         if (next < turns.length && t - start >= turns[next][0]) {
           const old = turns[next - 1]?.[1],
             code = turns[next++][1]
@@ -77,6 +85,7 @@ export async function measureSnow(page: Page, base: string) {
         last = t
       }
       deltas.sort((a, b) => a - b)
+      uploads.sort((a, b) => a - b)
       const n = deltas.length
       return {
         api: canvas.dataset.renderer,
@@ -85,6 +94,11 @@ export async function measureSnow(page: Page, base: string) {
         frames: n,
         medianMs: Math.round(deltas[Math.floor(n * 0.5)]),
         p95Ms: Math.round(deltas[Math.floor(n * 0.95)]),
+        p99Ms: Math.round(deltas[Math.floor(n * 0.99)]),
+        over33ms: deltas.filter((delta) => delta > 1000 / 30).length,
+        p99UploadKiB: draws && uploads.length
+          ? Math.round(uploads[Math.floor(uploads.length * 0.99)] / 1024)
+          : undefined,
         triangles: draws ? Math.round(vertices / (3 * n)) : null,
         draws: draws ? Math.round(draws / n) : null,
         metres: document.querySelector('#meters')?.textContent,

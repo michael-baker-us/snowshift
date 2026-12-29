@@ -13,10 +13,10 @@ const span = 18,
 const fields = { position: 3, normal: 3, powder: 1, ice: 1, ao: 1, lateral: 1 }
 const stride = 10
 
-export function surface(material?: T.Material, refine = false) {
+export function surface(material?: T.Material, refine = false, limited = false) {
   // Spend the extra vertices on the track, not the entire 430 m face.
   // Miniature needs a denser grid for the individually displaced fibres.
-  const along = refine ? 6 : 4
+  const along = limited ? (refine ? 4 : 2) : refine ? 6 : 4
   const columns = refine ? (coarse - 1) * 3 + 1 : coarse + 136
   const rows = span * 2 * along + 1
   const pitch = columns * stride
@@ -31,26 +31,54 @@ export function surface(material?: T.Material, refine = false) {
     offset += size
   }
   const Index = rows * columns >= 65535 ? Uint32Array : Uint16Array
-  const indices = new Index((columns - 1) * (rows - 1) * 6)
+  // Rows live in a ring. Only the two seams and the gap separating them
+  // differ from the regular topology, even when a strip wraps in memory.
+  const strip = (columns - 1) * 6
+  const indices = new Index(rows * strip)
+  let head = 0
+  const row = (j: number) => (head + j) % rows
   const split = new Uint16Array(coarse)
   const join = new Uint16Array(columns)
   const index = new T.BufferAttribute(indices, 1)
   geo.setIndex(index)
-  function connect(j: number) {
-    let n = (j - 1) * (columns - 1) * 6
+  function connect(j: number, seam: 'back' | 'front' | 'gap' | 'plain') {
+    let n = j * strip
+    if (seam === 'gap') {
+      indices.fill(0, n, n + strip)
+      return
+    }
+    const a = j * columns,
+      b = ((j + 1) % rows) * columns
     for (let i = 1; i < columns; i++) {
-      const a = (j - 1) * columns,
-        b = j * columns
-      const left = a + (j === 1 ? join[i - 1] : i - 1)
-      const right = a + (j === 1 ? join[i] : i)
-      const front = b + (j === rows - 1 ? join[i] : i)
+      const left = a + (seam === 'back' ? join[i - 1] : i - 1)
+      const right = a + (seam === 'back' ? join[i] : i)
+      const front = b + (seam === 'front' ? join[i] : i)
       indices[n++] = left
       indices[n++] = right
       indices[n++] = front
       indices[n++] = left
       indices[n++] = front
-      indices[n++] = b + (j === rows - 1 ? join[i - 1] : i - 1)
+      indices[n++] = b + (seam === 'front' ? join[i - 1] : i - 1)
     }
+  }
+  for (let j = 0; j < rows; j++) connect(j, 'plain')
+
+  function moveSeams(shift: number) {
+    index.clearUpdateRanges()
+    function patch(j: number, seam: Parameters<typeof connect>[1]) {
+      connect(j, seam)
+      index.addUpdateRange(j * strip, strip)
+    }
+    if (shift) {
+      patch(row(rows - 2), 'plain')
+      patch(row(rows - 1), 'plain')
+      patch(head, 'plain')
+      head = row(shift)
+    }
+    patch(row(rows - 2), 'front')
+    patch(row(rows - 1), 'gap')
+    patch(head, 'back')
+    index.needsUpdate = true
   }
   // Keep the vertex count fixed. Reserve a vertex for every coarse column
   // and spend the extra columns in three bands around the active tracks.
@@ -63,12 +91,9 @@ export function surface(material?: T.Material, refine = false) {
     }
     for (let i = 0; i < coarse - 1; i++) join.fill(split[i], split[i], split[i + 1])
     join[columns - 1] = columns - 1
-    connect(1)
-    connect(rows - 1)
   }
   let focus = 0
   layout(focus)
-  for (let j = 2; j < rows - 1; j++) connect(j)
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
   mesh.receiveShadow = true
@@ -89,10 +114,10 @@ export function surface(material?: T.Material, refine = false) {
   function updateBed(start: number, focusX: number) {
     const mid = split[(coarse - 1) / 2] * stride
     const left = Math.floor(focusX) - halfSpan
-    const base = data[mid + 1]
+    const base = data[head * pitch + mid + 1]
     bounds.value.set(left, start, base)
     for (let j = 0; j < h; j++) {
-      let k = j * along * pitch
+      let k = row(j * along) * pitch
       const last = k + (columns - 2) * stride
       for (let i = 0; i < w; i++) {
         const x = left + i * 0.5
@@ -126,40 +151,32 @@ export function surface(material?: T.Material, refine = false) {
   function regrid(next: number) {
     focus = next
     layout(focus)
-    // Only the boundary triangles change. The middle is a regular grid.
-    const count = (columns - 1) * 6
-    index.clearUpdateRanges()
-    index.addUpdateRange(0, count)
-    index.addUpdateRange(indices.length - count, count)
-    index.needsUpdate = true
     origin = NaN
   }
-  function follow(
-    d: number,
-    sections: ReadonlyMap<number, { mesh: T.Mesh; rear?: T.Mesh }>,
-    x = center(d),
-  ) {
+  function follow(d: number, sections: ReadonlyMap<number, { mesh: T.Mesh }>, x = center(d)) {
     const start = Math.floor(d / advance) * advance - 12
     const lateral = T.MathUtils.clamp(x - center(d), -mountainLimit, mountainLimit)
-    if (Math.abs(lateral - focus) > 2.6) regrid(Math.round(lateral / 2) * 2)
+    // Centre the next band a little ahead of a traverse. Four metre cells
+    // overlap by 1.2 m, preventing repeated rebuilds at a cell boundary.
+    if (Math.abs(lateral - focus) > 2.6) regrid(Math.round(lateral / 4) * 4)
     if (origin === start) {
       if (Math.abs(x - bounds.value.x - halfSpan) > 12) updateBed(start, x)
       return
     }
     const shift = (start - origin) * 2 * along
-    let first = 0
-    if (shift > 0 && shift < rows) {
-      data.copyWithin(0, shift * pitch)
-      first = rows - shift
+    const rolling = shift > 0 && shift < rows - 1
+    const first = rolling ? rows - shift : 0
+    moveSeams(rolling ? shift : 0)
+    buffer.clearUpdateRanges()
+    if (rolling) {
+      const offset = row(first)
+      const count = Math.min(rows - offset, shift)
+      buffer.addUpdateRange(offset * pitch, count * pitch)
+      if (count < shift) buffer.addUpdateRange(0, (shift - count) * pitch)
     }
     origin = start
     const end = start + span
-    for (const [id, { mesh, rear }] of sections) {
-      if (rear) {
-        const back = Math.max(0, start - id * length)
-        rear.visible = back > 0
-        rear.geometry.setDrawRange(0, Math.min(back, length) * 2 * (coarse - 1) * 6)
-      }
+    for (const [id, { mesh }] of sections) {
       const skip = Math.max(0, end - id * length)
       mesh.visible = skip < length
       if (mesh.visible) drawPiste(mesh.geometry, skip, id * length - end >= 108)
@@ -170,7 +187,7 @@ export function surface(material?: T.Material, refine = false) {
       const id = Math.floor(distance / length)
       const attrs = sections.get(id)!.mesh.geometry.attributes
       const base = (distance - id * length) * 2 * coarse
-      let dest = j * pitch
+      let dest = row(j) * pitch
       for (const name of Object.keys(fields) as (keyof typeof fields)[]) {
         const src = attrs[name].array,
           size = fields[name]
@@ -188,10 +205,13 @@ export function surface(material?: T.Material, refine = false) {
         dest += size
       }
       if (j === 0) continue
-      const a = (j - along) * pitch
+      const a = row(j - along) * pitch,
+        b = row(j) * pitch
       for (let v = 1; v < along; v++) {
-        for (let i = a; i < a + pitch; i++)
-          data[i + v * pitch] = data[i] + (data[i + along * pitch] - data[i]) * (v / along)
+        const target = row(j - along + v) * pitch
+        const t = v / along
+        for (let i = 0; i < pitch; i++)
+          data[target + i] = data[a + i] + (data[b + i] - data[a + i]) * t
       }
     }
     updateBed(start, x)
@@ -199,6 +219,9 @@ export function surface(material?: T.Material, refine = false) {
   }
   return {
     mesh,
+    get back() {
+      return origin
+    },
     follow,
     bedHeight,
     bedIce,

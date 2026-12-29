@@ -1,3 +1,4 @@
+import { compact } from '../game/launch.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { PhysicsClock, tick } from './physics/physicsClock.ts'
 import { center, height } from './terrain/heightfield.ts'
@@ -13,7 +14,7 @@ import { knock } from './atmosphere/wind.ts'
 import { Sled } from './physics/sled.ts'
 import { clamp } from '../shared/math.ts'
 import { mountain, inPark, selectLevel } from './terrain/park.ts'
-import { createScene } from './scene.ts'
+import { createScene, yieldToBrowser } from './scene.ts'
 import { Conditions, weatherBank } from './atmosphere/conditions.ts'
 import { createRenderer, pixelRatio, initialStyle } from './rendering/renderer.ts'
 import type { ArtStyle } from '../shared/art.ts'
@@ -32,7 +33,7 @@ export async function createWorld(
   const { lens } = chase
   const conditions = new Conditions()
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
-  const clouds = loadClouds()
+  const clouds = loadClouds(compact)
   let wake = SnowWake.forStyle(initialStyle)
   async function build(
     target: HTMLCanvasElement,
@@ -81,8 +82,7 @@ export async function createWorld(
   reset(initial)
   let density = 1,
     sampleTimeSec = 0,
-    sampleCount = 0,
-    headroom = 0
+    sampleCount = 0
   function resize() {
     const { display, sky } = graphics
     const w = innerWidth,
@@ -123,19 +123,13 @@ export async function createWorld(
     // Reduce fill rate on slower phones. Keep touch coordinates in CSS pixels.
     if (playing && dt > 0 && display.style !== 'pixel') {
       // Use wall time so a struggling phone needn't wait 90 slow frames.
-      // Allow a longer stable interval before spending the savings again.
       sampleTimeSec += dt
       sampleCount++
       if (sampleTimeSec >= 1.2) {
-        const average = sampleTimeSec / sampleCount
-        headroom = average < 0.018 ? headroom + 1 : 0
-        const next =
-          display.artQuality?.(1 / average) ??
-          clamp(density + (average > 0.024 ? -0.1 : headroom >= 3 ? 0.05 : 0), 0.62, 1)
+        const next = display.artQuality(sampleCount / sampleTimeSec)
         if (next !== density) {
           density = next
           resize()
-          headroom = 0
         }
         sampleCount = sampleTimeSec = 0
       }
@@ -290,9 +284,11 @@ export async function createWorld(
     else lens.flow.setScalar(0)
     fx.update(s, dt, time, playing, camera, lens.rush)
   }
-  async function prepare(input: GameInput) {
+  async function prepare(input: GameInput, props?: ReadonlyMap<number, Prop[]>) {
     const { scene, display } = graphics
-    if (!display.mobile && !rideHost) return
+    if (display.compact || rideHost || props)
+      await graphics.course.prime(player.d, yieldToBrowser, props)
+    if (!display.compact && !rideHost) return
     update(0, false, input)
     await display.renderer.compileAsync(scene, camera)
   }
@@ -353,11 +349,10 @@ export async function createWorld(
       target.setAttribute('aria-label', original.getAttribute('aria-label')!)
       graphics = await build(target, next, Promise.resolve(assets))
       graphics.air.cloudMotion = motion
-      graphics.course.restore(player.d, props)
       density = 1
-      sampleTimeSec = sampleCount = headroom = 0
+      sampleTimeSec = sampleCount = 0
       resize()
-      await prepare(input)
+      await prepare(input, props)
       frame(0, false, input)
       original.replaceWith(target)
       canvas = target

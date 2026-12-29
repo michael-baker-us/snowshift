@@ -1,4 +1,4 @@
-import { snowKits } from '../src/snow/rendering/kits.ts'
+import { snowKits, mobileAlpine } from '../src/snow/rendering/kits.ts'
 import { modelMesh } from '../src/snow/rendering/models.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -195,4 +195,53 @@ test('mixed stands stay off the racing line and under the lift clearance', () =>
   assert.ok(profiles.some((f) => f.frost > 0.9))
   assert.ok(profiles.some((f) => f.frost < 0.1))
   assert.deepEqual(section(0), stands[0])
+})
+
+test('compact scenery retains each model, surface tags, geometry bounds and valid indices', async () => {
+  const [full, compact] = await Promise.all([readModel(snowKits.alpine), readModel(mobileAlpine)])
+  let before = 0,
+    after = 0
+  for (const name of [
+    'Rock0',
+    'Rock1',
+    'Rock2',
+    'Birch',
+    'Snag',
+    'Scrub',
+    'Trunk',
+    'Lodge',
+    'Lift',
+    'Tower',
+    'Flag',
+    'Basket',
+    'Fence',
+    'Glazing',
+    'Spokes',
+    'TrackLug',
+  ]) {
+    const original = modelMesh(full, name).geometry
+    const small = modelMesh(compact, name).geometry
+    before += original.index!.count
+    after += small.index!.count
+    const count = small.attributes.position.count
+    assert.ok(
+      small.index!.array.every((i) => i < count),
+      name,
+    )
+    assert.ok(new Set(small.index!.array).size === count, name)
+    for (const attribute of Object.values(small.attributes))
+      assert.equal(attribute.count, count, name)
+    for (const corner of ['min', 'max'] as const) {
+      assert.ok(small.boundingBox![corner].distanceTo(original.boundingBox![corner]) < 0.001, name)
+    }
+    if (name.startsWith('Rock')) {
+      assert.ok(small.index!.count > 900 * 3, name)
+      assert.ok(Math.abs(small.boundingBox!.max.y - original.boundingBox!.max.y) < 0.01, name)
+    } else if (original.attributes.uv) {
+      const tags = (attr: typeof original.attributes.uv) =>
+        new Set(Array.from({ length: attr.count }, (_, i) => attr.getX(i)))
+      assert.deepEqual(tags(small.attributes.uv), tags(original.attributes.uv), name)
+    }
+  }
+  assert.ok(after < before * 0.6)
 })

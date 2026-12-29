@@ -144,3 +144,22 @@ test('rebuilding graphics preserves impacted objects without keeping the old sce
   second.follow(0)
   assert.ok(!second.live.get(0)!.items.some((p) => p.broken))
 })
+
+test('loading can yield inside one tile without rebuilding it or skipping the visible horizon', async () => {
+  const starts = new Set<number>()
+  const stream = streamCourse(
+    function* (i) {
+      assert.ok(!starts.has(i))
+      starts.add(i)
+      yield
+      yield
+      return i
+    },
+    () => {},
+    () => {},
+  )
+  assert.equal(stream.follow(0, undefined, 0), false)
+  assert.equal(stream.live.size, 0)
+  await stream.prime(0, async () => {})
+  for (let i = -1; i <= Math.floor(horizon / length); i++) assert.ok(stream.live.has(i))
+})

@@ -8,6 +8,10 @@ const menu = process.argv.includes('--menu')
 const loads = process.argv.includes('--load')
 const snow = process.argv.includes('--snow')
 const garage = process.argv.includes('--garage')
+const profile = new URLSearchParams()
+for (const option of ['lite', 'webgl']) {
+  if (process.argv.includes('--' + option)) profile.set(option, '')
+}
 
 // Count from tab selection through a paint opportunity after the real model
 // is drawn. Re-entering the tab uses the decoded mesh and a new GPU context.
@@ -128,11 +132,11 @@ try {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
       if (snow) {
-        await measureSnow(page, url)
+        await measureSnow(page, url + '?' + profile)
         continue
       }
       if (loads) {
-        await measureLoads(page, url)
+        await measureLoads(page, url + '?' + profile)
         continue
       }
       if (garage) {

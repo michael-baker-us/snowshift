@@ -1,5 +1,6 @@
+import { drawRear } from '../src/snow/surface/pisteGrid.ts'
 import { selectLevel } from '../src/snow/terrain/park.ts'
-import { surfaceIce, powderDepth } from '../src/snow/terrain/heightfield.ts'
+import { center, surfaceIce, powderDepth } from '../src/snow/terrain/heightfield.ts'
 import { length, pisteColumns } from '../src/snow/terrain/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -23,15 +24,22 @@ test('the moving snow mesh meets the piste across section changes and restart', 
     layer.follow(d, sections)
     layer.follow(d + 2.99, sections)
     assert.equal(fine.data.version, version + 1)
-    const end: number = -fine.getZ(fine.count - 1)
+    // The strip wraps in physical storage. Find its two logical seams.
+    let front = 0,
+      back = 0
+    for (let k = 1; k < fine.count; k++) {
+      if (fine.getZ(k) <= fine.getZ(front)) front = k
+      if (fine.getZ(k) > fine.getZ(back)) back = k
+    }
+    const end: number = -fine.getZ(front)
     const id = Math.floor(end / length)
     const next = sections.get(id)!.mesh.geometry
     const start = next.index!.getX(next.drawRange.start)
     const far = next.attributes.position
     assert.equal(end, d + 6)
-    assert.equal(-fine.getZ(0), d - 12)
+    assert.equal(-fine.getZ(back), d - 12)
     assert.equal(far.getZ(start), -end)
-    assert.equal(far.getY(start + pisteColumns - 1), fine.getY(fine.count - 1))
+    assert.equal(far.getY(start + pisteColumns - 1), fine.getY(front))
     assert.equal(sections.get(id - 1)!.mesh.visible, false)
   }
 })
@@ -82,4 +90,91 @@ test('exposed blue ice matches contact coordinates and stays off deep snow and t
   } finally {
     selectLevel('pass')
   }
+})
+
+test('rolling strips upload only new rows and reproduce a fresh surface across wraps', () => {
+  const sections = new Map(
+    [-1, 0, 1].map((i) => [i, { mesh: piste(undefined, i * length, (i + 1) * length, []) }]),
+  )
+  for (const [refine, limited] of [
+    [false, false],
+    [true, false],
+    [true, true],
+    [false, true],
+  ]) {
+    const layer = surface(undefined, refine, limited)
+    const { attributes, index } = layer.mesh.geometry
+    const position = attributes.position as InterleavedBufferAttribute
+    const buffer = position.data
+    const gpu = new Float32Array(buffer.array.length)
+    const topology = index!.array.slice()
+    // Recreate GPU subrange updates, including wrap, regrid and reset.
+    for (const d of [
+      0, 3, 6, 9, 12, 15, 18, 21, 24, 30, 42, 48, 54, 57, 60, 63, 66, 69, 72, 75, 78, 3, 0,
+    ]) {
+      layer.follow(d, sections)
+      if (buffer.updateRanges.length) {
+        const written = buffer.updateRanges.reduce((sum, r) => sum + r.count, 0)
+        if (d === 3) assert.ok(written < gpu.length / 6)
+        for (const { start, count } of buffer.updateRanges)
+          gpu.set(buffer.array.subarray(start, start + count), start)
+      } else gpu.set(buffer.array)
+      for (const { start, count } of index!.updateRanges)
+        topology.set(index!.array.subarray(start, start + count), start)
+      assert.deepEqual(gpu, buffer.array)
+      assert.deepEqual(topology, index!.array)
+      if (![21, 69, 75, 0].includes(d)) continue
+      const fresh = surface(undefined, refine, limited)
+      fresh.follow(d, sections)
+      const expected = (fresh.mesh.geometry.attributes.position as InterleavedBufferAttribute).data
+      let first = 0
+      while (first < position.count && position.getZ(first) !== 12 - d) first++
+      assert.ok(first < position.count)
+      const offset = first * buffer.stride
+      assert.deepEqual(gpu.subarray(offset), expected.array.subarray(0, gpu.length - offset))
+      assert.deepEqual(gpu.subarray(0, offset), expected.array.subarray(gpu.length - offset))
+      // No face may bridge the eighteen metre gap between the two seams.
+      let max = 0
+      for (let k = 0; k < topology.length; k += 3)
+        max = Math.max(max, Math.abs(position.getZ(topology[k]) - position.getZ(topology[k + 2])))
+      assert.ok(max > 0 && max <= 0.25)
+    }
+  }
+})
+
+test('streamed normals agree with Three on the same full-resolution triangles', () => {
+  const geo = piste(undefined, 14, 45, []).geometry
+  const expected = geo.attributes.normal.array
+  geo.setIndex(Array.from(geo.index!.array.slice(0, geo.drawRange.count)))
+  geo.deleteAttribute('normal')
+  geo.computeVertexNormals()
+  const actual = geo.attributes.normal.array
+  let delta = 0
+  for (let i = 0; i < actual.length; i++) delta = Math.max(delta, Math.abs(expected[i] - actual[i]))
+  assert.ok(delta < 0.000001)
+})
+
+test('uphill camera reveals the retained piste up to the track seam and chase culls it', () => {
+  const geo = piste(undefined, -length, 0, []).geometry
+  const row = (pisteColumns - 1) * 6
+  assert.equal(drawRear(geo, -length, -12, -9), false)
+  assert.equal(drawRear(geo, -length, -12, -16.1), true)
+  assert.equal(geo.drawRange.start, (length * 2 - 33) * row)
+  assert.equal(geo.drawRange.count, 9 * row)
+  assert.equal(drawRear(geo, -length, 3, -100), true)
+  assert.equal(geo.drawRange.start, 0)
+  assert.equal(geo.drawRange.count, 2 * length * row)
+})
+
+test('a traverse keeps the rider in the fine band without rebuilding at each two metre mark', () => {
+  const sections = new Map(
+    [-1, 0].map((i) => [i, { mesh: piste(undefined, i * length, (i + 1) * length, []) }]),
+  )
+  const layer = surface(undefined, true)
+  const pos = layer.mesh.geometry.attributes.position as InterleavedBufferAttribute
+  const x = center(0)
+  for (const offset of [0, 2.7, 3, 1.6, 2.9, 4.7, 6.4]) layer.follow(0, sections, x + offset)
+  assert.equal(pos.data.version, 2)
+  layer.follow(0, sections, x + 6.7)
+  assert.equal(pos.data.version, 3)
 })

@@ -14,13 +14,13 @@ export function trailDistance(u: number, d: number) {
 }
 // Relative depth of loose snow. The banks collect powder and irregular
 // tongues of windblown snow extend across the hardpack.
-export function powderDepth(x: number, d: number) {
-  const u = x - center(d)
-  let lane = Math.abs(u)
-  if (mountain) {
-    lane = trailGap(mountain, u, d)
-    if (mountain === 'pass') lane = Math.min(lane, trailDistance(u, d) + 1.6)
-  }
+export function powderDepth(
+  x: number,
+  d: number,
+  u = x - center(d),
+  lane = mountain ? trailGap(mountain, u, d) : Math.abs(u),
+) {
+  if (mountain === 'pass') lane = Math.min(lane, trailDistance(u, d) + 1.6)
   const base = mountain === 'cloudbreak' ? 0.21 : mountain === 'cinder' ? 0.025 : 0.06
   const bank = clamp((lane - 4.3 + 0.75 * Math.sin(0.35 * d + 0.47 * u)) / 4.9, 0, 1)
   if (inPark) return 0.025 + 0.8 * bank ** 2
@@ -56,10 +56,9 @@ export function penetration(depth: number, load: number, churn: number, ice = 0)
   return pressed * (1 - ice * 0.96)
 }
 
-export function height(x: number, d: number) {
+export function height(x: number, d: number, u = x - center(d), gap?: number) {
   if (inPark) return parkHeight(x, d)
-  const u = x - center(d)
-  if (mountain && mountain !== 'pass') return mountainHeight(mountain, u, d)
+  if (mountain && mountain !== 'pass') return mountainHeight(mountain, u, d, gap)
   const a = Math.abs(u)
   const edge = Math.max(0, a - 7.8)
   const bank = ((edge * edge) / (20 + edge)) * 0.54 * (1 + 0.37 * Math.sin(0.07 * d + 0.11 * x))

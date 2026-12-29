@@ -1,4 +1,4 @@
-import { cloudSize as size, cirrusSize as highSize } from './clouds.ts'
+import { cloudSize, cirrusSize } from './clouds.ts'
 import { mountainGrade } from './conditions.ts'
 import * as T from 'three/webgpu'
 import { startHours } from './day.ts'
@@ -57,7 +57,7 @@ export function cloudSample(
   x: number,
   y: number,
   z: number,
-  n = size,
+  n: number = cloudSize(bytes),
 ) {
   const u = (x - Math.floor(x)) * n + n - 0.5
   const v = (y - Math.floor(y)) * n + n - 0.5
@@ -243,6 +243,6 @@ export function sunlight(
   const v =
     (camera.z / highCloud.scale + sun.z * far + wind * highCloud.speed * 0.15) / highCloud.depth +
     highCloud.z
-  const sheet = cloudSample(highBytes, u, v, 0, highSize)
+  const sheet = cloudSample(highBytes, u, v, 0, cirrusSize(highBytes))
   return low * (1 - 0.77 * smooth(0.38, 0.74, sheet - clearing(sun)))
 }

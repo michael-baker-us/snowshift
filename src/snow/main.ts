@@ -165,6 +165,14 @@ el('#audio').onclick = () => {
   el('#audio').blur()
 }
 const ride = bindRide(input, touch, preferences, () => state, start, restart, settings)
+document.addEventListener('visibilitychange', () => {
+  last = performance.now()
+  if (state !== 'running' || preview) return
+  if (document.hidden) {
+    ride.reset()
+    sound.pause()
+  } else sound.start()
+})
 function animate(t: number) {
   // Keep the summit alive at low cost. An edit or drop bypasses the idle cap.
   const summit = state === 'ready' ? rideHost : undefined
@@ -174,12 +182,12 @@ function animate(t: number) {
   }
   const dt = clamp((t - last) / 1000, 0, 0.075)
   last = t
-  if (state === 'paused' || (dialog.open && state === 'ready')) {
+  if (document.hidden || state === 'paused' || (dialog.open && state === 'ready')) {
     requestAnimationFrame(animate)
     return
   }
   if (summit) {
-    if (summit.visible && !document.hidden) {
+    if (summit.visible) {
       world.menuFrame(dt, input, menuAngle)
       if (dirty) {
         const { dataset } = world.canvas
@@ -192,7 +200,7 @@ function animate(t: number) {
     requestAnimationFrame(animate)
     return
   }
-  if (!dialog.open && !document.hidden) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
+  if (!dialog.open) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
   const s = world.frame(dt, state === 'running', input)
   // A jump released just before the lip is already committed. Let the
   // player queue a trick during that short wait, without applying brakes.

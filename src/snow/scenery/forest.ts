@@ -27,6 +27,7 @@ import {
   visibility,
 } from './visibility.ts'
 import { snow } from '../surface/snowMaterial.ts'
+import { drawRear } from '../surface/pisteGrid.ts'
 import { buildPiste } from '../surface/piste.ts'
 import { forestBatches } from './forestBatches.ts'
 import { forestMargins, hasCanopy, type Canopy } from './margins.ts'
@@ -45,6 +46,7 @@ export function forest(
   maps: Maps | null,
   style: ArtStyle = 'original',
   phone = false,
+  limited = false,
 ) {
   const miniature = style === 'miniature'
   const lodgeHeight = miniature ? 0.807 : 1
@@ -65,6 +67,7 @@ export function forest(
       const geo = new T.BufferGeometry()
       for (const [k, v] of Object.entries(mesh.geometry.attributes)) geo.setAttribute(k, v)
       geo.setIndex(mesh.geometry.index)
+      geo.boundingSphere = mesh.geometry.boundingSphere
       const rear = new T.Mesh(geo, ground)
       rear.visible = false
       rear.receiveShadow = true
@@ -89,7 +92,7 @@ export function forest(
     },
   )
   const lists = stream.live
-  const layer = surface(ground, miniature)
+  const layer = surface(ground, miniature, limited)
   scene.add(layer.mesh)
   if (miniature) scene.add(flockLayer(layer.bedHeight, layer.bedIce, phone))
 
@@ -108,6 +111,17 @@ export function forest(
     sunlight = new T.Frustum()
   const matrix = new T.Matrix4()
   const sphere = new T.Sphere()
+  const corner = new T.Vector3()
+  // The chase camera usually sees none of the uphill slope. Account for
+  // tilted, offset, uphill and isometric views using the actual frustum.
+  function uphillLimit(camera: T.PerspectiveCamera) {
+    let z = camera.position.z
+    for (let i = 0; i < 4; i++) {
+      corner.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, 1).unproject(camera)
+      z = Math.max(z, corner.z)
+    }
+    return -z - 2
+  }
   function frustum(out: T.Frustum, camera: T.Camera) {
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     out.setFromProjectionMatrix(matrix, camera.coordinateSystem)
@@ -127,7 +141,7 @@ export function forest(
     syncWake,
     // Keep impacts and tree movement, never the old style's meshes.
     snapshot: () => new Map(Array.from(lists, ([id, part]) => [id, part.items])),
-    restore: stream.follow,
+    prime: stream.prime,
     sightLine(s: Sled, camera: T.PerspectiveCamera, isometric: boolean) {
       overhead.value = Number(isometric)
       rider.value.set(s.x, s.y + 0.98, -s.d)
@@ -202,7 +216,9 @@ export function forest(
       // distance. Keep streaming the full pass as the weather clears.
       const fogEnd = 2.8 / air.fogDensity.value + 20
       const limit = Math.min(sceneryEnd, fogEnd)
+      const uphill = camera ? uphillLimit(camera) : -Infinity
       for (const [i, l] of lists) {
+        l.rear.visible = drawRear(l.rear.geometry, i * length, layer.back, uphill)
         const start = i * length - sled.d
         if (start > horizon) {
           l.mesh.visible = false

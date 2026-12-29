@@ -15,11 +15,21 @@ Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An 
 
 Vite bundles the TypeScript app. Node runs the tests and tools by stripping types, so include the `.ts` extension in local imports and use `import type` for types.
 
-### Mobile rendering
+### Mobile and low-power rendering
 
-Phones start with smaller baked textures and no multisampling. Original has a 680,000-pixel ceiling and skips post-processing. Painterly, Miniature and Poly start at up to 520,000 pixels and hold that resolution at a steady 30 fps. High-density WebGPU phones can rise to 1.02 million pixels after sustained performance at 51 fps or higher. Lite and WebGL 2 launches stay within the startup budget. Pixel art uses a lower resolution with a 380-pixel cap on the long edge. WebGPU stays enabled where available. Mobile runs use a smaller shadow map. After a mobile tab reopens an interrupted level load within two minutes, the game tries WebGL 2 at up to 400,000 pixels if the browser retained tab storage. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` to request this recovery profile directly.
+| Profile | Starting render budget | Shadows |
+| --- | --- | --- |
+| Desktop | Up to 2.8 million pixels | 2048² |
+| Phone or tablet | 680,000 pixels in Original, 520,000 in the other full-resolution styles | 1024² |
+| [Lite](https://michael-baker-us.github.io/wildline/?lite) | 400,000 pixels at up to 1× | 768² |
 
-Run `python3 art/mobile.py` with Pillow installed after changing source textures. The smaller copies in `src/assets/mobile/` ship with the site so phones can request them directly without decoding the originals.
+Pixel art always caps the long edge at 380 pixels. Phones and Lite use smaller models, textures and cloud fields, with no multisampling. Lite also reduces close snow subdivisions and spray counts. All profiles keep the same terrain, 120 Hz physics and draw distance.
+
+Lite activates with `?lite`, a data saver request, or a browser reporting four or fewer logical processors or 4 GB of memory or less. [Processor count](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/hardwareConcurrency) and [memory](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/deviceMemory) are optional hints. Frame times drive [resolution adjustments](../src/game/quality.ts) during a ride. High-density WebGPU phones can boost Painterly, Miniature and Poly to 1.02 million pixels. Sustained slow frames cancel the boost and delay another attempt.
+
+On mobile, reopening an interrupted level load within two minutes tries WebGL 2 in Original at Lite resolution if the tab retained session storage. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` for that recovery profile.
+
+After changing textures or baking cloud fields, run `python3 art/mobile.py` with Pillow installed. After changing the Alpine, Summit, Miniature or rider models, run `npm run pack:kits`. Commit the generated files. No Blender or mesh simplification runs in the browser.
 
 ## Source layout
 
@@ -70,14 +80,30 @@ npx playwright install chromium webkit
 npm run smoke
 npm run bench
 npm run bench -- --snow
+npm run bench -- --snow --webgl --lite
 npm run bench -- --load
+npm run bench -- --load --lite
 npm run bench -- --menu
 npm run bench -- --garage
 npm run bench -- --carve --blizzard
 npm run bench -- --park
 ```
 
-The snow benchmark rides all five courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records the median and 95th-percentile frame interval after warmup. It also logs the render size, distance and, on WebGPU, the average draw calls and estimated triangles submitted per frame across all passes. Compare runs on the same hardware at the same render size.
+The snow benchmark rides all five courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records median, 95th and 99th percentile frame intervals after warmup, plus frames over 33.3 ms. WebGPU captures draw calls, estimated triangles across all passes and the 99th percentile of bytes sent through `GPUQueue.writeBuffer` per frame. The load benchmark reports encoded resource sizes and cumulative WebGPU allocation requests through the first four frames. Driver memory and browser overhead are excluded. Compare runs on the same hardware at the same render size.
+
+### Reference measurements
+
+Compared with [89dd4e0](https://github.com/michael-baker-us/wildline/commit/89dd4e0) on one Apple M3 Mac. These are local production previews. GitHub Pages compresses some binary assets in transit.
+
+| Test | Before | After |
+| --- | ---: | ---: |
+| Frostline Pass cold resources, mobile WebKit | 6.6 MiB | 4.9 MiB |
+| Frostline Pass cold load, throttled Chrome WebGL 2 | 8.39 s | 6.55 s |
+| Average triangles per frame across five WebGPU runs | 1,013,789 | 744,332 |
+| Frostline Pass 99th percentile buffer writes per frame | 2,211 KiB | 510 KiB |
+| Cinder Chute 99th percentile buffer writes per frame | 2,195 KiB | 2,199 KiB |
+
+For the cold load, alternate builds with a fresh browser context on each visit to `?level=pass&rider=skier&webgl`. Use a 440 × 956 mobile viewport at 3×, 4× CPU slowdown, 70 ms latency and 10 Mbps download. Measure from navigation through four animation frames after the start button appears. The table shows the median of three visits per build. On WebGPU, both builds rendered at 502 × 1055 with a 17 ms median frame interval. The repeated wide turns on Cinder Chute still require full snow uploads.
 
 To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. WebKit emulation helps compare builds on the same machine. Check sustained performance on an iPhone separately.
 
@@ -105,7 +131,7 @@ After changing the Blender vehicle exports or the base rider in `art/rider.py`, 
 
 The [Miniature rider](../art/figurine.py) uses the shared rider script to build `src/assets/figurine.glb`. Run it again after changes to the shared shapes. The [Miniature clothing and rig](../art/style-prompts.md#miniature-rider) are specific to this style. Changes confined to the figurine do not require a Gear bake.
 
-The browser loads the checked-in `src/assets/alpine.glb`. The editable Blender scene is [art/Alpine.blend](../art/Alpine.blend). To regenerate both files from the procedural model definitions, run `blender -b -P art/model.py` from the repository root using Blender 4.3, or use Blender's Python package.
+The browser loads `src/assets/alpine.glb` or its compact counterpart in `src/assets/mobile/`. The editable Blender scene is [art/Alpine.blend](../art/Alpine.blend). To regenerate both files from the procedural model definitions, run `blender -b -P art/model.py` from the repository root using Blender 4.3, or use Blender's Python package.
 
 ```sh
 python3.11 -m venv .venv

@@ -30,14 +30,14 @@ import {
 const slots = 256
 export function crystals(
   scene: T.Object3D,
-  { renderer, style: art, gpu, mobile }: Display,
+  { renderer, style: art, gpu, compact, limited }: Display,
   air: Air,
   snowHeight: SnowHeight,
 ) {
   const poly = art === 'poly'
   const miniature = art === 'miniature'
   const illustrated = art !== 'original'
-  const batch = poly ? 16 : gpu ? (mobile ? 48 : 80) : 24
+  const batch = poly || (limited && !gpu) ? 16 : !gpu || limited ? 24 : compact ? 48 : 80
   const count = slots * batch
   const launches = new T.DataTexture(
     new Float32Array(slots * 16),

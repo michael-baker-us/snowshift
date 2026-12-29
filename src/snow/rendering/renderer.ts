@@ -1,4 +1,4 @@
-import { compact, mobile, recovery, loadFailed } from '../../game/launch.ts'
+import { compact, mobile, limited, recovery, loadFailed } from '../../game/launch.ts'
 import { readStyle, type ArtStyle } from '../../shared/art.ts'
 import { artResolution, renderRatio } from '../../game/quality.ts'
 import * as T from 'three/webgpu'
@@ -53,13 +53,13 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
     renderer,
     style,
     dispose,
-    artQuality:
-      style !== 'original' && style !== 'pixel'
-        ? artResolution(mobile && gpu && devicePixelRatio > 1.25 && !params.has('lite'))
-        : undefined,
+    artQuality: artResolution(
+      style !== 'original' && mobile && gpu && devicePixelRatio > 1.25 && !limited,
+    ),
     gpu,
     mobile,
-    lite: compact,
+    compact,
+    limited,
     stats: params.has('stats'),
   }
 }
@@ -76,7 +76,7 @@ export function pixelRatio(style: ArtStyle, maxRatio: number, pixelBudget: numbe
     maxRatio,
     pixelBudget,
     compact,
-    recovery,
+    limited || recovery,
   )
   if (compact && style !== 'original') {
     return Math.min(

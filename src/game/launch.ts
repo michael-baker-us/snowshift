@@ -1,5 +1,5 @@
 import { rideHost } from './rideHost.ts'
-import { mobileDisplay } from './quality.ts'
+import { mobileDisplay, limitedHardware } from './quality.ts'
 
 // Entry normalizes retired links before recovery records the active level.
 export const launchParams = new URLSearchParams(location.search)
@@ -8,7 +8,14 @@ export const mobile = mobileDisplay(
   navigator.userAgent,
   navigator.maxTouchPoints,
 )
-export const compact = mobile || launchParams.has('lite')
+const hints = navigator as Navigator & {
+  deviceMemory?: number
+  connection?: { saveData?: boolean }
+}
+export const limited =
+  launchParams.has('lite') ||
+  limitedHardware(hints.hardwareConcurrency, hints.deviceMemory, hints.connection?.saveData)
+export const compact = mobile || limited
 export let recovery = launchParams.has('lite') && launchParams.has('webgl')
 
 // A killed WebContent process can't run a catch block. If the browser reopens

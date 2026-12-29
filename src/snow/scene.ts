@@ -23,6 +23,11 @@ import type { Conditions } from './atmosphere/conditions.ts'
 import { mountain, inPark } from './terrain/park.ts'
 import * as T from 'three/webgpu'
 
+export function yieldToBrowser() {
+  const scheduler = (window as Window & { scheduler?: { yield?(): Promise<void> } }).scheduler
+  return scheduler?.yield?.() ?? new Promise<void>((resolve) => window.setTimeout(resolve, 0))
+}
+
 interface SceneState {
   camera: T.PerspectiveCamera
   chase: ReturnType<typeof chaseCamera>
@@ -37,18 +42,17 @@ export async function createScene(
   [cloudData, highData]: Awaited<ReturnType<typeof loadClouds>>,
   { camera, chase, conditions, wake }: SceneState,
 ) {
-  const { style, gpu, mobile: phone, lite } = display
+  const { style, gpu, compact } = display
   const { gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels } = assets
   // Give the menu a chance to paint and process a swipe between large
   // allocations, including the first build of the tree and rider geometry.
-  const yieldMenu = () => new Promise<void>((resolve) => window.setTimeout(resolve, 0))
-  if (rideHost) await yieldMenu()
+  if (rideHost) await yieldToBrowser()
   const scene = new T.Scene()
   const detail = detailMap()
   const air = weather(conditions)
   const sky = atmosphere(peaks, air, cloudData, highData, detail, {
     gpu,
-    mobile: phone || lite,
+    mobile: compact,
     cloudDeck: assets.cloudDeck,
     terrain: assets.terrain,
   })
@@ -77,7 +81,7 @@ export async function createScene(
   const stadium = new T.Group()
   scene.add(stadium)
   let arrange: ReturnType<typeof venue> | undefined
-  if (rideHost) await yieldMenu()
+  if (rideHost) await yieldToBrowser()
   const course = forest(
     scene,
     gltf.scene,
@@ -90,9 +94,10 @@ export async function createScene(
     spindrift,
     maps,
     style,
-    phone,
+    compact,
+    display.limited,
   )
-  if (rideHost) await yieldMenu()
+  if (rideHost) await yieldToBrowser()
   const signs = wayfinding(scene, air, mountain ?? 'pass', style, detail)
   const rails = parkModels ? parkRails(stadium, style, detail) : undefined
   const fx = effects(scene, powder, air, wake, {
