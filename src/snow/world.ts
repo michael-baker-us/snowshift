@@ -207,6 +207,7 @@ export async function createWorld(
     const facing = preview ? 0 : 1
     drive(s, facing, s.brake)
     pose(s, time, facing, dt, machine)
+    const isometric = input.isometric && riderAngle === undefined
     // Keep the chase rig warm so returning from overhead has no stale lag.
     chase.follow(
       s,
@@ -217,8 +218,8 @@ export async function createWorld(
       time,
       dt,
       style !== 'original',
+      isometric && !preview,
     )
-    const isometric = input.isometric && riderAngle === undefined
     if (riderAngle === 'uphill') {
       // Pause photo taken from ahead of the rider. Aim uphill along the
       // incoming line so the last turn is visible behind the bindings.
@@ -246,7 +247,7 @@ export async function createWorld(
       camera.fov = 45
       camera.lookAt(s.x, s.y + 0.91 - 0.2 * front, -s.d)
       camera.updateProjectionMatrix()
-    } else if (isometric) {
+    } else if (isometric && preview) {
       const d = vista ? s.d + 42 : s.d
       const x = vista ? center(d) + (inGlacier || inPark ? 0 : 11) : s.x
       isometricCamera(camera, isoTarget, {
@@ -256,11 +257,11 @@ export async function createWorld(
         heading: inGlacier ? Math.atan((center(s.d + 25) - center(s.d - 6)) / 31) : 0,
         grade: inGlacier ? 0 : -0.31,
         zoom: input.zoom,
-        span: vista ? 47 : (s.motor ? 32 : 26) + lens.rush * (s.motor ? 20 : 13),
-        orbit: preview ? (orbit ?? -0.64) : 0,
+        span: vista ? 47 : s.motor ? 32 : 26,
+        orbit: orbit ?? -0.64,
         preview,
       })
-    } else {
+    } else if (!isometric) {
       if (vista) {
         camera.position.set(s.x, s.y + 3.5, -s.d - 2)
         camera.lookAt(center(s.d + 32), s.y - (inGlacier ? 0.5 : 5), -s.d - 32)

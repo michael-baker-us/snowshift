@@ -360,16 +360,19 @@ export function forest(
   )
   const coverage = smoothstep(0.17, 0.64, needles.g)
   const snowLoss = response.z.oneMinus().mul(coverage).mul(level.oneMinus()).mul(0.58)
-  // Fade only the narrow sight line between the rider and the chase
-  // camera. During turns the camera can trail several metres to one side.
+  // Trace the sightline in the ground plane for a high camera. A bough
+  // directly above the skier can be in front of them along world Z.
   const overhead = uniform(0)
   const rider = uniform(new T.Vector3())
   const eye = uniform(new T.Vector3())
-  const behind = positionWorld.z.sub(rider.z)
-  const ray = behind.div(eye.z.sub(rider.z).max(0.1)).clamp()
-  const delta = positionWorld.xy.sub(mix(rider.xy, eye.xy, ray))
+  const sightSlope = uniform(new T.Vector2())
+  const offset = positionWorld.sub(rider)
+  const behind = offset.z
+  const along = mix(behind, offset.y, overhead)
+  const cross = vec2(offset.x, mix(offset.y, behind, overhead))
+  const delta = cross.sub(sightSlope.mul(along.max(0)))
   const radius = delta.mul(vec2(1, 0.81)).length()
-  const occlusion = smoothstep(0.16, 0.77, behind).mul(smoothstep(0.79, 1.33, radius).oneMinus())
+  const occlusion = smoothstep(0.16, 0.77, along).mul(smoothstep(0.79, 1.48, radius).oneMinus())
   const noise = interleavedGradientNoise(screenCoordinate)
   const visible = occlusion.lessThanEqual(noise).select(1, 0)
   // A single opaque, depth-writing pass. Dither the far rim into the
@@ -532,10 +535,12 @@ export function forest(
   if (pine) {
     // A broad triangular bough can fill the frame on a close pass.
     // Clear it just behind the rider, well before it reaches the lens.
-    const close = smoothstep(0.09, 0.48, behind).mul(smoothstep(1.45, 1.81, radius).oneMinus())
+    const close = smoothstep(0.09, 0.48, along).mul(smoothstep(1.45, 1.81, radius).oneMinus())
     pine.maskNode = show.and(close.lessThanEqual(noise))
   }
-  if (village) village.maskNode = show.and(visible.greaterThan(0))
+  const clearSight = show.and(visible.greaterThan(0))
+  if (village) village.maskNode = clearSight
+  coach.maskNode = glazing.maskNode = wire.maskNode = clearSight
   if (miniature) {
     // Open the gaps between needle clusters for light coming through
     // the crown. Keep the mask anchored in the moving branches.
@@ -547,7 +552,7 @@ export function forest(
   }
   // A gate just passed can sweep across the whole portrait view.
   // Clear the camera sight line without removing shadows on the snow.
-  prop.maskNode = cloth.maskNode = show.and(visible.greaterThan(0))
+  prop.maskNode = cloth.maskNode = clearSight
   for (const name of [
     'Pine0',
     'Pine1',
@@ -726,6 +731,10 @@ export function forest(
       overhead.value = Number(isometric)
       rider.value.set(s.x, s.y + 0.98, -s.d)
       eye.value.copy(camera.position)
+      const dx = eye.value.x - s.x
+      const dy = eye.value.y - rider.value.y
+      const dz = eye.value.z + s.d
+      sightSlope.value.set(dx, isometric ? dz : dy).divideScalar(Math.max(0.1, isometric ? dy : dz))
     },
     snowHeight: (x: T.Node<'float'>, d: T.Node<'float'>) =>
       layer.bedHeight(x, d).add(displacement(x, d)),

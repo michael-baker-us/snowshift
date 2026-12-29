@@ -155,3 +155,60 @@ test('style changes retain tracks at the same world coordinates across both snow
   assert.equal(SnowWake.forStyle('pixel', restored), restored)
   assert.equal(restored.changed, true)
 })
+
+test('older grooves and rims stay in world space across turns, a grid change and a reverse', () => {
+  const { wake } = sample()
+  const history = wake.history
+  const read = (x: number, d: number) => {
+    const i = Math.floor((x - history.x) * history.density)
+    const j = Math.floor((d - history.d) * history.density)
+    return history.data[(j * history.width + i) * 2]
+  }
+  history.changed = false
+  wake.follow(1, 1)
+  assert.equal(history.changed, false)
+  wake.follow(0, 20)
+  const mark = read(0.575, 1)
+  assert.ok(mark > 0)
+  assert.ok(history.data.some((v, k) => k % 2 === 1 && v > 0))
+  assert.equal(read(0.575, 10), 0, 'do not extend tracks over blank snow')
+  const mini = SnowWake.forStyle('miniature', wake)
+  assert.equal(mini.history, history)
+  for (const [x, d] of [
+    [14, 30],
+    [15, 34],
+    [-5, 18],
+    [0, 2],
+  ]) {
+    mini.follow(x, d)
+    assert.equal(read(0.575, 1), mark)
+  }
+  mini.clear()
+  assert.ok(!history.data.some(Boolean))
+})
+
+test('a cross-slope traverse leaves both ski tracks, which fresh snowfall can bury', () => {
+  for (const side of [-1, 1]) {
+    const s = new Sled()
+    s.setRider('skier')
+    const wake = SnowWake.forStyle('miniature')
+    s.v = 14
+    for (let i = 0; i < 30; i++) {
+      s.step({}, [], () => {})
+      wake.stamp(s)
+    }
+    wake.follow(15 * side, s.d)
+    const h = wake.history
+    const row = Math.floor((1 - h.d) * h.density) * h.width * 2
+    const middle = row - h.x * h.density * 2
+    const slice = (start: number) =>
+      h.data.slice(start, start + 14).some((v, i) => i % 2 === 0 && v > 0)
+    assert.ok(slice(middle - 14) && slice(middle))
+    h.changed = false
+    h.bury(1)
+    assert.equal(h.changed, false)
+    for (let i = 1; i < 256; i++) h.bury(1)
+    assert.equal(h.changed, true)
+    assert.ok(!h.data.some(Boolean))
+  }
+})

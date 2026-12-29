@@ -1,3 +1,4 @@
+import { TrackHistory, shiftTracks } from './trackHistory.ts'
 import type { ArtStyle } from '../shared/art.ts'
 import type { WindField } from './atmosphere/wind.ts'
 import type { Sled } from './physics.ts'
@@ -17,21 +18,23 @@ export const cutScale = 0.2,
   bankScale = 0.21
 
 export class SnowWake {
+  readonly history: TrackHistory
   readonly data: Uint8Array<ArrayBuffer>
   private readonly pairs: Uint32Array
   private readonly shift: Int16Array
-  elapsed!: number
+  elapsed = 0
   private snowfall = 0
   private downhill = true
-  x!: number
-  d!: number
-  changed!: boolean
+  x = -span / 2
+  d = -14
+  changed = true
   readonly bankCompression: number
   readonly density: number
   readonly width: number
   readonly rows: number
   readonly stride: number
-  constructor(bankCompression = 0, samples = density) {
+  constructor(bankCompression = 0, samples = density, history?: TrackHistory) {
+    this.history = history ?? new TrackHistory()
     this.density = samples
     this.width = samples * span
     this.rows = samples * length
@@ -40,7 +43,6 @@ export class SnowWake {
     this.data = new Uint8Array(this.stride * this.rows)
     this.pairs = new Uint32Array(this.data.buffer)
     this.shift = new Int16Array(this.width)
-    this.clear()
   }
   // Miniature samples the same patch of snow at a higher density. Carry
   // both the cut and the displaced snow across the change of grid.
@@ -51,7 +53,7 @@ export class SnowWake {
       previous.changed = true
       return previous
     }
-    const next = new SnowWake(miniature ? 1.34 : 0, samples)
+    const next = new SnowWake(miniature ? 1.34 : 0, samples, previous?.history)
     if (!previous) return next
     next.x = previous.x
     next.d = previous.d
@@ -71,6 +73,7 @@ export class SnowWake {
     return next
   }
   clear() {
+    this.history.clear()
     this.data.fill(0)
     this.elapsed = this.snowfall = 0
     this.downhill = true
@@ -79,46 +82,14 @@ export class SnowWake {
     this.changed = true
   }
   follow(x: number, d: number) {
-    const { density, rows, stride } = this
-    // Shift only when needed, in whole texels. Avoid resampling the snow.
-    const dx = Math.abs(x - this.x - 12) > 6 ? Math.round(x - this.x - 12) * density : 0
-    const dd = Math.max(0, Math.ceil((d - this.d - 16) / 4)) * 4 * density
-    if (Math.abs(dx) >= this.width || dd >= rows) {
-      this.data.fill(0)
-      this.d += dd / density
-      this.x += dx / density
-      this.changed = true
-      return
-    }
+    const lateral = x - this.x - span / 2
+    const dx = Math.abs(lateral) > 6 ? Math.round(lateral) : 0
+    const ahead = d - this.d
+    const dd =
+      ahead > 16 ? Math.ceil((ahead - 16) / 4) * 4 : ahead < 4 ? Math.floor((ahead - 4) / 4) * 4 : 0
     if (!dx && !dd) return
-    const a = this.data
-    if (dd) {
-      a.copyWithin(0, stride * dd)
-      a.fill(0, stride * (rows - dd))
-      this.d += dd / density
-    }
-    if (dx) {
-      for (let y = 0; y < rows; y++) {
-        const l = y * stride,
-          r = l + stride
-        if (dx > 0) {
-          a.copyWithin(l, l + dx * 2, r)
-          a.fill(0, r - dx * 2, r)
-        } else {
-          a.copyWithin(l - dx * 2, l, r + dx * 2)
-          a.fill(0, l, l - dx * 2)
-        }
-      }
-      this.x += dx / density
-    }
-    // Clamp-to-edge texture sampling must never smear a track beyond the window.
-    if (dd) a.fill(0, 0, stride)
-    if (dx)
-      for (let j = 0; j < rows; j++) {
-        const k = j * stride + (dx > 0 ? 0 : stride - 2)
-        a[k] = a[k + 1] = 0
-      }
-    this.changed = true
+    this.history.save(this, dx, dd)
+    shiftTracks(this, dx, dd)
   }
   offset(x: number, d: number) {
     const { density, width, rows, stride } = this
@@ -174,6 +145,7 @@ export class SnowWake {
     this.snowfall += (snow / 4) ** 2
     const refill = Math.floor(this.snowfall)
     this.snowfall -= refill
+    if (refill) this.history.bury(refill)
     const { density, width, rows, stride, data: a, shift } = this
     // Alternate which neighbour along the run can accept snow. Process the
     // destination row first so no lump can travel twice in one update.

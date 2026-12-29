@@ -1,7 +1,8 @@
 import { projectFlow } from '../shared/optics.ts'
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { approach, clamp, mix, smooth } from '../shared/math.ts'
-import { height } from './terrain.ts'
+import { frameIsometric } from '../shared/isometric.ts'
+import { center, height } from './terrain.ts'
 import { inGlacier, inPark } from './park.ts'
 import type { Sled } from './physics.ts'
 
@@ -58,7 +59,9 @@ export class ChaseLens {
 
 export function chaseCamera(camera: PerspectiveCamera) {
   const lens = new ChaseLens()
-  let lag = 0,
+  const focus = new Vector3()
+  let direction = 0,
+    lag = 0,
     anchorY = 0,
     lead = 0,
     orbit = 0,
@@ -72,6 +75,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
   function reset(s: Sled) {
     lens.reset()
     shake = skim = dip = touchdown = lag = lead = orbit = trickFocus = camRoll = 0
+    direction = 0
     anchorY = s.y
     look = 0.297
   }
@@ -80,6 +84,40 @@ export function chaseCamera(camera: PerspectiveCamera) {
     if (kind === 'landing') touchdown = Math.max(touchdown, force * force)
     if (kind === 'brush') shake = Math.max(shake, force * 0.38)
     else shake = kind === 'landing' ? force * force * 0.29 : force
+  }
+
+  // Keep a diagonal view across the slope. Lead the path of travel, so
+  // pivoting into switch or spinning in the air never swings the view.
+  function overhead(s: Sled, zoom: number, portrait: number, time: number, reduced: boolean) {
+    const course = inGlacier ? Math.atan((center(s.d + 25) - center(s.d - 6)) / 31) : 0
+    const heading = reduced ? course : inGlacier ? mix(course, direction, 0.78) : direction
+    // On a narrow screen, turn farther into a traverse. Keep the rider
+    // slightly inside the turn so a right-hand exit stays in frame.
+    const yaw = course - 0.67 + 0.36 * portrait + (heading - course) * (0.43 + 0.45 * portrait)
+    const aim = yaw + clamp((heading - yaw) * (1 - 0.5 * portrait), 0.06, 1.05)
+    // At speed bring the near snow closer and open up the sightline
+    // downhill. Leave room for the landing as the rider rises.
+    const { rush, speedLoad } = lens
+    const lift = reduced ? 0 : lens.lift
+    const span =
+      ((s.motor ? 23 : 20) + (inPark ? 1.6 : 0) - 2.4 * rush + 2.8 * lift) *
+      zoom *
+      Math.max(1, 0.7 / camera.aspect)
+    const ahead = span * (0.22 + 0.09 * rush - 0.06 * portrait)
+    const forward = Math.cos(aim) * ahead
+    focus.set(
+      s.x + Math.sin(aim) * ahead - 0.5 * lag - 0.24 * skim,
+      anchorY + 0.65 - (inGlacier ? 0 : 0.31 * forward) - 0.32 * dip,
+      -s.d - forward,
+    )
+    const elevation = (inGlacier ? 0.85 : 1.02) - 0.12 * speedLoad + 0.08 * lift
+    frameIsometric(camera, focus, yaw, elevation, span, 24 + 8 * rush)
+    if (reduced) return
+    camera.rotateZ(0.36 * camRoll - 0.026 * skim)
+    if (shake) {
+      camera.translateX(shake * 0.09 * Math.sin(time * 43))
+      camera.translateY(shake * 0.12 * Math.cos(time * 57))
+    }
   }
 
   function follow(
@@ -91,6 +129,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
     time: number,
     dt: number,
     styled = false,
+    isometric = false,
   ) {
     const human = !s.motor
     // Follow the path of the mass. A small look into the next turn
@@ -127,6 +166,9 @@ export function chaseCamera(camera: PerspectiveCamera) {
       dt,
     )
     lens.update(s, portrait, flight, reduced, dt)
+    camRoll = approach(camRoll, reduced ? 0 : -s.edge * (0.032 + lens.rush * 0.021), 5, dt)
+    shake = reduced ? 0 : shake * Math.exp(-dt * 8)
+    direction = approach(direction, bearing * motion, 3.8, dt)
     // Keep the skier and the converging tracks in the bottom half of a
     // portrait frame. Pull back for landings and aerial rotation.
     const close = styled && human && !inPark ? portrait * (1 - lens.lift) : 0
@@ -140,26 +182,6 @@ export function chaseCamera(camera: PerspectiveCamera) {
           motion
         : 0
     trickFocus = approach(trickFocus, show, show > trickFocus ? 7 : 5, dt)
-    const framing =
-      (inPark ? 1.02 + 0.065 * lens.lift : 1) * zoom * (1 - close * 0.036 - 0.19 * trickFocus)
-    const reach = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
-    const back = reach * Math.cos(orbit)
-    const up =
-      framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion)
-    // A small over-the-shoulder offset keeps both bindings visible on a glide.
-    const shoulder =
-      (s.board ? -0.84 * motion * zoom : 0) + (reduced ? 0 : 0.54 * s.fall * s.tumble.side)
-    const camX = s.x - lag + shoulder - reach * Math.sin(orbit) - 0.16 * skim
-    const camY = Math.max(
-      anchorY + up - (human ? 0.19 * dip : 0.16 * touchdown),
-      height(camX, s.d - back) + 1.1 - 0.35 * lens.rush,
-    )
-    shake = reduced ? 0 : shake * Math.exp(-dt * 8)
-    camera.position.set(
-      camX + shake * (human ? 0.046 * Math.sin(43 * time) : 0.1 * Math.sin(102 * time)),
-      camY + shake * (human ? 0.065 * Math.cos(57 * time) : 0.14 * Math.cos(133 * time)),
-      -s.d + back,
-    )
     // In flight follow the arc gently. Avoid pitching down at the
     // knuckle when the terrain rolls away underneath the rider.
     const ahead = height(s.x + Math.sin(orbit) * 13, s.d + Math.cos(orbit) * 13)
@@ -181,7 +203,26 @@ export function chaseCamera(camera: PerspectiveCamera) {
       4,
       dt,
     )
-    camRoll = approach(camRoll, reduced ? 0 : -s.edge * (0.032 + lens.rush * 0.021), 5, dt)
+    if (isometric) return overhead(s, zoom, portrait, time, reduced)
+    const framing =
+      (inPark ? 1.02 + 0.065 * lens.lift : 1) * zoom * (1 - close * 0.036 - 0.19 * trickFocus)
+    const reach = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
+    const back = reach * Math.cos(orbit)
+    const up =
+      framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion)
+    // A small over-the-shoulder offset keeps both bindings visible on a glide.
+    const shoulder =
+      (s.board ? -0.84 * motion * zoom : 0) + (reduced ? 0 : 0.54 * s.fall * s.tumble.side)
+    const camX = s.x - lag + shoulder - reach * Math.sin(orbit) - 0.16 * skim
+    const camY = Math.max(
+      anchorY + up - (human ? 0.19 * dip : 0.16 * touchdown),
+      height(camX, s.d - back) + 1.1 - 0.35 * lens.rush,
+    )
+    camera.position.set(
+      camX + shake * (human ? 0.046 * Math.sin(43 * time) : 0.1 * Math.sin(102 * time)),
+      camY + shake * (human ? 0.065 * Math.cos(57 * time) : 0.14 * Math.cos(133 * time)),
+      -s.d + back,
+    )
     camera.rotation.set(
       -look + close * 0.017 - (reduced ? 0 : 0.1 * s.fall),
       -Math.atan2(s.x - camX + shoulder, back) - lead + Math.atan2(shoulder, back) * 0.81,

@@ -34,7 +34,7 @@ For the reference view, open Frostline Pass on skis in portrait and hold forward
 
 **Camera** is independent of art style. Tap the camera icon or press **C** to switch between **Chase** (the default) and **Isometric**. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera.
 
-Try [Poly in Chase](https://michael-baker-us.github.io/wildline/?home=pass&style=poly&camera=chase) or [Miniature in Isometric](https://michael-baker-us.github.io/wildline/?home=pass&style=miniature&camera=isometric). Poly pairs folded fir branches and angular snow spray with a layered mountain skyline that changes color as the sun moves. The Isometric view follows the course from a high diagonal angle and leaves room for touch controls in portrait.
+Try [Poly in Chase](https://michael-baker-us.github.io/wildline/?home=pass&style=poly&camera=chase) or [Miniature in Isometric](https://michael-baker-us.github.io/wildline/?home=pass&style=miniature&camera=isometric). Poly pairs folded fir branches and angular snow spray with a layered mountain skyline that changes color as the sun moves. The Isometric view follows the direction you’re moving through turns and keeps its angle when you spin. Adjust **Camera distance** in Ride settings for a wider view.
 
 Use `?level=pass&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](art/style-prompts.md) for the texture sources and menu capture workflow.
 
@@ -162,6 +162,8 @@ Pause to adjust steering sensitivity, camera distance and wind. Lower sensitivit
 On the snowmobile, try coasting to the lift, then accelerate and turn. The front skis cut two thin grooves. The rear track presses a wider tread between them and throws a plume of powder as you add power. Pull down to brake and watch the tail light reflect on the snow.
 
 You can also change **Ride settings → Weather** at the start or while paused. Frostline Pass starts with flurries. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
+
+[Watch the isometric camera before and after](docs/isometric.mp4) on skis, a snowboard and a snowmobile. The camera moves closer at speed, looks into turns and opens up for landings. A [second snow map](src/snow/trackHistory.ts) preserves the grooves and banks behind you as they leave the detailed simulation. Fresh snow still fills them in.
 
 Carve across the slope at golden hour and watch the sunlight catch the loose snow beside your tracks. High banks settle into the grooves. Fresh snowfall gradually fills them in, especially behind a ridge in a crosswind. Switch to **Clear** to keep the packed lines visible while nearby powder still moves. The settling and lighting were inspired by [wobble FX’s snow lab](https://github.com/dxu/wobble-fx/tree/main/snow).
 

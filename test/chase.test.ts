@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Plane, Ray, Vector3 } from 'three/webgpu'
 import { Sled, tick } from '../src/snow/physics.ts'
-import { ChaseLens, rideView } from '../src/snow/chase.ts'
+import { chaseCamera, ChaseLens, rideView } from '../src/snow/chase.ts'
 
 // Track one snow patch from the same point near the bottom of the screen
 // over 1/60 second of downhill travel, in portrait screen pixels.
@@ -127,4 +127,62 @@ test('the lens still lowers above cruising speed and reduced motion disables the
   lens.update(s, 0, 0, true, 1 / 60)
   assert.equal(lens.speedLoad, 0)
   assert.equal(lens.up, 3.31)
+})
+
+test('isometric keeps the turn exit and the trail on screen at speed', () => {
+  for (const aspect of [440 / 956, 1, 16 / 9]) {
+    const camera = new PerspectiveCamera(54, aspect)
+    const rig = chaseCamera(camera)
+    const s = new Sled()
+    const portrait = Math.min(1, Math.max(0, (1.2 - aspect) * 1.33))
+    for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
+      s.setRider(rider)
+      for (const angle of [-0.8, 0, 0.8]) {
+        rig.reset(s)
+        const line = new Vector3(Math.sin(angle), -0.31 * Math.cos(angle), -Math.cos(angle))
+        const point = (distance: number) =>
+          new Vector3(s.x, s.y, -s.d).addScaledVector(line, distance).project(camera)
+        s.v = 21 * Math.cos(angle)
+        s.vx = 21 * Math.sin(angle)
+        rig.follow(s, 1, 1, portrait, false, 1, 2, false, true)
+        camera.updateMatrixWorld()
+        const feet = point(0)
+        assert.ok(feet.y < -0.1 && feet.y > -0.6 && Math.abs(feet.x) < 0.5)
+        for (const d of [-4, 15]) {
+          const p = point(d)
+          assert.ok(Math.abs(p.x) < 1 && Math.abs(p.y) < 1)
+        }
+        // Check the rate at which a fixed patch of snow crosses the
+        // foreground, in fractions of screen height per second.
+        const delta = point(-3).sub(point(-3 - 21 / 60))
+        assert.ok(Math.hypot(delta.x * aspect, delta.y) * 30 > 0.52)
+      }
+    }
+  }
+})
+
+test('isometric follows travel through a spin and respects reduced motion', () => {
+  const camera = new PerspectiveCamera(54, 0.5)
+  const rig = chaseCamera(camera)
+  const s = new Sled()
+  s.setRider('snowboarder')
+  s.v = 22
+  rig.reset(s)
+  const frame = (reduced: boolean) => {
+    rig.follow(s, 1, 1, 1, reduced, 1, 1 / 60, false, true)
+    camera.updateMatrixWorld()
+    return camera.matrixWorld.clone()
+  }
+  const fast = frame(false)
+  s.yaw = s.contactYaw = Math.PI
+  s.air.switchStance = true
+  rig.reset(s)
+  assert.deepEqual(frame(false), fast)
+  s.passBy = 1
+  assert.notDeepEqual(frame(false), fast)
+  const steady = frame(true)
+  rig.impact(1, 'collision')
+  s.passBy = -1
+  assert.deepEqual(frame(true), steady)
+  assert.equal(camera.fov, 24)
 })

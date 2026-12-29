@@ -22,6 +22,7 @@ import {
   attribute,
   texture,
   positionWorld,
+  positionView,
   positionLocal,
   vec4,
   vec3,
@@ -66,6 +67,10 @@ export function snow(
   const wadding = style === 'miniature' ? batting() : detail
   const field = new T.DataTexture(wake.data, width, rows, T.RGFormat)
   field.minFilter = field.magFilter = T.LinearFilter
+  const history = wake.history
+  const older = new T.DataTexture(history.data, history.width, history.rows, T.RGFormat)
+  older.minFilter = older.magFilter = T.LinearFilter
+  const oldOrigin = uniform(new T.Vector2())
   const origin = uniform(new T.Vector2())
   const contact = uniform(new T.Vector4())
   const equipment = uniform(new T.Vector4())
@@ -112,6 +117,11 @@ export function snow(
       sled.board ? 0 : sled.spacing,
       sled.ride.axle,
     )
+    if (history.changed || !older.version) {
+      oldOrigin.value.set(history.x, history.d)
+      older.needsUpdate = true
+      history.changed = false
+    }
     if (!wake.changed) return
     origin.value.set(wake.x, wake.d)
     field.needsUpdate = true
@@ -119,7 +129,12 @@ export function snow(
   }
   const texel = vec2(1 / width, 1 / rows)
   const wakeUV = point.mul(vec2(1, -1)).sub(origin).mul(texel).mul(density)
-  const mark = texture(field, wakeUV)
+  // Keep displacement and particle collision local. Older tracks use
+  // the same pigment, packed snow and bank lighting at a lower density.
+  const oldUV = point.mul(vec2(1, -1)).sub(oldOrigin).mul(vec2(history.scaleX, history.scaleD))
+  const edge = oldUV.sub(0.5).abs()
+  const fade = smoothstep(0.43, 0.495, edge.x.max(edge.y)).oneMinus()
+  const mark = texture(field, wakeUV).rg.max(texture(older, oldUV).rg.mul(fade))
   const depth = mark.r
   const lip = mark.g
   // Round off the highest piles after a skid. Use the same bank
@@ -140,9 +155,14 @@ export function snow(
   const downhill = elevation(wakeUV.add(texel.mul(vec2(0, 1))))
   const slopeX = left.sub(right)
   const slopeZ = downhill.sub(uphill)
+  // Soften the fine wall normals before they leave the detailed patch.
+  // Drive the blend by rider distance, independent of grid shifts.
+  const relative = point.mul(vec2(1, -1)).sub(contact.xy)
+  const settled = smoothstep(7, 11.8, relative.x.abs().mul(2).max(relative.y.negate()))
   const relief = vec3(slopeX, 0, slopeZ)
     .mul(density * 0.5)
     .clamp(-0.86, 0.86)
+    .mul(settled.oneMinus())
   const vertexUV = positionLocal.xz.mul(vec2(1, -1)).sub(origin).mul(texel).mul(density)
   const powder = attribute('powder', 'float')
   const frozen = attribute('ice', 'float')
@@ -219,10 +239,16 @@ export function snow(
     style === 'miniature' ? pressed.mul(0.14) : pressed,
   )
   // A depression collects less skylight near the foot of the raised rim.
-  const cavity = smoothstep(0.04, 0.23, depth).mul(shoulder.oneMinus()).mul(0.14)
+  // From overhead a groove can be just a few pixels across. Retain
+  // its cool shadow even when the two walls filter into the same pixel.
+  const distant = smoothstep(12, 22, positionView.z.negate())
+  const groove = smoothstep(0.018, 0.185, depth).mul(distant)
+  const cavity = smoothstep(0.04, 0.23, depth)
+    .mul(shoulder.oneMinus())
+    .mul(0.14)
+    .add(groove.mul(style === 'original' ? settled.mul(0.095).add(0.22) : 0.11))
   // Follow the actual ski stance and turn with the board. This is transient
   // sky occlusion only, independent of the persistent powder displacement.
-  const relative = point.mul(vec2(1, -1)).sub(contact.xy)
   const lateralGap = relative.dot(equipment.xy)
   const forwardGap = relative.dot(vec2(equipment.y.negate(), equipment.x))
   const margin =

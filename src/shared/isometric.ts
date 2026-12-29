@@ -25,7 +25,20 @@ export function isometricCamera(camera: T.PerspectiveCamera, target: T.Vector3, 
   const aim = preview ? heading : heading + (yaw - heading) * portrait * 1.18
   target.set(x + Math.sin(aim) * lead, y + grade * lead, z - Math.cos(aim) * lead)
   const elevation = 0.87 + Math.atan(Math.max(0, -grade)) * 0.56
-  camera.fov = 24
+  frameIsometric(camera, target, yaw, elevation, height, 24)
+}
+
+// Height is the vertical span in metres at the focus plane. Changing
+// perspective can then affect foreground motion without losing the rider.
+export function frameIsometric(
+  camera: T.PerspectiveCamera,
+  target: T.Vector3,
+  yaw: number,
+  elevation: number,
+  height: number,
+  fov: number,
+) {
+  camera.fov = fov
   const reach = height / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))
   const back = reach * Math.cos(elevation)
   camera.position.set(
