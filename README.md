@@ -8,11 +8,13 @@
 
 Wildline is a free-roam snow sandbox. Pick a mountain, choose a rider and explore. There are no timers, opponents, or scoring targets. Old event links open the same mountain in free roam.
 
-Tap **Mountains** or the course counter to see all six locations. Swipe across the mountain or use the arrows to browse. Choose an art style and camera, set the conditions, then tap **Free Roam**. Tap **Drop in** when you're ready. The Wildline logo brings you back to that mountain in the menu.
+Choose **Mountain**, **Rider**, **Weather**, **Time**, **Style** or **Camera** in the bottom row. Swipe left or right anywhere on the preview to change that choice. Each swipe moves one step and wraps around. You can also use the arrows on screen or on your keyboard.
 
-**Rider preview** · Tap the rider above **Free Roam**. Try **Skier**, **Snowboarder** or **Snowmobile** on the mountain. Drag across the scene or use **Rotate** to see the equipment from any angle. Switch to **Weather** to check the starting camera and adjust conditions in the same scene. **Apply** saves the setup for this mountain. **Reset** restores the defaults for the controls you're viewing. Close without applying to discard your changes.
+**Swipe up** on the preview or tap **Free Roam** to load your selection. Tap **Drop in** when you're ready. The Wildline logo brings you back to that mountain in the menu. Tap **Mountains** or the course counter for the full list.
 
-**Weather and time of day** · Tap the clock and weather below the mountain name. Pick any of six weather presets, then drag the time slider or use its arrows to try seven starting times. The live view uses the selected mountain, camera, rider and art style. It holds the sun in place while snow and clouds move.
+**Rider preview** · Tap the rider above **Free Roam**. Try **Skier**, **Snowboarder** or **Snowmobile** on the mountain. Swipe to change riders. Use the **Rotate** slider to inspect the equipment from any angle. Switch to **Weather** to check the starting camera and adjust conditions in the same scene. **Apply**, swiping up or switching back to Mountain, Style or Camera saves the setup for this mountain. **Reset** restores the defaults for the controls you're viewing. Close without applying to discard your changes.
+
+**Weather and time of day** · Swipe through six weather presets under **Weather**. Choose **Time** to swipe through seven starting times or use the slider. The live view uses the selected mountain, camera, rider and art style. It holds the sun in place while snow and clouds move.
 
 **Gear** lets you try skis, a snowboard or a snowmobile and change the color on the 3D model. All five colors are available. Your selection applies to free roam without using credits or changing your career equipment. Glacier Run is snowmobile-only.
 
@@ -23,7 +25,7 @@ Tap **Mountains** or the course counter to see all six locations. Swipe across t
 - The Glacier Run snowmobile cruises automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
 - **Joystick** keeps continuous drag steering, including two-thumb steering and speed control. Adjust **Steering sensitivity** in either mode.
 
-**Art style** shows five views of your course on **Mountains**. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all six courses. The Gear screen keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Style** shows five views of your selected mountain. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all six courses. The Gear screen keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
@@ -170,7 +172,7 @@ Both `npm run dev` and `npm run build` default to free roam. The [experience set
 | Change | Start here |
 | --- | --- |
 | Game | [Home](src/game/home.ts) uses portrait and landscape captures from the game. [Gear](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Race progress and scoring flow through the [session](src/game/session.ts). |
-| Conditions | The [mountain preview](src/game/mountainPreview.ts), [rider picker](src/game/riderPicker.ts) and [ride settings](src/snow/settings.ts) use [the same presets](src/snow/climate.ts). Opening the editor starts one compact [live preview](src/snow/forecastPreview.ts). Apply requests a single frame for the home screen and closes the renderer. |
+| Conditions | The [home carousel](src/game/homeCarousel.ts) routes [swipes](src/game/carousel.ts) to the selected category. The [mountain preview](src/game/mountainPreview.ts) and [ride settings](src/snow/settings.ts) share [weather and time presets](src/snow/climate.ts). Opening the editor starts one compact [live preview](src/snow/forecastPreview.ts). Apply requests a single frame for the home screen and closes the renderer. |
 | Handling | [Input bindings](src/game/rideInputs.ts) feed [gesture recognition](src/shared/swipes.ts) and [ride controls](src/snow/controls.ts). [PhysicsClock](src/shared/physicsClock.ts) advances turns and contact at 120 Hz. |
 | Gear | [Rider selection](src/game/riders.ts) saves the preferred ride. [Model URLs](src/snow/models.ts) feed the game and the [turntable bake](scripts/garage.ts). |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Rider motion](src/snow/riderMotion.ts) samples the approach to a bump and the load under each foot to drive the [rig](src/snow/rider.ts). [Course](src/snow/course.ts) places obstacles. The [trail network](src/snow/trails.ts) drives the terrain, [signs](src/snow/scenery/wayfinding.ts) and [live map](src/snow/trailMap.ts). |

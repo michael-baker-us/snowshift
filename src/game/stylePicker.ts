@@ -9,6 +9,7 @@ import {
   saveCamera,
   saveStyle,
   type ArtStyle,
+  type CameraChoice,
 } from '../shared/art.ts'
 import { el } from '../shared/dom.ts'
 import type { Poster } from './career.ts'
@@ -22,7 +23,8 @@ const paths: Record<ArtStyle, string> = {
   poly: 'M2 12 12 5l10 7-10 7zM7 8.5l10 7m-10 0 10-7M2 16l10 7 10-7',
   miniature: 'm12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
 }
-const icon = (path: string) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
+const icon = (path: string) =>
+  `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
 const check = icon('m4 12 5 5L20 6')
 const arrow = icon('m9 5 7 7-7 7')
 
@@ -33,7 +35,11 @@ const viewIcons = [
 
 // Keep the small course shots on Play. Only load a second full-size
 // poster when the player previews a style or opens a comparison.
-export function stylePicker(root: HTMLElement, show: (course: Poster, style: ArtStyle) => void) {
+export function stylePicker(
+  root: HTMLElement,
+  show: (course: Poster, style: ArtStyle) => void,
+  onChange: () => void,
+) {
   root.innerHTML = `
     <div class="art-heading">
       <h2 id="art-title">Art style</h2>
@@ -57,12 +63,14 @@ export function stylePicker(root: HTMLElement, show: (course: Poster, style: Art
   const list = el('#style-list')
   let course: Poster
   let camera = readCamera(query)
+  function setCamera(mode: CameraChoice) {
+    saveCamera(mode, query)
+    update(course)
+    onChange()
+  }
   const cameras = cameraOptions.map((mode) => {
     const button = el<HTMLButtonElement>(`[data-camera="${mode.toLowerCase()}"]`)
-    button.onclick = () => {
-      saveCamera(mode, query)
-      update(course)
-    }
+    button.onclick = () => setCamera(mode)
     return { mode, button }
   })
   let active = readStyle(query)
@@ -71,6 +79,7 @@ export function stylePicker(root: HTMLElement, show: (course: Poster, style: Art
     if (active !== id) other = active
     saveStyle(id, query)
     update(course)
+    onChange()
   }
   const choices = looks.map((id) => {
     const button = el<HTMLButtonElement>(`[data-style="${id}"]`)
@@ -85,7 +94,8 @@ export function stylePicker(root: HTMLElement, show: (course: Poster, style: Art
   function update(next: Poster) {
     const previous = camera
     camera = readCamera(query)
-    for (const { mode, button } of cameras) button.setAttribute('aria-pressed', String(mode === camera))
+    for (const { mode, button } of cameras)
+      button.setAttribute('aria-pressed', String(mode === camera))
     active = readStyle(query)
     if (other === active) other = active === 'miniature' ? 'original' : 'miniature'
     show(next, active)
@@ -161,5 +171,5 @@ export function stylePicker(root: HTMLElement, show: (course: Poster, style: Art
   dialog.onclose = () => {
     if (!dialog.open) shots.replaceChildren()
   }
-  return { update, dialog }
+  return { update, dialog, select, setCamera }
 }

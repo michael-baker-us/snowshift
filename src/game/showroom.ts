@@ -60,7 +60,13 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
       : undefined
     poster()
   }
+  // One outgoing photo can slide away while its replacement enters.
+  // An interrupted transition never changes the selected course.
+  let slide: { dir: number; offset: number } | undefined
+  let outgoing: HTMLImageElement | undefined
   function poster() {
+    const transition = slide
+    slide = undefined
     const id = ++generation
     if (!artwork) return
     const source = posterURL(artwork, tall.matches, look, camera)
@@ -74,8 +80,27 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
     photo.src = src
     const reveal = () => {
       if (id !== generation) return
-      stage.querySelector('img')?.remove()
+      outgoing?.remove()
+      outgoing = undefined
+      const previous = stage.querySelector('img')
       stage.prepend(photo)
+      if (!previous || !transition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        previous?.remove()
+        return
+      }
+      outgoing = previous
+      const { dir, offset } = transition
+      const width = innerWidth * dir
+      const move = (el: HTMLImageElement, from: number, to: number) =>
+        el.animate(
+          [{ transform: 'translateX(' + from + 'px)' }, { transform: 'translateX(' + to + 'px)' }],
+          { duration: 280, easing: 'cubic-bezier(.17,.68,.25,1)' },
+        )
+      move(photo, width + offset, 0)
+      move(previous, offset, -width).onfinish = () => {
+        previous.remove()
+        if (outgoing === previous) outgoing = undefined
+      }
     }
     photo.decode().then(reveal, () => {
       if (id !== generation) return
@@ -221,9 +246,15 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   return {
     stop,
     setStill,
+    slide(dir: number, offset: number) {
+      slide = { dir, offset }
+    },
     showPoster(next: Poster, style = readStyle(query)) {
       const view = readCamera(query)
-      if (next === artwork && style === look && view === camera) return
+      if (next === artwork && style === look && view === camera) {
+        slide = undefined
+        return
+      }
       camera = view
       artwork = next
       look = style

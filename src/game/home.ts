@@ -9,6 +9,7 @@ import { difficulty, draw } from '../snow/trailDrawing.ts'
 import { readCamera, readStyle, posterURL } from '../shared/art.ts'
 import { stylePicker } from './stylePicker.ts'
 import './mountain.css'
+import { carouselMarkup, homeCarousel } from './homeCarousel.ts'
 import { ambience } from './ambience.ts'
 import { riders, selectedRider, saveRider } from './riders.ts'
 import type { Rider } from '../snow/types.ts'
@@ -116,15 +117,14 @@ document.body.innerHTML = `
   <button id="retry-preview" hidden>Retry 3D preview</button>
  </div>
  <div id="hero">
-  ${competition ? '<button id="daily"></button>' : ''}
+  ${
+    !competition
+      ? carouselMarkup
+      : `<button id="daily"></button>
   <section id="selection">
-    ${
-      competition
-        ? `<div id="modes" role="group" aria-label="Game mode">
+    <div id="modes" role="group" aria-label="Game mode">
       ${modeKeys.map((key) => `<button data-mode="${key}">${icon(key)}${modes[key]}</button>`).join('')}
-    </div>`
-        : ''
-    }
+    </div>
     <div class="course-info">
       <div id="browse" role="group" aria-label="Choose course">
        <div class="course-switch">
@@ -142,7 +142,8 @@ document.body.innerHTML = `
       <button id="machine" aria-haspopup="dialog">${icon('rider')}<span></span>${icon('next')}</button>
       <button class="launch" id="play"><span><small></small><strong></strong></span>${icon('downhillArrow')}</button>
     </div>
-  </section>
+  </section>`
+  }
  </div>
  <section hidden id="panel" aria-labelledby="panel-name">
   <div class="panel-head"><div><div class="kicker" id="context"></div><h2 id="panel-name"></h2></div><button id="close" aria-label="Back to play">${icon('close')}</button></div>
@@ -200,13 +201,20 @@ const panel = el('#panel'),
   picker = el<HTMLSelectElement>('#picker'),
   hero = el('#hero')
 const stage = showroom(el('#scene'), panel)
-const setup = mountainPreview((image) => {
-  showVehicle()
-  stage.setStill(image)
-})
-el('#report').onclick = () => setup.open(course, 'weather')
-el('#machine').onclick = () => setup.open(course, 'rider')
-const styles = stylePicker(el('#art'), stage.showPoster)
+let carousel: ReturnType<typeof homeCarousel> | undefined
+const setup = mountainPreview(
+  (image) => {
+    showVehicle()
+    stage.setStill(image)
+  },
+  () => carousel?.refresh(),
+  () => carousel?.restore(),
+)
+const styles = stylePicker(el('#art'), stage.showPoster, () => carousel?.refresh())
+if (competition) {
+  el('#report').onclick = () => setup.open(course, 'weather')
+  el('#machine').onclick = () => setup.open(course, 'rider')
+}
 let sound: ReturnType<typeof ambience> | undefined
 const wind = el('#wind')
 wind.onclick = () => {
@@ -566,10 +574,11 @@ function select(id: Course) {
   )
   showVehicle()
   const escape = mode === 'escape' ? escapeFor(id) : undefined
-  setText(el('h1'), escape?.name ?? data.name)
   el('#plan-trail').hidden = !mountainCourse(id) || !!escape
-  el('#discipline').innerHTML = icon('peaks') + (escape ? 'Escape' : data.sport)
   setup.report(id)
+  if (carousel) return carousel.refresh()
+  setText(el('h1'), escape?.name ?? data.name)
+  el('#discipline').innerHTML = icon('peaks') + (escape ? 'Escape' : data.sport)
   const detail = escape
     ? 'Avalanche'
     : id === 'park'
@@ -622,8 +631,6 @@ chooser.onkeydown = (e) => {
   const index = items.indexOf(document.activeElement as HTMLButtonElement)
   items[index < 0 ? 0 : (index + step + items.length) % items.length].focus()
 }
-el('#previous-course').onclick = () => cycle(-1)
-el('#next-course').onclick = () => cycle(1)
 el('#close').onclick = () => openPage('Home')
 if (competition) {
   let today = daily()
@@ -681,6 +688,7 @@ document.addEventListener('click', (e) => {
     chooser.close()
     if (page !== 'Home') openPage('Home')
     mode = readMode(d.filter ?? null)
+    carousel?.home()
     select(d.course as Course)
   }
   if (d.round !== undefined) {
@@ -708,30 +716,32 @@ function cycle(delta: number) {
   const choices = coursesFor(mode)
   select(choices[(choices.indexOf(course) + choices.length + delta) % choices.length])
 }
-let start: PointerEvent | undefined
-hero.onpointerdown = (e) => {
-  if (e.isPrimary && !(e.target as Element).closest('button')) start = e
+function available() {
+  return page === 'Home' && !planner.open && !styles.dialog.open && !chooser.open && !setup.busy()
 }
-hero.onpointercancel = () => {
-  start = undefined
-}
-hero.onpointerup = (e) => {
-  if (start?.pointerId !== e.pointerId) return
-  const dx = start.clientX - e.clientX
-  if (Math.abs(dx) > Math.max(56, Math.abs(start.clientY - e.clientY))) cycle(Math.sign(dx))
-  start = undefined
+if (!competition)
+  carousel = homeCarousel(setup, styles, () => course, cycle, play, stage.slide, available)
+else {
+  el('#previous-course').onclick = () => cycle(-1)
+  el('#next-course').onclick = () => cycle(1)
+  let start: PointerEvent | undefined
+  hero.onpointerdown = (e) => {
+    if (e.isPrimary && !(e.target as Element).closest('button')) start = e
+  }
+  hero.onpointercancel = () => {
+    start = undefined
+  }
+  hero.onpointerup = (e) => {
+    if (start?.pointerId !== e.pointerId) return
+    const dx = start.clientX - e.clientX
+    if (Math.abs(dx) > Math.max(56, Math.abs(start.clientY - e.clientY))) cycle(Math.sign(dx))
+    start = undefined
+  }
 }
 addEventListener('keydown', (e) => {
-  if (
-    setup.dialog.open ||
-    planner.open ||
-    styles.dialog.open ||
-    chooser.open ||
-    e.metaKey ||
-    e.altKey ||
-    e.ctrlKey
-  )
-    return
+  if (e.metaKey || e.altKey || e.ctrlKey) return
+  if (carousel && available()) return carousel.key(e)
+  if (setup.dialog.open || planner.open || styles.dialog.open || chooser.open) return
   if (e.code === 'Escape') {
     openPage('Home')
     el('#play').focus()

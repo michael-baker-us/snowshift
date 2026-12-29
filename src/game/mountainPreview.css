@@ -62,14 +62,6 @@ body:has(#forecast[open]) > :is(main, header) {
   grid-area: 1/1;
   pointer-events: none;
 }
-#forecast[data-section='rider'][data-state='live'] .sky-view {
-  pointer-events: auto;
-  touch-action: none;
-  cursor: grab;
-}
-#forecast[data-section='rider'][data-state='live'] .sky-view:active {
-  cursor: grabbing;
-}
 .sky-view iframe {
   pointer-events: none;
   width: 100%;

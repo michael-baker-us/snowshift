@@ -2,6 +2,7 @@ import { el, setText } from '../shared/dom.ts'
 import type { Level, Rider } from '../snow/types.ts'
 import { defaultRider, riders, selectedRider } from './riders.ts'
 import { query } from './links.ts'
+import { wrapped } from './carousel.ts'
 
 const equipment: Record<Rider, string> = {
   skier: 'M4 21 9 4q.6-2.6 3-2l-5 20-3-1Zm8 0 5-17q.6-2.6 3-2l-5 20-3-1ZM6 14l3 1m5-1 3 1',
@@ -29,7 +30,7 @@ export const riderControls = `
     </div>
   </div>`
 
-export function riderPicker(surface: HTMLElement, onChange: () => void) {
+export function riderPicker(onChange: () => void) {
   const angle = el<HTMLInputElement>('#rider-angle')
   const label = el('#angle-label')
   const role = el('#rider-role')
@@ -61,22 +62,19 @@ export function riderPicker(surface: HTMLElement, onChange: () => void) {
   el('#turn-left').onclick = () => rotate(angle.valueAsNumber - 30)
   el('#turn-right').onclick = () => rotate(angle.valueAsNumber + 30)
 
-  // Drag over the mountain or use the same angle on the keyboard-accessible slider.
-  let start = 0,
-    startAngle = 0,
-    speed = 0
-  surface.onpointerdown = (event) => {
-    if (!event.isPrimary || event.button !== 0) return
-    start = event.clientX
-    startAngle = angle.valueAsNumber
-    speed = 300 / Math.min(surface.clientWidth, 700)
-    surface.setPointerCapture(event.pointerId)
-  }
-  surface.onpointermove = (event) => {
-    if (!surface.hasPointerCapture(event.pointerId)) return
-    rotate(startAngle + (start - event.clientX) * speed)
-  }
   return {
+    current() {
+      return {
+        name: riders[rider].name,
+        index: level === 'glacier' ? 0 : choices.indexOf(rider),
+        count: level === 'glacier' ? 1 : choices.length,
+      }
+    },
+    step(direction: number) {
+      if (level === 'glacier') return
+      select(wrapped(choices, rider, direction))
+      onChange()
+    },
     get rider() {
       return rider
     },
