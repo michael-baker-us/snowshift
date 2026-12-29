@@ -40,6 +40,7 @@ function actionLabel(s: Sled, flying: boolean, metric: boolean) {
 export function createHud() {
   const airLabel = el('#airLabel')
   const speed = el('#speed')
+  const units = el('#units')
   const meters = el('#meters')
   const length = el('#length')
   const status = el('#status')
@@ -57,6 +58,7 @@ export function createHud() {
     setText(airLabel, actionLabel(s, flying, metric))
     const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
     setText(speed, Math.round(v * (metric ? 1 : 0.621371)))
+    setText(units, metric ? 'KM/H' : 'MPH')
     const value = s.travel * (metric ? 1 : 3.28084)
     const divisor = metric ? 1000 : 5280
     setText(meters, value >= divisor ? (value / divisor).toFixed(2) : Math.floor(value))

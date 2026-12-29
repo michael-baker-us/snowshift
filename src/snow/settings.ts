@@ -80,7 +80,12 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
 }
 
 export function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'>) {
-  const preferences = { sensitivity: 1, metric: true }
+  const unit = el<HTMLSelectElement>('#unit')
+  remember(unit)
+  const preferences = { sensitivity: 1, metric: unit.value === 'km' }
+  unit.onchange = () => {
+    preferences.metric = unit.value === 'km'
+  }
   savedSlider('cloudSpeed', (value) => {
     input.cloudSpeed = value / 100
     el('#cloudRate').textContent = input.cloudSpeed + '×'
@@ -97,10 +102,6 @@ export function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' |
   el('#zoom').oninput = () => {
     input.zoom = el<HTMLInputElement>('#zoom').valueAsNumber / 100
     el('#ratio').textContent = Number(input.zoom.toFixed(2)) + '×'
-  }
-  el('#unit').onchange = () => {
-    preferences.metric = el<HTMLSelectElement>('#unit').value === 'km'
-    el('#units').textContent = preferences.metric ? 'KM/H' : 'MPH'
   }
   return preferences
 }

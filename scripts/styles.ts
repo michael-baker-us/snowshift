@@ -87,7 +87,8 @@ try {
               // Step normal animation frames so adaptive resolution stays at full detail.
               await p.clock.runFor(3856)
               await p.keyboard.up('w')
-              if (Number(await p.textContent('#meters')) < 18) throw Error('Free roam start failed')
+              const feet = Number(await p.textContent('#meters'))
+              if (feet < 59) throw Error('Free roam start failed')
             } else {
               await p.evaluate(
                 (angle) => postMessage({ type: 'wildline-orbit', angle }, location.origin),

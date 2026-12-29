@@ -145,7 +145,9 @@ The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, a
 
 **Joystick with two thumbs** — Touch down first with your steering thumb. Put the other thumb down to carry over your current tuck or throttle. The control splits into horizontal steering and vertical speed. Slide the speed thumb down to brake. Lift either thumb to release its control. [Watch a two-thumb run](docs/handling.mp4).
 
-Pause to adjust steering sensitivity, camera distance, wind, and units. Lower sensitivity gives keyboard taps a gentler response while held keys still reach a full turn. Higher sensitivity brings the edges in sooner. On touch, sensitivity changes how far to swipe or drag for a full turn. The browser remembers the setting. Sound starts on drop-in. Tap the speaker or press **M** to mute. The game remembers this choice across visits. Listen for the edge scrape as the tail slides, the wind on a jump, and a second thump when your shoulder hits the snow.
+Speed defaults to **mph** and distance to **feet and miles**. To use kilometres per hour and metres, choose **Pause → Controls → Units → Metric**. The game remembers your choice across mountains and visits.
+
+Pause to adjust steering sensitivity, camera distance and wind. Lower sensitivity gives keyboard taps a gentler response while held keys still reach a full turn. Higher sensitivity brings the edges in sooner. On touch, sensitivity changes how far to swipe or drag for a full turn. The browser remembers the setting. Sound starts on drop-in. Tap the speaker or press **M** to mute. The game remembers this choice across visits. Listen for the edge scrape as the tail slides, the wind on a jump, and a second thump when your shoulder hits the snow.
 
 [Compare the chase cameras](docs/speed-comparison.mp4) on the same run. The camera moves closer to the snow as you accelerate and eases back for jumps. Enable Reduce Motion on your device to keep the field of view steady.
 

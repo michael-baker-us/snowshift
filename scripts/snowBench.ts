@@ -30,6 +30,8 @@ function trackDraws() {
 
 export async function measureSnow(page: Page, base: string) {
   await page.setViewportSize({ width: 402, height: 844 })
+  // Keep the distance sample comparable with previous benchmark runs.
+  await page.addInitScript(() => localStorage.setItem('downhill.unit', 'km'))
   await page.addInitScript(trackDraws)
   for (const level of snowLevels) {
     const url = new URL(base)

@@ -17,7 +17,7 @@ const snap = async (name: string) =>
 console.log(await page.locator('canvas').first().getAttribute('data-renderer'))
 await snap('dawn')
 await page.click('#start')
-await page.waitForFunction(() => Number(document.querySelector('#speed')!.textContent) >= 43)
+await page.waitForFunction(() => Number(document.querySelector('#speed')!.textContent) >= 27) // mph
 await snap('straight')
 await page.keyboard.down('ArrowRight')
 await page.waitForTimeout(440)

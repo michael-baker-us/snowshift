@@ -467,12 +467,13 @@ try {
       assert.equal(await page.textContent('#cloudRate'), '0×')
       await page.selectOption('#wind', 'gusty')
       await page.click('[data-settings=controls]')
-      await page.selectOption('#unit', 'mi')
+      assert.equal(await page.inputValue('#unit'), 'mi')
       await press('resume')
       await press('audio')
       await press('start')
       await page.waitForFunction(() => Number(document.querySelector('#speed')!.textContent) > 5)
       assert.equal(await page.textContent('#units'), 'MPH')
+      assert.equal(await page.textContent('#length'), 'FT')
       if (mobile) {
         // Playwright WebKit supports touch taps but not continuous touch drags.
         await page.mouse.move(130, 430)
@@ -498,6 +499,8 @@ try {
       await page.waitForSelector('body[data-state=paused]', { state: 'attached' })
       await checkPause()
       assert.equal(await page.inputValue('#weather'), 'blizzard')
+      await page.click('[data-settings=controls]')
+      await page.selectOption('#unit', 'km')
       await page.click('[data-settings=sky]')
       await page.selectOption('#weather', 'thunder')
       assert.equal(await page.inputValue('#wind'), 'gusty')
@@ -518,9 +521,12 @@ try {
       await page.waitForTimeout(220)
       assert.equal(await page.textContent('#meters'), value)
       await press('resume')
+      await page.waitForFunction(() => document.querySelector('#length')!.textContent === 'M')
+      assert.equal(await page.textContent('#units'), 'KM/H')
+      const converted = await page.textContent('#meters')
       await page.waitForFunction(
         (previous) => Number(document.querySelector('#meters')!.textContent) > Number(previous),
-        value,
+        converted,
       )
       await press('again')
       await page.waitForFunction(() => document.querySelector('#meters')!.textContent === '0')
@@ -539,6 +545,12 @@ try {
       assert.equal(await page.inputValue('#rider'), 'snowboarder')
       assert.equal(await page.inputValue('#weather'), 'thunder')
       assert.equal(await page.inputValue('#sensitivity'), '105')
+      assert.equal(await page.inputValue('#unit'), 'km')
+      assert.equal(await page.textContent('#units'), 'KM/H')
+      assert.equal(await page.textContent('#length'), 'M')
+      await page.click('[data-settings=controls]')
+      await page.selectOption('#unit', 'mi')
+      await page.click('[data-settings=run]')
       assert.equal(await page.inputValue('#wind'), 'left')
       await page.selectOption('#rider', 'snowmobile')
       assert.equal(await page.inputValue('#lighting'), 'alpine')
@@ -569,6 +581,7 @@ try {
       await press('again')
       await page.click('[data-level="park"]')
       assert.equal(await page.textContent('#levelName'), 'Summit Park')
+      assert.equal(await page.inputValue('#unit'), 'mi')
       assert.equal(await chosen(), 'snowmobile')
       assert.equal(await page.inputValue('#weather'), 'thunder')
       assert.equal(new URL(page.url()).searchParams.get('level'), 'park')
