@@ -189,3 +189,73 @@ test('miniature snow drifts collect at chalet walls and leave the open run uncha
   assert.equal(raised(0), 0)
   assert.equal(raised(-8), 0)
 })
+
+test('a loose bank slumps across and along a turn without erasing the packed base', () => {
+  for (const w of [new SnowWake(), new SnowWake(1.34, 28)]) {
+    const k = w.stride * 12 + 24
+    w.data[k + 1] = 225
+    w.data[k - 2] = 110
+    w.drift({ at: () => 0 }, 1 / 12)
+    assert.ok(w.data[k - 1] > 0 && w.data[k + 3] > 0)
+    assert.ok(w.data[k + w.stride + 1] > 0)
+    assert.equal(w.data[k + 2 * w.stride + 1], 0, 'one row per step')
+    w.drift({ at: () => 0 }, 1 / 12)
+    assert.ok(w.data[k - w.stride + 1] > 0)
+    assert.equal(w.data[k - 2], 110)
+    assert.equal(
+      w.data.reduce((sum, value) => sum + value, 0),
+      335,
+    )
+  }
+})
+
+test('only snowfall buries an isolated cut, at the same rate on different frame clocks', () => {
+  function after(seconds: number, fps: number, snow: number) {
+    const w = new SnowWake()
+    const k = w.stride * 12 + 36
+    w.data[k] = 90
+    w.changed = false
+    for (let t = 0; t < seconds * fps; t++) w.drift({ at: () => 0 }, 1 / fps, snow)
+    assert.equal(w.changed, snow > 0)
+    return w.data[k]
+  }
+  assert.equal(after(4, 60, 0), 90)
+  assert.equal(after(4, 60, 1), 87)
+  for (const fps of [30, 60, 120]) assert.equal(after(4, fps, 4), 42)
+  assert.equal(after(8, 60, 4), 0)
+})
+
+test('sheltered snow fills faster, and a restart forgets fractional snowfall', () => {
+  const w = new SnowWake()
+  const k = w.stride * 12 + 24
+  const wind = { at: () => 3 }
+  w.data[k] = w.data[k + 4] = 12
+  w.data[k + 3] = 20
+  w.drift(wind, 1 / 12, 4)
+  assert.equal(w.data[k], 11)
+  assert.equal(w.data[k + 4], 10)
+  for (let i = 0; i < 15; i++) w.drift(wind, 1 / 12, 1)
+  w.clear()
+  w.data[k] = 12
+  w.drift(wind, 1 / 12, 1)
+  assert.equal(w.data[k], 12)
+})
+
+test('gusts preserve loose snow at the moving limits of the active rows', () => {
+  for (const direction of [-1, 1]) {
+    const w = new SnowWake()
+    const field = { at: () => direction * 14 }
+    const row = w.stride * 10
+    const column = direction > 0 ? w.width - 7 : 6
+    for (let i = -3; i <= 3; i++) w.data[row + (column + i) * 2 + 1] = 250
+    for (let i = 0; i < 24; i++) w.drift(field, 1 / 12)
+    assert.equal(
+      w.data.reduce((sum, value) => sum + value, 0),
+      1750,
+    )
+    for (let j = 0; j < w.rows; j++) {
+      assert.equal(w.data[j * w.stride + 1], 0)
+      assert.equal(w.data[(j + 1) * w.stride - 1], 0)
+    }
+  }
+})

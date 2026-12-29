@@ -126,6 +126,8 @@ On the snowmobile, try coasting to the lift, then accelerate and turn. The front
 
 You can also change **Ride settings → Weather** at the start or while paused. Frostline Pass starts with flurries. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. Tap the speaker for audio. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
 
+Carve across the slope at golden hour and watch the sunlight catch the loose snow beside your tracks. High banks settle into the grooves. Fresh snowfall gradually fills them in, especially behind a ridge in a crosswind. Switch to **Clear** to keep the packed lines visible while nearby powder still moves. The settling and lighting were inspired by [wobble FX’s snow lab](https://github.com/dxu/wobble-fx/tree/main/snow).
+
 Under **Ride settings → Wind**, choose Calm, Light breeze, Variable (the default), Strong gusts, Steady left, or Steady right. Variable brings stronger gusts in Blizzard and Thunderstorm. Other wind choices override those gusts. Left and right describe where the wind blows as you face downhill. You can change it while paused. The browser remembers both weather and wind when local storage is available.
 
 In **Ride settings**, choose **Start time** to jump to Dawn, Golden hour, Daylight, Sunset, Alpenglow, Moonlight, or Midnight. The clock beside the pass name advances even before you drop in. Restarting returns to the selected time.

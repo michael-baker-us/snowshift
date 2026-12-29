@@ -223,7 +223,7 @@ export async function createWorld(
       }
       runTime += dt
     }
-    wake.drift(air.flow, dt)
+    wake.drift(air.flow, dt, air.conditions.snow)
     const motion = 1 - Math.exp(-runTime * 1.32)
     const s = view(physics.remainder)
     // The angled presentation pose belongs to the menu. At the start

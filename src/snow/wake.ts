@@ -16,9 +16,12 @@ export const cutScale = 0.2,
   bankScale = 0.21
 
 export class SnowWake {
-  data: Uint8Array<ArrayBuffer>
-  shift: Int16Array
+  readonly data: Uint8Array<ArrayBuffer>
+  private readonly pairs: Uint32Array
+  private readonly shift: Int16Array
   elapsed!: number
+  private snowfall = 0
+  private downhill = true
   x!: number
   d!: number
   changed!: boolean
@@ -34,12 +37,14 @@ export class SnowWake {
     this.stride = 2 * this.width
     this.bankCompression = bankCompression
     this.data = new Uint8Array(this.stride * this.rows)
+    this.pairs = new Uint32Array(this.data.buffer)
     this.shift = new Int16Array(this.width)
     this.clear()
   }
   clear() {
     this.data.fill(0)
-    this.elapsed = 0
+    this.elapsed = this.snowfall = 0
+    this.downhill = true
     this.x = -12
     this.d = -14
     this.changed = true
@@ -129,55 +134,87 @@ export class SnowWake {
     data[k + stride] = Math.min(255, data[k + stride] + Math.round(amount * (1 - a) * b))
     data[k + stride + 2] = Math.min(255, data[k + stride + 2] + Math.round(amount * a * b))
   }
-  // At 12 Hz transport only loose snow. Use a second row so a packet
-  // cannot move twice in the same gust, and leave compressed tracks alone.
-  drift(field: Pick<WindField, 'at'>, dt: number) {
-    const { density, width, rows, stride } = this
+  // Wind and gravity move loose powder. Falling snow gradually buries
+  // old impressions, even where there is no loose material left to blow.
+  drift(field: Pick<WindField, 'at'>, dt: number, snow = 0) {
     this.elapsed += dt
-    if (this.elapsed < 1 / 12) return
+    if (this.elapsed + 1e-9 < 1 / 12) return
     this.elapsed -= 1 / 12
-    const a = this.data
-    const repose = (255 * 0.66) / (density * bankScale)
-    for (let j = 1; j < rows - 1; j++) {
+    // At 12 Hz a blizzard (4) buries one depth unit per step (~0.8 mm).
+    // Accumulate fractional units so a light flurry still settles.
+    this.snowfall += (snow / 4) ** 2
+    const refill = Math.floor(this.snowfall)
+    this.snowfall -= refill
+    const { density, width, rows, stride, data: a, shift } = this
+    // Alternate which neighbour along the run can accept snow. Process the
+    // destination row first so no lump can travel twice in one update.
+    const step = this.downhill ? 1 : -1
+    this.downhill = !this.downhill
+    const rise = 255 / (density * bankScale)
+    for (let j = step > 0 ? rows - 2 : 1; j > 0 && j < rows - 1; j -= step) {
+      // Find active pairs of cells directly in the packed RG data. Empty
+      // rows and untouched margins need no wind samples or transport work.
+      const start = (j * width) / 2
+      let lo = start,
+        hi = start + width / 2
+      while (lo < hi && !this.pairs[lo]) lo++
+      if (lo === hi) continue
+      while (!this.pairs[hi - 1]) hi--
+      const first = Math.max(1, (lo - start) * 2)
+      const end = Math.min(width - 1, (hi - start) * 2)
+      const from = Math.max(1, first - 2)
+      const until = Math.min(width - 1, end + 2)
       const row = j * stride + 1
-      this.shift.fill(0)
+      const d = this.d + (j + 0.5) / density
+      const nextRow = j + step > 0 && j + step < rows - 1
+      shift.fill(0, from, until)
       let touched = false
-      for (let i = 1; i < width - 1; i++) {
-        const mass = a[row + i * 2]
-        if (mass < 5) continue
-        // Newly deposited powder rolls off steep banks and partially
-        // fills the hollow. Compacted snow stays in the ground.
-        if (this.bankCompression) {
-          const k = row + i * 2
-          for (let side = -1; side <= 1; side += 2) {
-            const to = k + side * 2
-            if (i + side < 1 || i + side >= width - 1) continue
-            const slope = mass - a[to] + ((a[to - 1] - a[k - 1]) * cutScale) / bankScale
-            const excess = slope - repose
-            if (excess < 4) continue
-            const flow = Math.min(
-              Math.floor(Math.min(mass * 0.225, excess * 0.24)),
-              255 - a[to] - this.shift[i + side],
-            )
-            this.shift[i] -= flow
-            this.shift[i + side] += flow
-            touched = true
-          }
+      for (let i = first; i < end; i++) {
+        const k = row + i * 2
+        const mass = a[k]
+        if (mass < 5 && !(refill && a[k - 1])) continue
+        const x = this.x + (i + 0.5) / density
+        const v = field.at(x, d)
+        if (refill && a[k - 1]) {
+          // A raised upwind lip traps more fresh snow in its lee.
+          const bank = a[k - Math.sign(v) * 2]
+          const sheltered = Math.abs(v) > 2 && bank > mass + 16
+          a[k - 1] = Math.max(0, a[k - 1] - refill * (sheltered ? 2 : 1))
+          this.changed = true
         }
-        const v = field.at(this.x + (i + 0.5) / density, this.d + (j + 0.5) / density)
+        if (mass < 5) continue
+        // Neighbouring parts of the same ridge tend to break together.
+        // Broad, world-fixed variation keeps the edge from forming teeth.
+        const repose = rise * (0.72 + 0.11 * Math.sin(x * 12 + d * 17))
+        const maxFlow = mass * 0.2
+        for (let side = -1; side <= 1; side++) {
+          const across = side !== 0
+          if (across ? i + side < 1 || i + side >= width - 1 : !nextRow) continue
+          const to = k + (across ? side * 2 : step * stride)
+          const slope = mass - a[to] + ((a[to - 1] - a[k - 1]) * cutScale) / bankScale
+          const excess = slope - repose
+          if (excess < 4) continue
+          const room = 255 - a[to] - (across ? shift[i + side] : 0)
+          const flow = Math.min(Math.floor(Math.min(maxFlow, excess * 0.25)), room)
+          shift[i] -= flow
+          if (across) shift[i + side] += flow
+          else a[to] += flow
+          touched = true
+        }
         const amount = Math.floor(
-          mass * clamp((Math.abs(v) - 4.1) * windStep * density, 0, this.bankCompression ? 0.27 : 0.19),
+          mass *
+            clamp((Math.abs(v) - 4.1) * windStep * density, 0, this.bankCompression ? 0.27 : 0.19),
         )
         if (!amount) continue
         const to = i + Math.sign(v) * (Math.abs(v) > 7 ? 2 : 1)
         if (to < 1 || to >= width - 1) continue
-        const moved = Math.min(amount, 255 - a[row + to * 2] - this.shift[to])
-        this.shift[i] -= moved
-        this.shift[to] += moved
+        const moved = Math.min(amount, 255 - a[row + to * 2] - shift[to])
+        shift[i] -= moved
+        shift[to] += moved
         touched = true
       }
       if (!touched) continue
-      for (let i = 1; i < width - 1; i++) a[row + i * 2] += this.shift[i]
+      for (let i = from; i < until; i++) a[row + i * 2] += shift[i]
       this.changed = true
     }
   }
@@ -188,7 +225,8 @@ export class SnowWake {
     const cx = (x - this.x) * density - 0.5,
       cy = (d - this.d) * density - 0.5
     const spread = Math.max(1.6, radius * density * 2.1)
-    if (cx < spread + 1 || cy < spread + 1 || cx > width - 2 - spread || cy > rows - 2 - spread) return
+    if (cx < spread + 1 || cy < spread + 1 || cx > width - 2 - spread || cy > rows - 2 - spread)
+      return
     for (let j = Math.ceil(cy - spread); j <= cy + spread; j++) {
       for (let i = Math.ceil(cx - spread); i <= cx + spread; i++) {
         const weight = 1 - ((i - cx) ** 2 + (j - cy) ** 2) / (spread * spread)

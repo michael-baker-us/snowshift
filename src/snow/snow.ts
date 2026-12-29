@@ -28,6 +28,7 @@ import {
   vec3,
   vec2,
   normalView,
+  normalWorldGeometry,
   cameraPosition,
   sin,
   uniform,
@@ -132,12 +133,12 @@ export function snow(
   }
   const displacement = (x: T.Node<'float'>, d: T.Node<'float'>) =>
     elevation(vec2(x, d).sub(origin).mul(texel).mul(density))
-  const slopeX = elevation(wakeUV.sub(texel.mul(vec2(1, 0)))).sub(
-    elevation(wakeUV.add(texel.mul(vec2(1, 0)))),
-  )
-  const slopeZ = elevation(wakeUV.add(texel.mul(vec2(0, 1)))).sub(
-    elevation(wakeUV.sub(texel.mul(vec2(0, 1)))),
-  )
+  const left = elevation(wakeUV.sub(texel.mul(vec2(1, 0))))
+  const right = elevation(wakeUV.add(texel.mul(vec2(1, 0))))
+  const uphill = elevation(wakeUV.sub(texel.mul(vec2(0, 1))))
+  const downhill = elevation(wakeUV.add(texel.mul(vec2(0, 1))))
+  const slopeX = left.sub(right)
+  const slopeZ = downhill.sub(uphill)
   const relief = vec3(slopeX, 0, slopeZ)
     .mul(density * 0.5)
     .clamp(-0.86, 0.86)
@@ -313,11 +314,26 @@ export function snow(
   // A sparse glint appears only at a matching view angle. Minification
   // naturally discards it as neighbouring crystals merge in the mip chain.
   const sight = normalize(positionWorld.sub(cameraPosition))
-  const flicker = sin(sight.z.mul(78).add(sight.x.mul(29)).add(grain.r.mul(27)))
-  const glint = smoothstep(0.74, 0.95, grain.a)
-    .mul(smoothstep(0.62, 0.98, flicker))
-    .mul(air.sun)
-    .mul(pressed.mul(-0.71).add(1))
+  const facet = normalize(
+    normalWorldGeometry.add(relief).add(vec3(grain.g.sub(0.5), 0, grain.b.sub(0.5)).mul(2)),
+  )
+  const highlight = facet.dot(normalize(air.direction.sub(sight)))
+  const glint = smoothstep(0.71, 0.94, grain.a)
+    .mul(smoothstep(0.958, 0.998, highlight))
+    .mul(air.direct)
+    .mul(pressed.mul(-0.87).add(1))
+    .mul(ice.oneMinus())
+  // Reuse the slope samples to estimate how much snow surrounds a crest.
+  // Backlight can reach the thin top of a bank, but not the packed floor.
+  const crest = bankHeight(lip)
+    .sub(depth.mul(cutScale))
+    .sub(left.add(right).add(uphill).add(downhill).mul(0.25))
+  const rimLight = smoothstep(0.001, 0.016, crest)
+    .mul(shoulder)
+    .mul(air.direct)
+    .mul(sight.dot(air.direction).clamp().pow(2))
+    .mul(ice.oneMinus())
+    .mul(vec3(0.41, 0.35, 0.29))
   const clear = positionWorld.sub(air.porch.xyz)
   const amber = vec3(0.42, 0.164, 0.033).mul(
     smoothstep(0.42, 13.1, clear.dot(clear)).oneMinus().pow(2),
@@ -331,6 +347,7 @@ export function snow(
         .add(pressed.mul(0.042)),
     )
     .add(air.solar.add(0.66).mul(glint))
+    .add(rimLight)
     .mul(air.night.mul(-0.8).add(1))
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))
