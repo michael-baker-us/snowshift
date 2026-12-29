@@ -75,6 +75,9 @@ export function snowMixer(ctx: BaseAudioContext) {
     ear.connect(wind)
     return layer(ear, 'lowpass')
   })
+  const passing = ctx.createStereoPanner()
+  passing.connect(wind)
+  const wake = layer(passing, 'bandpass', 1.08)
   const base = layer(master, 'bandpass')
   const edge = layer(pan, 'bandpass', 1.26)
   const powder = layer(pan, 'lowpass')
@@ -172,10 +175,21 @@ export function snowMixer(ctx: BaseAudioContext) {
     onSnow = s.ground
     const gust = unit(Math.abs(s.wind) / 13)
     const rush = m.rush ** 2
+    const near = Math.abs(s.passBy)
+    passing.pan.setTargetAtTime(Math.sign(s.passBy) * 0.86, t, 0.027)
+    wake(near * 0.68, 420 + 950 * near + 380 * m.rush, t, 0.029)
+    // Exposed air replaces the snow layers as the deck falls away.
+    const flight = s.ground ? 0 : smooth(Math.min(s.air.airtime, s.air.remaining) * 3)
+    const open = rush * (1 + 0.32 * flight)
     wind.gain.setTargetAtTime(1 - s.fall * 0.74, t, 0.07)
     for (let i = 0; i < 2; i++) {
       const flutter = 1 + 0.14 * Math.sin(6.7 * t + i * 2.3) + 0.08 * Math.sin(17 * t + i)
-      gusts[i]((0.03 + 0.31 * rush + 0.086 * gust) * flutter, 180 + 790 * rush + 310 * gust, t, 0.1)
+      gusts[i](
+        (0.026 + 0.39 * open + 0.086 * gust) * flutter,
+        170 + 1040 * open + 310 * gust,
+        t,
+        0.1,
+      )
     }
     const grit = 1 + 0.15 * Math.sin(11.2 * s.travel) + 0.09 * Math.sin(4.6 * s.travel)
     // The edge chatters on firmer patches. Tie the spacing to travel so

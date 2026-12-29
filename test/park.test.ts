@@ -1,3 +1,4 @@
+import { openWind } from '../src/snow/atmosphere/wind.ts'
 import { RideControls } from '../src/snow/controls.ts'
 import type { Drive, Rider } from '../src/snow/types.ts'
 import { test, afterEach } from 'node:test'
@@ -5,7 +6,7 @@ import assert from 'node:assert/strict'
 import { Sled, tick } from '../src/snow/physics.ts'
 import { section } from '../src/snow/course.ts'
 import { height, center } from '../src/snow/terrain.ts'
-import { lines, parkLength, selectLevel } from '../src/snow/park.ts'
+import { jumps, pastLip, parkCycle, parkLength, selectLevel } from '../src/snow/park.ts'
 import { swipeTricks } from '../src/snow/aerial.ts'
 import { Swipes } from '../src/shared/swipes.ts'
 
@@ -18,14 +19,14 @@ test('switching to the park rebuilds the terrain with open landing lanes', () =>
   selectLevel('park')
   assert.notEqual(height(0, 30), start)
   assert.equal(center(120), 0)
-  for (let i = 0; i < lines.length; i++) {
+  for (let i = 0; i < parkCycle / parkLength; i++) {
     assert.ok(section(i).every((p) => Math.abs(p.x) > 14))
-    for (const jump of lines[i]) {
-      const d = i * parkLength + jump.lip
-      assert.ok(Math.abs(height(0, d) + 0.315 * d - jump.rise) < 1e-6)
-      assert.ok(height(0, d) > height(0, d - 1))
-      assert.ok(height(0, d) > height(0, d + 1))
-    }
+  }
+  for (const jump of jumps) {
+    const d = jump.lip
+    assert.ok(Math.abs(height(0, d) + 0.315 * d - jump.rise) < 1e-6)
+    assert.ok(height(0, d) > height(0, d - 1))
+    assert.ok(height(0, d) > height(0, d + 1))
   }
   selectLevel('pass')
   assert.deepEqual(section(0), original)
@@ -40,7 +41,7 @@ test('each ride clears all five lips and lands between them, coasting or under p
       s.setRider(rider)
       const launches = [],
         flights = []
-      for (let i = 0; i < 30 / tick && s.d < parkLength * lines.length + 14; i++) {
+      for (let i = 0; i < 30 / tick && s.d < parkCycle + 14; i++) {
         const previous = s.ground,
           time = s.air.airtime
         step(s, { tuck: power, throttle: power })
@@ -48,7 +49,10 @@ test('each ride clears all five lips and lands between them, coasting or under p
         if (previous && !s.ground) launches.push(Math.round(s.d))
         if (!previous && s.ground) flights.push(time)
       }
-      assert.deepEqual(launches, [30, 102, 159, 195, 246])
+      assert.deepEqual(
+        launches,
+        jumps.map((j) => j.lip),
+      )
       assert.equal(flights.length, 5)
       assert.ok(flights.every((t) => t > 1))
     }
@@ -331,5 +335,81 @@ test('only sustained grabs count, with the takeoff hand locked through the spin'
     fly(tap, (i) => ({ grab: i < 27 }))
     assert.equal(tap.heldGrab, '')
     assert.ok(!tap.air.label.includes(grab))
+  }
+})
+
+test('straight runs clear the big tables and carry through the next lap, even with a charged lip', () => {
+  selectLevel('park')
+  for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const)
+    for (const charge of [false, true]) {
+      const s = new Sled()
+      s.setRider(rider)
+      const landings = []
+      let launch = 0,
+        speed = 0,
+        gap = 0
+      for (let i = 0; i < 55 / tick && s.d < 2 * parkCycle; i++) {
+        const grounded = s.ground
+        step(s, { tuck: 1, throttle: 1, jumpHeld: charge && grounded && pastLip(s.d) < 0 })
+        assert.ok(!s.fallen, rider + ' ' + s.d)
+        if (grounded && !s.ground) {
+          launch = s.d
+          speed = s.v
+          gap = 0
+        }
+        if (!s.ground) gap = Math.max(gap, s.y - height(s.x, s.d))
+        if (!grounded && s.ground) {
+          const j = jumps[landings.length % jumps.length]
+          const expected = j.lip + Math.floor(landings.length / jumps.length) * parkCycle
+          assert.ok(Math.abs(launch - expected) < 0.3)
+          assert.ok(s.d > expected + j.table && s.d < expected + j.table + j.landing)
+          assert.ok(Math.abs(s.air.distance - (s.d - launch)) < 0.01)
+          if (j.name === 'BIG AIR') {
+            assert.ok(speed > 17.5)
+            assert.ok(gap > 9.4)
+            assert.ok(s.air.flightTime > 2.7 && s.air.distance > 48)
+          }
+          landings.push(s.d)
+        }
+      }
+      assert.equal(landings.length, jumps.length * 2)
+    }
+})
+
+test('a crosswind can move a rider without funnelling the main line into the split', () => {
+  selectLevel('park')
+  for (const side of [-1, 1]) {
+    const s = new Sled()
+    s.setRider('snowboarder')
+    const lips = []
+    for (let i = 0; i < 30 / tick && s.d < parkCycle; i++) {
+      const grounded = s.ground
+      s.wind = side * openWind(s.x, s.d, i * tick, 'variable')
+      step(s, { tuck: 1 })
+      if (grounded && !s.ground) lips.push(Math.round(s.d))
+    }
+    assert.deepEqual(
+      lips,
+      jumps.map((j) => j.lip),
+    )
+    assert.ok(side * s.x > 0.5 && side * s.x < 4)
+  }
+})
+
+test('a late cue can still start a spin on big air and an overshoot can miss the landing', () => {
+  selectLevel('park')
+  const j = jumps.at(-1)!
+  for (const speed of [19, 27]) {
+    const s = new Sled()
+    s.setRider('snowboarder')
+    s.v = speed
+    s.d = j.lip - 0.25
+    s.y = height(0, s.d)
+    while (s.ground && s.d < j.lip + 0.5) step(s)
+    assert.ok(!s.ground)
+    for (let i = 0; !s.ground && i < 600; i++) step(s, { trick: i === 66 ? 'right' : null })
+    assert.ok(s.ground)
+    if (speed === 19) assert.equal(s.air.label, 'Landed · Right 360')
+    else assert.equal(s.crashReason, 'Hard landing')
   }
 })

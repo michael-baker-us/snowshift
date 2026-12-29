@@ -116,7 +116,12 @@ export function cloudSample(
 }
 // A low winter arc framed by the pass. Both lights travel left to right.
 // Hand off the one shadow camera while both disks are behind the peaks.
-export function sunDirection(narrow: number, hour = startHours.golden, result = new T.Vector3()) {
+export function sunDirection(
+  narrow: number,
+  hour = startHours.golden,
+  result = new T.Vector3(),
+  bearing = 0,
+) {
   const t = hour - 12
   const distance = Math.abs(t)
   const phase = (t * Math.PI) / 12
@@ -129,7 +134,7 @@ export function sunDirection(narrow: number, hour = startHours.golden, result = 
   const moonTime = t - Math.sign(t) * 12
   const moonHeight = Math.max(-0.12, 0.075 - 0.016 * moonTime ** 2)
   const night = smooth(7.5, 8.5, distance)
-  const azimuth = reach * lerp(Math.sin(phase), Math.sin((moonTime * Math.PI) / 8), night)
+  const azimuth = bearing + reach * lerp(Math.sin(phase), Math.sin((moonTime * Math.PI) / 8), night)
   const elevation = lerp(solarHeight, moonHeight, night)
   return result.set(Math.sin(azimuth), elevation, -Math.cos(azimuth)).normalize()
 }
@@ -174,6 +179,7 @@ export function bakeShadow(
 export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
   const maps = new Map<number, Uint8Array<ArrayBuffer>>()
   let aspect: number,
+    bearing: number,
     filling: { index: number; tile: Uint8Array<ArrayBuffer>; sun: T.Vector3; row: number } | null =
       null
   function get(slot: number, rows = shadowSize) {
@@ -183,7 +189,7 @@ export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
       filling = {
         index,
         tile: new Uint8Array(shadowSize ** 2),
-        sun: sunDirection(aspect, index / 2),
+        sun: sunDirection(aspect, index / 2, undefined, bearing),
         row: 0,
       }
     }
@@ -196,8 +202,9 @@ export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
     }
     return tile
   }
-  return (hour: number, narrow: number) => {
-    if (aspect !== narrow) {
+  return (hour: number, narrow: number, heading = 0) => {
+    if (aspect !== narrow || bearing !== heading) {
+      bearing = heading
       aspect = narrow
       maps.clear()
       filling = null
@@ -698,17 +705,25 @@ export function atmosphere(
   // Opaque terrain and foliage can reject hidden sky fragments early.
   sky.renderOrder = 10
   if (poly) sky.add(polyRange(air, range))
-  let lastHour: number, aspect: number, tile: Uint8Array<ArrayBuffer>, next: Uint8Array<ArrayBuffer>
+  let lastHour: number,
+    bearing: number,
+    aspect: number,
+    tile: Uint8Array<ArrayBuffer>,
+    next: Uint8Array<ArrayBuffer>
   const resize = (portrait: number) => {
     narrow.value = portrait
   }
   const tint = new T.Vector3()
   const setLighting = (hour = startHours.golden) => {
-    if (lastHour === hour && aspect === narrow.value) return
+    // Run the park diagonally across the solar arc. Side light reveals
+    // the snow profile and keeps the landing clear of the sun disk.
+    const heading = air.park.value ? -0.52 : 0
+    if (lastHour === hour && aspect === narrow.value && heading === bearing) return
+    bearing = heading
     lastHour = hour
     aspect = narrow.value
     const arc = stylized ? aspect * 1.23 : aspect
-    sunDirection(arc, hour, sun.value)
+    sunDirection(arc, hour, sun.value, bearing)
     if (miniature) {
       sun.value.y += 0.033 * aspect * smooth(-0.02, 0.03, sun.value.y)
       sun.value.normalize()
@@ -733,7 +748,7 @@ export function atmosphere(
     diskVisibility.value = smooth(-0.118, -0.066, sun.value.y)
     starShift.value = (hour < 12 ? hour : hour - 24) * 0.024
     bias.value = clearing(sun.value)
-    const maps = lookup(hour, arc)
+    const maps = lookup(hour, arc, bearing)
     weight.value = maps.mix
     if (maps.a === tile) return
     tile = maps.a

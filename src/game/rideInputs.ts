@@ -186,7 +186,7 @@ export function bindRide(
     input.jumpHeld = jump.held(inJump) || (keys.has('KeyJ') && (inJump || !heldGrab))
     controls.read(input, keys, preferences.sensitivity, dt, speed, s.vx)
     if (input.level !== 'glacier')
-      controls.applyTricks(input, flying ? s.air.airtime : 0, dt, keys.has('Space'))
+      controls.applyTricks(input, flying ? s.air.airtime : 0, dt, keys.has('Space'), s.air.duration)
     const swipes = touch.swipes
     if (swipes) swipeRide(swipes, input, keys, speed, flying, dt)
   }

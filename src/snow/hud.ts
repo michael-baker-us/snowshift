@@ -1,3 +1,4 @@
+import { inPark, inPipe } from './park.ts'
 import type { GameInput } from './types.ts'
 import type { Sled } from './physics.ts'
 import { el, setText } from '../shared/dom.ts'
@@ -15,13 +16,23 @@ function statusLabel(s: Sled, input: GameInput) {
   return input.tuck ? 'Tuck' : ''
 }
 
-function actionLabel(s: Sled, flying: boolean) {
+function actionLabel(s: Sled, flying: boolean, metric: boolean) {
   if (s.fallen) return 'Wipeout · ' + s.crashReason
   if (s.grind) {
     const cue = s.balance < -0.15 ? '→  ' : s.balance > 0.15 ? '←  ' : ''
     return cue + 'Balance ' + Math.round(Math.abs(s.balance) * 100) + '%'
   }
   const label = flying ? s.air.activeTrick : s.air.label
+  if (!flying && inPark && !inPipe && s.air.resultTime && s.air.distance >= 28) {
+    // Give a long combination its own beat on narrow phones, then
+    // show the measurement in the same space.
+    const long = label.length >= 22
+    if (long && s.air.resultTime > 0.76) return label
+    const mark = metric
+      ? Math.round(s.air.distance) + ' m'
+      : Math.round(s.air.distance * 3.28084) + ' ft'
+    return label && !long ? label + ' · ' + mark : mark + ' · ' + s.air.flightTime.toFixed(1) + ' s'
+  }
   if (!flying || s.grab < 0.85) return label
   return label ? label + ' + ' + s.grabName : s.grabName
 }
@@ -43,7 +54,7 @@ export function createHud() {
     }
     const flying = !s.ground && !s.fallen
     if (airLabel.dataset.airborne !== String(flying)) airLabel.dataset.airborne = String(flying)
-    setText(airLabel, actionLabel(s, flying))
+    setText(airLabel, actionLabel(s, flying, metric))
     const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
     setText(speed, Math.round(v * (metric ? 1 : 0.621371)))
     const value = s.travel * (metric ? 1 : 3.28084)

@@ -1,6 +1,6 @@
 import { projectFlow } from '../shared/optics.ts'
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
-import { approach, clamp, mix } from '../shared/math.ts'
+import { approach, clamp, mix, smooth } from '../shared/math.ts'
 import { height } from './terrain.ts'
 import { inGlacier, inPark } from './park.ts'
 import type { Sled } from './physics.ts'
@@ -11,13 +11,14 @@ export class ChaseLens {
   speed = 0
   rush = 0
   lift = 0
+  speedLoad = 0
   fov = 56
   back = 0
   up = 0
   readonly flow = new Vector3()
 
   reset() {
-    this.speed = this.rush = this.lift = 0
+    this.speed = this.rush = this.lift = this.speedLoad = 0
     this.flow.setScalar(0)
   }
 
@@ -28,12 +29,24 @@ export class ChaseLens {
     this.rush = reduced ? 0 : t * (1.65 - 0.65 * t)
     this.lift = approach(this.lift, flight, flight > this.lift ? 6 : 3.5, dt)
     const effort = s.motor ? s.throttle : s.tuck
+    // A second, slower change of perspective preserves a difference
+    // between cruising and racing even when the wide lens reaches its cap.
+    this.speedLoad = reduced ? 0 : smooth((this.speed - 9) / 17)
     const pull = this.rush * (1 - this.lift * 0.55)
+    const low = this.speedLoad * (1 - this.lift)
     // Bring foreground snow closer as the lens widens. Give the rider
     // room to rotate in flight and settle back down after touchdown.
     this.back = s.motor ? 6.22 + portrait * 0.68 - pull * 1.68 : 4.85 - pull * 1.48
     this.up = s.motor ? 3.94 + portrait * 0.37 - pull * 0.88 : 3.31 - pull * 0.86 - s.tuck * 0.24
-    this.fov = 56 + portrait * 10 + this.rush * (17 + effort * 2.4)
+    this.up -= (s.motor ? 0.57 : 0.39) * low
+    this.back -= (s.motor ? 0.58 : 0.37) * low
+    this.fov = Math.min(
+      86,
+      56 +
+        portrait * 10 +
+        this.rush * (17 + effort * 2.4) +
+        this.speedLoad * (4.2 - portrait * 2.8),
+    )
   }
 
   // Project the rider's velocity into screen space. Divide by view depth
@@ -52,15 +65,18 @@ export function chaseCamera(camera: PerspectiveCamera) {
     trickFocus = 0,
     look = 0.297,
     camRoll = 0,
+    skim = 0,
+    touchdown = 0,
     shake = 0
   function reset(s: Sled) {
     lens.reset()
-    shake = lag = lead = orbit = trickFocus = camRoll = 0
+    shake = skim = touchdown = lag = lead = orbit = trickFocus = camRoll = 0
     anchorY = s.y
     look = 0.297
   }
 
   function impact(force: number, kind: 'brush' | 'collision' | 'landing') {
+    if (kind === 'landing') touchdown = Math.max(touchdown, force * force)
     if (kind === 'brush') shake = Math.max(shake, force * 0.38)
     else shake = kind === 'landing' ? force * force * 0.29 : force
   }
@@ -96,12 +112,14 @@ export function chaseCamera(camera: PerspectiveCamera) {
     const bearing = Math.atan2(s.vx, Math.max(4, s.v))
     const trail = -s.yaw + (reduced ? 0 : 0.34 * Math.atan2(slip, Math.max(6, Math.abs(forward))))
     orbit = approach(orbit, inGlacier ? trail : bearing * motion * (reduced ? 0.3 : 0.57), 6.2, dt)
+    skim = reduced ? 0 : approach(skim, s.passBy, 13, dt)
+    touchdown = reduced ? 0 : touchdown * Math.exp(-dt * 9)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
     const rise = Math.max(0, s.y - height(s.x, s.d))
     const flight = clamp(rise * 0.78, 0, 1)
     anchorY = approach(
       anchorY,
-      s.y + 0.054 * s.vy - Math.min(1.2, 0.13 * rise) - 0.26 * s.compression,
+      s.y + 0.054 * s.vy - Math.min(0.74, 0.095 * rise) - 0.26 * s.compression,
       11 - 3 * flight,
       dt,
     )
@@ -119,7 +137,8 @@ export function chaseCamera(camera: PerspectiveCamera) {
           motion
         : 0
     trickFocus = approach(trickFocus, show, show > trickFocus ? 7 : 5, dt)
-    const framing = (inPark ? 1.14 : 1) * zoom * (1 - close * 0.036 - 0.19 * trickFocus)
+    const framing =
+      (inPark ? 1.02 + 0.065 * lens.lift : 1) * zoom * (1 - close * 0.036 - 0.19 * trickFocus)
     const reach = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
     const back = reach * Math.cos(orbit)
     const up =
@@ -127,8 +146,11 @@ export function chaseCamera(camera: PerspectiveCamera) {
     // A small over-the-shoulder offset keeps both bindings visible on a glide.
     const shoulder =
       (s.board ? -0.84 * motion * zoom : 0) + (reduced ? 0 : 0.54 * s.fall * s.tumble.side)
-    const camX = s.x - lag + shoulder - reach * Math.sin(orbit)
-    const camY = Math.max(anchorY + up, height(camX, s.d - back) + 1.1 - 0.35 * lens.rush)
+    const camX = s.x - lag + shoulder - reach * Math.sin(orbit) - 0.16 * skim
+    const camY = Math.max(
+      anchorY + up - 0.16 * touchdown,
+      height(camX, s.d - back) + 1.1 - 0.35 * lens.rush,
+    )
     shake = reduced ? 0 : shake * Math.exp(-dt * 8)
     camera.position.set(
       camX + shake * 0.1 * Math.sin(102 * time),
@@ -141,9 +163,18 @@ export function chaseCamera(camera: PerspectiveCamera) {
     const gradeLook = inGlacier
       ? 0.18 + clamp((s.y - ahead) * 0.046, -0.13, 0.2)
       : 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
+    // A steep in-run should open onto the valley. At the apex, look
+    // down the flight path so the painted landing comes into view.
+    const spot =
+      !reduced && inPark && !s.ground
+        ? smooth((s.air.duration - 1.4) / 1.3) *
+          smooth((s.air.airtime - 0.16) / 0.8) *
+          smooth(s.air.remaining / 0.64)
+        : 0
+    const flightLook = 0.31 - 0.006 * s.vy + spot * 0.135
     look = approach(
       look,
-      mix(0.297 - portrait * 0.021, mix(gradeLook, 0.31 - 0.006 * s.vy, flight * 0.78), motion),
+      mix(0.297 - portrait * 0.021, mix(gradeLook, flightLook, flight * 0.84), motion),
       4,
       dt,
     )
@@ -151,7 +182,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
     camera.rotation.set(
       -look + close * 0.017 - (reduced ? 0 : 0.1 * s.fall),
       -Math.atan2(s.x - camX + shoulder, back) - lead + Math.atan2(shoulder, back) * 0.81,
-      camRoll,
+      camRoll - skim * 0.036,
       'YXZ',
     )
     camera.fov =

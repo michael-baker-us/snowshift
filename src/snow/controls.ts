@@ -1,7 +1,7 @@
 import { Steering, turnKeys, forwardKey, backKey } from '../shared/steering.ts'
 import { CarveHook, type Swipes } from '../shared/swipes.ts'
 import type { Drive, GameInput } from './types.ts'
-import { comboWindow } from './aerial.ts'
+import { trickWindow } from './aerial.ts'
 import { axis, clamp, smooth } from '../shared/math.ts'
 
 export type RideInput = Drive & {
@@ -158,7 +158,7 @@ export class RideControls {
 
   // Call after reading the ground controls. The existing aerial simulation
   // decides whether there's time for a full rotation, a tweak, or neither.
-  applyTricks(input: Drive, airtime: number, dt: number, space: boolean) {
+  applyTricks(input: Drive, airtime: number, dt: number, space: boolean, duration = 0) {
     this.spinTime -= dt
     this.flipTime -= dt
     if (this.spinTime <= 0) this.spin = null
@@ -176,7 +176,8 @@ export class RideControls {
 
     // Send one gesture at a time. An explicit Trick swipe or key wins.
     // A late pull opens the stance unless it repeats a backflip.
-    if (airtime > comboWindow && !this.backflip && this.flip === 'back') this.flip = null
+    if (airtime > trickWindow(duration, true) && !this.backflip && this.flip === 'back')
+      this.flip = null
     if (input.trick) {
       this.spin = this.flip = null
     } else if (this.spin) {

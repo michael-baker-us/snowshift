@@ -15,7 +15,17 @@ import {
   normalFlat,
   vec2,
 } from 'three/tsl'
-import { inPipe, lines, parkHeight, parkFence, parkLength } from '../park.ts'
+import {
+  inPipe,
+  jumps,
+  boardX,
+  parkBoards,
+  landingWidth,
+  parkCycle,
+  parkHeight,
+  parkFence,
+  parkLength,
+} from '../park.ts'
 import { random } from '../../shared/math.ts'
 import { venueMaterial, stands } from './stands.ts'
 
@@ -35,59 +45,78 @@ export function courseDye() {
     ctx.canvas.width / 24,
     0,
     0,
-    ctx.canvas.height / (parkLength * lines.length),
+    ctx.canvas.height / parkCycle,
     ctx.canvas.width / 2,
     0,
   )
   ctx.fillStyle = ctx.strokeStyle = '#f00'
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
-  for (let i = 0; i < lines.length; i++) {
-    for (const side of [-1, 1])
-      for (let k = 0; k < 6; k++) ctx.fillRect(side * 9.6, i * parkLength + 3 + 12 * k, 0.13, 7.6)
-    for (const { width, run, table, lip, landing } of lines[i]) {
+  for (let at = 0; at < parkCycle; at += 12)
+    for (const side of [-1, 1]) ctx.fillRect(side * 9.6, at + 3, 0.16, 7.6)
+  // Spray the same tape at the lip and on the wide shoulders of the
+  // landing. Each long stroke down the side is ten metres from the last.
+  for (const { width, run, table, lip, landing, wing } of jumps) {
+    ctx.save()
+    ctx.translate(0, lip)
+    ctx.fillRect(-width, -0.58, 2 * width, 0.62)
+    ctx.fillRect(-width, -1.24, 2 * width, 0.17)
+    ctx.fillRect(-landingWidth, table, 2 * landingWidth, 0.32)
+    for (const side of [-1, 1]) {
       ctx.save()
-      ctx.translate(0, parkLength * i + lip)
-      ctx.fillRect(-width, -0.48, 2 * width, 0.52)
-      ctx.fillRect(-width, -1, 2 * width, 0.13)
-      ctx.fillRect(-width, table, 2 * width, 0.22)
-      for (const side of [-1, 1]) {
+      ctx.scale(side, 1)
+      ctx.fillRect(width - 0.19, -run, 0.25, run)
+      ctx.lineWidth = 0.21
+      ctx.beginPath()
+      ctx.moveTo(width - 0.08, 0)
+      ctx.bezierCurveTo(width - 0.08, table / 2, landingWidth, table / 2, landingWidth, table)
+      ctx.stroke()
+      for (let d = table + 2; d < table + landing - 4; d += 4)
+        ctx.fillRect(landingWidth - 0.18, d, 0.27, 2.3)
+      ctx.font = '900 2.35px sans-serif'
+      ctx.textAlign = 'center'
+      for (let d = 20; d < table + landing - 3; d += 10) {
+        if (d < table + 2) continue
+        ctx.fillRect(landingWidth - 2, d, 2, 0.36)
         ctx.save()
-        ctx.scale(side, 1)
-        ctx.fillRect(width - 0.19, -run, 0.22, run + table)
-        for (let k = 0; k < (landing - 2) / 3; k++)
-          ctx.fillRect(width - 0.5, table + 2 + 3 * k, 0.54, 1.5)
+        ctx.translate(landingWidth - 1.22, d + 0.76)
+        ctx.scale(side * 0.67, -1.32)
+        ctx.fillText(String(d), 0, 0)
         ctx.restore()
       }
-      // A sprayed double peak below the lip, stretched up the approach
-      // so the graphic reads at a grazing angle.
-      ctx.translate(0, -run * 0.47)
-      ctx.scale(width / 5.4, run / 12)
-      ctx.lineWidth = 0.39
-      for (const [x, span, h] of [
-        [-0.5, 1.38, 2.92],
-        [0.91, 1.04, 2.07],
-      ]) {
-        ctx.beginPath()
-        ctx.moveTo(x - span, -1.42)
-        ctx.lineTo(x, h - 1.42)
-        ctx.lineTo(x + span, -1.42)
-        ctx.stroke()
+      // Shrinking intervals lead into the lip. Only paint in the
+      // approach so nothing reads like an obstacle on the ramp.
+      for (const distance of [2, 5, 9, 14]) {
+        ctx.fillRect(width - 1.8, -run - distance, 1.65, 0.39)
       }
       ctx.restore()
     }
+    if (wing) {
+      ctx.fillRect(3.4, -run + 1, 0.18, run - 2.2)
+      for (let v = -run + 2; v < -1.45; v += 2) ctx.fillRect(3.4, v, 0.72, 0.29)
+    }
+    // Wildline's double summit stencil, stretched up the transition.
+    ctx.translate(wing ? -1.25 : 0, -run * 0.47)
+    ctx.scale(width / 5.4, run / 12)
+    ctx.lineWidth = 0.39
+    for (const [x, span, h] of [
+      [-0.5, 1.38, 2.92],
+      [0.91, 1.04, 2.07],
+    ]) {
+      ctx.beginPath()
+      ctx.moveTo(x - span, -1.42)
+      ctx.lineTo(x, h - 1.42)
+      ctx.lineTo(x + span, -1.42)
+      ctx.stroke()
+    }
+    ctx.restore()
   }
   // G and B hold opposing banks of old tracks. Draw a continuous line
   // across the texture seam, leaving each airborne stretch untouched.
   const rand = random(9031)
-  const cycle = parkLength * lines.length
-  ctx.globalCompositeOperation = 'lighter'
-  const jumps = lines.flatMap((line, i) =>
-    line.map(({ lip, table }) => ({ d: i * parkLength + lip, table })),
-  )
   for (let i = 0; i < jumps.length; i++) {
-    const { d, table } = jumps[i]
-    const next = jumps[i + 1]?.d ?? cycle + jumps[0].d
+    const { lip: d, table } = jumps[i]
+    const next = jumps[i + 1]?.lip ?? parkCycle + jumps[0].lip
     for (let j = 0; j < 12; j++) {
       const a = d + table + rand() * 7 + 1
       const x = (rand() - 0.5) * 7
@@ -100,7 +129,7 @@ export function courseDye() {
           const offset = ski + side * ctx.lineWidth * 0.51
           ctx.strokeStyle = side > 0 ? '#0f0' : '#00f'
           ctx.beginPath()
-          for (const shift of next > cycle ? [0, -cycle] : [0]) {
+          for (const shift of next > parkCycle ? [0, -parkCycle] : [0]) {
             ctx.moveTo(x + offset, a + shift)
             ctx.bezierCurveTo(
               x + carve + offset,
@@ -197,8 +226,10 @@ function graphics() {
   panel(1, navy, orange, 'SUMMIT PARK')
   panel(2, orange, navy, 'WILDLINE')
   panel(3, '#054268', ice, 'BIG AIR')
-  for (let i = 0; i < 5; i++)
-    panel(5 + 2 * i, navy, i === 2 || i === 3 ? ice : orange, i === 4 ? 'BIG AIR' : 'SUMMIT', i + 1)
+  jumps.forEach(({ name, boards, wing }, i) => {
+    const big = boards.length === 2
+    panel(5 + 2 * i, big ? orange : navy, big ? navy : wing ? ice : orange, name, i + 1)
+  })
   c.clearRect(0, 512, 1024, 128)
   c.save()
   c.beginPath()
@@ -315,6 +346,85 @@ function textileGeometry() {
       )
     })
   }
+  function distancePosts(side: number, lip: number, table: number, landing: number) {
+    const x = side * (landingWidth + 0.17)
+    for (let mark = 20; mark < table + landing - 3; mark += 10) {
+      if (mark < table + 2) continue
+      const d = lip + mark
+      const y = parkHeight(x, d)
+      pole(x, y - 0.24, -d, 1.45, 0.065, 0xff5316)
+      pole(x, y + 0.86, -d, 0.19, 0.073, 0x132748)
+      pole(x, y + 1.05, -d, 0.1, 0.073, 0xfff9ea)
+    }
+  }
+  // Lightweight steel truss and backlit course board outside the safety
+  // net. Reuse the numbered atlas and the flags' material and draw call.
+  function display(side: number, d: number, row: number, big: boolean) {
+    const center = side * boardX
+    const span = big ? 9 : 7.2
+    const w = span / 2
+    const h = span / 4
+    const base = parkHeight(center, d)
+    const y = base + (big ? 6.45 : 4.7)
+    const ink = new T.Color(0x0d1e30)
+    const frame = new T.Color(0x455468)
+    const point = (u: number, v: number, t = 0) => [
+      center + 0.52 * u - 0.854 * side * t,
+      y + v,
+      -d + 0.854 * side * u + 0.52 * t,
+    ]
+    function panel(
+      left: number,
+      right: number,
+      low: number,
+      high: number,
+      depth: number,
+      color: T.Color,
+      textured = false,
+    ) {
+      cloth(1, 1, (u, v) =>
+        vertex(
+          point(left + u * (right - left), high - v * (high - low), depth),
+          color,
+          textured ? u : 0,
+          textured ? row + 1.95 * v : 0,
+        ),
+      )
+    }
+    for (const k of [-1, 1]) {
+      const offset = w * 0.69 * k
+      for (const leg of [-0.29, 0.29]) {
+        const [px, , pz] = point(offset + leg, 0)
+        const floor = parkHeight(px, -pz)
+        pole(px, floor - 0.26, pz, y - floor + 0.31, 0.097, 0x243342)
+      }
+      const [px, , pz] = point(offset, 0)
+      const floor = parkHeight(px, -pz) - y
+      for (let i = 0; i < 12 && floor + i * 0.67 < 0; i++) {
+        const s = i % 2 ? 1 : -1
+        cloth(1, 1, (u, v) =>
+          vertex(point(offset + (0.3 - u * 0.6) * s, floor + (i + u) * 0.67 + v * 0.113), frame),
+        )
+      }
+    }
+    const slab = [
+      [-w - 0.18, -0.2],
+      [w + 0.18, -0.2],
+      [w + 0.18, h + 0.2],
+      [-w - 0.18, h + 0.2],
+    ]
+    for (let i = 0; i < 4; i++) {
+      const [a, b] = slab[i],
+        [c, e] = slab[(i + 1) % 4]
+      cloth(1, 1, (u, v) =>
+        vertex(point(a + (c - a) * u, b + (e - b) * u, -0.26 + v * 0.61), frame),
+      )
+    }
+    panel(-w - 0.18, w + 0.18, -0.2, h + 0.2, -0.26, ink)
+    panel(-w - 0.18, w + 0.18, -0.2, h + 0.2, 0.35, ink)
+    panel(-w, w, 0, h, 0.365, new T.Color(1.58, 1.58, 1.58), true)
+    panel(-w, w, h + 0.085, h + 0.145, 0.36, new T.Color(4.2, 1.14, 0.17))
+  }
   function build() {
     const geo = new T.BufferGeometry()
     for (const [key, data, n] of [
@@ -328,7 +438,7 @@ function textileGeometry() {
     geo.computeVertexNormals()
     return geo
   }
-  return { fences, flag, build }
+  return { fences, flag, distancePosts, display, build }
 }
 
 export function venue(
@@ -363,8 +473,6 @@ export function venue(
   mat.normalNode = normalFlat
   mat.maskShadowNode = (mat.maskShadowNode as T.Node<'bool'>).and(print.a.greaterThan(0.25))
 
-  // Four consecutive sections always contain each of the four layouts.
-  // Recycle only the instance transforms when passing a streaming seam.
   function batch(geo: T.BufferGeometry, count: number) {
     const mesh = new T.InstancedMesh(geo, mat, count)
     mesh.frustumCulled = false
@@ -372,21 +480,21 @@ export function venue(
     scene.add(mesh)
     return mesh
   }
+  // Each group moves only after its landing has passed the camera.
+  // A long jump and the trackside scenery can cross different tile seams.
   const rails = textileGeometry()
   for (const side of [-1, 1]) rails.fences(side)
-  const fence = batch(rails.build(), lines.length)
-  let number = 0
-  const markers = lines.map((line, index) => {
+  const fence = batch(rails.build(), 5)
+  const markers = jumps.map(({ width, lip, table, landing }, index) => {
     const flags = textileGeometry()
-    for (const { width, lip, table } of line) {
-      for (const side of [-1, 1]) {
-        // Model in the correct section so footings sit on the split jump too.
-        const d = index * parkLength + lip
-        flags.flag(side, side * (width + 0.74), d, line.length === 2 ? 4.23 : 5.16, 5 + 2 * number)
-        flags.flag(side, side * (width + 2.58), d + table + 4, 4.67, number === 4 ? 3 : 2)
-      }
-      number++
+    for (const side of [-1, 1]) {
+      flags.flag(side, side * (width + 0.36), lip, 4.8 + index * 0.37, 5 + 2 * index)
+      flags.flag(side, side * (landingWidth + 0.52), lip + table, 3.55, index === 4 ? 3 : 2)
+      flags.distancePosts(side, lip, table, landing)
     }
+    const row = 5 + 2 * index
+    for (const sign of parkBoards)
+      if (sign.row === row) flags.display(sign.side, sign.d, row, sign.big)
     return batch(flags.build(), 1)
   })
   const matrix = new T.Matrix4()
@@ -394,21 +502,22 @@ export function venue(
   return (s: Sled) => {
     origin.value = -s.d
     wind.value = Math.tanh(air.flow.at(s.x, s.d, 5) * 0.16)
-    const start = Math.floor((s.d - 16) / parkLength)
+    const start = Math.floor((s.d - 20) / parkLength)
     arrangeStands(s)
     if (first === start) return
     first = start
-    for (let i = 0; i < lines.length; i++) {
-      const index = first + i
-      const d = index * parkLength
+    for (let i = 0; i < fence.count; i++) {
+      const d = (first + i) * parkLength
       fence.setMatrixAt(i, matrix.makeTranslation(0, -0.315 * d, -d))
-      const layout = ((index % lines.length) + lines.length) % lines.length
-      const offset = d - layout * parkLength
-      const marker = markers[layout]
+    }
+    fence.instanceMatrix.needsUpdate = true
+    for (const [i, marker] of markers.entries()) {
+      const jump = jumps[i]
+      const end = jump.lip + jump.table + jump.landing
+      const offset = parkCycle * Math.ceil((first * parkLength - end) / parkCycle)
       marker.visible = !inPipe
       marker.setMatrixAt(0, matrix.makeTranslation(0, -0.315 * offset, -offset))
       marker.instanceMatrix.needsUpdate = true
     }
-    fence.instanceMatrix.needsUpdate = true
   }
 }

@@ -52,7 +52,7 @@ Choose one of six courses on the mountain picker. The four open mountains have 4
 | [Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora) | Clear moonlight and moving northern lights | Follow Lantern Way left, then turn left again for the long route past the village on Hearthside. |
 | [Cinder Chute](https://michael-baker-us.github.io/wildline/?level=cinder) | Gusts and snow flurries at sunset | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
 | [Cloudbreak](https://michael-baker-us.github.io/wildline/?level=cloudbreak) | Midday sun above a moving cloud layer | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
-| [Summit Park](https://michael-baker-us.github.io/wildline/?level=park) | Groomed snow and floodlights | Try the short takeoffs, long tabletops and rail lines. |
+| [Summit Park](https://michael-baker-us.github.io/wildline/?level=park) | Groomed snow and floodlights | Link five jumps or take the side rail and box lines. |
 | [Glacier Run](https://michael-baker-us.github.io/wildline/?level=glacier) | Mountain circuit with ice crossings | Ride a snowmobile through the bends and across the lake. |
 
 **Planning a run** · On any of the four open mountains, tap **Trails** beside **Drop in**. Pick one of five named trails to enter Free Roam with an orange line and a direction arrow. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora&mode=free&trail=1). You steer the entire way and can leave the line anywhere.
@@ -63,7 +63,7 @@ Choose one of six courses on the mountain picker. The four open mountains have 4
 
 **Summit Park** has numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. **Glacier Run** uses a dedicated snowmobile for the circuit through mountain passes and frozen lakes.
 
-[Watch Summit Park at sunrise and under the lights](docs/summit-park.mp4) · [Opening jump](docs/summit-dawn.jpg) · [Night run](docs/summit-night.jpg)
+[Watch a full Summit Park run with sound](docs/park-line.mp4) · [Earlier park at sunrise and under the lights](docs/summit-park.mp4)
 
 ![Snowmobile at the top of Frostline Pass on WebGPU](docs/pass-launch.jpg)
 
@@ -73,7 +73,23 @@ Earlier builds · [Watch a branch brush](docs/wind-run.mp4) · [Watch a powder r
 
 ## Jumps and tricks
 
-In Summit Park, aim between the blue lines and hold forward to build speed. The ramps launch you automatically. Each 288 m stretch has an opening tabletop, a ramp with a lower right side, two quick jumps and a big-air finale. Choose the side lanes for rails and boxes, or skirt them to bypass a jump. Restart to choose a different course, or add `?level=park` to the game URL to open Summit Park directly.
+[Summit Park](https://michael-baker-us.github.io/wildline/?level=park) starts with a rolling drop-in. Swipe up immediately or hold forward to tuck. Aim between the blue lines. The lips launch you automatically. The numbered lines down the landing hill are metres from takeoff. After a big jump the HUD reports your horizontal distance in your selected units.
+
+The 432 m course repeats downhill. On Split and Step Up, stay left of the divider for the high takeoff or steer right for the lower lip. The outside lanes have rails and boxes. Ease off before a ramp to shorten the flight. Speed and the takeoff angle determine whether you reach the landing, clear the steepest section or overshoot.
+
+| Feature | Lip along course | Table | Landing hill |
+| --- | ---: | ---: | ---: |
+| Kicker | 30 m | 12 m | 46 m |
+| Split | 105 m | 16 m | 42 m |
+| Roller | 183 m | 17 m | 43 m |
+| Step Up | 266 m | 20 m | 48 m |
+| Big Air | 363 m | 23 m | 53 m |
+
+These are horizontal coordinates. The odometer follows the rider in three dimensions. A straight, tucked snowboard run in still air now clears about 55 m in 3.0 s on the finale, up from 27 m in 2.05 s in the previous layout. The [park tests](test/park.test.ts) cover a second lap, charged jumps, crosswind and overshoots.
+
+The [Aspen park crew interview](https://www.snowboarder.com/snowboarders/building-behemoth-behind-scenes-x-games-2015-course) informed the variation between takeoffs and the separate rail lines. [Terrain park jump research](https://d-nb.info/1150473444/34) helped guide the landing curves. The simulation measures impact perpendicular to the snow. The dimensions above are for the game.
+
+The chase view draws on [SuperTuxKart’s speed and skid camera](https://github.com/supertuxkart/stk-code/blob/master/src/graphics/camera/camera_normal.cpp) and [Tux Racer JS’s slope and velocity tracking](https://github.com/ebbejan/tux-racer-js/blob/main/src/game/camera/camera.ts). The camera moves closer to the snow with speed, then looks down toward the landing as the rider rises. A close pass also produces a short burst of wind on the side of the obstacle. Reduced motion disables the added camera movement.
 
 [Watch the same jump with three different inputs](docs/freeride.mp4) · [Watch the updated jump physics](docs/jump-physics.mp4)
 
@@ -101,7 +117,7 @@ With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways
 
 You can also use Q / E to spin and F / B to flip.
 
-Set the rotation at takeoff or in the first 0.4 seconds of flight. On a big jump you can combine a spin and a flip by entering both directions early. The rider tucks to rotate faster and extends to meet the landing slope. Opening up too soon can leave you short of a full turn. A hard or sideways landing costs speed.
+Set the rotation at takeoff or in the first 0.4 seconds of flight. The first input window grows to 0.67 seconds on the longest jumps. On a big jump you can combine a spin and a flip by entering both directions early. The rider tucks to rotate faster and extends to meet the landing slope. Opening up too soon can leave you short of a full turn. A hard or sideways landing costs speed.
 
 Once a rotation is underway, a second input can change it until the last 0.22 seconds of flight. On skis or a board you can land a half turn or a 540 and ride away **switch**. Another half turn puts you back in your original stance. The snowmobile needs more airtime and must land facing forward.
 

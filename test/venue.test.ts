@@ -4,7 +4,14 @@ import assert from 'node:assert/strict'
 import { readModel } from '../scripts/readModel.ts'
 import { InstancedMesh, Group, Matrix4, Texture } from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { galleries, parkLength, parkHeight, selectLevel, towers } from '../src/snow/park.ts'
+import {
+  underBoard,
+  galleries,
+  parkLength,
+  parkHeight,
+  selectLevel,
+  towers,
+} from '../src/snow/park.ts'
 import { section } from '../src/snow/course.ts'
 import { stands } from '../src/snow/scenery/stands.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
@@ -13,9 +20,10 @@ afterEach(() => selectLevel('pass'))
 
 test('park service areas stay clear of trees, boulders and chalets', () => {
   selectLevel('park')
-  // Four jump layouts and a three-section chalet cycle.
+  // Six tiles per park, four gallery layouts and a three-tile chalet cycle.
   for (let i = 0; i < 12; i++) {
     for (const { x, d } of section(i)) {
+      assert.equal(underBoard(x, d), false)
       const local = d - i * parkLength
       for (const stand of galleries(i)) {
         assert.ok(Math.abs(stand.x - x) >= 5 || Math.abs(stand.d - local) >= 9)

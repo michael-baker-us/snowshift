@@ -3,7 +3,16 @@ import { random, sq } from '../shared/math.ts'
 import type { Prop, PropKind } from './types.ts'
 import { gates, slalom } from './race.ts'
 import { lake } from './glacier.ts'
-import { mountain, inAvalanche, inGlacier, galleries, inPark, parkLength, towers } from './park.ts'
+import {
+  mountain,
+  inAvalanche,
+  inGlacier,
+  galleries,
+  inPark,
+  parkLength,
+  towers,
+  underBoard,
+} from './park.ts'
 import { center, height, trailDistance } from './terrain.ts'
 import { growForest } from './scenery/woodland.ts'
 
@@ -51,6 +60,7 @@ export function section(index: number) {
       for (let i = 0; i < 37; i++) {
         const t = rand() * length
         const bank = side * (16.5 + rand() * 22)
+        if (underBoard(bank, base + t)) continue
         if (stands.some((stand) => Math.abs(stand.x - bank) < 5 && Math.abs(stand.d - t) < 9))
           continue
         if (towers.some((p) => Math.abs(p.d - t) < 3.6 && Math.abs(p.x - bank) < 3.9)) continue

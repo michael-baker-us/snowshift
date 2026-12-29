@@ -180,3 +180,26 @@ test('a carve over blue ice carries farther, scrapes brighter and throws less sn
     selectLevel('pass')
   }
 })
+
+test('fast near passes are sided but never push a rider or trigger an impact', () => {
+  selectLevel('pass')
+  const run = (speed: number, side: number) => {
+    const s = new Sled()
+    s.setRider('skier')
+    s.v = speed
+    const x = side * 2
+    const rock: Prop = { type: 'Rock', x, d: 0, y: height(x, 0), scale: 1, yaw: 0 }
+    s.step({}, side ? [rock] : [], () => assert.fail('should clear the rock'))
+    return s
+  }
+  const plain = run(22, 0)
+  for (const side of [-1, 1]) {
+    const close = run(22, side)
+    assert.ok(close.passBy * side > 0.75)
+    assert.equal(close.v, plain.v)
+    assert.equal(close.vx, plain.vx)
+    assert.equal(run(5, side).passBy, 0)
+    close.step({}, [], () => {})
+    assert.equal(close.passBy, 0)
+  }
+})

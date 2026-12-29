@@ -53,8 +53,9 @@ export const swipeTricks = { left: 'left', right: 'right', up: 'front', down: 'b
 
 // Leave time to react to the lip on a phone. The remaining flight time
 // and inertia still limit how much rotation the rider can complete.
-export const trickWindow = 0.4
-export const comboWindow = 0.5
+export function trickWindow(duration: number, combo: boolean) {
+  return (combo ? 0.5 : 0.4) + 0.27 * smooth((duration - 2.1) / 0.88)
+}
 const tau = Math.PI * 2
 function wrap(angle: number) {
   return angle - tau * Math.round(angle / tau)
@@ -109,6 +110,10 @@ export class Aerial {
   heldJump = false
   consumed = false
   duration = 0
+  private startD = 0
+  private startX = 0
+  distance = 0
+  flightTime = 0
   private popped = false
 
   // A small terrain ripple can briefly unload both skis. Keep steering
@@ -201,6 +206,9 @@ export class Aerial {
     this.spin = this.flip = this.shift = this.tip = 0
     this.pop = this.preload = this.resultTime = 0
     this.consumed = true
+    this.startD = s.d
+    this.startX = s.x
+    this.distance = this.flightTime = 0
     this.remaining = flight(s, height, drag, h) + h * 0.5
     this.duration = this.remaining
     this.tuck = 0
@@ -238,7 +246,7 @@ export class Aerial {
       this.airtime <= 0.24 &&
       this.remaining >= minimum * 0.56 &&
       this.remaining < minimum * 0.91
-    const window = this.moves.length ? comboWindow : trickWindow
+    const window = trickWindow(this.duration, this.moves.length > 0)
     if (
       this.airtime > window ||
       (!half && this.remaining < minimum * 0.91) ||
@@ -347,7 +355,11 @@ export class Aerial {
       this.result = 'Landed · ' + (name && hold ? name + ' + ' + hold : name || hold)
     } else if (this.tweak?.axis === 'spin' && !s.motor) this.result = 'Shifty'
     else this.result = heavy > 0.55 ? 'Heavy landing' : ''
-    this.resultTime = this.result ? 1.25 : 0
+    // Report measured distance and time, independent of the estimate
+    // used to spot the landing or the vertical drop along a steep piste.
+    this.distance = Math.hypot(s.x - this.startX, s.d - this.startD)
+    this.flightTime = this.airtime
+    this.resultTime = this.distance >= 28 ? 1.7 : this.result ? 1.25 : 0
     this.cooldown = 0.13 + 0.17 * this.recovery
     this.tweak = null
     this.airtime =

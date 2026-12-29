@@ -113,3 +113,18 @@ test('the visual rider follows uneven frame times without moving contacts or the
     assert.ok(visible.skiing && visible.air === s.air)
   }
 })
+
+test('the lens still lowers above cruising speed and reduced motion disables the extra movement', () => {
+  const s = new Sled()
+  s.setRider('skier')
+  const lens = new ChaseLens()
+  s.v = 21
+  lens.update(s, 0, 0, false, 2)
+  const height = lens.up
+  s.v = 28
+  lens.update(s, 0, 0, false, 2)
+  assert.ok(lens.up < height - 0.07)
+  lens.update(s, 0, 0, true, 1 / 60)
+  assert.equal(lens.speedLoad, 0)
+  assert.equal(lens.up, 3.31)
+})

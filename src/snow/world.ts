@@ -296,7 +296,8 @@ export async function createWorld(
     graphics.arrangePark(s)
     const sun = updateLighting(time, s, machine, camera, dt, isometric)
     course.update(player, time, dt, fx.release, camera, sun)
-    if (pipeline) lens.project(camera, s)
+    if (pipeline && playing) lens.project(camera, s)
+    else lens.flow.setScalar(0)
     fx.update(s, dt, time, playing, camera, lens.rush)
   }
   async function prepare(input: GameInput) {

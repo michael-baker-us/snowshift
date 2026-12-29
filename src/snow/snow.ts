@@ -14,7 +14,7 @@ import type { Air } from './atmosphere/weather.ts'
 import type { Prop } from './types.ts'
 import { floodLight } from './scenery/stands.ts'
 import { trailGap } from './trails.ts'
-import { mountain, lines, parkLength } from './park.ts'
+import { mountain, parkCycle } from './park.ts'
 import { cutScale, bankScale } from './wake.ts'
 import { blanket, center, height, powderDepth, surfaceIce } from './terrain.ts'
 import * as T from 'three/webgpu'
@@ -241,7 +241,7 @@ export function snow(
     .mul(underSki.mul(-0.29).add(1))
   // The red mask is spray dye. Powder softens the edge, old ruts
   // split the colour and freshly carved snow erases the surface layer.
-  const dyeUV = vec2(point.x.div(24).add(0.5), point.y.negate().div(parkLength * lines.length))
+  const dyeUV = vec2(point.x.div(24).add(0.5), point.y.negate().div(parkCycle))
   const spray = grain.gb.sub(0.5).add(scoured.gb.sub(0.5).mul(0.7))
   const piste = air.dye
     ? texture(air.dye, dyeUV.add(spray.mul(vec2(0.002, 0.00017)))).rgb.mul(air.park)
@@ -403,10 +403,9 @@ export function snow(
       (p) => {
         const snowCover = bedIce(p.x, p.y).oneMinus()
         if (!air.dye) return snowCover
-        const mark = texture(
-          air.dye,
-          vec2(p.x.div(24).add(0.5), p.y.div(parkLength * lines.length)),
-        ).level(float(0))
+        const mark = texture(air.dye, vec2(p.x.div(24).add(0.5), p.y.div(parkCycle))).level(
+          float(0),
+        )
         return snowCover.mul(mark.r.max(mark.g).max(mark.b).mul(air.park).oneMinus())
       },
     )

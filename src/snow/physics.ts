@@ -93,7 +93,8 @@ export class Sled {
   d = 0
   y = height(0, 0)
   vx = 0
-  v = 0
+  // A rolling drop-in gives the first kicker a useful approach.
+  v = inPark && !inPipe ? 8 : 0
   vy = 0
   reverseTime = 0
   grind = 0
@@ -166,6 +167,9 @@ export class Sled {
     this.air.cancel()
   }
   wind = 0
+  // Signed pass intensity. Camera and sound read this but it never
+  // applies a physical steering force or counts as a collision.
+  passBy = 0
   brush = 0
   brushSide = 0
   coating = [0, 0]
@@ -223,6 +227,7 @@ export class Sled {
     this.prepareTakeoff(input, slope)
     const contact = this.updateControls(input)
     this.integrate(slope, contact, input)
+    this.passBy = 0
     this.checkFence(impact)
     if (inPark && !this.motor && !inPipe && this.railContact()) {
       this.grab = 0
@@ -360,9 +365,12 @@ export class Sled {
     const pressure = clamp(Number(input.brake ?? 0), 0, 1)
     // Tucking into a park lip carries more speed over the table.
     // Once launched only aerodynamic resistance acts along the flight path.
-    const highSpeedDrag = inPark
-      ? (0.16 - 0.044 * this.tuck - 0.021 * this.throttle) * sq(Math.max(0, speed - 11.8))
-      : 0.017 * sq(Math.max(0, speed - 19))
+    const highSpeedDrag =
+      inPark && !inPipe
+        ? (0.052 - 0.013 * this.tuck) * sq(Math.max(0, speed - 15.1))
+        : inPipe
+          ? (0.16 - 0.044 * this.tuck - 0.021 * this.throttle) * sq(Math.max(0, speed - 11.8))
+          : 0.017 * sq(Math.max(0, speed - 19))
     const turn = clamp(input.turn ?? 0, -1, 1)
     // Roll onto an edge progressively. Unweighting is quicker than
     // loading the new outside ski. Integrate the spring at the physics rate.
@@ -534,7 +542,11 @@ export class Sled {
         : smooth((speed - 3 - 9 * weight) / 6) * smooth(Math.abs(this.vx) / 1.2)
       const resistance = mix(1.32, 0.09 + 0.16 * this.powder + 0.88 * traverse, carry)
       const scrub =
-        this.vx * biteOnIce * (straighten ? 5 : resistance * (1 - weight) + 1.32 * this.brake)
+        this.vx *
+        biteOnIce *
+        (straighten
+          ? 5 + 1.25 * smooth((speed - 12) / 8)
+          : resistance * (1 - weight) + 1.32 * this.brake)
       const supportForce = crossSlope * hold * (1 - weight) * 0.9
       // Setting the opposite edge builds a bank of loose snow to push
       // against. Keep the same load and slope limits on the extra support.
@@ -595,7 +607,7 @@ export class Sled {
         ? 0
         : this.throttle *
           6.8 *
-          clamp(1 - speed / 34, 0, 1) *
+          clamp(1 - speed / (inPark && !inPipe ? 26 : 34), 0, 1) *
           (1 - 0.41 * this.powder - 0.25 * this.skid) *
           (1 - this.ice * 0.42)
       const along = Math.max(0, speed + (push + drive - drag) * tick)
@@ -627,7 +639,10 @@ export class Sled {
     // Edge grip resists the crosswind. Airborne the entire sled can drift.
     const cross = this.wind - this.vx
     const exposure = this.ground ? 1 - 0.46 * this.tuck - 0.32 * Math.abs(this.edge) : 1
-    this.vx += tick * engaged * cross * Math.abs(cross) * (this.ground ? 0.0021 * exposure : 0.009)
+    // Airflow is sheltered by the banks of the park. Over a long jump
+    // a strong crosswind can still drift the rider out of the landing.
+    const windDrag = this.ground ? 0.0021 * exposure : 0.009
+    this.vx += tick * engaged * cross * Math.abs(cross) * windDrag * (inPark && !inPipe ? 0.34 : 1)
     this.d += tick * this.v
     this.x += tick * this.vx
     this.y += tick * this.vy
@@ -643,6 +658,15 @@ export class Sled {
 
   private checkFence(impact: Impact) {
     const ride = this.ride
+    if (inPark && this.ground && !this.fallen) {
+      // The six-metre mesh panels cause a repeating pulse close to the net.
+      const edge = smooth((Math.abs(this.x) - parkFence + 4) / 3.5)
+      this.passBy =
+        Math.sign(this.x) *
+        edge *
+        smooth((this.v - 6) / 14) *
+        (0.73 + 0.27 * Math.cos((this.d * Math.PI) / 3))
+    }
     // Only the park is fenced. The pass continues through the trees.
     if (inPark && Math.abs(this.x) > parkFence - ride.radius) {
       const side = Math.sign(this.x)
@@ -771,12 +795,24 @@ export class Sled {
       const dx = this.x - p.x,
         dd = p.d - this.d
       const fence = p.type === 'Fence' || p.type === 'Flag'
+      // Weight the closest side of the rider by clearance from the
+      // obstacle, not the distance to the centre of a large boulder.
+      const radius = fence ? (p.type === 'Flag' ? 0.07 : 1.55) : solidRadius(p)
+      const r = radius + ride.radius
+      if (
+        speed > 7 &&
+        !this.fallen &&
+        Math.abs(dx) < r + 3.6 &&
+        this.y + 1.8 > p.y &&
+        this.y <
+          p.y + (fence ? 1.6 : p.type === 'Rock' ? (p.rock?.top ?? 1.06 * p.scale) : 6 * p.scale)
+      ) {
+        const range = Math.hypot(dx, dd) - r
+        const intensity = smooth((speed - 7) / 15) * smooth(1 - range / 3.6)
+        if (intensity > Math.abs(this.passBy)) this.passBy = -Math.sign(dx) * intensity
+      }
       if (fence) {
-        if (
-          Math.abs(dx) < (p.type === 'Flag' ? ride.radius + 0.07 : ride.radius + 1.55) &&
-          Math.abs(dd) < ride.reach * 0.86 &&
-          this.y < p.y + 1.48
-        ) {
+        if (Math.abs(dx) < r && Math.abs(dd) < ride.reach * 0.86 && this.y < p.y + 1.48) {
           p.broken = true
           this.v *= 0.94
           impact(p, 0.44)
@@ -785,7 +821,6 @@ export class Sled {
       }
       const stone = p.type === 'Rock',
         lodge = p.type === 'Lodge'
-      const r = solidRadius(p) + ride.radius
       const distance2 = sq(dx) + sq(dd)
       if (
         p.type === 'Spruce' &&

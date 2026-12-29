@@ -22,26 +22,106 @@ export const towers = [
   { x: -14.9, d: 45 },
   { x: 14.9, d: 24 },
 ]
-// Each section holds one long transition or a pair of shorter jumps.
-// All lengths are in metres. A negative wing lowers the right-hand line.
-export const lines = [
-  [{ lip: 30, width: 5.4, rise: 3.8, run: 12, table: 8, landing: 33, wing: 0 }],
-  [{ lip: 30, width: 6.3, rise: 4.9, run: 15, table: 11, landing: 31, wing: -1.35 }],
-  [
-    { lip: 15, width: 4.6, rise: 1.8, run: 9, table: 3, landing: 22, wing: 0 },
-    { lip: 51, width: 5.6, rise: 2.2, run: 10, table: 4, landing: 22, wing: 0 },
-  ],
-  [{ lip: 30, width: 6.9, rise: 5.7, run: 17, table: 13, landing: 29, wing: 0 }],
+// The painted course spans six scenery tiles. Long landings can cross
+// tile boundaries. All distances are metres along the fall line.
+export const parkCycle = parkLength * 6
+export const landingWidth = 6.7
+export const jumps = [
+  {
+    name: 'KICKER',
+    boards: [-1],
+    lip: 30,
+    width: 4.8,
+    rise: 3.65,
+    run: 12,
+    table: 12,
+    landing: 46,
+    wing: 0,
+    step: -0.46,
+  },
+  {
+    name: 'SPLIT',
+    boards: [-1],
+    lip: 105,
+    width: 6.4,
+    rise: 5.35,
+    run: 17,
+    table: 16,
+    landing: 42,
+    step: -0.4,
+    wing: -1.55,
+  },
+  {
+    name: 'ROLLER',
+    boards: [],
+    lip: 183,
+    width: 4.6,
+    rise: 4.15,
+    run: 16,
+    table: 17,
+    landing: 43,
+    wing: 0,
+    step: 0,
+  },
+  {
+    name: 'STEP UP',
+    boards: [1],
+    lip: 266,
+    width: 6.6,
+    rise: 6.25,
+    run: 20,
+    table: 20,
+    landing: 48,
+    step: 0.8,
+    wing: -1.95,
+  },
+  {
+    name: 'BIG AIR',
+    boards: [-1, 1],
+    lip: 363,
+    width: 6.1,
+    rise: 7,
+    run: 18.5,
+    table: 23,
+    landing: 53,
+    wing: 0,
+    step: -1.6,
+  },
 ]
-function rampAt(index: number, local: number) {
-  const line = lines[((index % lines.length) + lines.length) % lines.length]
-  return line.length === 2 && local >= 40 ? line[1] : line[0]
+export const boardX = 15.9
+export const parkBoards = jumps.flatMap((jump, i) =>
+  jump.boards.map((side) => ({
+    side,
+    d: jump.lip + 6,
+    row: 5 + i * 2,
+    big: jump.boards.length === 2,
+  })),
+)
+// Test the nearest copy, including boards across a streaming seam.
+export function underBoard(x: number, d: number) {
+  if (Math.abs(x) > boardX + 5.8) return false
+  return parkBoards.some(
+    (sign) =>
+      x * sign.side > 0 &&
+      Math.abs(d - sign.d - parkCycle * Math.round((d - sign.d) / parkCycle)) < 8.5,
+  )
+}
+const start = jumps[0].lip - jumps[0].run
+const wrap = (d: number) => d - Math.floor((d - start) / parkCycle) * parkCycle
+
+// The first run-in begins after the last landing. Include the tail of
+// the previous cycle when sampling the first few metres of the next.
+function rampAt(local: number) {
+  for (let i = jumps.length - 1; i > 0; i--) {
+    const j = jumps[i]
+    if (local >= j.lip - j.run) return j
+  }
+  return jumps[0]
 }
 
 export function pastLip(d: number) {
-  const index = Math.floor(d / parkLength)
-  const local = d - index * parkLength
-  return local - rampAt(index, local).lip
+  const local = wrap(d)
+  return local - rampAt(local).lip
 }
 
 export function parkHeight(x: number, d: number) {
@@ -52,32 +132,34 @@ export function parkHeight(x: number, d: number) {
     const deck = 4.7 * t * t * smooth(d / 38)
     return -0.315 * d + deck + 0.31 * Math.max(0, a - 15)
   }
-  // The second short landing rolls through the streaming seam. Allow
-  // six metres of runout before the next section starts its transition.
-  const index = Math.floor((d - 6) / parkLength)
-  const local = d - index * parkLength
-  const { lip, width, rise, run, table, landing, wing } = rampAt(index, local)
-  const t = local - lip
   const a = Math.abs(x)
   const bank = Math.max(0, a - 8.8)
-  const f = feature(index, x < 0 ? -1 : 1)
-  const kicker =
-    smooth((d - f.start + 5) / 5) * smooth(f.start + 1 - d) * smooth((2 - Math.abs(x - f.x)) / 1.5)
   const wall = Math.max(0, a - 11)
-  const base =
+  let base =
     -0.315 * d +
     (bank * bank * 0.65) / (11 + bank) +
-    f.rise * kicker +
     Math.min(2.8, 0.42 * wall * wall) * smooth((15 - a) / 2)
-  const shoulder = 1 - smooth((a - width) / 3.4)
-  if (!shoulder || t < -run || t > table + landing) return base
-  // The curved takeoff rolls over a sharp lip to a knuckle. The long
-  // downslope beyond it catches the rider before the next transition.
-  const scale =
-    t < 0
-      ? (1 + t / run) ** 2
-      : (1 - smooth(t / table) * 0.09) * (1 - smooth((t - table) / landing))
-  return base + shoulder * (rise + wing * smooth((x - 1) / 4)) * scale
+  if (a > 8.35) {
+    const f = feature(Math.floor(d / parkLength), x < 0 ? -1 : 1)
+    const kicker =
+      smooth((d - f.start + 5) / 5) *
+      smooth(f.start + 1 - d) *
+      smooth((2 - Math.abs(x - f.x)) / 1.5)
+    base += f.rise * kicker
+    if (a >= landingWidth + 2.35) return base
+  }
+  const local = wrap(d)
+  const { lip, width, rise, run, table, landing, wing, step } = rampAt(local)
+  const t = local - lip
+  if (t > table + landing) return base
+  const deck = rise + wing * smooth((x - 2.55) / 1.95)
+  // The steep cut behind the takeoff separates the lip and the
+  // knuckle. Widen the landing hill to catch a drifting rider.
+  if (t < 0) return base + (1 - smooth((a - width) / 2.35)) * deck * (1 + t / run) ** 2
+  const flare = smooth(t / table)
+  const shoulder = 1 - smooth((a - width - (landingWidth - width) * flare) / 2.35)
+  const platform = deck - 1.2 * smooth(t / 3.5) + (1.2 + rise - deck + step) * flare
+  return base + shoulder * platform * (1 - smooth((t - table) / landing) ** 1.65)
 }
 
 // Gallery footprints leave the right bank free for the existing chalet.
@@ -85,6 +167,9 @@ export function galleries(index: number) {
   const cycle = ((index % 4) + 4) % 4
   const seats = [{ x: -17.9, d: cycle === 2 ? 18 : 29 }]
   if (index % 3 !== 1 && cycle !== 2) seats.push({ x: 17.9, d: 53 })
+  for (const seat of seats) {
+    if (underBoard(seat.x, index * parkLength + seat.d)) seat.d -= 13
+  }
   return seats
 }
 
