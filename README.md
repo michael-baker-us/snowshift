@@ -8,7 +8,9 @@
 
 Wildline is a free-roam snow sandbox. Pick a mountain, choose a rider and explore. There are no timers, opponents, or scoring targets. Old event links open the same mountain in free roam.
 
-Tap **Mountains** or the course counter to see all six locations. Swipe across the mountain or use the arrows to browse. Choose an art style and camera, then tap **Free Roam**. Adjust conditions at the top and tap **Drop in** when you're ready. The Wildline logo brings you back to that mountain in the menu.
+Tap **Mountains** or the course counter to see all six locations. Swipe across the mountain or use the arrows to browse. Choose an art style and camera, set the conditions, then tap **Free Roam**. Tap **Drop in** when you're ready. The Wildline logo brings you back to that mountain in the menu.
+
+**Weather and time of day** · Tap the clock and weather below the mountain name. Pick any of six weather presets, then drag the time slider or use its arrows to try seven starting times. The live view uses the selected mountain, camera, rider and art style. It holds the sun in place while snow and clouds move. **Apply** saves both choices for this mountain. **Reset** previews its defaults. The close button discards your changes.
 
 **Gear** lets you try skis, a snowboard or a snowmobile and change the color on the 3D model. All five colors are available. Your selection applies to free roam without using credits or changing your career equipment. Glacier Run is snowmobile-only.
 
@@ -52,7 +54,7 @@ Choose one of six courses on the Free Roam start screen. The four open mountains
 
 **Reading the mountain** · Tap the small map during a run to pause and see the current section. Choose a different trail to change the guidance, or tap the active trail again to clear it. The orange dot marks your position. Green circles mark easier trails, blue squares mark intermediate trails and black diamonds mark expert terrain. The thin lines are connecting traverses. The five runs meet about every 1.15 km in Free Roam.
 
-**Ride settings** · Aurora Vale, Cinder Chute and Cloudbreak each remember their own weather, light and wind choices on this browser.
+**Ride settings** · Each mountain remembers its weather and start time when browser storage is available. Changes from Pause use the same settings. Wind is independent for Aurora Vale, Cinder Chute and Cloudbreak. Frostline Pass, Summit Park and Glacier Run share a wind setting.
 
 **Summit Park** has numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. **Glacier Run** uses a dedicated snowmobile for the circuit through mountain passes and frozen lakes.
 
@@ -117,7 +119,7 @@ Pause to adjust steering sensitivity, camera distance, wind, and units. Lower se
 
 On the snowmobile, try coasting to the lift, then accelerate and turn. The front skis cut two thin grooves. The rear track presses a wider tread between them and throws a plume of powder as you add power. Pull down to brake and watch the tail light reflect on the snow.
 
-Choose **Ride settings → Weather** at the launch or while paused. Frostline Pass starts with flurries. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. Tap the speaker for audio. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
+You can also change **Ride settings → Weather** at the start or while paused. Frostline Pass starts with flurries. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. Tap the speaker for audio. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
 
 Under **Ride settings → Wind**, choose Calm, Light breeze, Variable (the default), Strong gusts, Steady left, or Steady right. Variable brings stronger gusts in Blizzard and Thunderstorm. Other wind choices override those gusts. Left and right describe where the wind blows as you face downhill. You can change it while paused. The browser remembers both weather and wind when local storage is available.
 
@@ -166,6 +168,7 @@ Both `npm run dev` and `npm run build` default to free roam. The [experience set
 | Change | Start here |
 | --- | --- |
 | Game | [Home](src/game/home.ts) uses portrait and landscape captures from the game. [Gear](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Race progress and scoring flow through the [session](src/game/session.ts). |
+| Conditions | The [menu controls](src/game/forecast.ts) and [ride settings](src/snow/settings.ts) use [the same presets](src/snow/climate.ts). Opening the editor starts one compact [live preview](src/snow/forecastPreview.ts). Apply requests a single frame for the home screen and closes the renderer. |
 | Handling | [Input bindings](src/game/rideInputs.ts) feed [gesture recognition](src/shared/swipes.ts) and [ride controls](src/snow/controls.ts). [PhysicsClock](src/shared/physicsClock.ts) advances turns and contact at 120 Hz. |
 | Gear | [Rider selection](src/game/riders.ts) saves the preferred ride. [Model URLs](src/snow/models.ts) feed the game and the [turntable bake](scripts/garage.ts). |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Rider motion](src/snow/riderMotion.ts) samples the approach to a bump and the load under each foot to drive the [rig](src/snow/rider.ts). [Course](src/snow/course.ts) places obstacles. The [trail network](src/snow/trails.ts) drives the terrain, [signs](src/snow/scenery/wayfinding.ts) and [live map](src/snow/trailMap.ts). |
@@ -183,7 +186,7 @@ Both `npm run dev` and `npm run build` default to free roam. The [experience set
 
 The [workflow](.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, Gear, all six courses and a Miniature free-roam start.
+After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, live conditions preview, Gear, all six courses and a Miniature free-roam start.
 
 ## Verify
 

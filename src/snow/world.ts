@@ -5,6 +5,7 @@ import { PhysicsClock } from '../shared/physicsClock.ts'
 import { center, height } from './terrain.ts'
 import { fixtures } from './scenery/competition.ts'
 import { contest } from './contest.ts'
+import { forecastPreview } from '../shared/launch.ts'
 import { preview, orbit } from '../game/links.ts'
 import { loadAssets } from './assets.ts'
 import { isometricCamera } from '../shared/isometric.ts'
@@ -40,7 +41,7 @@ export async function createWorld(
   readEscape?: () => Escape,
 ) {
   // Only free ride can switch between the pass and park without navigating.
-  const includePark = initial === 'park' || (!event && initial === 'pass')
+  const includePark = initial === 'park' || (!event && !forecastPreview && initial === 'pass')
   const [display, assets, [cloudData, highData]] = await Promise.all([
     createRenderer(canvas, 1.04),
     loadAssets(includePark),

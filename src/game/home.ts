@@ -2,7 +2,8 @@ import { mountainCourse } from '../snow/levels.ts'
 import './home.css'
 import { competition } from './experience.ts'
 import { rideColor, saveRideColor } from './finishColor.ts'
-import { report } from '../snow/climate.ts'
+import { clearForecastLink } from '../snow/climate.ts'
+import { forecastPicker } from './forecast.ts'
 import { trailNames, trailColors } from '../snow/trails.ts'
 import { difficulty, draw } from '../snow/trailDrawing.ts'
 import { readCamera, readStyle, posterURL } from '../shared/art.ts'
@@ -56,9 +57,6 @@ import {
 const paths = {
   peaks: 'M1 20 10 4l4.4 7.8L17 8l6 12ZM6 11.1l3.1 1.4 2-2 3.3 1.3M12 16l2.4-4.2',
   map: 'M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15',
-  snow: 'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4M18 19l-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1',
-  sun: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
-  moon: 'M21 15a9.6 9.6 0 0 1-12-12 9.6 9.6 0 1 0 12 12Z',
   rider: 'M3 14C2 6 7 3 12 3c7 0 10 5 10 11l-12 1v3q0 3-3 2l-3-2zM22 11l-11 1-1 3M3 9l8 3',
   downhillArrow: 'M3 6l6 6-6 6M11 6l6 6-6 6',
 
@@ -137,7 +135,7 @@ document.body.innerHTML = `
        <div id="discipline"></div>
       </div>
       <h1 aria-live="polite"></h1>
-      <div id="conditions"><div id="report"></div><button id="plan-trail" aria-haspopup="dialog">${icon('map')}Trail map ${icon('next')}</button></div>
+      <div id="conditions"><button id="report" aria-haspopup="dialog" title="Preview weather and time of day"></button><span id="course-detail"></span><button id="plan-trail" aria-haspopup="dialog">${icon('map')}Trail map ${icon('next')}</button></div>
     </div>
     <section id="art" aria-label="Art style and camera"></section>
     <div id="drop">
@@ -202,6 +200,8 @@ const panel = el('#panel'),
   picker = el<HTMLSelectElement>('#picker'),
   hero = el('#hero')
 const stage = showroom(el('#scene'), panel)
+const conditions = forecastPicker(stage.setStill)
+el('#report').onclick = () => conditions.open(course)
 const styles = stylePicker(el('#art'), stage.showPoster)
 let sound: ReturnType<typeof ambience> | undefined
 const wind = el('#wind')
@@ -535,6 +535,7 @@ function showVehicle() {
 }
 el('#machine').onclick = () => openPage('Garage')
 function select(id: Course) {
+  if (id !== course) clearForecastLink(query)
   course = id
   rememberMenu()
   const choices = coursesFor(mode)
@@ -559,7 +560,7 @@ function select(id: Course) {
   setText(el('h1'), escape?.name ?? data.name)
   el('#plan-trail').hidden = !mountainCourse(id) || !!escape
   el('#discipline').innerHTML = icon('peaks') + (escape ? 'Escape' : data.sport)
-  const forecast = report(id)
+  conditions.report(id)
   const detail = escape
     ? 'Avalanche'
     : id === 'park'
@@ -567,8 +568,7 @@ function select(id: Course) {
       : id === 'glacier'
         ? '5.4 km'
         : '5 trails'
-  el('#report').innerHTML =
-    `<span>${icon('clock')}${forecast.time}</span><span>${icon(forecast.clear ? (forecast.night ? 'moon' : 'sun') : 'snow')}${forecast.weather}</span><span>${detail}</span>`
+  setText(el('#course-detail'), detail)
 }
 function play() {
   const event = startEvent(mode, course, garageVehicle())
@@ -709,7 +709,15 @@ hero.onpointerup = (e) => {
   start = undefined
 }
 addEventListener('keydown', (e) => {
-  if (planner.open || styles.dialog.open || chooser.open || e.metaKey || e.altKey || e.ctrlKey)
+  if (
+    conditions.dialog.open ||
+    planner.open ||
+    styles.dialog.open ||
+    chooser.open ||
+    e.metaKey ||
+    e.altKey ||
+    e.ctrlKey
+  )
     return
   if (e.code === 'Escape') {
     openPage('Home')
@@ -747,6 +755,7 @@ addEventListener('pageshow', (e) => {
   swatch = rideColor(query, p.paint)
   showVehicle()
   balance()
+  conditions.report(course)
   openPage(page, picker.value)
 })
 balance()

@@ -47,10 +47,23 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
     camera: CameraChoice,
     paint = 0,
     generation = 0
+  // At most one captured frame is retained, even when trying many looks.
+  let still: { source: string; url: string } | undefined
+  function setStill(blob?: Blob) {
+    if (still) URL.revokeObjectURL(still.url)
+    still = blob
+      ? {
+          source: posterURL(artwork, tall.matches, look, camera),
+          url: URL.createObjectURL(blob),
+        }
+      : undefined
+    poster()
+  }
   function poster() {
     const id = ++generation
     if (!artwork) return
-    const src = posterURL(artwork, tall.matches, look, camera)
+    const source = posterURL(artwork, tall.matches, look, camera)
+    const src = still?.source === source ? still.url : source
     // Cancel a pending preview even when the desired image is already on screen.
     if (stage.querySelector('img')?.getAttribute('src') === src) return
     const photo = new Image()
@@ -206,6 +219,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   addEventListener('pagehide', stop)
   return {
     stop,
+    setStill,
     showPoster(next: Poster, style = readStyle(query)) {
       const view = readCamera(query)
       if (next === artwork && style === look && view === camera) return

@@ -3,11 +3,12 @@ import { selectedRider, saveRider } from '../game/riders.ts'
 import { el } from '../shared/dom.ts'
 import { remember, savedSlider } from '../shared/preferences.ts'
 import { startHours, rateLabel } from './atmosphere/day.ts'
-import { localClimate } from './climate.ts'
+import { localClimate, readForecast, saveForecast, lightNames, weatherNames } from './climate.ts'
 import type { GameInput } from './types.ts'
 
 export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
   const climate = localClimate(input.level)
+  const initial = readForecast(input.level, query)
   const rides = document.querySelectorAll<HTMLButtonElement>('[data-ride]')
   function bindSetting<K extends 'rider' | 'weather' | 'wind' | 'lighting'>(name: K) {
     const select = el<HTMLSelectElement>('#' + name)
@@ -18,8 +19,12 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
     } else if (name === 'rider') {
       select.value = selectedRider(query, input.level === 'park')
       select.addEventListener('change', () => saveRider(query, select.value))
+    } else if (name === 'weather' || name === 'lighting') {
+      const options = name === 'weather' ? weatherNames : lightNames
+      for (const [key, label] of Object.entries(options)) select.add(new Option(label, key))
+      select.value = initial[name]
     } else {
-      if (climate) select.value = climate[name as keyof typeof climate]
+      if (climate) select.value = climate.wind
       remember(select, climate ? input.level + '.' : '')
     }
     function sync() {
@@ -43,7 +48,10 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
       }
     }
     sync()
-    select.onchange = sync
+    select.onchange = () => {
+      sync()
+      if (name === 'lighting' || name === 'weather') saveForecast(input.level, input, query)
+    }
   }
   for (const name of ['rider', 'weather', 'wind', 'lighting'] as const) bindSetting(name)
   for (const button of rides) {
@@ -54,7 +62,14 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
       button.blur()
     }
   }
-  return rideSettings(input)
+  return Object.assign(rideSettings(input), {
+    updateForecast() {
+      const next = readForecast(input.level, query)
+      el<HTMLSelectElement>('#weather').value = input.weather = next.weather
+      el<HTMLSelectElement>('#lighting').value = input.lighting = next.lighting
+      input.hour = startHours[next.lighting]
+    },
+  })
 }
 
 export function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'>) {

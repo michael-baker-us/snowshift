@@ -1,3 +1,6 @@
+import { forecastPreview } from '../shared/launch.ts'
+import { clearForecastLink } from './climate.ts'
+import { bindForecastPreview } from './forecastPreview.ts'
 import { guide } from './trailMap.ts'
 import { courses, snowCourse, snowLevels } from './levels.ts'
 import { Judge } from './judging.ts'
@@ -56,6 +59,7 @@ const input: GameInput = {
   timeSpeed: 0,
 }
 const preferences = bindSettings(input, forced)
+const forecast = forecastPreview ? bindForecastPreview(input, canvas) : null
 if (preview) {
   input.timeSpeed = 0
   if (!forced)
@@ -102,7 +106,10 @@ function chooseLevel(level: string | null) {
   }
   updateHomeLinks()
   document.title = 'WILDLINE · ' + el('#levelName').textContent
-  if (world) restart()
+  if (world) {
+    preferences.updateForecast()
+    restart()
+  }
 }
 chooseLevel(levelParam)
 for (const button of levels)
@@ -113,7 +120,8 @@ for (const button of levels)
       query.set('level', level)
       const guided = query.has('trail')
       query.delete('trail')
-      // Only Pass and Park share their sky, asset set and saved weather.
+      clearForecastLink(query)
+      // Only Pass and Park share their sky and asset set.
       const shared = (id: string) => id === 'pass' || id === 'park'
       if (guided || !shared(level) || !shared(input.level)) {
         location.assign('?' + query + location.hash)
@@ -173,7 +181,7 @@ el('#audio').onclick = () => {
 }
 const ride = bindRide(input, game.touch, preferences, () => state, start, restart, settings)
 function animate(t: number) {
-  if (state === 'ready' && t - last < 31) {
+  if (state === 'ready' && t - last < (forecast ? 48 : 31)) {
     requestAnimationFrame(animate)
     return
   }
@@ -181,6 +189,15 @@ function animate(t: number) {
   last = t
   if (state === 'finished' || state === 'paused' || (dialog.open && state === 'ready')) {
     sound.update(null, true)
+    requestAnimationFrame(animate)
+    return
+  }
+  if (forecast) {
+    if (!document.hidden) {
+      if (world.conditions.mode !== input.weather) world.conditions.reset()
+      world.frame(dt, false, input)
+      forecast.afterDraw()
+    }
     requestAnimationFrame(animate)
     return
   }

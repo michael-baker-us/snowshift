@@ -6,7 +6,8 @@ export const mobile = mobileDisplay(
   navigator.userAgent,
   navigator.maxTouchPoints,
 )
-export const compact = mobile || params.has('lite')
+export const forecastPreview = params.has('forecast') && window.parent !== window
+export const compact = mobile || params.has('lite') || forecastPreview
 export let recovery = params.has('lite') && params.has('webgl')
 
 // A killed WebContent process can't run a catch block. If the browser reopens
@@ -26,6 +27,10 @@ function clearLoad() {
 
 export function loadFailed() {
   clearLoad()
+  if (forecastPreview) {
+    parent.postMessage('wildline-forecast-failed', location.origin)
+    return
+  }
   if (document.querySelector('#wl-retry')) return
   const retry = new URL(location.href)
   retry.searchParams.set('lite', '')
@@ -43,7 +48,7 @@ export function loadFailed() {
 }
 
 export async function launch(start: () => Promise<unknown>) {
-  if (mobile && !params.has('preview')) {
+  if (mobile && !params.has('preview') && !forecastPreview) {
     try {
       const prior = JSON.parse(sessionStorage.getItem(key) || 'null')
       const level = params.get('level')
