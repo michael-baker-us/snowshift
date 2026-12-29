@@ -2,21 +2,21 @@
 
 **[Play Wildline](https://michael-baker-us.github.io/wildline/)** · [Riding guide](docs/riding.md) · [Development](docs/development.md)
 
-Explore five mountains on skis, a snowboard or a snowmobile. Ride anywhere, from open powder to the jumps at Summit Park.
+Free roam on skis, a snowboard or a snowmobile. Switch between five art styles on any mountain.
 
-![The same turn on Cinder Chute in Original, Painterly, Pixel art, Miniature and Poly, from left to right](docs/runs/styles.jpg)
+<img src="docs/runs/styles.jpg" width="760" alt="The same carve in Original, Painterly, Pixel art, Miniature and Poly, from left to right">
 
-Tap any clip to ride with the same settings.
+Tap a clip to try that style with the same rider, weather and light.
 
-[![Pixel art on Cinder Chute. A skier carves through powder and crosses sunlit ice at sunset.](docs/runs/cinder.gif)][cinder]
-[![Painterly on Cloudbreak. A skier spins over a ridge above the clouds.](docs/runs/cloudbreak.gif)][cloudbreak]
-[![Miniature on Aurora Vale. A snowboarder weaves between snow-covered cabins in the evening sun.](docs/runs/aurora.gif)][aurora]
-[![Original on Frostline Pass. A skier cuts twin tracks through the trees in golden light.](docs/runs/pass.gif)][pass]
-[![Poly at Summit Park. A snowboarder lands a 360 with a grab and carves toward the next jump.](docs/runs/park.gif)][park]
+[![Original. A skier cuts twin tracks through sunlit trees in light flurries.](docs/runs/original.gif)][original]
+[![Painterly. A skier spins over a ridge beneath streaks of blue and pink cloud.](docs/runs/painterly.gif)][painterly]
+[![Pixel art. A skier carves through powder and crosses ice that reflects the sunset.](docs/runs/pixel.gif)][pixel]
+[![Miniature. A snowboarder weaves between snow-covered cabins in the evening sun.](docs/runs/miniature.gif)][miniature]
+[![Poly. A snowboarder lands a 360 with a grab and carves into the next jump.](docs/runs/poly.gif)][poly]
 
 ## How to ride
 
-Swipe to pick a mountain. Preview your rider, weather, time and art style, then tap **Drop in**.
+Swipe to pick a mountain. Use **Style → Compare** to see two styles side by side, then tap **Drop in**. To switch mid-run, open **Pause → Ride → Art style**.
 
 | Action | Touch | Keys |
 | --- | --- | --- |
@@ -40,8 +40,8 @@ npm run dev
 
 [Source layout](docs/development.md#source-layout) · [Testing](docs/development.md#verify) · [Rendering](docs/rendering.md) · [Artwork](art/style-prompts.md) · [Sound credits](docs/foley.md) · [Wildline Extras](https://github.com/michael-baker-us/wildline-extras)
 
-[cinder]: https://michael-baker-us.github.io/wildline/?level=cinder&rider=skier&style=pixel&lighting=sunset&weather=clear&camera=chase
-[cloudbreak]: https://michael-baker-us.github.io/wildline/?level=cloudbreak&rider=skier&style=painterly&lighting=day&weather=clear&camera=chase
-[aurora]: https://michael-baker-us.github.io/wildline/?level=aurora&rider=snowboarder&style=miniature&lighting=sunset&weather=clear&camera=chase
-[pass]: https://michael-baker-us.github.io/wildline/?level=pass&rider=skier&style=original&lighting=golden&weather=clear&camera=chase
-[park]: https://michael-baker-us.github.io/wildline/?level=park&rider=snowboarder&style=poly&lighting=day&weather=clear&camera=chase
+[original]: https://michael-baker-us.github.io/wildline/?level=pass&rider=skier&style=original&lighting=golden&weather=flurry&camera=chase
+[painterly]: https://michael-baker-us.github.io/wildline/?level=cloudbreak&rider=skier&style=painterly&lighting=day&weather=flurry&camera=chase
+[pixel]: https://michael-baker-us.github.io/wildline/?level=cinder&rider=skier&style=pixel&lighting=sunset&weather=clear&camera=chase
+[miniature]: https://michael-baker-us.github.io/wildline/?level=aurora&rider=snowboarder&style=miniature&lighting=sunset&weather=clear&camera=chase
+[poly]: https://michael-baker-us.github.io/wildline/?level=park&rider=snowboarder&style=poly&lighting=golden&weather=clear&camera=chase
