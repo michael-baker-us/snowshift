@@ -9,7 +9,6 @@ const courses: Record<string, number[]> = {
   superg: [55, 8.6, 5.7],
   downhill: [82, 8, 6.8],
   backcountry: [135, 45, 12],
-  race: [90, 0, 7.5],
 }
 export type { Gate } from '../game/gates.ts'
 export let slalom = false

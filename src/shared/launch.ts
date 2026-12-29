@@ -1,15 +1,16 @@
 import { rideHost } from './rideHost.ts'
 import { mobileDisplay } from './quality.ts'
 
-const params = new URLSearchParams(location.search)
+// Entry normalizes retired links before recovery records the active level.
+export const launchParams = new URLSearchParams(location.search)
 export const mobile = mobileDisplay(
   matchMedia('(pointer: coarse)').matches,
   navigator.userAgent,
   navigator.maxTouchPoints,
 )
-export const forecastPreview = params.has('forecast') && window.parent !== window
-export const compact = mobile || params.has('lite') || forecastPreview
-export let recovery = params.has('lite') && params.has('webgl')
+export const forecastPreview = launchParams.has('forecast') && window.parent !== window
+export const compact = mobile || launchParams.has('lite') || forecastPreview
+export let recovery = launchParams.has('lite') && launchParams.has('webgl')
 
 // A killed WebContent process can't run a catch block. If the browser reopens
 // the same level before it drew its first frames, try the small WebGL path once.
@@ -43,17 +44,17 @@ export function loadFailed() {
     '<strong>Graphics interrupted</strong><p>Try this level with reduced graphics.</p><a>Retry</a><a>Home</a>'
   const [again, home] = panel.querySelectorAll('a')
   again.href = retry.href
-  home.href = '?home=' + encodeURIComponent(params.get('level') ?? 'pass')
+  home.href = '?home=' + encodeURIComponent(launchParams.get('level') ?? 'pass')
   panel.oncancel = (e) => e.preventDefault()
   document.body.append(panel)
   panel.showModal()
 }
 
 export async function launch(start: () => Promise<unknown>) {
-  if (mobile && !params.has('preview') && !forecastPreview) {
+  if (mobile && !launchParams.has('preview') && !forecastPreview) {
     try {
       const prior = JSON.parse(sessionStorage.getItem(key) || 'null')
-      const level = params.get('level')
+      const level = launchParams.get('level')
       if (prior?.level === level && Date.now() - prior.time < 120_000) {
         if (prior.recovery) {
           sessionStorage.removeItem(key)

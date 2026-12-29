@@ -13,7 +13,7 @@ import { SnowWake } from './wake.ts'
 import { knock } from './atmosphere/wind.ts'
 import { Sled, tick } from './physics.ts'
 import { clamp } from '../shared/math.ts'
-import { mountain, inPipe, inGlacier, inPark, selectLevel } from './park.ts'
+import { mountain, inPipe, inPark, selectLevel } from './park.ts'
 import { createScene } from './scene.ts'
 import type { ContestProgress } from './contest.ts'
 import { Conditions, weatherBank } from './atmosphere/conditions.ts'
@@ -75,8 +75,7 @@ export async function createWorld(
     runTime = 0,
     portrait: number
   function reset(level: Level = 'pass') {
-    const old = inPark,
-      wasGlacier = inGlacier
+    const old = inPark
     selectLevel(level, inPipe, !!readEscape)
     const { competition, fx, course } = graphics
     graphics.setMountain()
@@ -88,7 +87,7 @@ export async function createWorld(
     conditions.reset()
     fx.reset()
     wake.clear()
-    course.reset(old !== inPark || wasGlacier !== inGlacier)
+    course.reset(old !== inPark)
     physics.reset()
     time = runTime = 0
   }
@@ -250,13 +249,13 @@ export async function createWorld(
       camera.updateProjectionMatrix()
     } else if (isometric && preview) {
       const d = vista ? s.d + 42 : s.d
-      const x = vista ? center(d) + (inGlacier || inPark ? 0 : 11) : s.x
+      const x = vista ? center(d) + (inPark ? 0 : 11) : s.x
       isometricCamera(camera, isoTarget, {
         x,
         y: vista ? height(x, d) : s.y + 0.72,
         z: -d,
-        heading: inGlacier ? Math.atan((center(s.d + 25) - center(s.d - 6)) / 31) : 0,
-        grade: inGlacier ? 0 : -0.31,
+        heading: 0,
+        grade: -0.31,
         zoom: input.zoom,
         span: vista ? 47 : s.motor ? 32 : 26,
         orbit: orbit ?? -0.64,
@@ -265,7 +264,7 @@ export async function createWorld(
     } else if (!isometric) {
       if (vista) {
         camera.position.set(s.x, s.y + 3.5, -s.d - 2)
-        camera.lookAt(center(s.d + 32), s.y - (inGlacier ? 0.5 : 5), -s.d - 32)
+        camera.lookAt(center(s.d + 32), s.y - 5, -s.d - 32)
       } else if (preview) {
         const a = orbit ?? 0.32 + 0.14 * Math.sin(time * 0.32)
         const summit = mountain && mountain !== 'pass'

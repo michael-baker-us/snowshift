@@ -5,14 +5,12 @@ import type { Level } from './types.ts'
 // the same course. Switch only during a world reset.
 export let mountain: Mountain | null = 'pass'
 export let inPipe = false
-export let inGlacier = false
 export let inPark = false
 export let inAvalanche = false
 export function selectLevel(level: Level, pipe = false, avalanche = false) {
   inAvalanche = avalanche && level === 'pass'
   mountain = mountainCourse(level) && !inAvalanche ? level : null
   inPipe = pipe && level === 'park'
-  inGlacier = level === 'glacier'
   inPark = level === 'park'
 }
 

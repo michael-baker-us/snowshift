@@ -46,11 +46,9 @@ export function riderPicker(onChange: () => void) {
   })
   function select(id: Rider) {
     rider = id
-    for (const button of buttons) {
-      button.disabled = level === 'glacier' && button.dataset.rider !== 'snowmobile'
+    for (const button of buttons)
       button.setAttribute('aria-pressed', String(button.dataset.rider === rider))
-    }
-    setText(role, level === 'glacier' ? 'Snowmobile only' : riders[rider].role)
+    setText(role, riders[rider].role)
   }
   function rotate(degrees: number) {
     const value = Math.round(degrees)
@@ -66,12 +64,11 @@ export function riderPicker(onChange: () => void) {
     current() {
       return {
         name: riders[rider].name,
-        index: level === 'glacier' ? 0 : choices.indexOf(rider),
-        count: level === 'glacier' ? 1 : choices.length,
+        index: choices.indexOf(rider),
+        count: choices.length,
       }
     },
     step(direction: number) {
-      if (level === 'glacier') return
       select(wrapped(choices, rider, direction))
       onChange()
     },

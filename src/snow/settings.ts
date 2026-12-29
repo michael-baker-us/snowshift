@@ -7,19 +7,15 @@ import { startHours, rateLabel } from './atmosphere/day.ts'
 import { localClimate, readForecast, saveForecast, lightNames, weatherNames } from './climate.ts'
 import type { GameInput } from './types.ts'
 
-export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
+export function bindSettings(input: GameInput, eventRider?: GameInput['rider']) {
   const climate = localClimate(input.level)
   const initial = readForecast(input.level, query)
   const rides = document.querySelectorAll<HTMLButtonElement>('[data-ride]')
   function bindSetting<K extends 'rider' | 'weather' | 'wind' | 'lighting'>(name: K) {
     const select = el<HTMLSelectElement>('#' + name)
-    if (name === 'rider' && forced) {
-      select.value = forced
-      select.disabled = true
-      for (const button of rides) button.disabled = true
-    } else if (name === 'rider') {
-      select.value = selectedRider(query, input.level)
-      select.addEventListener('change', () => saveRider(query, input.level, select.value))
+    if (name === 'rider') {
+      select.value = eventRider ?? selectedRider(query, input.level)
+      select.addEventListener('change', () => saveRider(query, select.value))
     } else if (name === 'weather' || name === 'lighting') {
       const options = name === 'weather' ? weatherNames : lightNames
       for (const [key, label] of Object.entries(options)) select.add(new Option(label, key))
@@ -67,10 +63,8 @@ export function bindSettings(input: GameInput, forced?: GameInput['rider']) {
   }
   return Object.assign(rideSettings(input), {
     updateMountain() {
-      if (!forced) {
-        el<HTMLSelectElement>('#rider').value = selectedRider(query, input.level)
-        syncRider()
-      }
+      el<HTMLSelectElement>('#rider').value = selectedRider(query, input.level)
+      syncRider()
       const next = readForecast(input.level, query)
       el<HTMLSelectElement>('#weather').value = input.weather = next.weather
       el<HTMLSelectElement>('#lighting').value = input.lighting = next.lighting

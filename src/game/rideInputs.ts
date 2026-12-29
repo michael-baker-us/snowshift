@@ -106,7 +106,7 @@ export function bindRide(
     thumb.style.transform = `translate3d(${x}px, ${y}px, 0)`
   }
   touch.onGesture = (cue, tricks) => {
-    if (!tricks && input.level !== 'glacier') controls.pointDownhill(false)
+    if (!tricks) controls.pointDownhill(false)
     if (tricks && cue !== 'center') input.trick = swipeTricks[cue]
   }
   surface.onpointerdown = (e) => {
@@ -115,7 +115,7 @@ export function bindRide(
       if (canRise) input.jump = true
       return
     }
-    if (input.jump && input.level !== 'glacier') touch.tricks = true
+    if (input.jump) touch.tricks = true
     const { pointerId, clientX, clientY } = e
     const swipes = touch.swipes
     if (
@@ -159,7 +159,7 @@ export function bindRide(
         if (held && e.type === 'pointerup') return discardStroke(e.pointerId)
         const tap = input.rider !== 'snowmobile' ? e : undefined
         if (touch.swipes) {
-          if (touch.release(e) && input.level !== 'glacier') controls.tap(tap, touch.tricks)
+          if (touch.release(e)) controls.tap(tap, touch.tricks)
         } else releaseStick(e.pointerId, e.type !== 'pointerup', tap)
       }
   surface.oncontextmenu = (e) => e.preventDefault()
@@ -179,16 +179,14 @@ export function bindRide(
     }
     const speed = Math.hypot(s.v, s.vx)
     const inJump = !s.ground && s.air.jumping
-    const flying = input.level !== 'glacier' && inJump
     // A J press used for an airborne grab is spent even if the key
     // comes up just after the board touches down.
     if (inJump && keys.has('KeyJ')) heldGrab = true
     input.jumpHeld = jump.held(inJump) || (keys.has('KeyJ') && (inJump || !heldGrab))
     controls.read(input, keys, preferences.sensitivity, dt, speed, s.vx)
-    if (input.level !== 'glacier')
-      controls.applyTricks(input, flying ? s.air.airtime : 0, dt, keys.has('Space'), s.air.duration)
+    controls.applyTricks(input, inJump ? s.air.airtime : 0, dt, keys.has('Space'), s.air.duration)
     const swipes = touch.swipes
-    if (swipes) swipeRide(swipes, input, keys, speed, flying, dt)
+    if (swipes) swipeRide(swipes, input, keys, speed, inJump, dt)
   }
 
   return { reset, sampleDrive }

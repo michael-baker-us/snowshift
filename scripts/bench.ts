@@ -12,7 +12,7 @@ const garage = process.argv.includes('--garage')
 // Count from tab selection through a paint opportunity after the real model
 // is drawn. Re-entering the tab uses the decoded mesh and a new GPU context.
 async function measureGarage(page: Page) {
-  for (const course of ['pass', 'park', 'glacier']) {
+  for (const course of ['pass', 'park', 'cinder']) {
     await page.goto(url + '?home=' + course)
     await page.waitForSelector('#scene img')
     const result = await page.evaluate(async () => {

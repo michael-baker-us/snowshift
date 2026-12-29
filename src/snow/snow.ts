@@ -14,7 +14,7 @@ import type { Air } from './atmosphere/weather.ts'
 import type { Prop } from './types.ts'
 import { floodLight } from './scenery/stands.ts'
 import { trailGap } from './trails.ts'
-import { inGlacier, mountain, parkCycle } from './park.ts'
+import { mountain, parkCycle } from './park.ts'
 import { cutScale, bankScale } from './wake.ts'
 import { blanket, center, height, powderDepth, surfaceIce } from './terrain.ts'
 import * as T from 'three/webgpu'
@@ -397,19 +397,9 @@ export function snow(
     .mul(contact.z)
     .mul(air.lampStrength.pow(2))
     .mul((material.colorNode as T.Node<'vec3'>).mul(0.39))
-  // The lake picks up the moving overhead sky at a grazing angle. Use
-  // the same single cloud lookup as the cabins and the sled's windshield.
-  const lake = inGlacier
-    ? air.reflectedSky(sight.reflect(normalize(normalWorldGeometry.add(bump.mul(0.12)))), air.fog)
-        .mul(ice)
-        .mul(frostLine.oneMinus())
-        .mul(sight.y.abs().oneMinus().pow(4))
-        .mul(0.34)
-    : vec3(0)
   material.emissiveNode = bounce
     .add(rimLight)
     .mul(air.night.mul(-0.8).add(1))
-    .add(lake)
     .add(beam)
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))

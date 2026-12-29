@@ -30,28 +30,25 @@ test('browsing by activity and by course reaches every event exactly once', () =
     [
       ['Ski racing', 5],
       ['Freestyle', 3],
-      ['Races', 1],
       ['Downhill Rush', 4],
       ['Escape', 1],
-      ['Free Roam', 6],
-      ['Survival', 6],
-      ['Time trials', 2],
-      ['Score attack', 6],
-      ['Clean runs', 6],
+      ['Free Roam', 5],
+      ['Survival', 5],
+      ['Time trials', 1],
+      ['Score attack', 5],
+      ['Clean runs', 5],
     ],
   )
 })
 
 test('Ride launches the right run for each course in the selected mode', () => {
-  assert.deepEqual(coursesFor('all'), ['pass', 'park', 'glacier', 'aurora', 'cinder', 'cloudbreak'])
+  assert.deepEqual(coursesFor('all'), ['pass', 'park', 'aurora', 'cinder', 'cloudbreak'])
   assert.equal(modeCourse('all'), 'pass')
   assert.deepEqual(activityOrder.slice(0, 2), ['ski', 'tricks'])
-  assert.deepEqual(coursesFor('races'), ['glacier'])
+  assert.equal(readMode('races'), 'all')
   assert.deepEqual(coursesFor('downhill'), ['pass', 'aurora', 'cinder', 'cloudbreak'])
   assert.deepEqual(coursesFor('escape'), ['pass'])
   assert.equal(startEvent('escape', 'pass', 'snowmobile')?.id, 'avalanche')
-  for (const id of coursesFor('races'))
-    assert.equal(startEvent('races', id, 'snowmobile')?.id, 'race')
   for (const id of coursesFor('downhill'))
     assert.equal(startEvent('downhill', id, 'skier'), calendar[id][0])
   for (const mode of ['all', 'free', 'survival'] as const) assert.deepEqual(coursesFor(mode), order)

@@ -44,7 +44,7 @@ test('weather follows the rider while lighting and wind retain their own setting
   try {
     const params = new URLSearchParams()
     const old = { lighting: 'sunset', weather: 'snow' }
-    for (const level of ['pass', 'park', 'glacier'] as const)
+    for (const level of ['pass', 'park'] as const)
       assert.deepEqual(readForecast(level, params), old)
     assert.deepEqual(readForecast('aurora', params), { lighting: 'night', weather: 'clear' })
     const setup = { lighting: 'day', weather: 'blizzard' } as const

@@ -16,17 +16,16 @@ Wildline is a free-roam snow sandbox. Pick a mountain, choose a rider and explor
 
 **Weather and time of day** · Swipe through six weather presets under **Weather**. Choose **Time** to swipe through seven starting times or use the slider. The live view uses the selected mountain, camera, rider and art style. It holds the sun in place while snow and clouds move.
 
-**Gear** lets you try skis, a snowboard or a snowmobile and change the color on the 3D model. All five colors are available. Your selection applies to free roam without using credits or changing your career equipment. Glacier Run is snowmobile-only.
+**Gear** lets you try skis, a snowboard or a snowmobile and change the color on the 3D model. All five colors are available. Your selection applies to free roam without using credits or changing your career equipment.
 
-**Touch controls** default to **Swipes**. Choose **Swipes** or **Joystick** in **Pause → Controls**. The browser saves your choice across all six mountains.
+**Touch controls** default to **Swipes**. Choose **Swipes** or **Joystick** in **Pause → Controls**. The browser saves your choice across all five mountains.
 
 - Flick sideways anywhere on the course and lift. A short flick trims your line. Swipe farther for a stronger turn, keep your thumb down to sustain it, or tap to end the turn early. You can also swipe back the other way without lifting.
 - On downhill snow runs, lift to glide along your new line. Tap to point downhill again. Swipe up immediately to tuck or apply throttle. Hold still briefly, then swipe up to jump. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power. On skis or a board, tap once in the air to change your landing stance.
 - Look for polished blue ice on exposed trails. Start turning and braking earlier there. A firmly set edge has more bite than a flat base. Deep drifts and the groomed park stay free of these patches.
-- The Glacier Run snowmobile cruises automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
 - **Joystick** keeps continuous drag steering, including two-thumb steering and speed control. Adjust **Steering sensitivity** in either mode.
 
-**Style** shows five views of your selected mountain. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. To change the look mid-run, open **Pause → Ride → Art style**. The run stays paused while the graphics load. Tap **Resume** to continue from the same spot. Your choice is saved on this device for all six courses. The Gear screen keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Style** shows five views of your selected mountain. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. To change the look mid-run, open **Pause → Ride → Art style**. The run stays paused while the graphics load. Tap **Resume** to continue from the same spot. Your choice is saved on this device for all five courses. The Gear screen keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
@@ -44,7 +43,7 @@ Rally, boating and surfing live in [Wildline Extras](https://github.com/michael-
 
 ## Snow courses
 
-Choose one of six courses on the mountain picker. The four open mountains have 430 m of rideable width. Take skis, a snowboard or a snowmobile and steer directly onto any trail. You can leave the marked snow at any time.
+All five courses support skis, a snowboard and a snowmobile. The four open mountains have 430 m of rideable width. Steer directly onto any trail. You can leave the marked snow at any time.
 
 | Mountain | Starting conditions | Line to try |
 | --- | --- | --- |
@@ -53,15 +52,14 @@ Choose one of six courses on the mountain picker. The four open mountains have 4
 | [Cinder Chute](https://michael-baker-us.github.io/wildline/?level=cinder) | Gusts and snow flurries at sunset | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
 | [Cloudbreak](https://michael-baker-us.github.io/wildline/?level=cloudbreak) | Midday sun above a moving cloud layer | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
 | [Summit Park](https://michael-baker-us.github.io/wildline/?level=park) | Groomed snow and floodlights | Link five jumps or take the side rail and box lines. |
-| [Glacier Run](https://michael-baker-us.github.io/wildline/?level=glacier) | Mountain circuit with ice crossings | Ride a snowmobile through the bends and across the lake. |
 
 **Planning a run** · On any of the four open mountains, tap **Trails** beside **Drop in**. Pick one of five named trails to enter Free Roam with an orange line and a direction arrow. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora&mode=free&trail=1). You steer the entire way and can leave the line anywhere.
 
 **Reading the mountain** · Tap the small map during a run to pause and see the current section. Choose a different trail to change the guidance, or tap the active trail again to clear it. The orange dot marks your position. Green circles mark easier trails, blue squares mark intermediate trails and black diamonds mark expert terrain. The thin lines are connecting traverses. The five runs meet about every 1.15 km in Free Roam.
 
-**Ride settings** · Your rider, art style and weather follow you across mountains. Glacier Run uses a snowmobile for the circuit and restores your preferred rider when you leave. Each mountain keeps its own start time. Changes from Pause carry over too. Wind is independent for Aurora Vale, Cinder Chute and Cloudbreak. Frostline Pass, Summit Park and Glacier Run share a wind setting.
+**Ride settings** · Your rider, art style and weather follow you across mountains. Each mountain keeps its own start time. Changes from Pause carry over too. Wind is independent for Aurora Vale, Cinder Chute and Cloudbreak. Frostline Pass and Summit Park share a wind setting.
 
-**Summit Park** has numbered takeoffs, covered spectator stands, floodlights and groomed landing zones. **Glacier Run** uses a dedicated snowmobile for the circuit through mountain passes and frozen lakes.
+**Summit Park** has numbered takeoffs, covered spectator stands, floodlights and groomed landing zones.
 
 [Watch a full Summit Park run with sound](docs/park-line.mp4) · [Earlier park at sunrise and under the lights](docs/summit-park.mp4)
 
@@ -239,7 +237,7 @@ Both `npm run dev` and `npm run build` default to free roam. The [experience set
 
 The [workflow](.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, live rider and weather preview, Gear, all six courses and a Miniature free-roam start.
+After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, live rider and weather preview, Gear, all five courses and a Miniature free-roam start.
 
 ## Verify
 
@@ -265,7 +263,7 @@ npm run bench -- --carve --blizzard
 npm run bench -- --park
 ```
 
-The snow benchmark rides all six courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records the median and 95th-percentile frame interval after warmup. It also logs the render size, distance and, on WebGPU, the average draw calls and estimated triangles submitted per frame across all passes. Compare runs on the same hardware at the same render size.
+The snow benchmark rides all five courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records the median and 95th-percentile frame interval after warmup. It also logs the render size, distance and, on WebGPU, the average draw calls and estimated triangles submitted per frame across all passes. Compare runs on the same hardware at the same render size.
 
 Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The menu benchmark counts requests, world loads and long frames, then checks that a prepared scene starts in the click handler and reports the time through two animation frames. The load benchmark opens the start screen of every mountain at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches mountains, opens the mountain list and Gear and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Gear benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
 

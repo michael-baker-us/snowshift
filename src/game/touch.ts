@@ -1,6 +1,5 @@
 import { el } from '../shared/dom.ts'
 import { Swipes, type Gesture } from '../shared/swipes.ts'
-import type { Course } from './career.ts'
 import './touch.css'
 
 const preference = 'wildline.touch'
@@ -9,10 +8,9 @@ const choice = `<div class="touch-choice" role="group" aria-label="Touch control
   <button type="button" data-control="joystick">Joystick</button>
 </div>`
 
-function help(course: Course, swipe: boolean) {
+function help(swipe: boolean) {
   const steer = swipe ? 'Swipe' : 'Drag'
   const hook = steer + ' sideways, then hook down to slide.'
-  if (course === 'glacier') return hook + '\n↑ Power · ↓ Brake · Hold ↓ to reverse'
   return (
     hook +
     '\n↑ Speed · ↓ Brake · Angle ↓ to pick a side.' +
@@ -27,14 +25,12 @@ function help(course: Course, swipe: boolean) {
 // and keyboard input. The gameplay canvas alone owns swipe gestures.
 export class TouchControls {
   readonly mobile = matchMedia('(pointer: coarse)').matches
-  private readonly course: Course
   private readonly input: Swipes
   private enabled = false
   tricks = false
   onGesture?: (cue: Gesture, tricks: boolean) => void
 
-  constructor(course: Course) {
-    this.course = course
+  constructor() {
     this.input = new Swipes()
     if (!this.mobile) return
     this.enabled = true
@@ -92,17 +88,15 @@ export class TouchControls {
         String(button.dataset.control === document.body.dataset.controls),
       )
     for (const hint of document.querySelectorAll('.touch-help')) {
-      hint.textContent = help(this.course, this.enabled)
-      if (this.course !== 'glacier') {
-        const stance = document.createElement('span')
-        stance.className = 'stance-hint'
-        stance.textContent = ' · Double-tap to switch stance'
-        hint.prepend('Tap for downhill', stance, '\n')
-        const landing = document.createElement('span')
-        landing.className = 'stance-hint'
-        landing.textContent = '\nTap in the air to change your landing stance.'
-        hint.append(landing)
-      }
+      hint.textContent = help(this.enabled)
+      const stance = document.createElement('span')
+      stance.className = 'stance-hint'
+      stance.textContent = ' · Double-tap to switch stance'
+      hint.prepend('Tap for downhill', stance, '\n')
+      const landing = document.createElement('span')
+      landing.className = 'stance-hint'
+      landing.textContent = '\nTap in the air to change your landing stance.'
+      hint.append(landing)
     }
   }
 }

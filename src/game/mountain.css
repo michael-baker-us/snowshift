@@ -297,9 +297,6 @@ body[data-page='Home'] #veil {
   letter-spacing: 0.1em;
   font-size: 0.78em;
 }
-#hero[data-course='glacier'] #machine::after {
-  content: 'Preview';
-}
 #machine svg:last-child {
   order: 1;
 }

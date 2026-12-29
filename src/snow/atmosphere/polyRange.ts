@@ -5,7 +5,7 @@ import type { Air } from './weather.ts'
 import type { Mountain } from '../levels.ts'
 
 type Point = { angle: number; height: number }
-type Range = Mountain | 'glacier' | null
+type Range = Mountain | null
 
 // Each summit fans out into rock ribs. Keep deep saddles along the path of
 // the sun so the three ridgelines remain readable from the chase camera.
@@ -13,18 +13,11 @@ function profile(angle: number, layer: number, range: Range) {
   const a = angle * (range === 'cinder' ? -1 : 1)
   const tooth = (center: number, rise: number, left: number, right: number) =>
     rise - Math.abs(a - center) * (a < center ? left : right)
-  const peak =
-    range === 'glacier'
-      ? 0.139
-      : range === 'cloudbreak'
-        ? 0.125
-        : range === 'cinder'
-          ? 0.172
-          : 0.078
+  const peak = range === 'cloudbreak' ? 0.125 : range === 'cinder' ? 0.172 : 0.078
   const crest = Math.max(
-    tooth(range === 'glacier' ? 0.272 : 0.151, peak, 0.91, 1.17),
+    tooth(0.151, peak, 0.91, 1.17),
     tooth(0.23, peak * 0.54, 1.28, 0.72),
-    tooth(-0.276, range === 'glacier' ? 0.14 : 0.057, 0.84, 1.37),
+    tooth(-0.276, 0.057, 0.84, 1.37),
     tooth(-0.032, -0.048, 0.67, 0.8),
     tooth(0.49, 0.115, 0.82, 0.68),
     tooth(-0.57, 0.085, 0.92, 0.69),

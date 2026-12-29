@@ -29,7 +29,6 @@ import { activityFor } from './activities.ts'
 import { TouchControls } from './touch.ts'
 
 const tips: Record<Course, string> = {
-  glacier: 'W power · A / D steer · Hold S to reverse',
   aurora: 'Carve between the birches · W tuck · S brake',
   cinder: 'Ride the banks · A / D turn · S brake',
   cloudbreak: 'Release J on a lip · Steer in the air to spin',
@@ -37,7 +36,6 @@ const tips: Record<Course, string> = {
   park: 'Release J to jump · Steer in the air to spin or flip',
 }
 const skills: Record<Course, string> = {
-  glacier: 'Carve through the bends',
   aurora: 'Link turns through the glades',
   cinder: 'Carve the banks and thread the spires',
   cloudbreak: 'Launch off the wind lips and land tricks',
@@ -45,7 +43,7 @@ const skills: Record<Course, string> = {
   park: 'Land jumps and tricks',
 }
 export function session(course: Course, lookBack: (active: boolean) => void) {
-  const touch = new TouchControls(course)
+  const touch = new TouchControls()
   const events = calendar[course]
   const id = query.get('event')
   const escape = escapeFor(course)

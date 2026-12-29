@@ -15,7 +15,7 @@ export function bindForecastPreview(input: GameInput, canvas: HTMLCanvasElement)
     if (source !== parent || origin !== location.origin || data?.type !== 'wildline-forecast')
       return
     if (!isWeather(data.weather) || !isLighting(data.lighting) || !isRider(data.rider)) return
-    if (input.level !== 'glacier') input.rider = data.rider
+    input.rider = data.rider
     changed = true
     angle = data.angle
     input.weather = data.weather

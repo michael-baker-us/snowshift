@@ -38,7 +38,7 @@ export async function measureSnow(page: Page, base: string) {
     url.searchParams.set('level', level)
     url.searchParams.set(
       'rider',
-      level === 'park' ? 'snowboarder' : level === 'glacier' ? 'snowmobile' : 'skier',
+      level === 'park' ? 'snowboarder' : level === 'cinder' ? 'snowmobile' : 'skier',
     )
     await page.goto(url.href)
     await page.click('#start')

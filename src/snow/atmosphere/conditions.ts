@@ -2,19 +2,17 @@ import { approach, clamp, random } from '../../shared/math.ts'
 import type { SnowLevel } from '../levels.ts'
 import type { Position } from '../types.ts'
 
-// Height above the long-run grade. The glacier circuit returns to its
-// starting elevation every lap instead of dropping 315 m per kilometre.
+// All five mountains drop 315 m per kilometre on average.
 export const mountainGrade = 0.315
-export const cloudGrade = (level: SnowLevel) => (level === 'glacier' ? 0 : mountainGrade)
 
 // Broad fronts pass over narrower ribbons of valley mist. Use travelled
 // wind distance so pausing, changing speed and reversing stay continuous.
-const phase = { pass: 0, park: 2.3, glacier: 4.1, aurora: 1.4, cinder: 5.7, cloudbreak: 3.3 }
+const phase = { pass: 0, park: 2.3, aurora: 1.4, cinder: 5.7, cloudbreak: 3.3 }
 export const cloudOrigin = (level: SnowLevel) => phase[level] * 100
 export function weatherBank(level: SnowLevel, p: Position, wind: number) {
   const cross = p.x - wind
-  const relief = p.y + cloudGrade(level) * p.d
-  const hollow = clamp(-relief / (level === 'glacier' ? 36 : 9), -1, 1)
+  const relief = p.y + mountainGrade * p.d
+  const hollow = clamp(-relief / 9, -1, 1)
   const front = Math.sin(p.d * 0.012 + cross * 0.008 + phase[level])
   const ribbon = Math.sin(p.d * 0.031 - cross * 0.019 + 1.8 * front)
   return 0.48 * front + 0.32 * ribbon + 0.2 * hollow

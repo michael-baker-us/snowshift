@@ -24,7 +24,7 @@ import type { Display } from '../shared/renderer.ts'
 import type { Sled } from './physics.ts'
 import type { Conditions } from './atmosphere/conditions.ts'
 import { center, height } from './terrain.ts'
-import { mountain, inPipe, inPark, inGlacier } from './park.ts'
+import { mountain, inPipe, inPark } from './park.ts'
 import * as T from 'three/webgpu'
 
 interface SceneState {
@@ -66,15 +66,22 @@ export async function createScene(
   environment.mapping = T.EquirectangularReflectionMapping
   environment.wrapS = T.RepeatWrapping
   environment.needsUpdate = true
-  const createMachine = () =>
-    snowmobile(gltf.scene, environment, powder, atlas, detail, peaks, air, style)
-  const { body: machine, update: drive } = createMachine()
+  const { body: machine, update: drive } = snowmobile(
+    gltf.scene,
+    environment,
+    powder,
+    atlas,
+    detail,
+    peaks,
+    air,
+    style,
+  )
   scene.add(machine)
-  // Ghosts and opponents use the same joint layout as the player.
+  // Ghosts use the same joint layout as the player.
   // Only the foreground rider needs individually modelled coat fibres.
   const createRival = (group: T.Group) =>
     createRider(group, kit.scene, powder, environment, detail, air, style, 'rival')
-  const competition = contest(scene, createMachine, createRival, key, progress)
+  const competition = contest(scene, createRival, key, progress)
   const pose = createRider(scene, kit.scene, powder, environment, detail, air, style)
   const { lens } = chase
   const art = artPass(display, scene, camera)
@@ -99,8 +106,7 @@ export async function createScene(
     phone,
   )
   if (rideHost) await yieldMenu()
-  const signs =
-    inGlacier || readEscape ? undefined : wayfinding(scene, air, mountain ?? 'pass', style, detail)
+  const signs = readEscape ? undefined : wayfinding(scene, air, mountain ?? 'pass', style, detail)
   const arrangeCourse = fixtures(scene, air, style, detail, course.gateMask)
   const fx = effects(scene, powder, air, wake, {
     snowHeight: course.snowHeight,

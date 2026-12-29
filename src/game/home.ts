@@ -68,7 +68,6 @@ const paths = {
   close: 'm5 5 14 14M19 5 5 19',
   clock: 'M10 2h4m-2 4V2m6 6 2-2m-8 4v4l3 1m5-1a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
   all: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  races: 'M4 21V3h16v12H4M4 9h16M9.3 3v12M14.7 3v12M6.6 4v4m5.4 2v4m5.4-10v4',
   downhill: 'm2 6 10 7 10-7M2 12l10 7 10-7',
   escape: 'm2 19 7-14 4 8 3-5 6 11H2Zm4-8 3 2 2-3m5 5 2-1',
   free: 'M2 19 10 4l8 15H2m12-8 2-3 6 11h-4m-12-7 3-1 2 2 3-2',
@@ -280,13 +279,7 @@ function summary(event: EventSpec) {
   return (
     (event.distance >= 1000 ? event.distance / 1000 + ' km' : event.distance + ' m') +
     ' · ' +
-    (event.ride === 'skier'
-      ? 'Ski race'
-      : event.id === 'race'
-        ? '4 racers'
-        : event.kind === 'clean'
-          ? 'Clean run'
-          : 'Time trial')
+    (event.ride === 'skier' ? 'Ski race' : event.kind === 'clean' ? 'Clean run' : 'Time trial')
   )
 }
 function thumbnails() {
@@ -362,7 +355,7 @@ function championship() {
         ),
       )
       .join('') +
-    `<p>${tier ? medals[tier] + ' cup earned. ' : ''}Your lowest medal in six rounds sets your Cup tier. Each new tier earns 500 CR.</p>`
+    `<p>${tier ? medals[tier] + ' cup earned. ' : ''}Your lowest medal across all rounds sets your Cup tier. Each new tier earns 500 CR.</p>`
   )
 }
 function profile(id: Course) {
@@ -466,7 +459,7 @@ function updatePanel() {
 }
 function applyFilter() {
   if (page === 'Garage') {
-    saveRider(query, garageCourse(picker.value), picker.value)
+    saveRider(query, picker.value)
     stage.setStill()
   }
   updatePanel()
@@ -492,24 +485,12 @@ function background(): Poster {
   }
   return posterFor(course, page === 'Home' && mode === 'escape')
 }
-function garageCourse(model: string): Course {
-  if (course === 'glacier') {
-    if (model === 'snowboarder') return 'park'
-    if (model === 'skier') return 'pass'
-    return 'glacier'
-  }
-  return course
-}
 function openPage(next: Page, group?: string) {
   if (page === 'Garage' && next !== 'Garage') {
     stage.stop()
     swatch = rideColor(query, p.paint)
-    if (next === 'Home') {
-      const id = garageCourse(picker.value)
-      // Glacier Run only supports snowmobiles.
-      if (mode === 'races' && (id === 'pass' || id === 'park')) mode = 'all'
-      select(modeCourse(mode, id))
-    } else showVehicle()
+    if (next === 'Home') select(modeCourse(mode, course))
+    else showVehicle()
   }
   if (next === 'Garage') mount?.release()
   page = next
@@ -581,10 +562,7 @@ function showVehicle() {
         ? modes.downhill + ' · ' + event.distance + ' m'
         : summary(event),
   )
-  el('#machine').setAttribute(
-    'aria-label',
-    name + (course === 'glacier' ? ' · Preview rider' : ' · Change rider'),
-  )
+  el('#machine').setAttribute('aria-label', name + ' · Change rider')
 }
 function select(id: Course) {
   if (id !== course) changeMountain(query, course)
@@ -615,13 +593,7 @@ function select(id: Course) {
   if (carousel) return carousel.refresh()
   setText(el('h1'), escape?.name ?? data.name)
   el('#discipline').innerHTML = icon('peaks') + (escape ? 'Escape' : data.sport)
-  const detail = escape
-    ? 'Avalanche'
-    : id === 'park'
-      ? 'Rails & jumps'
-      : id === 'glacier'
-        ? '5.4 km'
-        : '5 trails'
+  const detail = escape ? 'Avalanche' : id === 'park' ? 'Rails & jumps' : '5 trails'
   setText(el('#course-detail'), detail)
 }
 function play() {

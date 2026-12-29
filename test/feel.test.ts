@@ -2,7 +2,7 @@ import { launch } from '../src/snow/particles/spray.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { selectLevel } from '../src/snow/park.ts'
-import { center, height } from '../src/snow/terrain.ts'
+import { height } from '../src/snow/terrain.ts'
 import { Sled, tick } from '../src/snow/physics.ts'
 import { SnowWake } from '../src/snow/wake.ts'
 import { RideControls } from '../src/snow/controls.ts'
@@ -135,12 +135,13 @@ test('the snow mix separates speed, lateral slip, surface and airborne wind', ()
   assert.equal(contactSound(null), 'snow')
 })
 
-test('a sliding snowmobile on glacier ice unloads the steering skis', () => {
-  selectLevel('glacier')
+test('a sliding snowmobile on Cinder ice unloads the steering skis', () => {
+  selectLevel('cinder')
   try {
     const s = new Sled()
-    s.d = 1000
-    s.x = center(s.d)
+    s.setRider('snowmobile')
+    s.d = 68
+    s.x = 0
     s.y = height(s.x, s.d)
     s.vx = 14
     s.v = 9

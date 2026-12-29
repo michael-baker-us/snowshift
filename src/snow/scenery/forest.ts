@@ -11,7 +11,7 @@ import type { SnowWake } from '../wake.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Sled } from '../physics.ts'
 import type { Prop, Release } from '../types.ts'
-import { inAvalanche, mountain, inGlacier, inPark } from '../park.ts'
+import { inAvalanche, mountain, inPark } from '../park.ts'
 import { uploadActive } from '../../shared/uploads.ts'
 import * as T from 'three/webgpu'
 import {
@@ -383,7 +383,7 @@ export function forest(
   const lateral = attribute('lateral', 'float').abs()
   const narrowSides = smoothstep(128, 161, lateral)
   const wideSides = smoothstep(mountainLimit + 14, pisteOffsets[pisteOffsets.length - 1], lateral)
-  const sides = inGlacier || inAvalanche ? narrowSides : mix(wideSides, narrowSides, air.park)
+  const sides = inAvalanche ? narrowSides : mix(wideSides, narrowSides, air.park)
   ground.maskNode = rimFade
     .max(sides)
     .max(smoothstep(120, 176, behind))
@@ -812,7 +812,7 @@ export function forest(
         if (start > limit + 12) continue
         for (const p of l.margins) {
           const dist = p.d - sled.d
-          if (dist < -(inGlacier ? 165 : inPark ? retain : 64) || dist >= limit) continue
+          if (dist < -(inPark ? retain : 64) || dist >= limit) continue
           if (camera && sun && !inRange(p.x, p.y + 5 * p.scale, p.d, dist, 8 * p.scale + 2))
             continue
           const weight =
@@ -842,7 +842,7 @@ export function forest(
         }
         for (const p of l.items) {
           const dist = p.d - sled.d
-          if (p.broken || dist < -(inGlacier ? 165 : inPark ? retain : 64) || dist >= limit)
+          if (p.broken || dist < -(inPark ? retain : 64) || dist >= limit)
             continue
           if (camera && sun && p.type !== 'Lodge') {
             const tree = p.type === 'Spruce' || p.type === 'Birch' || p.type === 'Snag'

@@ -274,10 +274,6 @@ export class Swipes {
     }
   }
 
-  get holdingBrake() {
-    return this.stroke?.direction === 'down' && !this.stroke.air
-  }
-
   // Advance on the vehicle's fixed physics clock. Short flicks that start
   // and end between rendered frames still get the full steering impulse.
   sample(dt: number, turnTime = 1) {

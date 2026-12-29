@@ -1,7 +1,7 @@
 import type { WindMode } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Conditions, weatherBank, cloudGrade } from '../src/snow/atmosphere/conditions.ts'
+import { Conditions, weatherBank, mountainGrade } from '../src/snow/atmosphere/conditions.ts'
 import { snowLevels } from '../src/snow/levels.ts'
 import { selectLevel } from '../src/snow/park.ts'
 import { center, height } from '../src/snow/terrain.ts'
@@ -9,7 +9,7 @@ import { weather } from '../src/snow/atmosphere/weather.ts'
 import { lightningAtlas } from '../src/shared/lightning.ts'
 import { openWind } from '../src/snow/atmosphere/wind.ts'
 
-test('weather follows the terrain through multiple circuits and long traverses', () => {
+test('weather follows the terrain on long descents and traverses', () => {
   try {
     for (const level of snowLevels) {
       selectLevel(level)
@@ -18,9 +18,9 @@ test('weather follows the terrain through multiple circuits and long traverses',
       for (let d = 0; d <= 16200; d += 9) {
         const x = center(d)
         const y = height(x, d)
-        assert.ok(Math.abs(y + cloudGrade(level) * d) < 50, level + ' left its cloud layer')
+        assert.ok(Math.abs(y + mountainGrade * d) < 50, level + ' left its cloud layer')
         for (const side of [-1, 0, 1]) {
-          const lane = x + side * (level === 'park' || level === 'glacier' ? 7 : 85)
+          const lane = x + side * (level === 'park' ? 7 : 85)
           const p = { x: lane, d, y: height(lane, d) }
           const bank = weatherBank(level, p, d / 6)
           assert.ok(Math.abs(bank) <= 1)

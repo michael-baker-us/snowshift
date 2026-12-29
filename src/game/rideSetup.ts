@@ -14,8 +14,7 @@ export function changeMountain(params: URLSearchParams, from: SnowLevel) {
       params.set(field, value)
     }
   }
-  // Glacier's required snowmobile is never a rider selection.
-  if (from !== 'glacier') retain('rider', riderKey, selectedRider(params, from))
+  retain('rider', riderKey, selectedRider(params, from))
   retain('weather', weatherKey, readForecast(from, params).weather)
   params.delete('lighting')
 }

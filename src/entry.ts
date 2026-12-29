@@ -1,20 +1,18 @@
 import { rideHost } from './shared/rideHost.ts'
 import { snowCourse } from './snow/levels.ts'
 import './game/loading.css'
-import { competition, freeRoamQuery } from './game/experience.ts'
+import { competition, freeRoamQuery, restoreCourse } from './game/experience.ts'
 import { readCamera, readStyle, posterURL } from './shared/art.ts'
-import { launch, forecastPreview } from './shared/launch.ts'
-const params = new URLSearchParams(location.search)
-if (!competition) {
-  const before = params.toString()
-  freeRoamQuery(params)
-  if (before !== params.toString())
-    history.replaceState(
-      history.state,
-      '',
-      location.pathname + (params.size ? '?' + params : '') + location.hash,
-    )
-}
+import { launch, forecastPreview, launchParams as params } from './shared/launch.ts'
+const before = params.toString()
+restoreCourse(params)
+if (!competition) freeRoamQuery(params)
+if (before !== params.toString())
+  history.replaceState(
+    history.state,
+    '',
+    location.pathname + (params.size ? '?' + params : '') + location.hash,
+  )
 const level = params.get('level')
 if (params.has('preview') || forecastPreview) document.documentElement.dataset.preview = 'true'
 else if (!rideHost && snowCourse(level)) {

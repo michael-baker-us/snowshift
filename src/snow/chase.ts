@@ -2,8 +2,8 @@ import { projectFlow } from '../shared/optics.ts'
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { approach, clamp, mix, smooth } from '../shared/math.ts'
 import { frameIsometric } from '../shared/isometric.ts'
-import { center, height } from './terrain.ts'
-import { inGlacier, inPark } from './park.ts'
+import { height } from './terrain.ts'
+import { inPark } from './park.ts'
 import type { Sled } from './physics.ts'
 
 // Ease into the faster lens over the speeds reached on a normal run. Use
@@ -89,11 +89,10 @@ export function chaseCamera(camera: PerspectiveCamera) {
   // Keep a diagonal view across the slope. Lead the path of travel, so
   // pivoting into switch or spinning in the air never swings the view.
   function overhead(s: Sled, zoom: number, portrait: number, time: number, reduced: boolean) {
-    const course = inGlacier ? Math.atan((center(s.d + 25) - center(s.d - 6)) / 31) : 0
-    const heading = reduced ? course : inGlacier ? mix(course, direction, 0.78) : direction
+    const heading = reduced ? 0 : direction
     // On a narrow screen, turn farther into a traverse. Keep the rider
     // slightly inside the turn so a right-hand exit stays in frame.
-    const yaw = course - 0.67 + 0.36 * portrait + (heading - course) * (0.43 + 0.45 * portrait)
+    const yaw = -0.67 + 0.36 * portrait + heading * (0.43 + 0.45 * portrait)
     const aim = yaw + clamp((heading - yaw) * (1 - 0.5 * portrait), 0.06, 1.05)
     // At speed bring the near snow closer and open up the sightline
     // downhill. Leave room for the landing as the rider rises.
@@ -107,10 +106,10 @@ export function chaseCamera(camera: PerspectiveCamera) {
     const forward = Math.cos(aim) * ahead
     focus.set(
       s.x + Math.sin(aim) * ahead - 0.5 * lag - 0.24 * skim,
-      anchorY + 0.65 - (inGlacier ? 0 : 0.31 * forward) - 0.32 * dip,
+      anchorY + 0.65 - 0.31 * forward - 0.32 * dip,
       -s.d - forward,
     )
-    const elevation = (inGlacier ? 0.85 : 1.02) - 0.12 * speedLoad + 0.08 * lift
+    const elevation = 1.02 - 0.12 * speedLoad + 0.08 * lift
     frameIsometric(camera, focus, yaw, elevation, span, 24 + 8 * rush)
     if (reduced) return
     camera.rotateZ(0.36 * camRoll - 0.026 * skim)
@@ -135,23 +134,13 @@ export function chaseCamera(camera: PerspectiveCamera) {
     // Follow the path of the mass. A small look into the next turn
     // starts before the traverse ends, without chasing the tips or tricks.
     const balance = clamp(s.vx * 0.031, -0.42, 0.42)
-    lag = approach(lag, reduced || inGlacier ? 0 : balance, 9, dt)
-    const intent = s.ground && !s.grind && !inGlacier ? s.edge * clamp(s.v / 12, 0, 1) : 0
-    // On Glacier Run world X can be along the trail. Measure the skid
-    // across the skis so a straight run on a diagonal is framed straight.
-    const slip = s.vx * Math.cos(s.yaw) + s.v * Math.sin(s.yaw)
-    const forward = s.v * Math.cos(s.yaw) - s.vx * Math.sin(s.yaw)
-    const anticipation =
-      clamp(
-        inGlacier ? s.steer * clamp(forward / 14, -1, 1) * 0.065 : s.vx * 0.006 + intent * 0.016,
-        -0.087,
-        0.087,
-      ) * motion
+    lag = approach(lag, reduced ? 0 : balance, 9, dt)
+    const intent = s.ground && !s.grind ? s.edge * clamp(s.v / 12, 0, 1) : 0
+    const anticipation = clamp(s.vx * 0.006 + intent * 0.016, -0.087, 0.087) * motion
     lead = approach(lead, reduced ? 0 : anticipation, 9, dt)
     // Swing behind a traverse, independent of any spin or switch stance.
     const bearing = Math.atan2(s.vx, Math.max(4, s.v))
-    const trail = -s.yaw + (reduced ? 0 : 0.34 * Math.atan2(slip, Math.max(6, Math.abs(forward))))
-    orbit = approach(orbit, inGlacier ? trail : bearing * motion * (reduced ? 0.3 : 0.57), 6.2, dt)
+    orbit = approach(orbit, bearing * motion * (reduced ? 0.3 : 0.57), 6.2, dt)
     skim = reduced ? 0 : approach(skim, s.passBy, 13, dt)
     // Let the knees take the impact before the camera follows them.
     dip = reduced ? 0 : approach(dip, touchdown, 17, dt)
@@ -185,9 +174,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
     // In flight follow the arc gently. Avoid pitching down at the
     // knuckle when the terrain rolls away underneath the rider.
     const ahead = height(s.x + Math.sin(orbit) * 13, s.d + Math.cos(orbit) * 13)
-    const gradeLook = inGlacier
-      ? 0.18 + clamp((s.y - ahead) * 0.046, -0.13, 0.2)
-      : 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
+    const gradeLook = 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
     // A steep in-run should open onto the valley. At the apex, look
     // down the flight path so the painted landing comes into view.
     const spot =

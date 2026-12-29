@@ -2,11 +2,9 @@ import { mountainLimit, trailGap } from './trails.ts'
 import { random, sq } from '../shared/math.ts'
 import type { Prop, PropKind } from './types.ts'
 import { gates, slalom } from './race.ts'
-import { lake } from './glacier.ts'
 import {
   mountain,
   inAvalanche,
-  inGlacier,
   galleries,
   inPark,
   parkLength,
@@ -70,25 +68,6 @@ export function section(index: number) {
       }
     }
     return growForest(props, center, random(747 + index * 5527))
-  }
-  if (inGlacier) {
-    for (const side of [-1, 1]) {
-      for (let t = 8; t < length; t += 18) add('Flag', side * 6.8, t, 1, side === 1 ? Math.PI : 0)
-      if (index % 5 === 0 && side === 1) add('Lodge', 15, 36, 1, -0.6)
-      for (let k = 0; k < 64; k++) {
-        const t = rand() * length,
-          u = side * (11 + rand() * 47 + lake(base + t) * 31)
-        if (
-          props.some(
-            (p) =>
-              sq(p.d - base - t) + sq(p.x - center(base + t) - u) < (p.type === 'Lodge' ? 60 : 14),
-          )
-        )
-          continue
-        add(k % 5 ? 'Spruce' : 'Rock', u, t, 0.7 + rand() * (k % 5 ? 1 : 3), rand() * 6)
-      }
-    }
-    return growForest(props, center, random(index * 997 + 392))
   }
   if (mountain && mountain !== 'pass') {
     const night = mountain === 'aurora'

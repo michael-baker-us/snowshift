@@ -5,7 +5,6 @@ import type { Rider } from '../snow/types.ts'
 // The Ride carousel offers one start per course in each mode. Events also
 // lists the individual disciplines and the three stages of each career.
 const primary = {
-  races: 'Races',
   downhill: 'Downhill Rush',
   escape: 'Escape',
   free: 'Free Roam',
@@ -28,7 +27,6 @@ export const readMode = (value: string | null) => modeKeys.find((id) => id === v
 
 export function activityFor(course: Course, event?: EventSpec): Activity {
   if (!event) return 'free'
-  if (event.id === 'race') return 'races'
   if (event.id === 'sprint' && mountainCourse(course)) return 'downhill'
   if (event.kind === 'score') return event.ride ? 'tricks' : 'score'
   if (event.kind === 'trial') return event.ride === 'skier' ? 'ski' : 'trials'

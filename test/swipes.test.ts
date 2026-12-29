@@ -155,7 +155,7 @@ test('up latches, down feathers or holds the brake, up cancels the brake tail', 
   start(w)
   w.move(1, 150, 490)
   for (let i = 0; i < 150; i++) w.sample(tick)
-  assert.ok(w.holdingBrake)
+  assert.ok(w.brake > 0)
   assert.equal(w.brake, 1)
   w.release(1)
   w.sample(tick)
@@ -324,20 +324,6 @@ test('releasing a key or joystick glides, a fresh turn cancels a downhill correc
   c.reset()
   read()
   assert.equal(input.straighten, false)
-})
-
-test('Glacier cruises hands-free, but requires a deliberate hold to back up', () => {
-  const w = new Swipes()
-  const cruise = snowRun('snowmobile', 'glacier', w, 0)
-  assert.ok(cruise.v > 3)
-  flick(w, 0, 85)
-  const stopped = snowRun('snowmobile', 'glacier', w, 0)
-  assert.equal(stopped.reverseTime, 0)
-  start(w)
-  w.move(1, 150, 495)
-  const reverse = snowRun('snowmobile', 'glacier', w, 0)
-  assert.ok(reverse.reverseTime > 0.36 && reverse.v < 0)
-  selectLevel('pass')
 })
 
 test('a deliberate hook adds progressive edge pressure while preserving the tuck', () => {

@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "pack:kits": "node --experimental-strip-types scripts/packKits.ts"
   },
-  "description": "Wildline — ski, snowboard and snowmobile across six alpine courses",
+  "description": "Wildline — ski, snowboard and snowmobile across five alpine courses",
   "type": "module",
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",

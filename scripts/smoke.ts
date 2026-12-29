@@ -316,24 +316,21 @@ try {
           assert.equal(await page.getAttribute('#hero', 'data-course'), id)
           assert.equal(await selectedStyle(), 'poly')
           if (!competition) {
-            assert.equal(
-              await page.textContent('#machine span'),
-              id === 'glacier' ? 'Snowmobile' : 'Snowboarder',
-            )
+            assert.equal(await page.textContent('#machine span'), 'Snowboarder')
             assert.match(await page.innerText('#report'), /Snowfall/i)
           }
           await waitForPoster('isometric/poly/' + id)
           assert.equal(await page.locator(`#style-list img[src$="/${id}-tile.webp"]`).count(), 5)
         }
       }
-      await cycle(['park', 'glacier', 'aurora', 'cinder', 'cloudbreak', 'pass'])
+      await cycle(['park', 'aurora', 'cinder', 'cloudbreak', 'pass'])
       await press('course-list')
-      assert.equal(await page.locator('#grid button').count(), 6)
+      assert.equal(await page.locator('#grid button').count(), 5)
       await press('dismiss')
       if (competition) {
         await page.click('[data-page=Events]')
-        assert.equal(await page.locator('[data-activity]').count(), 40)
-        assert.equal(await page.locator('[data-event]:not([data-event=survival])').count(), 28)
+        assert.equal(await page.locator('[data-activity]').count(), 34)
+        assert.equal(await page.locator('[data-event]:not([data-event=survival])').count(), 24)
         await page.selectOption('#picker', 'tricks')
         await page.reload()
         await page.waitForSelector('[data-activity=tricks]')
@@ -641,10 +638,9 @@ try {
       await page.click('[data-level="pass"]')
       assert.equal(await page.textContent('#levelName'), 'Frostline Pass')
       assert.equal(await chosen(), 'snowboarder')
-      assert.equal(await page.locator('#levels button').count(), 6)
-      await page.click('[data-level=glacier]')
-      await page.waitForSelector('body[data-vehicle=snowmobile][data-state=ready]')
-      assert.equal(await page.textContent('#levelName'), 'Glacier Run')
+      assert.equal(await page.locator('#levels button').count(), 5)
+      assert.equal(await page.locator('[data-level=glacier]').count(), 0)
+      assert.equal(await page.locator('#rides button:enabled').count(), 3)
       await page.click('[data-level=park]')
       await page.waitForSelector('body[data-vehicle=snowboarder][data-state=ready]')
       await page.click('header a')
@@ -652,14 +648,14 @@ try {
       if (competition) {
         await page.goto(url + '?home=pass')
         await page.click('[data-page=Cup]')
-        assert.equal(await page.locator('[data-round]').count(), 6)
+        assert.equal(await page.locator('[data-round]').count(), 5)
         assert.equal(await page.textContent('#panel-name'), 'Snow Cup')
         if (!mobile) {
           // A race preview must not commit a new destination or change the next launch.
           const background = (course: string) =>
             page.waitForSelector(`#scene img[src$="/${course}.webp"]`)
-          await page.hover('[data-round="5"] strong')
-          await background('glacier')
+          await page.hover('[data-round="4"] strong')
+          await background('avalanche')
           assert.equal(await page.getAttribute('#hero', 'data-course'), 'pass')
           await page.hover('[data-round="3"] small')
           await background('park')
@@ -672,7 +668,7 @@ try {
         await page.click('[data-round="1"]')
         await page.waitForSelector('#wl-go')
         assert.equal(await page.inputValue('#rider'), 'skier')
-        assert.equal(await page.isDisabled('#rider'), true)
+        assert.equal(await page.isDisabled('#rider'), false)
         await press('wl-go')
         await page.waitForFunction(() =>
           document.querySelector('#wl-hud b')?.textContent?.includes('/20'),
@@ -688,29 +684,21 @@ try {
       }
       for (const [level, event, ride] of [
         ['park', 'slopestyle', 'snowboarder'],
-        ['glacier', 'race', 'snowmobile'],
+        ['cinder', 'sprint', 'snowmobile'],
       ]) {
         if (!competition) {
-          await page.goto(url + '?home=' + level + '&tab=events&mode=races')
-          if (level === 'glacier') {
-            await category('rider')
-            assert.equal(await page.isDisabled('[data-rider=skier]'), true)
-            assert.equal(await page.isDisabled('[data-rider=snowboarder]'), true)
-            assert.equal(await page.getAttribute('[data-rider=snowmobile]', 'aria-pressed'), 'true')
-            await category('mountain')
-          }
+          await page.goto(url + '?home=' + level + '&rider=' + ride)
+          await category('rider')
+          assert.equal(await page.locator('#rider-options button:enabled').count(), 3)
+          assert.equal(await page.getAttribute('[data-rider=' + ride + ']', 'aria-pressed'), 'true')
+          await category('mountain')
           await press('play')
-        } else if (level === 'glacier') {
-          await page.goto(url + '?home=pass&tab=events')
-          await page.click('[data-event=race][data-preview=glacier]')
-          await page.waitForURL('**/wildline/?level=glacier&event=race&mode=races')
         } else if (level === 'park') {
           await page.goto(url + '?home=park')
           await press('play')
           await page.waitForURL('**/wildline/?level=park&event=slopestyle')
-        } else await page.goto(url + '?level=' + level + '&event=' + event)
-        if (competition && mobile && level === 'park')
-          await page.tap('#wl-card [data-control=swipes]')
+        } else await page.goto(url + '?level=' + level + '&event=' + event + '&rider=' + ride)
+        if (competition && mobile) await page.tap('#wl-card [data-control=swipes]')
         const run = await drop()
         assert.equal(new URL(page.url()).searchParams.get('level'), level)
         if (!competition && mobile && level === 'park') {
@@ -720,7 +708,7 @@ try {
           await run.click('#resume')
         }
         if (ride) assert.equal(await run.inputValue('#rider'), ride)
-        if (mobile && level !== 'glacier') {
+        if (mobile) {
           const { width, height } = page.viewportSize()!
           assert.equal(await run.getAttribute('body', 'data-controls'), 'swipes')
           await page.mouse.move(width * 0.4, height * 0.62)
@@ -744,13 +732,12 @@ try {
             assert.equal(await run.getAttribute('#slope', 'data-drive'), 'tuck')
           }
         }
-        if (level === 'glacier') {
+        if (ride === 'snowmobile') {
           if (!mobile) await page.keyboard.down('w')
           await run.waitForFunction(
             () => Number(document.querySelector('#speed')?.textContent) > 10,
           )
           if (!mobile) await page.keyboard.up('w')
-          if (competition) assert.match(await run.innerText('#wl-hud b'), /P[1-4]\/4/)
         }
       }
       if (mobile) {
@@ -772,8 +759,11 @@ try {
         await page.setViewportSize({ width: 402, height: 780 })
         await page.evaluate(() => localStorage.setItem('wildline.artStyle', 'painterly'))
         await mark(false)
-        await page.goto(url + '?level=pass&event=slalom')
+        // A retired link must use the replacement mountain for crash recovery, too.
+        const retry = competition ? 'pass&event=slalom' : 'glacier&event=race&mode=races'
+        await page.goto(url + '?level=' + retry)
         await waitForRide()
+        assert.equal(new URL(page.url()).searchParams.get('level'), 'pass')
         assert.equal(await canvas.getAttribute('data-renderer'), 'WebGL2')
         assert.ok(await canvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth))
         await page.waitForFunction(() => !sessionStorage.getItem('wildline.loading'))

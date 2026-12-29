@@ -4,19 +4,36 @@ import { defaultRider, isRider, selectedRider } from '../src/game/riders.ts'
 import { changeMountain } from '../src/game/rideSetup.ts'
 import { readForecast } from '../src/snow/climate.ts'
 import { snowLevels } from '../src/snow/levels.ts'
+import { selectLevel } from '../src/snow/park.ts'
+import { Sled, tick } from '../src/snow/physics.ts'
 
-test('rider defaults and overrides respect the snowmobile circuit', () => {
-  const params = new URLSearchParams('rider=snowboarder')
-  for (const level of snowLevels) {
-    const expected = level === 'glacier' ? 'snowmobile' : 'snowboarder'
-    assert.equal(selectedRider(params, level), expected)
-    assert.equal(defaultRider(level), level === 'park' || level === 'glacier' ? expected : 'skier')
+test('every mountain accepts all three riders and lets them ride downhill', () => {
+  try {
+    for (const level of snowLevels) {
+      selectLevel(level)
+      assert.equal(defaultRider(level), level === 'park' ? 'snowboarder' : 'skier')
+      for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
+        const choice = selectedRider(new URLSearchParams({ rider }), level)
+        assert.equal(choice, rider)
+        const sled = new Sled()
+        sled.setRider(choice)
+        for (let i = 0; i < 1 / tick; i++) sled.step({ throttle: 1, tuck: 1 }, [], () => {})
+        assert.equal(sled.motor, rider === 'snowmobile')
+        assert.equal(sled.skiing, rider === 'skier')
+        assert.ok(sled.d > 0 && sled.v > 0 && !sled.fallen, level + ' ' + rider)
+      }
+    }
+  } finally {
+    selectLevel('pass')
   }
+})
+
+test('unknown rider choices are rejected', () => {
   for (const id of ['constructor', '__proto__', 'sled', undefined, ['skier']])
     assert.equal(isRider(id), false)
 })
 
-test('first mountain switch carries legacy settings and a circuit visit leaves them intact', () => {
+test('mountain switches carry legacy settings across the full roster', () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const stored = new Map([
     ['downhill.rider', 'snowmobile'],
@@ -40,15 +57,15 @@ test('first mountain switch carries legacy settings and a circuit visit leaves t
     changeMountain(params, 'pass')
     assert.equal(selectedRider(params, 'park'), 'snowboarder')
     assert.equal(readForecast('park', params).weather, 'fog')
-    assert.equal(selectedRider(params, 'glacier'), 'snowmobile')
-    changeMountain(params, 'glacier')
+    assert.equal(selectedRider(params, 'aurora'), 'snowboarder')
+    changeMountain(params, 'aurora')
     assert.equal(selectedRider(new URLSearchParams(), 'cinder'), 'snowboarder')
     assert.equal(readForecast('aurora', new URLSearchParams()).weather, 'fog')
     params.set('rider', 'skier')
     changeMountain(params, 'park')
     assert.equal(selectedRider(new URLSearchParams(), 'park'), 'snowboarder')
     assert.equal(selectedRider(params, 'pass'), 'skier')
-    assert.equal(selectedRider(params, 'glacier'), 'snowmobile')
+    assert.equal(selectedRider(params, 'cloudbreak'), 'skier')
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else Reflect.deleteProperty(globalThis, 'localStorage')
@@ -68,7 +85,7 @@ test('a first swipe retains the starting setup even with storage blocked', () =>
     changeMountain(params, 'pass')
     assert.equal(selectedRider(params, 'park'), 'skier')
     assert.equal(readForecast('aurora', params).weather, 'flurry')
-    changeMountain(params, 'glacier')
+    changeMountain(params, 'aurora')
     assert.equal(selectedRider(params, 'park'), 'skier')
   } finally {
     if (before) Object.defineProperty(globalThis, 'localStorage', before)

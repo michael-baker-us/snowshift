@@ -5,7 +5,6 @@ import { trickWindow } from './aerial.ts'
 import { axis, clamp, smooth } from '../shared/math.ts'
 
 export type RideInput = Drive & {
-  level: GameInput['level']
   rider: GameInput['rider']
 }
 
@@ -311,34 +310,30 @@ export function swipeRide(
   swipes: Swipes,
   input: Pick<
     RideInput,
-    'turn' | 'slash' | 'throttle' | 'brake' | 'brakeTurn' | 'tuck' | 'rider' | 'level' | 'spinPressure'
+    'turn' | 'slash' | 'throttle' | 'brake' | 'brakeTurn' | 'tuck' | 'rider' | 'spinPressure'
   >,
   keys: ReadonlySet<string>,
   speed: number,
   flying: boolean,
   dt: number,
 ) {
-  const glacier = input.level === 'glacier'
-  const downhill = !glacier
   if (flying) {
     swipes.takeoff()
     if (swipes.spinPressure) input.spinPressure = swipes.spinPressure
-  } else if (turnKeys(keys) !== undefined || (downhill && keys.has('KeyX'))) swipes.center()
+  } else if (turnKeys(keys) !== undefined || keys.has('KeyX')) swipes.center()
   // A flick sets a new bearing. Keep its impulse short because the skis
   // carry that bearing after the turn instead of unwinding immediately.
   // Allow a little more time for the skier and boarder to load the
   // new edge so small one-thumb corrections still cover the intended arc.
-  const turn = swipes.sample(dt, glacier ? 1.12 : input.rider === 'snowmobile' ? 0.64 : 0.7)
+  const turn = swipes.sample(dt, input.rider === 'snowmobile' ? 0.64 : 0.7)
   if (!flying && swipes.slash) input.slash = swipes.slash
   if (turn) input.turn = turn * (1 - 0.22 * smooth((speed - 13) / 15) * (1 - Math.abs(turn)))
-  // Only a deliberate hold can go into reverse once the sled stops.
-  const brake = glacier && !swipes.holdingBrake ? Math.min(swipes.brake, 0.5) : swipes.brake
   input.brakeTurn = 0
   if (!flying && !forwardKey(keys)) {
-    input.brake = Math.max(input.brake, brake)
-    if (brake && input.rider !== 'snowmobile') input.brakeTurn = swipes.brakeTurn
+    input.brake = Math.max(input.brake, swipes.brake)
+    if (swipes.brake && input.rider !== 'snowmobile') input.brakeTurn = swipes.brakeTurn
   }
-  const power = input.brake ? 0 : swipes.power ? 1 : glacier ? 0.76 : 0
+  const power = swipes.power ? 1 : 0
   if (input.rider === 'snowmobile')
     input.throttle = input.brake ? 0 : Math.max(input.throttle, power)
   else input.tuck = input.brake ? 0 : Math.max(input.tuck, power)

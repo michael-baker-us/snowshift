@@ -613,11 +613,11 @@ body[data-state='ready'] #levels {
 }
 @media (max-width: 690px) and (min-height: 551px) {
   body[data-state='ready'] #levels {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    flex-wrap: wrap;
     width: min(94vw, 390px);
   }
   #levels button {
+    flex: 1 0 33%;
     justify-content: center;
     padding: 0;
     font-size: clamp(12px, 3.3vw, 14px);

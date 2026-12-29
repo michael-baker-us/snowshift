@@ -15,7 +15,7 @@ import {
 import { advanceHour, clockLabel, dayLengths, startHours } from '../src/snow/atmosphere/day.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
 import { lightAt, skyColors } from '../src/shared/skyLight.ts'
-import { cloudGrade } from '../src/snow/atmosphere/conditions.ts'
+import { mountainGrade } from '../src/snow/atmosphere/conditions.ts'
 import { landscape } from '../src/snow/landscape.ts'
 
 const volume = await readFile(new URL('../src/assets/clouds.bin', import.meta.url))
@@ -25,7 +25,7 @@ test('a frozen clock resumes projected shadows when the weather opens up', () =>
   const air = weather()
   const camera = new T.PerspectiveCamera()
   const sky = atmosphere(new T.Texture(), air, volume, sheet, new T.Texture(), {
-    terrain: landscape('glacier', 'original'),
+    terrain: landscape('cinder', 'original'),
     mobile: true,
     gpu: true,
   })
@@ -36,7 +36,7 @@ test('a frozen clock resumes projected shadows when the weather opens up', () =>
     sky.setLighting(startHours.golden)
     return sky.update(camera)
   }
-  camera.position.set(0, 5, -5400)
+  camera.position.set(0, 5 - mountainGrade * 5400, -5400)
   assert.equal(set('clear'), 1)
   set('flurry')
   const probe = () => Array.from({ length: 36 }, (_, i) => {
@@ -67,18 +67,6 @@ test('morning, evening and midnight have distinct light with a continuous daily 
     last = light
   }
   assert.ok(last.every((v, i) => Math.abs(v - start[i]) < 1e-8))
-})
-
-test('the glacier probe follows the lake level even many kilometres beyond the start', () => {
-  const sun = sunDirection(1, 12)
-  const lake = new T.Vector3(17, 15, -16200)
-  const pass = lake.clone()
-  pass.y += cloudGrade('pass') * lake.z
-  const grade = cloudGrade('glacier')
-  for (let wind = 0; wind <= 500; wind += 25) {
-    const glacier = sunlight(volume, sheet, lake, sun, wind, undefined, undefined, 0, grade)
-    assert.ok(Math.abs(glacier - sunlight(volume, sheet, pass, sun, wind)) < 1e-8)
-  }
 })
 
 test('a live art change preserves cloud displacement, inertia and light adaptation', () => {

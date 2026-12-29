@@ -13,14 +13,12 @@ export function isRider(id: unknown): id is Rider {
   return typeof id === 'string' && Object.hasOwn(riders, id)
 }
 export function defaultRider(level: Level): Rider {
-  if (level === 'glacier') return 'snowmobile'
   return level === 'park' ? 'snowboarder' : 'skier'
 }
-export function saveRider(query: URLSearchParams, level: Level, id: string) {
-  if (level !== 'glacier' && isRider(id)) saveChoice(query, 'rider', riderKey, id)
+export function saveRider(query: URLSearchParams, id: string) {
+  if (isRider(id)) saveChoice(query, 'rider', riderKey, id)
 }
 export function selectedRider(query: URLSearchParams, level: Level): Rider {
-  if (level === 'glacier') return 'snowmobile'
   const override = query.get('rider')
   if (isRider(override)) return override
   try {

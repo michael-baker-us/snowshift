@@ -20,7 +20,7 @@ LEFT COLUMN both seasons in exquisite low-resolution 16-bit pixel art with clear
 
 ## Course landscapes
 
-[Landscape selection](../src/snow/landscape.ts) chooses the backdrop, its projection, the tree atlas and the moving cloud deck together. Frostline Pass and Summit Park look across the same valley from different angles. Keep their texture sets identical so a direct level switch can reuse the scene. Glacier Run, Aurora Vale, Cinder Chute and Cloudbreak have their own ridge profiles. The illustrated skies load one panorama at a time.
+[Landscape selection](../src/snow/landscape.ts) chooses the backdrop, its projection, the tree atlas and the moving cloud deck together. Frostline Pass and Summit Park look across the same valley from different angles. Keep their texture sets identical so a direct level switch can reuse the scene. Aurora Vale, Cinder Chute and Cloudbreak have their own ridge profiles. The illustrated skies load one panorama at a time.
 
 Run `.venv/bin/python art/ranges.py` to build Original's four angular landscapes and `.venv/bin/python art/illustrated_ranges.py` to build the other thirteen textures. Both use NumPy and Pillow. [The illustrated generator](illustrated_ranges.py) shares the crest locations and angular projection with [the relief generator](ranges.py). Painterly follows the fall line with brush strokes. Miniature rounds the ridges and adds a textured snow mantle. Pixel art uses a seven-colour palette and a native grid for all five valleys. The other styles have separate mobile sizes. Poly uses [mesh ridges](../src/snow/atmosphere/polyRange.ts).
 
@@ -71,7 +71,7 @@ The downhill slope uses a two-channel field for compressed and displaced snow. [
 
 Miniature uses a layer of loose fibres over a compressible bed. [Batting](../src/snow/batting.ts) generates a repeating height and slope map, a crystal mask and sixteen clusters with translucent fringes. [The powder shader](../src/snow/miniatureSnow.ts) samples the pile at several scales. The main relief, shading and [raised tufts](../src/snow/flock.ts) share the same world coordinates. Moving the camera changes the highlights while each tuft stays planted.
 
-The skier presses the fibres down in each groove. Snow pushed aside by the skis raises the tufts on both banks. A short lift just behind each edge depends on speed, displaced snow and braking or turning effort. The nearby tufts draw in one instanced batch over a ten-metre patch, with 112 × 112 slots on phones and 190 × 190 elsewhere. The edges fade before wrapping, and painted markings and glacier ice suppress the loose layer.
+The skier presses the fibres down in each groove. Snow pushed aside by the skis raises the tufts on both banks. A short lift just behind each edge depends on speed, displaced snow and braking or turning effort. The nearby tufts draw in one instanced batch over a ten-metre patch, with 112 × 112 slots on phones and 190 × 190 elsewhere. The edges fade before wrapping, and painted markings and exposed ice suppress the loose layer.
 
 The powder receives a softened version of the sun shadow, with separate contact shadows for the boots and the gate. The crest of a fresh groove scatters more light than the compressed centre. [Crystals](../src/snow/particles/crystals.ts) leave a ski edge in small groups and separate in flight. The same launch equations run in WebGPU compute and the WebGL vertex fallback.
 

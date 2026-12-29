@@ -31,7 +31,6 @@ const game = session(level, (active) => {
   if (state === 'paused') world.frame(0, true, input, active ? 'uphill' : undefined)
 })
 if (game.event) el('header').append(el('#wl-hud'))
-const forced = level === 'glacier' ? 'snowmobile' : game.event?.ride
 selectLevel(level, game.event?.id === 'pipe', !!game.escape)
 setGates(game.event)
 let race = new GateRun()
@@ -62,17 +61,16 @@ const input: GameInput = {
   cloudSpeed: 1,
   timeSpeed: 0,
 }
-const preferences = bindSettings(input, forced)
+const preferences = bindSettings(input, game.event?.ride)
 const forecast = forecastPreview ? bindForecastPreview(input, canvas) : null
 if (preview) {
   input.timeSpeed = 0
-  if (!forced)
-    addEventListener('message', (e) => {
-      if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'wildline-orbit')
-        return
-      const ride = e.data.rider
-      if (ride === 'skier' || ride === 'snowboarder' || ride === 'snowmobile') input.rider = ride
-    })
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'wildline-orbit')
+      return
+    const ride = e.data.rider
+    if (ride === 'skier' || ride === 'snowboarder' || ride === 'snowmobile') input.rider = ride
+  })
 }
 const hud = createHud()
 const map = guide(
@@ -94,14 +92,9 @@ for (const id of snowLevels) {
   el('#levels').append(button)
 }
 const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
-if (level === 'glacier') {
-  el('#rides').style.display = 'none'
-  el('#start').firstChild!.textContent = 'Ride out '
-} else {
-  el('#intro .swipe-only').textContent = 'Swipe to carve · Hook ↓ to slash · Tap for downhill'
-  for (const hint of document.querySelectorAll('.help.keys'))
-    hint.insertAdjacentHTML('beforeend', '<i></i> <kbd>X</kbd> Downhill')
-}
+el('#intro .swipe-only').textContent = 'Swipe to carve · Hook ↓ to slash · Tap for downhill'
+for (const hint of document.querySelectorAll('.help.keys'))
+  hint.insertAdjacentHTML('beforeend', '<i></i> <kbd>X</kbd> Downhill')
 function updateHomeLinks() {
   el<HTMLAnchorElement>('header a').href = el<HTMLAnchorElement>('#wl-links a').href = homeLink(
     input.level,
@@ -246,14 +239,12 @@ function animate(t: number) {
   const s = world.frame(dt, state === 'running', input)
   // A jump released just before the lip is already committed. Let the
   // player queue a trick during that short wait, without applying brakes.
-  game.touch.tricks = level !== 'glacier' && (s.air.pop > 0 || (!s.ground && s.air.jumping))
+  game.touch.tricks = s.air.pop > 0 || (!s.ground && s.air.jumping)
   hud(s, input, preferences.metric)
   if (state === 'running') map(s.x, s.d)
   if (state === 'running' && game.update) {
     const points = judge.sample(s, dt, !!game.event?.ride && game.event.kind === 'score')
     const event = gates.length ? race.update(s.x, s.d, game.run.elapsed + dt) : undefined
-    if (event && level === 'glacier')
-      event.detail = 'P' + world.competition.place + '/4 · ' + event.detail
     const result = game.update(dt, {
       distance: s.d,
       offset: game.escape ? s.x - center(s.d) : undefined,

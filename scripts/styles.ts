@@ -9,7 +9,6 @@ const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || u
 const shots = [
   ['pass', -0.52, -0.48, 'skier'],
   ['park', 0.45, 0.28, 'snowboarder'],
-  ['glacier', 0.06, 0.06, ''],
   ['aurora', -0.09, -0.08, 'skier'],
   ['cinder', 0.16, 0.03, 'snowboarder'],
   ['cloudbreak', -0.13, -0.02, 'skier'],
@@ -92,7 +91,7 @@ try {
             } else {
               await p.evaluate(
                 (angle) => postMessage({ type: 'wildline-orbit', angle }, location.origin),
-                camera === 'isometric' && level === 'glacier' ? -0.68 : portrait ? tall : wide,
+                portrait ? tall : wide,
               )
               await p.waitForTimeout(540)
             }

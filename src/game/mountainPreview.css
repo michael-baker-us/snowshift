@@ -330,7 +330,7 @@ body:has(#forecast[open]) > :is(main, header) {
     grid-template-columns: minmax(185px, 1.1fr) minmax(175px, 1fr) auto;
     gap: 10px;
   }
-  #forecast:not([data-course='glacier']) #rider-role {
+  #forecast #rider-role {
     display: none;
   }
   #rider-options button {

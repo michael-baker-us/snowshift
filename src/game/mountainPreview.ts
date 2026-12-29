@@ -84,7 +84,7 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
     if (initializing) return
     if (wheel) {
       if (selectedRider(query, level) !== picker.rider) {
-        saveRider(query, level, picker.rider)
+        saveRider(query, picker.rider)
         onApply()
       }
       refresh()
@@ -235,7 +235,7 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
   }
   function commit(image?: Blob) {
     saveForecast(level, draft, query)
-    saveRider(query, level, picker.rider)
+    saveRider(query, picker.rider)
     close()
     report(level)
     onApply(image)

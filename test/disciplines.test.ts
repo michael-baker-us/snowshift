@@ -15,8 +15,7 @@ import { GateRun, gates, setGates, Replay } from '../src/snow/race.ts'
 import { Sled, tick } from '../src/snow/physics.ts'
 import { selectLevel, feature } from '../src/snow/park.ts'
 import { Judge } from '../src/snow/judging.ts'
-import { height, center, grade, powderDepth } from '../src/snow/terrain.ts'
-import { lake } from '../src/snow/glacier.ts'
+import { height, center, powderDepth } from '../src/snow/terrain.ts'
 import { section } from '../src/snow/course.ts'
 
 afterEach(() => {
@@ -32,10 +31,10 @@ test('all destinations have unique event keys and the cup pays for each tier onc
   }
   const profile = newProfile()
   const { rounds } = cup(profile)
-  assert.equal(rounds.length, 6)
+  assert.equal(rounds.length, 5)
   assert.deepEqual(
     rounds.map(({ course }) => course),
-    ['pass', 'pass', 'park', 'park', 'pass', 'glacier'],
+    ['pass', 'pass', 'park', 'park', 'pass'],
   )
   for (const tier of [1, 2, 3]) {
     const awards = []
@@ -90,23 +89,6 @@ test('the side runs stay on snow with open glades and clear checkpoints', () => 
     const props = section(Math.floor(gate.d / 72))
     assert.ok(!props.some((p) => Math.abs(p.d - gate.d) < 1 && Math.abs(p.x - gate.x) < gate.width))
   }
-})
-
-test('Glacier Run covers three distinct frozen lakes, grades, power climbs, turns and reverse', () => {
-  selectLevel('glacier')
-  for (const d of [980, 2910, 4260]) assert.equal(lake(d), 1)
-  assert.ok(grade(center(425), 425)[1] > 0.1)
-  assert.ok(grade(center(100), 100)[1] < -0.05)
-  const s = new Sled()
-  s.d = 500
-  s.x = center(s.d)
-  s.y = height(s.x, s.d)
-  for (let i = 0; i < 240; i++) s.step({ throttle: 1 }, [], () => {})
-  assert.ok(s.d > 510 && s.v > 10)
-  for (let i = 0; i < 550; i++) s.step({ brake: 1 }, [], () => {})
-  assert.ok(s.v < -1)
-  for (let i = 0; i < 960; i++) s.step({ throttle: 1, turn: 1 }, [], () => {})
-  assert.ok(Math.abs(s.yaw) > 2 * Math.PI)
 })
 
 test('rail and box exits score once, overbalancing wipes out, and repeat grabs lose value', () => {
@@ -178,47 +160,4 @@ test('ski ghosts interpolate between recorded positions without moving the live 
   assert.equal(ghost.sample(2.01, s), undefined)
   assert.equal(s.d, 0)
   assert.equal(ghost.frames.length, 3)
-})
-
-test('a steering controller can complete the entire Glacier Grand Prix with obstacles enabled', () => {
-  selectLevel('glacier')
-  const event = disciplines.glacier![0]
-  setGates(event)
-  const race = new GateRun(),
-    s = new Sled(),
-    run = new Run('glacier', event)
-  let k = -1,
-    props: ReturnType<typeof section> = []
-  while (!run.end && run.elapsed < event.marks[0]) {
-    if (k !== Math.floor(s.d / 72)) {
-      k = Math.floor(s.d / 72)
-      props = [...section(k - 1), ...section(k), ...section(k + 1)]
-    }
-    const turn = (Math.atan((center(s.d + 18) - s.x) / 18) + s.yaw) * 4.2
-    s.step({ turn, throttle: 1 }, props, () => {})
-    run.update(tick, {
-      speed: s.v,
-      distance: s.d,
-      impact: s.hit > 0 || s.fallen,
-      ...race.update(s.x, s.d, run.elapsed + tick),
-    })
-  }
-  assert.equal(run.end, 'Finished')
-  assert.equal(race.index, 60)
-  assert.ok(race.hits >= 55)
-  assert.ok(run.medal > 0)
-})
-
-test('on lake ice, steering at rest moves the skis, then reversing drives the belt and turns the chassis', () => {
-  selectLevel('glacier')
-  const s = new Sled()
-  s.d = 1010
-  s.x = center(s.d)
-  s.y = height(s.x, s.d)
-  for (let i = 0; i < 120; i++) s.step({ turn: 1 }, [], () => {})
-  assert.ok(s.steering < -0.25)
-  assert.equal(s.yaw, 0)
-  assert.equal(s.trackDistance, 0)
-  for (let i = 0; i < 200; i++) s.step({ turn: 1, brake: 1 }, [], () => {})
-  assert.ok(s.v < -1 && s.yaw > 0 && s.trackDistance < -1)
 })

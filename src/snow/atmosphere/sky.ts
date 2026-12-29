@@ -6,7 +6,7 @@ import { skyline } from '../../shared/skyline.ts'
 import { cloudTextures, cloudSize as size, cirrusSize as highSize } from '../../shared/clouds.ts'
 import type { Sky } from '../renderTypes.ts'
 import type { Air } from './weather.ts'
-import { cloudGrade, cloudOrigin, mountainGrade } from './conditions.ts'
+import { cloudOrigin, mountainGrade } from './conditions.ts'
 import * as T from 'three/webgpu'
 import {
   Fn,
@@ -245,10 +245,9 @@ export function sunlight(
   tile?: Uint8Array<ArrayBuffer>,
   next = tile,
   weight = 0,
-  grade = mountainGrade,
 ) {
   const depth = skyDepth(sun)
-  const height = camera.y - grade * camera.z
+  const height = camera.y - mountainGrade * camera.z
   const t = (base + thickness / 2 - height / lowScale) / depth
   const x = (camera.x / lowScale + sun.x * t - wind * lowSpeed) / period + lowX
   const z = (camera.z / lowScale + sun.z * t - wind * lowSpeed * 0.23) / period + lowZ
@@ -332,10 +331,7 @@ export function atmosphere(
   const drift = travel.mul(lowSpeed)
   const lowTravel = vec2(drift, drift.mul(0.23))
   const highTravel = vec2(travel.mul(highSpeed), travel.mul(-highSpeed * 0.15))
-  // Ray elevation and ground elevation have different reference planes
-  // on Glacier Run. Never let the circuit overtake the cloud layers.
-  const grade = cloudGrade(range ?? 'pass')
-  const altitude = (p: T.Node<'vec3'>) => p.y.sub(p.z.mul(grade))
+  const altitude = (p: T.Node<'vec3'>) => p.y.sub(p.z.mul(mountainGrade))
   const depth = (dir: T.Node<'vec3'>) => dir.y.sub(dir.z.mul(mountainGrade)).max(0.14)
   const intersect = (
     p: T.Node<'vec3'>,
@@ -739,13 +735,8 @@ export function atmosphere(
       .mul(air.storm.mul(-0.66).add(1))
     const overValley = elevation.add(curls.sub(0.5).mul(0.16))
     const bankDepth = smoothstep(-0.145, 0.22, overValley).mul(-0.66).add(1)
-    // Glacier's flat lakes put the far treeline at eye level. Match the
-    // fogged trees to their backdrop before the peaks emerge above them.
-    const valley = range === 'glacier'
-      ? smoothstep(0.006, 0.204, overValley).oneMinus().mul(mistAmount)
-      : float(0)
     const obscured = mix(view, ceiling, air.cover.mul(0.77).mul(above))
-    const result = mix(obscured, air.fog, air.hazeAmount.mul(bankDepth).max(valley))
+    const result = mix(obscured, air.fog, air.hazeAmount.mul(bankDepth))
     return withLightning(result, above, curls)
   })()
   const sky = new T.Mesh(new T.SphereGeometry(340, 48, 24), material)
@@ -825,7 +816,6 @@ export function atmosphere(
       tile,
       next,
       weight.value,
-      grade,
     )
     return lerp(direct, 1, air.clear.value) * (1 - air.cover.value) ** 2
   }

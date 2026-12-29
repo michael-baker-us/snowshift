@@ -1,10 +1,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { freeRoamQuery } from '../src/game/experience.ts'
+import { freeRoamQuery, restoreCourse } from '../src/game/experience.ts'
 import { rideColor } from '../src/game/finishColor.ts'
 import { snowLevels } from '../src/snow/levels.ts'
 import { startEvent } from '../src/game/activities.ts'
 import { riders } from '../src/game/riders.ts'
+
+test('retired Glacier Run links open Frostline Pass and keep the selected setup', () => {
+  for (const key of ['home', 'level']) {
+    const query = new URLSearchParams(
+      key + '=glacier&event=race&mode=races&cup=snow&rider=snowmobile&style=poly&weather=fog',
+    )
+    restoreCourse(query)
+    assert.equal(query.toString(), key + '=pass&rider=snowmobile&style=poly&weather=fog')
+  }
+  const park = new URLSearchParams('level=park&event=pipe')
+  restoreCourse(park)
+  assert.equal(park.toString(), 'level=park&event=pipe')
+})
 
 test('old event and Cup links keep the mountain and visual settings in free roam', () => {
   const query = new URLSearchParams(

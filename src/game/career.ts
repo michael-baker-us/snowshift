@@ -56,14 +56,6 @@ export const calendar: Record<Course, EventSpec[]> = {
     840,
     [92, 67, 57],
   ),
-  glacier: series(
-    ['Ice sprint', 'Power slide', 'Glacier endurance'],
-    900,
-    [90, 55, 40],
-    [650, 1550, 2700],
-    5400,
-    [450, 310, 235],
-  ),
   aurora: series(
     ['Northern lights', 'Night shift', 'Last lantern'],
     690,
@@ -136,18 +128,6 @@ export const disciplines: Partial<Record<Course, EventSpec[]>> = {
         'Ride up the walls, then turn back across the pipe. Spin in the air and land cleanly. Score as much as you can in 45 seconds.',
     },
   ],
-  glacier: [
-    {
-      id: 'race',
-      name: 'Glacier Grand Prix',
-      ride: 'snowmobile',
-      kind: 'trial',
-      distance: 5400,
-      marks: [380, 290, 230],
-      brief:
-        'Race three riders over 5.4 km. Follow the flags and ease off on ice. Miss +5 s · Impact +2 s.',
-    },
-  ],
 }
 export const escapeFor = (course: Course): EventSpec | undefined =>
   course === 'pass' ? escapes[course] : undefined
@@ -163,7 +143,6 @@ const schedule: [Course, string][] = [
   ['park', 'slopestyle'],
   ['park', 'pipe'],
   ['pass', 'avalanche'],
-  ['glacier', 'race'],
 ]
 export const cupTitle = 'Snow Cup'
 export function cup(p: Profile) {

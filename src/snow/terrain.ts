@@ -1,17 +1,14 @@
 import { mountainHeight, mountainLine, shoulderRise, trailGap } from './trails.ts'
 import { clamp, mix, smooth, sq } from '../shared/math.ts'
-import { road, roadHeight, lake } from './glacier.ts'
-import { mountain, inAvalanche, inPipe, inGlacier, inPark, parkHeight, pastLip } from './park.ts'
+import { mountain, inAvalanche, inPipe, inPark, parkHeight, pastLip } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
 export const center = (d: number) =>
-  inGlacier
-    ? road(d)
-    : inPark
-      ? 0
-      : inAvalanche
-        ? 6.15 * Math.sin(d * 0.015) - 3.5 * Math.sin(d * 0.025) + 2 * Math.sin(d * 0.008)
-        : mountainLine(mountain ?? 'pass', d)
+  inPark
+    ? 0
+    : inAvalanche
+      ? 6.15 * Math.sin(d * 0.015) - 3.5 * Math.sin(d * 0.025) + 2 * Math.sin(d * 0.008)
+      : mountainLine(mountain ?? 'pass', d)
 // Two winding runs on either side of the fall line.
 export function trailDistance(u: number, d: number) {
   const a = Math.abs(u)
@@ -24,7 +21,6 @@ export function trailDistance(u: number, d: number) {
 // tongues of windblown snow extend across the hardpack.
 export function powderDepth(x: number, d: number) {
   const u = x - center(d)
-  if (inGlacier) return (1 - lake(d)) * (0.035 + 0.94 * clamp((Math.abs(u) - 5.6) / 4, 0, 1))
   let lane = Math.abs(u)
   if (mountain) {
     lane = trailGap(mountain, u, d)
@@ -47,7 +43,6 @@ export function powderDepth(x: number, d: number) {
 // Wind strips shallow cover from exposed ribs. The same world-space
 // field drives the streamed piste, the loaded edges and their sound.
 export function surfaceIce(x: number, d: number, depth: number) {
-  if (inGlacier) return lake(d)
   if (!mountain || d < 40 || depth >= 0.32) return 0
   const shift =
     mountain === 'cinder' ? 0 : mountain === 'pass' ? 38 : mountain === 'aurora' ? 17 : 63
@@ -70,7 +65,6 @@ export function penetration(depth: number, load: number, churn: number, ice = 0)
 export function height(x: number, d: number) {
   if (inPark) return parkHeight(x, d)
   const u = x - center(d)
-  if (inGlacier) return roadHeight(u, d)
   if (mountain && mountain !== 'pass') return mountainHeight(mountain, u, d)
   const a = Math.abs(u)
   const edge = Math.max(0, a - 7.8)
