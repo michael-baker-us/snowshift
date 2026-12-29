@@ -1,6 +1,6 @@
 import { compact } from '../game/launch.ts'
 import { rideHost } from '../game/rideHost.ts'
-import { PhysicsClock, tick } from './physics/physicsClock.ts'
+import { PhysicsClock, maxFrameTime, tick } from './physics/physicsClock.ts'
 import { center, height } from './terrain/heightfield.ts'
 import { preview, orbit, query } from '../game/links.ts'
 import { loadAssets } from './rendering/assets.ts'
@@ -154,7 +154,6 @@ export async function createWorld(
       art,
       pipeline,
     } = graphics
-    updateResolution(dt, playing)
     time += dt
     player.setRider(input.rider)
     const bank = weatherBank(input.level, player, time < air.clock.value ? 0 : air.wind.value)
@@ -305,7 +304,10 @@ export async function createWorld(
     liftView(menuLift)
     frame(dt, false, input, angle)
   }
-  function frame(dt: number, playing: boolean, input: GameInput, riderAngle?: number | 'uphill') {
+  function frame(elapsed: number, playing: boolean, input: GameInput, riderAngle?: number | 'uphill') {
+    // The simulation cap would make every frame slower than 75 ms look equally fast.
+    updateResolution(elapsed, playing)
+    const dt = Math.min(elapsed, maxFrameTime)
     if (playing && menuLift) {
       const remaining = motionPreference.matches ? 0 : Math.max(0, 1 - (runTime + dt) / 0.18)
       if (remaining) liftView(menuLift * remaining ** 2)

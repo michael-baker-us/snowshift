@@ -16,6 +16,7 @@ import { bindRide } from './input/rideInputs.ts'
 import './ui/style.css'
 import { advanceHour, startHours } from './atmosphere/day.ts'
 import { createWorld } from './world.ts'
+import { maxFrameTime } from './physics/physicsClock.ts'
 import { clamp } from '../shared/math.ts'
 import { SnowAudio } from './audio/audio.ts'
 
@@ -180,7 +181,8 @@ function animate(t: number) {
     requestAnimationFrame(animate)
     return
   }
-  const dt = clamp((t - last) / 1000, 0, 0.075)
+  const elapsed = clamp((t - last) / 1000, 0, 0.25)
+  const dt = Math.min(elapsed, maxFrameTime)
   last = t
   if (document.hidden || state === 'paused' || (dialog.open && state === 'ready')) {
     requestAnimationFrame(animate)
@@ -201,7 +203,7 @@ function animate(t: number) {
     return
   }
   if (!dialog.open) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
-  const s = world.frame(dt, state === 'running', input)
+  const s = world.frame(elapsed, state === 'running', input)
   // A jump released just before the lip is already committed. Let the
   // player queue a trick during that short wait, without applying brakes.
   touch.tricks = s.air.pop > 0 || (!s.ground && s.air.jumping)

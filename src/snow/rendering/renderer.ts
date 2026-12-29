@@ -55,6 +55,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
     dispose,
     artQuality: artResolution(
       style !== 'original' && mobile && gpu && devicePixelRatio > 1.25 && !limited,
+      limited && !recovery,
     ),
     gpu,
     mobile,

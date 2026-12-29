@@ -14,6 +14,41 @@ test('a steady 30 fps holds the starting resolution and recovers after a slowdow
   assert.equal(scale(30), 1)
 })
 
+test('Lite rolls back an ineffective deep cut and waits for recovery before trying again', () => {
+  const scale = artResolution(false, true)
+  const detail = scale(18)
+  assert.ok(detail >= 0.86)
+  assert.ok(scale(18) < detail)
+  assert.equal(scale(19), detail)
+  for (let i = 0; i < 15; i++) assert.equal(scale(18), detail)
+  for (let i = 0; i < 6; i++) scale(30)
+  assert.equal(scale(30), 1)
+  assert.equal(scale(18), detail)
+  assert.ok(scale(18) < detail)
+})
+
+test('Lite keeps a useful resolution cut but checks the next one independently', () => {
+  const scale = artResolution(false, true)
+  scale(16)
+  const first = scale(16)
+  assert.ok(first < 0.86)
+  assert.equal(scale(18), 0.64)
+  assert.equal(scale(19), first)
+  assert.equal(scale(18), first)
+})
+
+test('Lite can still use the lowest resolution if each cut improves frame rate', () => {
+  const scale = artResolution(false, true)
+  for (const fps of [16, 16, 19, 24]) scale(fps)
+  assert.equal(scale(24), 0.64)
+})
+
+test('emergency recovery can still prioritize a small buffer at consistently low FPS', () => {
+  const recovery = artResolution(false)
+  for (let i = 0; i < 6; i++) recovery(18)
+  assert.equal(recovery(18), 0.64)
+})
+
 test('extra resolution requires sustained headroom and an eligible device', () => {
   const scale = artResolution(true)
   assert.equal(scale(60), 1)

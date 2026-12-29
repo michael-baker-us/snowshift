@@ -27,7 +27,9 @@ Pixel art always caps the long edge at 380 pixels. Phones and Lite use smaller m
 
 Lite activates with `?lite`, a data saver request, or a browser reporting four or fewer logical processors or 4 GB of memory or less. [Processor count](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/hardwareConcurrency) and [memory](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/deviceMemory) are optional hints. Frame times drive [resolution adjustments](../src/game/quality.ts) during a ride. High-density WebGPU phones can boost Painterly, Miniature and Poly to 1.02 million pixels. Sustained slow frames cancel the boost and delay another attempt.
 
-On mobile, reopening an interrupted level load within two minutes tries WebGL 2 in Original at Lite resolution if the tab retained session storage. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` for that recovery profile.
+All five courses are available in Lite. Below 21 FPS, Lite can try rendering below 86% of its starting width and height. Each such step has to gain at least 2 FPS in the next 1.2-second sample. Otherwise Lite restores the previous scale and waits for full resolution before retrying that step.
+
+On mobile, reopening an interrupted level load within two minutes tries WebGL 2 in Original at Lite resolution if the tab retained session storage. This recovery profile prioritizes smaller buffers and skips the FPS gain check. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` for that recovery profile.
 
 After changing textures or baking cloud fields, run `python3 art/mobile.py` with Pillow installed. After changing the Alpine, Summit, Miniature or rider models, run `npm run pack:kits`. Commit the generated files. No Blender or mesh simplification runs in the browser.
 

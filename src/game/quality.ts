@@ -26,21 +26,39 @@ export function renderRatio(
 
 // Look at sustained throughput before spending more of a phone's memory on
 // the colour and depth pass. A stable 30 Hz cadence may be the display cap.
-export function artResolution(canGrow: boolean) {
+export function artResolution(canGrow: boolean, lite = false) {
   const ceiling = canGrow ? 1.4 : 1
+  const normalFloor = 0.86
+  let deepFloor = 0.64
+  let trial: { scale: number; fps: number } | undefined
   let scale = 1
   let steady = 0,
     slow = 0,
     retry = 0
   return (fps: number) => {
+    // Lite already starts at 400k pixels or less. Keep a deeper cut only
+    // if it buys at least 2 FPS over the next sampling window. When the CPU
+    // is the bottleneck, avoid repeating the same resize until we recover.
+    if (trial) {
+      if (fps < trial.fps + 2) {
+        scale = trial.scale
+        deepFloor = scale
+      }
+      trial = undefined
+    }
+    if (scale >= 1) deepFloor = 0.64
     // If oversampling proves too expensive, avoid repeated reallocations
     // as the frame rate rebounds at native resolution.
     if (retry > 0) retry--
     if (fps < 27) {
       if (scale > 1) retry = 15
       steady = slow = 0
-      const floor = fps < 21 ? 0.64 : 0.86
-      if (scale > floor) scale = Math.max(floor, scale - 0.12)
+      const floor = fps < 21 ? deepFloor : normalFloor
+      if (scale > floor) {
+        const next = Math.max(floor, scale - 0.12)
+        if (lite && next < normalFloor) trial = { scale, fps }
+        scale = next
+      }
     } else if (fps < 47 && (scale > 1 || fps > 31)) {
       // Give expensive vistas a second sample. Drop supersampling first,
       // then make a modest cut if we're repeatedly missing 60 Hz.
@@ -49,7 +67,7 @@ export function artResolution(canGrow: boolean) {
         if (scale > 1) {
           scale = Math.max(1, scale - 0.2)
           retry = 15
-        } else if (scale > 0.86) scale = Math.max(0.86, scale - 0.07)
+        } else if (scale > normalFloor) scale = Math.max(normalFloor, scale - 0.07)
         slow = 0
       }
     } else {

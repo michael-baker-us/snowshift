@@ -1,4 +1,5 @@
 export const tick = 1 / 120
+export const maxFrameTime = 0.075
 
 // Keep fractional time for rendering between fixed simulation steps.
 export class PhysicsClock {
