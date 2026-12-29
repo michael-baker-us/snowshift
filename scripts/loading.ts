@@ -1,3 +1,4 @@
+import { snowLevels } from '../src/snow/levels.ts'
 import type { Page } from 'playwright'
 
 declare global {
@@ -47,17 +48,9 @@ function trackRequests() {
 
 export async function measureLoads(page: Page, url: string) {
   await page.addInitScript(trackRequests)
-  const events = {
-    pass: 'slalom',
-    glacier: 'race',
-    park: 'slopestyle',
-    aurora: 'sprint',
-    cinder: 'sprint',
-    cloudbreak: 'sprint',
-  }
-  for (const [level, event] of Object.entries(events)) {
-    await page.goto(url + '?' + new URLSearchParams({ level, event }))
-    await page.waitForSelector('#wl-go')
+  for (const level of snowLevels) {
+    await page.goto(url + '?' + new URLSearchParams({ level }))
+    await page.waitForSelector('#start')
     const metrics = await page.evaluate(async () => {
       for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
       const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-renderer]')!

@@ -806,3 +806,35 @@ body[data-page='Home'] #veil {
     font-size: 16px;
   }
 }
+
+/* Free roam keeps the mountain clear and the two navigation controls
+   on the same line as the logo, including portrait phones. */
+@media (orientation: portrait) {
+  body[data-roam] header {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  body[data-roam] .word {
+    font-size: clamp(16px, 5vw, 30px);
+  }
+  body[data-roam] nav {
+    order: 0;
+    width: auto;
+    margin-left: auto;
+    gap: clamp(14px, 5vw, 38px);
+  }
+  body[data-roam] nav button {
+    font-size: clamp(11px, 3.1vw, 17px);
+    letter-spacing: 0.06em;
+  }
+  body[data-roam][data-page='Home'] #veil {
+    background: linear-gradient(#071828e0, transparent 20%, transparent 39%, #03152ba8 54%, #04182b 70%);
+  }
+  body[data-roam][data-page='Home'] #scene img[data-course='pass'] {
+    height: clamp(60%, calc(100% - 236px), 72%);
+    mask-image: linear-gradient(black 77%, transparent);
+  }
+  body[data-roam] .course-info {
+    padding-bottom: 2dvh;
+  }
+}

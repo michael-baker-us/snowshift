@@ -1,5 +1,7 @@
 import { mountainCourse } from '../snow/levels.ts'
 import './home.css'
+import { competition } from './experience.ts'
+import { rideColor, saveRideColor } from './finishColor.ts'
 import { report } from '../snow/climate.ts'
 import { trailNames, trailColors } from '../snow/trails.ts'
 import { difficulty, draw } from '../snow/trailDrawing.ts'
@@ -83,25 +85,32 @@ function icon(name: keyof typeof paths) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`
 }
 const two = (n: number) => String(n).padStart(2, '0')
-const pageLabels = { Home: 'Ride', Events: 'Events', Cup: 'Snow Cup', Garage: 'Gear' } as const
-const pages = Object.keys(pageLabels) as (keyof typeof pageLabels)[]
+const pageLabels = {
+  Home: competition ? 'Ride' : 'Mountains',
+  Events: 'Events',
+  Cup: 'Snow Cup',
+  Garage: 'Gear',
+} as const
+const pages: (keyof typeof pageLabels)[] = competition
+  ? ['Home', 'Events', 'Cup', 'Garage']
+  : ['Home', 'Garage']
 type Page = (typeof pages)[number] | 'Profile'
 const riderOptions = Object.entries(riders).map(([id, profile]) => [id, profile.name])
 let p = loadProfile()
-let mode = readMode(query.get('mode'))
+let mode: Mode = competition ? readMode(query.get('mode')) : 'free'
 let course = modeCourse(
   mode,
   order.find((id) => id === query.get('home')),
 )
 let page: Page = 'Home'
-let swatch = p.paint
-let today = daily()
+let swatch = rideColor(query, p.paint)
+document.body.toggleAttribute('data-roam', !competition)
 document.body.innerHTML = `
 <div id="scene" aria-hidden="true"></div><div id="veil"></div>
 <header>
  <div class="word"><img src="./wildline.svg" alt="">Wildline</div>
  <nav aria-label="Main">${pages.map((name) => `<button data-page="${name}">${pageLabels[name]}</button>`).join('')}</nav>
- <div class="wallet"><button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button><button data-page="Profile" id="account" aria-label="Open profile" title="Profile">${icon('profile')}<span id="rank"></span>${icon('credits')}<span id="balance"></span></button></div>
+ <div class="wallet"><button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button>${competition ? `<button data-page="Profile" id="account" aria-label="Open profile" title="Profile">${icon('profile')}<span id="rank"></span>${icon('credits')}<span id="balance"></span></button>` : ''}</div>
 </header>
 <main>
  <div id="studio" hidden>
@@ -109,11 +118,15 @@ document.body.innerHTML = `
   <button id="retry-preview" hidden>Retry 3D preview</button>
  </div>
  <div id="hero">
-  <button id="daily"></button>
+  ${competition ? '<button id="daily"></button>' : ''}
   <section id="selection">
-    <div id="modes" role="group" aria-label="Game mode">
+    ${
+      competition
+        ? `<div id="modes" role="group" aria-label="Game mode">
       ${modeKeys.map((key) => `<button data-mode="${key}">${icon(key)}${modes[key]}</button>`).join('')}
-    </div>
+    </div>`
+        : ''
+    }
     <div class="course-info">
       <div id="browse" role="group" aria-label="Choose course">
        <div class="course-switch">
@@ -142,8 +155,8 @@ document.body.innerHTML = `
   </div>
   <div id="content"></div>
   <div id="garage" hidden>
-   <div class="pair"><span>Team color</span><span aria-live="polite"><span id="preview-label" hidden>Preview · </span><strong id="color-name"></strong></span></div>
-   <div id="paints" role="group" aria-label="Team color">${paints.map((x, i) => `<button aria-label="${x.name}" data-paint="${i}" style="--paint:${x.color}">${icon('check')}</button>`).join('')}</div>
+   <div class="pair"><span>Gear color</span><span aria-live="polite"><span id="preview-label" hidden>Preview · </span><strong id="color-name"></strong></span></div>
+   <div id="paints" role="group" aria-label="Gear color">${paints.map((x, i) => `<button aria-label="${x.name}" data-paint="${i}" style="--paint:${x.color}">${icon('check')}</button>`).join('')}</div>
    <div class="inspect">
      <label for="orbit">Rotate</label>
      <input type="range" min="-180" max="180" id="orbit" disabled>
@@ -213,6 +226,7 @@ function pressed(key: string, value: string | number) {
     button.setAttribute('aria-pressed', String(button.dataset[key] === String(value)))
 }
 function balance() {
+  if (!competition) return
   setText(el('#rank'), 'LV ' + level(p))
   setText(el('#balance'), p.credits.toLocaleString('en-US') + ' CR')
 }
@@ -331,23 +345,24 @@ function configure() {
   const paint = paints[swatch],
     owned = p.owned.includes(swatch)
   pressed('paint', swatch)
-  el('#preview-label').hidden = swatch === p.paint
+  el('#preview-label').hidden = !competition || swatch === p.paint
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-paint]')) {
     const index = Number(button.dataset.paint)
-    const equipped = index === p.paint
+    const equipped = index === (competition ? p.paint : swatch)
     button.toggleAttribute('data-equipped', equipped)
-    const label =
-      paints[index].name +
-      (equipped
-        ? ', equipped'
-        : p.owned.includes(index)
-          ? ', owned'
-          : ', ' + paints[index].cost + ' CR')
+    let label = paints[index].name
+    if (equipped) label += ', equipped'
+    else if (competition)
+      label += p.owned.includes(index) ? ', owned' : ', ' + paints[index].cost + ' CR'
     button.setAttribute('aria-label', label)
     button.title = label
   }
   setText(el('#color-name'), paint.name)
   const equipButton = el<HTMLButtonElement>('#equip')
+  const model = picker.value as Rider
+  setText(el('#context'), riders[model].role)
+  stage.configure(model, swatch)
+  if (!competition) return setText(equipButton, 'Done')
   const need = paint.cost - p.credits
   equipButton.disabled = swatch === p.paint || (!owned && need > 0)
   setText(
@@ -360,9 +375,6 @@ function configure() {
           ? 'Need ' + need + ' more CR'
           : 'Buy & equip · ' + paint.cost + ' CR',
   )
-  const model = picker.value as Rider
-  setText(el('#context'), riders[model].role)
-  stage.configure(model, swatch)
 }
 function garageVehicle(): Rider {
   return course === 'glacier' ? 'snowmobile' : selectedRider(query, course === 'park')
@@ -379,7 +391,7 @@ function options(label: string, items: string[][], value: string) {
 function rememberMenu() {
   if (document.body.dataset.state !== 'home' || page === 'Garage' || page === 'Profile') return
   query.set('home', course)
-  if (mode === 'all') query.delete('mode')
+  if (!competition || mode === 'all') query.delete('mode')
   else query.set('mode', mode)
   if (page === 'Events' || page === 'Cup') {
     query.set('tab', page.toLowerCase())
@@ -446,7 +458,7 @@ function garageCourse(model: string): Course {
 function openPage(next: Page, group?: string) {
   if (page === 'Garage' && next !== 'Garage') {
     stage.stop()
-    swatch = p.paint
+    swatch = rideColor(query, p.paint)
     if (next === 'Home') {
       const id = garageCourse(picker.value)
       // Glacier Run only supports snowmobiles.
@@ -507,6 +519,7 @@ function openPage(next: Page, group?: string) {
 function showVehicle() {
   const model = garageVehicle()
   const event = startEvent(mode, course, model)
+  el('#play small').hidden = !competition
   setText(el('#play strong'), mode === 'escape' ? 'Start escape' : (event?.name ?? modes.free))
   setText(
     el('#play small'),
@@ -525,7 +538,7 @@ function select(id: Course) {
   course = id
   rememberMenu()
   const choices = coursesFor(mode)
-  pressed('mode', mode)
+  if (competition) pressed('mode', mode)
   const single = choices.length === 1
   el('#previous-course').hidden = el('#next-course').hidden = single
   el('#course-list').setAttribute(
@@ -558,14 +571,14 @@ function select(id: Course) {
     `<span>${icon('clock')}${forecast.time}</span><span>${icon(forecast.clear ? (forecast.night ? 'moon' : 'sun') : 'snow')}${forecast.weather}</span><span>${detail}</span>`
 }
 function play() {
-  location.assign(playLink(course, startEvent(mode, course, garageVehicle())?.id, mode))
+  const event = startEvent(mode, course, garageVehicle())
+  location.assign(playLink(course, event?.id, mode))
 }
 el('#play').onclick = play
 function browse(filter: Mode) {
   const tile = thumbnails()
   const escape = filter === 'escape'
-  const title = 'Mountains'
-  setText(el('#chooser-title'), filter === 'all' ? title : modes[filter])
+  setText(el('#chooser-title'), !competition || filter === 'all' ? 'Mountains' : modes[filter])
   el('#grid').innerHTML = coursesFor(filter)
     .map(
       (id) =>
@@ -603,16 +616,21 @@ chooser.onkeydown = (e) => {
 el('#previous-course').onclick = () => cycle(-1)
 el('#next-course').onclick = () => cycle(1)
 el('#close').onclick = () => openPage('Home')
-function setDaily() {
-  today = daily()
-  el('#daily').dataset.preview = today.course
-  el('#daily').innerHTML =
-    `${icon('clock')}<span><small>Daily challenge <b>${p.claimed === today.day ? 'Complete' : '+250 CR'}</b></small>${courses[today.course].name} · ${calendar[today.course][0].name}</span>${icon('next')}`
+if (competition) {
+  let today = daily()
+  function setDaily() {
+    today = daily()
+    el('#daily').dataset.preview = today.course
+    el('#daily').innerHTML =
+      `${icon('clock')}<span><small>Daily challenge <b>${p.claimed === today.day ? 'Complete' : '+250 CR'}</b></small>${courses[today.course].name} · ${calendar[today.course][0].name}</span>${icon('next')}`
+  }
+  setInterval(() => {
+    if (today.day !== daily().day) setDaily()
+  }, 30000)
+  el('#daily').onclick = () => location.assign(playLink(daily().course, 'sprint'))
+  setDaily()
+  addEventListener('pageshow', setDaily)
 }
-setInterval(() => {
-  if (today.day !== daily().day) setDaily()
-}, 30000)
-el('#daily').onclick = () => location.assign(playLink(daily().course, 'sprint'))
 // A race can belong to another destination. Preview its artwork without
 // changing the selected course, play action, ambience or Garage model.
 function previewFor(target: EventTarget | null) {
@@ -644,7 +662,8 @@ document.addEventListener('click', (e) => {
   const target = (e.target as Element).closest('button')
   if (!target) return
   const d = target.dataset
-  if (d.page) openPage(d.page as Page)
+  if (!competition && d.page === 'Home' && page === 'Home') browse('free')
+  else if (d.page) openPage(d.page as Page)
   if (d.mode) {
     mode = readMode(d.mode)
     select(modeCourse(mode, course))
@@ -662,9 +681,11 @@ document.addEventListener('click', (e) => {
   if (d.activity) location.assign(playLink(d.preview as Course, d.event, readMode(d.activity)))
   if (d.paint) {
     swatch = Number(d.paint)
+    if (!competition) saveRideColor(query, swatch)
     configure()
   }
-  if (target.id === 'equip' && equip(p, swatch)) {
+  if (target.id === 'equip' && !competition) openPage('Home')
+  else if (target.id === 'equip' && equip(p, swatch)) {
     balance()
     configure()
     if (!saveProfile(p)) setText(el('#equip'), 'Storage unavailable')
@@ -723,14 +744,12 @@ addEventListener('pageshow', (e) => {
   if (!e.persisted) return
   styles.update(posterFor(course, mode === 'escape'))
   p = loadProfile()
-  swatch = p.paint
+  swatch = rideColor(query, p.paint)
   showVehicle()
   balance()
-  setDaily()
   openPage(page, picker.value)
 })
 balance()
-setDaily()
 select(course)
 openPage(
   query.get('tab') === 'cup' ? 'Cup' : query.get('tab') === 'events' ? 'Events' : 'Home',

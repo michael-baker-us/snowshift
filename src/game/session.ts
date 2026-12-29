@@ -1,5 +1,6 @@
 import { mountainCourse } from '../snow/levels.ts'
 import './session.css'
+import { competition } from './experience.ts'
 import { el, setText } from '../shared/dom.ts'
 import {
   Run,
@@ -79,7 +80,7 @@ export function session(course: Course) {
     dialog.addEventListener('click', exit)
     dialog.addEventListener('close', exit)
   }
-  if (!event || preview)
+  if (!competition || !event || preview)
     return {
       touch,
       escape: undefined,

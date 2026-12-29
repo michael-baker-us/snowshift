@@ -1,4 +1,5 @@
 import { parseStyle, parseCamera } from '../shared/art.ts'
+import { competition } from './experience.ts'
 import { isRider } from './riders.ts'
 import type { Course } from './career.ts'
 import type { Mode } from './activities.ts'
@@ -7,6 +8,7 @@ export const preview = query.has('preview')
 export function link(params: Record<string, string>) {
   const q = new URLSearchParams(params)
   for (const flag of ['webgl', 'lite']) if (query.has(flag)) q.set(flag, '')
+  if (!competition && query.has('paint')) q.set('paint', query.get('paint')!)
   const rider = query.get('rider')
   if (isRider(rider)) q.set('rider', rider)
   const style = parseStyle(query.get('style'))

@@ -81,7 +81,7 @@ Run `node --experimental-strip-types --test test/pose.test.ts` after a new expor
 
 ## Visual comparisons
 
-For comparisons, use `?level=pass&event=slalom&style=painterly` in a clean portrait session at 440 × 880 CSS pixels. Start and hold forward to the first red gate at 20 m. Repeat with `style=pixel` and `style=miniature`. Inspect another frame after the turn, including edge spray, tracks and pole flex. The view changes with speed, lighting and aspect ratio.
+For comparisons, use `?level=pass&rider=skier&style=painterly` in a clean portrait session at 440 × 880 CSS pixels. Start and hold forward for the first 20 m. Repeat with `style=pixel` and `style=miniature`. Inspect another frame after the turn, including edge spray, tracks and pole flex. The view changes with speed, lighting and aspect ratio.
 
 ## Menu captures
 
@@ -89,6 +89,6 @@ The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `publi
 
 Poly uses procedural [faceted pines](../src/shared/polyPine.ts) with course-specific materials. All styles share the [Isometric camera](../src/shared/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all destinations.
 
-Use `npm run bake:styles -- avalanche` to capture the uphill view during the escape briefing.
+Avalanche is excluded from free-roam captures. Build with `npm run build -- --mode competition` before running `npm run bake:styles -- avalanche` to update its briefing art.
 
-Use `npm run bake:styles -- pass` to recapture only Frostline Pass. The script holds forward on the first slalom approach for the same duration in all five styles, including Original. The portrait and landscape views feed the full-screen comparison. Play and Events use the smaller tiles for their lists.
+Use `npm run bake:styles -- pass` to recapture only Frostline Pass. The script holds forward on the open mountain for the same duration in all five styles, including Original. The portrait and landscape views feed the full-screen comparison. The mountain and art pickers use the smaller tiles.

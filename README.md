@@ -2,70 +2,38 @@
 
 *Ski under the northern lights, carve a sunset couloir or drop into powder above the clouds.*
 
-[Play Wildline](https://michael-baker-us.github.io/wildline/) · [Snow Cup](https://michael-baker-us.github.io/wildline/?tab=cup) · [Start Miniature Slalom](https://michael-baker-us.github.io/wildline/?level=pass&event=slalom&style=miniature)
+[Explore Wildline](https://michael-baker-us.github.io/wildline/) · [Frostline Pass in Miniature](https://michael-baker-us.github.io/wildline/?level=pass&style=miniature) · [Aurora Vale at night](https://michael-baker-us.github.io/wildline/?level=aurora)
 
-![Wildline home screen with Frostline Pass selected](docs/wildline.jpg)
+![Free roam on Frostline Pass](docs/wildline.jpg)
 
-Start on **Frostline Pass** with skis, swipe to **Summit Park** for freestyle or race a snowmobile on **Glacier Run**. The **Ride** screen shows the starting time and weather for each mountain. Choose a mode, then swipe or use the arrows to change course. Tap the counter for the mountain list. The orange button starts the featured run. Tap the Wildline logo in a run to return.
+Wildline is a free-roam snow sandbox. Pick a mountain, choose a rider and explore. There are no timers, opponents, or scoring targets. Old event links open the same mountain in free roam.
 
-| Ride mode | Snow |
-| --- | --- |
-| [All](https://michael-baker-us.github.io/wildline/) | Pick a mountain. The featured event follows your ride. |
-| [Races](https://michael-baker-us.github.io/wildline/?mode=races) | Take on three snowmobiles in the 5.4 km Glacier Grand Prix. |
-| [Downhill Rush](https://michael-baker-us.github.io/wildline/?mode=downhill) | Race the clock on Frostline Pass, Aurora Vale, Cinder Chute or Cloudbreak. |
-| [Escape](https://michael-baker-us.github.io/wildline/?mode=escape) | Stay ahead of the avalanche and reach the green flares. |
-| [Free Roam](https://michael-baker-us.github.io/wildline/?mode=free) | Explore all six snow courses at your own pace. |
-| [Survival](https://michael-baker-us.github.io/wildline/?mode=survival) | Chase checkpoints with shrinking time bonuses. One crash or a missed deadline ends your run. |
+Tap **Mountains** or the course counter to see all six locations. Swipe across the mountain or use the arrows to browse. Choose an art style and camera, then tap **Free Roam**. Adjust conditions at the top and tap **Drop in** when you're ready. The Wildline logo brings you back to that mountain in the menu.
 
-**Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** on the event briefing or in Pause. The browser saves your choice across all six courses. In Free Roam, use Pause or the course settings.
+**Gear** lets you try skis, a snowboard or a snowmobile and change the color on the 3D model. All five colors are available. Your selection applies to free roam without using credits or changing your career equipment. Glacier Run is snowmobile-only.
+
+**Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** in the course settings or Pause. The browser saves your choice across all six mountains.
 
 - Flick sideways anywhere on the course and lift. A short flick trims your line. Swipe farther for a stronger turn, keep your thumb down to sustain it, or tap to end the turn early. You can also swipe back the other way without lifting.
 - On downhill snow runs, lift to glide along your new line. Tap to point downhill again. Swipe up once to tuck or apply throttle. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
 - The Glacier Run snowmobile cruises automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
-- **Joystick** keeps continuous drag steering, including two-thumb steering and speed control. Each sport has its own **Steering sensitivity** for both modes.
+- **Joystick** keeps continuous drag steering, including two-thumb steering and speed control. Adjust **Steering sensitivity** in either mode.
 
-**Art style** shows five views of your course on **Ride**. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all six courses. The Gear screen keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
+**Art style** shows five views of your course on **Mountains**. Hover to preview the full scene. Tap or click **Original**, **Painterly**, **Pixel art**, **Miniature** or **Poly** to select it. With a style focused, use the left and right arrow keys to switch. Your choice is saved on this device for all six courses. The Gear screen keeps its neutral lighting. A reduced-graphics recovery launch uses Original and preserves the saved preference.
 
 Choose **Compare** to see two styles full screen. Drag the divider or use the arrow keys to reveal more of either side. The selected style stays on the left. Use the preview arrows to change the right side, then apply it or close without changing your selection.
 
-For the reference view, start Slalom on Frostline Pass in portrait and hold forward through the first red gate. Pixel art clusters the crust into blocks, Painterly follows the slope with brush marks, and Miniature builds a layer of soft, fibrous snow. Watch the tufts around the gate and behind the bindings. The skis flatten the pile in two grooves and lift it along the edges. Loose snow rolls back into steep cuts, and a second pass meets less resistance. Carving, braking and landing change the powder fan. Nearby gate cloth ripples in the slipstream and struck poles spring back.
+For the reference view, open Frostline Pass on skis in portrait and hold forward for the first 20 m. Pixel art clusters the crust into blocks, Painterly follows the slope with brush marks, and Miniature builds a layer of soft, fibrous snow. Watch the tufts around the gate and behind the bindings. The skis flatten the pile in two grooves and lift it along the edges. Loose snow rolls back into steep cuts, and a second pass meets less resistance. Carving, braking and landing change the powder fan. Nearby gate cloth ripples in the slipstream and struck poles spring back.
 
-**Camera** is independent of art style. Choose **Chase** (the default) or **Isometric** on **Ride**. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera.
+**Camera** is independent of art style. Choose **Chase** (the default) or **Isometric** on **Mountains**. The menu remembers your starting view and shows both sides of Compare from that angle. In a run, tap the camera button or press **C** to cycle views without changing your saved starting camera.
 
 Try [Poly in Chase](https://michael-baker-us.github.io/wildline/?home=pass&style=poly&camera=chase) or [Miniature in Isometric](https://michael-baker-us.github.io/wildline/?home=pass&style=miniature&camera=isometric). Poly has faceted spruce trees and blue ski tracks. The Isometric view follows the course from a high diagonal angle and leaves room for touch controls in portrait.
 
-Use `?level=pass&event=slalom&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](art/style-prompts.md) for the texture sources and menu capture workflow.
+Use `?level=pass&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](art/style-prompts.md) for the texture sources and menu capture workflow.
 
-**Career** gives you a time trial, a 45-second score attack and a longer clean run at each destination. Earn bronze or better to open the next event at that location. A crash ends a clean run.
+**Photo mode** in Pause hides the controls for a screenshot. Tap to return.
 
-**Adrenaline** rewards carving, landed tricks, close calls and sustained speed. Chain actions within three seconds to build a multiplier up to 5×. A break banks the chain. A crash wipes the unbanked points. The score attack also banks the final chain when the timer expires.
-
-**Progression** awards a level every 500 XP. Each new medal tier pays 150 CR. The daily challenge rotates between the six snow courses at midnight UTC and adds 250 CR for earning a medal on the featured sprint. Open **Gear** to choose your ride or equip a team color. The 3D turntable shows your rider and their gear. Tap a swatch to preview it for free, even before you own it. The outline marks the preview and the checkmark marks the equipped color. Drag the model or use the slider to rotate it. Colors are cosmetic.
-
-Tap your level and credits to open **Profile**. It lists the five best results per event on this browser. Use the course selector to browse your records. Progress and ski race ghosts are saved in local storage. Your first visit copies existing progress, colors and snow records into a separate save. [Wildline Extras](https://github.com/michael-baker-us/wildline-extras) keeps its own records for rally, boating and surfing. Clearing site data removes your saves. Escape runs have no ghosts or replay. **Photo mode** in the pause menu hides the controls for a screenshot. Tap to return.
-
-## Discipline events
-
-Open [Events](https://michael-baker-us.github.io/wildline/?tab=events) for the activity list. Use the selector to browse by activity or course. Ski racing and freestyle appear first. The following events are available from the start. The game equips the right ride for the event and preserves your Gear selection for Free Roam.
-
-| Destination | Event links | How to play |
-| --- | --- | --- |
-| Frostline Pass | `?level=pass&event=slalom` · `giant` · `superg` · `downhill` · `backcountry` | Ski between the paired panels. The arrow points to the next opening. A missed gate adds 5 seconds and a crash adds 2. Race your personal best ghost on later attempts. In Free Roam, cut through the trees to find four side runs across the roughly 220 m face. |
-| Summit Park | `?level=park&event=slopestyle` · `freeski` | Score for 45 seconds. Steer in the air to rotate. Hold Trick or J in flight to grab. Approach the side rails and boxes straight on and steer against the balance drift. Vary your moves for more points. A wipeout loses the pending combo. |
-| Summit Park | `?level=park&event=pipe` | Build speed along the flat bottom. Ride up one wall, spin or grab above the lip, then cut across to the opposite wall. |
-| Glacier Run | `?level=glacier&event=race` | Chase three computer riders over 5.4 km. Swipe up or hold W for power. Steer with a sideways swipe or A/D. Hold down or S to brake, then reverse. Ease off before the bends and three icy lake crossings. Position shows the running order on the track. Medals use time including penalties. |
-
-Choose **Escape** for a downhill chase on Frostline Pass. The slide accelerates even when you brake. The HUD shows your lead in metres and warns which side debris is coming from. Hold **Look back** or **V** to glance uphill. Impacts cost momentum without adding time penalties. If your lead reaches zero, you're caught. Only escapes count toward your best times.
-
-- [Avalanche](https://michael-baker-us.github.io/wildline/?level=pass&event=avalanche&mode=escape) starts 34 m ahead of the snow. Ski, snowboard or take the snowmobile down a 960 m chute. Steer around the falling ice or jump it. Beat 44, 42 and 40 seconds for bronze, silver and gold.
-
-**Snow Cup** takes you through Slalom, Giant slalom, Board slopestyle, Superpipe, Avalanche and the Glacier Grand Prix. Your lowest medal determines the cup tier. Each new tier pays 500 CR.
-
-## Gear and ride selection
-
-Tap the rider name above the orange button to open **Gear**. Choosing a model saves it immediately. Return to **Ride** and choose Free Roam to try your gear.
-
-On snow, **All** matches the featured event to your rider. Try [Board slopestyle](https://michael-baker-us.github.io/wildline/?level=park&event=slopestyle), [Glacier Grand Prix](https://michael-baker-us.github.io/wildline/?level=glacier&event=race) or [a snowboard descent on Frostline Pass](https://michael-baker-us.github.io/wildline/?level=pass&rider=snowboarder). On Frostline Pass and Summit Park, use `rider=skier`, `rider=snowboarder` or `rider=snowmobile` in a Free Roam link to try a different ride without changing your preference. Glacier Run always supplies a snowmobile.
+Rally, boating and surfing live in [Wildline Extras](https://github.com/michael-baker-us/wildline-extras).
 
 ## Snow courses
 
@@ -77,10 +45,12 @@ Choose one of six courses on the Free Roam start screen. The four open mountains
 | [Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora) | Clear moonlight and moving northern lights | Follow Lantern Way left, then turn left again for the long route past the village on Hearthside. |
 | [Cinder Chute](https://michael-baker-us.github.io/wildline/?level=cinder) | Gusts and snow flurries at sunset | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
 | [Cloudbreak](https://michael-baker-us.github.io/wildline/?level=cloudbreak) | Midday sun above a moving cloud layer | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
+| [Summit Park](https://michael-baker-us.github.io/wildline/?level=park) | Groomed snow and floodlights | Try the short takeoffs, long tabletops and rail lines. |
+| [Glacier Run](https://michael-baker-us.github.io/wildline/?level=glacier) | Mountain circuit with ice crossings | Ride a snowmobile through the bends and across the lake. |
 
-**Planning a run** · On any of the four open mountains, tap **Trail map** on the Ride screen. Pick one of five named trails to enter Free Roam with an orange line and a direction arrow. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora&mode=free&trail=1). You steer the entire way and can leave the line anywhere.
+**Planning a run** · On any of the four open mountains, tap **Trail map** on the Mountains screen. Pick one of five named trails to enter Free Roam with an orange line and a direction arrow. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora&mode=free&trail=1). You steer the entire way and can leave the line anywhere.
 
-**Reading the mountain** · Tap the small map during a run to pause and see the current section. Choose a different trail to change the guidance, or tap the active trail again to clear it. The orange dot marks your position. Green circles mark easier trails, blue squares mark intermediate trails and black diamonds mark expert terrain. The thin lines are connecting traverses. The five runs meet about every 1.15 km in Free Roam. Gated ski events and Avalanche use their own routes.
+**Reading the mountain** · Tap the small map during a run to pause and see the current section. Choose a different trail to change the guidance, or tap the active trail again to clear it. The orange dot marks your position. Green circles mark easier trails, blue squares mark intermediate trails and black diamonds mark expert terrain. The thin lines are connecting traverses. The five runs meet about every 1.15 km in Free Roam.
 
 **Ride settings** · Aurora Vale, Cinder Chute and Cloudbreak each remember their own weather, light and wind choices on this browser.
 
@@ -129,7 +99,7 @@ On a short hop, a sideways swipe turns your feet across the slope and back for a
 
 Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To switch during a run, pause and change **Ride**. You keep your momentum and distance. The browser remembers your choice when local storage is available.
 
-Flick to adjust your line or hold a turn to traverse the slope. Release to glide along the new line. Ease your thumb toward its starting point to relax the turn, then move past it to change edges. To face downhill again, tap the slope in either touch mode or press **X** on the keyboard. A new turn cancels the correction. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can go past the gates and weave through the trees. On Summit Park the safety nets mark the boundary.
+Flick to adjust your line or hold a turn to traverse the slope. Release to glide along the new line. Ease your thumb toward its starting point to relax the turn, then move past it to change edges. To face downhill again, tap the slope in either touch mode or press **X** on the keyboard. A new turn cancels the correction. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can leave the trail and weave through the trees. On Summit Park the safety nets mark the boundary.
 
 Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. Tap **Get up** to recover early or wait for the rider to stand up. You resume where you fell.
 
@@ -185,13 +155,17 @@ Phones start with smaller baked textures and no multisampling. Original has a 68
 
 Run `python3 art/mobile.py` with Pillow installed after changing source textures. The smaller copies in `src/assets/mobile/` ship with the site so phones can request them directly without decoding the originals.
 
+## Development builds
+
+Both `npm run dev` and `npm run build` default to free roam. The [experience setting](src/game/experience.ts) keeps event links, timers, and progression screens out of the public game. The career and Snow Cup remain available for development with `npm run dev -- --mode competition`. Use `npm run build -- --mode competition` followed by `npm run smoke -- --competition` to test that version locally. Rebuild with `npm run build` to restore the free-roam preview.
+
 ## Source layout
 
 [The entry point](src/entry.ts) loads the menu or the [snow simulation](src/snow/main.ts). The [course list](src/snow/levels.ts) defines the level IDs, names and display order. Event calendars, medals and the Snow Cup live in [career.ts](src/game/career.ts).
 
 | Change | Start here |
 | --- | --- |
-| Game | [Home](src/game/home.ts) uses portrait and landscape captures from the game. The [Gear](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Race progress and scoring flow through the [session](src/game/session.ts). |
+| Game | [Home](src/game/home.ts) uses portrait and landscape captures from the game. [Gear](src/game/showroom.ts) prepares one compact mesh and a [WebGL 2 turntable](src/game/turntable.ts) on entry. It releases the GPU context on exit. [Career](src/game/career.ts) defines the schedule, scoring and profile format. Race progress and scoring flow through the [session](src/game/session.ts). |
 | Handling | [Input bindings](src/game/rideInputs.ts) feed [gesture recognition](src/shared/swipes.ts) and [ride controls](src/snow/controls.ts). [PhysicsClock](src/shared/physicsClock.ts) advances turns and contact at 120 Hz. |
 | Gear | [Rider selection](src/game/riders.ts) saves the preferred ride. [Model URLs](src/snow/models.ts) feed the game and the [turntable bake](scripts/garage.ts). |
 | Snow simulation | [Physics](src/snow/physics.ts) advances the rider at 120 Hz. [Terrain](src/snow/terrain.ts) supplies height and powder depth. [Rider motion](src/snow/riderMotion.ts) samples the approach to a bump and the load under each foot to drive the [rig](src/snow/rider.ts). [Course](src/snow/course.ts) places obstacles. The [trail network](src/snow/trails.ts) drives the terrain, [signs](src/snow/scenery/wayfinding.ts) and [live map](src/snow/trailMap.ts). |
@@ -202,14 +176,14 @@ Run `python3 art/mobile.py` with Pillow installed after changing source textures
 ## Maintaining a mountain
 
 1. Keep the level ID consistent across [course types](src/snow/levels.ts), [career](src/game/career.ts), [climate](src/snow/climate.ts) and [trails](src/snow/trails.ts).
-2. Check the course in Free Roam and Events with both cameras. Use [the capture script](scripts/styles.ts) to update its wide, tall and tile images. Rebuild before running the browser tests.
+2. Check the course in Free Roam with both cameras. Use [the capture script](scripts/styles.ts) to update its wide, tall and tile images. Rebuild before running the browser tests.
 3. Run the [snow benchmark](scripts/snowBench.ts) after changing terrain, weather, materials or draw distance. Run the garage bake check when models or poses change.
 
 ## Publish on GitHub Pages
 
 The [workflow](.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, Gear, all six courses and a Miniature slalom start.
+After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, Gear, all six courses and a Miniature free-roam start.
 
 ## Verify
 
@@ -237,19 +211,19 @@ npm run bench -- --park
 
 The snow benchmark rides all six courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records the median and 95th-percentile frame interval after warmup. It also logs the render size, distance and, on WebGPU, the average draw calls and estimated triangles submitted per frame across all passes. Compare runs on the same hardware at the same render size.
 
-Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens all six event briefings at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches destinations, opens each tab and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Gear benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
+Set `CHROME_CHANNEL=chrome` to use a locally installed Chrome instead of Playwright's downloaded Chromium. The benchmark prints frame intervals for short runs. The load benchmark opens the start screen of every mountain at 440 × 956 CSS pixels and 3× density in mobile WebKit. It reports asset sizes, time through four animation frames and approximate WebGPU texture and buffer requests. These totals include temporary allocations and exclude driver and browser overhead. The menu benchmark switches mountains, opens the mountain list and Gear and selects two paint colors. It reports the longest frame gap, gaps above 50 ms, network requests and 3D preview loads during those interactions. The Gear benchmark measures from tab selection through the first model draw and a paint opportunity. It also times a color change and a return visit. These browser tests do not measure sustained iPhone performance.
 
 ## Rebuild mountain scenery
 
 Run `.venv/bin/python art/ranges.py` with NumPy and Pillow to generate the desktop and mobile mountain panoramas. [The sky shader](src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
 
-Run `npm run build`, then `npm run bake:styles -- aurora` to capture the Ride previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Build again to include the new previews.
+Run `npm run build`, then `npm run bake:styles -- aurora` to capture the mountain previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Build again to include the new previews.
 
 ## Rebuild the models
 
 After changing the Blender vehicle exports or the base rider in `art/rider.py`, run `npm run bake:garage` to regenerate the three checked-in meshes under `src/assets/garage/`. This uses the game's Three.js assemblies and rider poses, simplifies the triangles, bakes ambient occlusion and packs the geometry with meshoptimizer. The normal build uses the checked-in files. Run `npm run bake:garage -- --check` to compare a fresh bake with those files without writing changes.
 
-The [Miniature rider](art/figurine.py) uses the shared rider script to build `src/assets/figurine.glb`. Run it again after changes to the shared shapes. The [Miniature clothing and rig](art/style-prompts.md#miniature-rider) are specific to snow events in this style. Changes confined to the figurine do not require a Gear bake.
+The [Miniature rider](art/figurine.py) uses the shared rider script to build `src/assets/figurine.glb`. Run it again after changes to the shared shapes. The [Miniature clothing and rig](art/style-prompts.md#miniature-rider) are specific to this style. Changes confined to the figurine do not require a Gear bake.
 
 The browser loads the checked-in `src/assets/alpine.glb`. The editable Blender scene is [art/Alpine.blend](art/Alpine.blend). To regenerate both files from the procedural model definitions, run `blender -b -P art/model.py` from the repository root using Blender 4.3, or use Blender's Python package.
 

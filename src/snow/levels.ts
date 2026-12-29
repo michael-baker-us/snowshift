@@ -9,13 +9,13 @@ export const courses = {
   },
   park: {
     name: 'Summit Park',
-    sport: 'Slopestyle',
+    sport: 'Terrain park',
     speed: 16,
     sector: 240,
   },
   glacier: {
     name: 'Glacier Run',
-    sport: 'Snowmobile rally',
+    sport: 'Snowmobile circuit',
     speed: 25,
     sector: 330,
   },

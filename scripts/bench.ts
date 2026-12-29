@@ -65,9 +65,8 @@ async function measureMenu(page: Page, mobile: boolean) {
   })
   for (const selector of [
     ...Array(6).fill('#next-course'),
-    '[data-page=Events]',
-    '[data-page=Cup]',
-    '#account',
+    '#course-list',
+    '#dismiss',
     '[data-page=Garage]',
     '[data-paint="1"]',
     '[data-paint="2"]',

@@ -26,6 +26,8 @@ try {
       await mkdir(folder, { recursive: true })
       for (const [level, wide, tall, rider] of shots) {
         const escape = level === 'avalanche'
+        // Avalanche is only available in a competition build.
+        if (escape && course !== 'avalanche' && course !== 'escape') continue
         if (course && course !== 'all' && course !== level && !(escape && course === 'escape'))
           continue
         if (
@@ -35,9 +37,9 @@ try {
           !['pass', 'aurora', 'cinder', 'cloudbreak'].includes(level)
         )
           continue
-        const slalom = level === 'pass'
+        const moving = level === 'pass'
         const p = await browser.newPage({
-          viewport: slalom ? { width: 1600, height: 900 } : { width: 1280, height: 720 },
+          viewport: moving ? { width: 1600, height: 900 } : { width: 1280, height: 720 },
         })
         try {
           const client = await p.context().newCDPSession(p)
@@ -55,7 +57,7 @@ try {
             await p.goto(base + '&event=' + level)
             await p.waitForSelector('#wl-go')
             await p.evaluate(() => document.body.classList.add('wl-photo'))
-          } else if (slalom) await p.clock.install()
+          } else if (moving) await p.clock.install()
           else {
             await p.goto(base + '&preview')
             await p.waitForSelector('body[data-state=ready] canvas[data-style=' + style + ']')
@@ -63,24 +65,24 @@ try {
           for (const portrait of [false, true]) {
             if (portrait)
               await p.setViewportSize(
-                slalom ? { width: 840, height: 1584 } : { width: 630, height: 1188 },
+                moving ? { width: 840, height: 1584 } : { width: 630, height: 1188 },
               )
             if (escape) {
               await p.waitForTimeout(650)
-            } else if (slalom) {
-              // Freeze all styles at the same point on the first approach.
-              await p.goto(base + '&event=slalom')
-              await p.waitForSelector('#wl-go')
+            } else if (moving) {
+              // Capture the same stretch of open powder in every style.
+              await p.goto(base)
+              await p.waitForSelector('#start')
               await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now() + 250)))
               await p.evaluate(() => {
-                document.querySelector<HTMLButtonElement>('#wl-go')!.click()
+                document.querySelector<HTMLButtonElement>('#start')!.click()
                 document.body.classList.add('wl-photo')
               })
               await p.keyboard.down('w')
               // Step normal animation frames so adaptive resolution stays at full detail.
               await p.clock.runFor(3856)
               await p.keyboard.up('w')
-              if (Number(await p.textContent('#meters')) < 18) throw Error('Slalom start failed')
+              if (Number(await p.textContent('#meters')) < 18) throw Error('Free roam start failed')
             } else {
               await p.evaluate(
                 (angle) => postMessage({ type: 'wildline-orbit', angle }, location.origin),
@@ -99,7 +101,7 @@ try {
             }
             await shot(portrait ? '-tall' : '', 1)
             if (!portrait) await shot('-tile', 384 / width)
-            if (slalom) await p.clock.resume()
+            if (moving) await p.clock.resume()
           }
           console.log(camera, style, level)
         } finally {

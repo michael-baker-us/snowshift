@@ -49,7 +49,7 @@ export function activityEntries(id: Activity) {
   return entries.filter((item) => item.activity === id)
 }
 export function coursesFor(mode: Mode) {
-  if (mode === 'all') return order
+  if (mode === 'all' || mode === 'free') return order
   return activityEntries(mode).map(({ course }) => course)
 }
 
@@ -60,6 +60,7 @@ export function modeCourse(mode: Mode, current: Course = order[0]) {
 }
 
 export function startEvent(mode: Mode, course: Course, ride: Rider) {
+  if (mode === 'free') return undefined
   if (mode !== 'all') return activityEntries(mode).find((item) => item.course === course)?.event
   const events = eventsFor(course)
   if (course === 'pass' || course === 'park')
