@@ -1,10 +1,49 @@
-// Preserve bind-space coordinates, vertex colours and named pivots. Lossy
-// position quantization would move the garment anchors and the steering post.
-import { NodeIO } from '@gltf-transform/core'
+import { Vector3 } from 'three'
+import { NodeIO, Primitive } from '@gltf-transform/core'
 import { EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { readFile, writeFile } from 'node:fs/promises'
 import { snowKits } from '../src/snow/models.ts'
+
+// Keep the original bind space and pivots. Rounding the low float bits
+// improves the delta stream before meshopt and HTTP compression. Do not
+// touch the UV flags, skin weights, or garment colours.
+function prepare(part: Primitive) {
+  const normals = part.getAttribute('NORMAL')?.getArray()
+  if (normals instanceof Float32Array) {
+    for (let i = 0; i < normals.length; i++) normals[i] = Math.round(normals[i] * 8192) / 8192
+  }
+  const positions = part.getAttribute('POSITION')?.getArray()
+  const indices = part.getIndices()?.getArray()
+  if (
+    !(positions instanceof Float32Array) ||
+    !indices ||
+    part.getMode() !== Primitive.Mode.TRIANGLES
+  )
+    return
+
+  // At most 3.82 micrometres per axis. Keep full precision on parts with
+  // fine bevels where even that change could flip or collapse a triangle.
+  const grid = 2 ** 17
+  const rounded = positions.map((value) => Math.round(value * grid) / grid)
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3()
+  const before = new Vector3(),
+    after = new Vector3()
+  const face = (p: Float32Array, i: number, result: Vector3) => {
+    a.fromArray(p, 3 * indices[i])
+    b.fromArray(p, 3 * indices[i + 1])
+    c.fromArray(p, 3 * indices[i + 2])
+    return result.crossVectors(b.sub(a), c.sub(a))
+  }
+  for (let i = 0; i < indices.length; i += 3) {
+    face(positions, i, before)
+    face(rounded, i, after)
+    if (before.lengthSq() > 0 && before.dot(after) <= 0) return
+  }
+  positions.set(rounded)
+}
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready])
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression]).registerDependencies({
@@ -14,13 +53,9 @@ const io = new NodeIO().registerExtensions([EXTMeshoptCompression]).registerDepe
 for (const [name, path] of Object.entries(snowKits)) {
   const data = await readFile(path)
   const doc = await io.readBinary(data)
-  if (
-    doc
-      .getRoot()
-      .listExtensionsUsed()
-      .some((ext) => ext.extensionName === 'EXT_meshopt_compression')
-  )
-    continue
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const part of mesh.listPrimitives()) prepare(part)
+  }
   doc.createExtension(EXTMeshoptCompression).setRequired(true)
   const packed = await io.writeBinary(doc)
   const decoded = await io.readBinary(packed)
@@ -36,6 +71,7 @@ for (const [name, path] of Object.entries(snowKits)) {
       }
     }
   }
+  if (data.equals(packed)) continue
   await writeFile(path, packed)
   console.log(name, data.length, '→', packed.length, 'bytes')
 }

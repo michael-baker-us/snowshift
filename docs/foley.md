@@ -30,7 +30,7 @@ python3.11 -m venv /tmp/wildline-foley-venv
 
 ## Models and tools
 
-The game uses original [Blender](https://www.blender.org/) models. The rider and gear share named anchors for boots, wrists, bindings, steering and suspension. Keep the mesh origins and the vertex colors used by the five styles. After export, [glTF Transform](https://gltf-transform.dev/) and [meshoptimizer](https://github.com/zeux/meshoptimizer) compress the GLBs and the packer compares decoded vertex attributes to their source values. Follow the [rebuild steps](../README.md#rebuild-the-models) and check both chase and isometric views.
+The game uses original [Blender](https://www.blender.org/) models. The rider and gear share named anchors for boots, wrists, bindings, steering and suspension. Keep the mesh origins and the vertex colors used by the five styles. After export, [glTF Transform](https://gltf-transform.dev/) and [meshoptimizer](https://github.com/zeux/meshoptimizer) compress the GLBs after the packer rounds coordinates by at most 3.82 micrometres per axis and normals to a step of 1/8192. Parts with a face that would collapse or flip retain their original coordinates. The packer verifies the decoded attributes against the prepared mesh before replacing the file. Follow the [rebuild steps](../README.md#rebuild-the-models) and check both chase and isometric views.
 
 ### Options for future equipment
 
