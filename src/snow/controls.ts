@@ -1,5 +1,5 @@
 import { Steering, turnKeys, forwardKey, backKey } from '../shared/steering.ts'
-import type { Swipes } from '../shared/swipes.ts'
+import { CarveHook, type Swipes } from '../shared/swipes.ts'
 import type { Drive, GameInput } from './types.ts'
 import { comboWindow } from './aerial.ts'
 import { axis, clamp, smooth } from '../shared/math.ts'
@@ -32,6 +32,7 @@ export interface Stick {
 const bufferTime = 0.24
 
 export class RideControls {
+  private readonly hook = new CarveHook()
   private readonly steering = new Steering(1 / 60)
   private spin: 'left' | 'right' | null = null
   private flip: 'front' | 'back' | null = null
@@ -47,6 +48,7 @@ export class RideControls {
   stick: Stick | null = null
   speed: Stick | null = null
   reset() {
+    this.hook.reset()
     this.stick = this.speed = null
     this.alignTime = this.tapTime = 0
     this.steering.reset()
@@ -82,6 +84,7 @@ export class RideControls {
     const slot = this.stick ? 'speed' : 'stick'
     if (this[slot]) return
     this.tapTime = !this.stick && !this.speed ? 0.26 : 0
+    this.hook.reset()
     this[slot] = {
       id,
       x,
@@ -122,9 +125,11 @@ export class RideControls {
       const reach = clamp((dx > 0 ? p.width - p.x : p.x) - 5, 24, p.rangeX)
       const dead = 4 + (split ? 0 : 4 * smooth(Math.abs(dy) / p.rangeY))
       p.turn = axis(dx, reach, dead)
+      if (!split) this.hook.move(x, y, p.turn, dy)
       this.steering.nudge(p.turn)
     } else p.x = x
     if (split) p.y = y
+    else if (this.hook.pressure && p === this.stick) p.drive = 0
     else {
       const reach = clamp((dy > 0 ? p.height - p.y : p.y) - 5, 26, p.rangeY)
       p.drive = axis(-dy, reach, 8 + 9 * smooth(Math.abs(p.turn)))
@@ -146,6 +151,7 @@ export class RideControls {
         if (!this.speed) this.flip = null
       }
       if (!cancelled && this.tapTime && !this.flying) this.pointDownhill(true)
+      this.hook.reset()
       this.stick = null
     }
   }
@@ -194,7 +200,15 @@ export class RideControls {
   read(
     input: Pick<
       RideInput,
-      'turn' | 'straighten' | 'turnResponse' | 'tuck' | 'brake' | 'throttle' | 'rider'
+      | 'turn'
+      | 'slash'
+      | 'grab'
+      | 'straighten'
+      | 'turnResponse'
+      | 'tuck'
+      | 'brake'
+      | 'throttle'
+      | 'rider'
     >,
     keys: ReadonlySet<string>,
     sensitivity: number,
@@ -221,6 +235,9 @@ export class RideControls {
     input.straighten = !input.turn && (this.alignTime > 0 || keys.has('KeyX'))
     this.alignTime = Math.max(0, this.alignTime - dt)
     this.tapTime = Math.max(0, this.tapTime - dt)
+    const shift = keys.has('ShiftLeft') || keys.has('ShiftRight')
+    input.grab = shift
+    input.slash = shift ? 1 : this.hook.pressure
     const drive = (this.speed ?? this.stick)?.drive ?? 0
     const stop = keys.has('Space') || backKey(keys)
     input.brake = stop ? 1 : Math.max(0, -drive)
@@ -235,7 +252,7 @@ export class RideControls {
 // approach must never start a rotation on takeoff.
 export function swipeRide(
   swipes: Swipes,
-  input: Pick<RideInput, 'turn' | 'throttle' | 'brake' | 'tuck' | 'rider' | 'level'>,
+  input: Pick<RideInput, 'turn' | 'slash' | 'throttle' | 'brake' | 'tuck' | 'rider' | 'level'>,
   keys: ReadonlySet<string>,
   speed: number,
   flying: boolean,
@@ -248,6 +265,7 @@ export function swipeRide(
   // A flick sets a new bearing. Keep its impulse short because the skis
   // carry that bearing after the turn instead of unwinding immediately.
   const turn = swipes.sample(dt, glacier ? 1.12 : 0.64)
+  if (!flying && swipes.slash) input.slash = swipes.slash
   if (turn) input.turn = turn * (1 - 0.22 * smooth((speed - 13) / 15) * (1 - Math.abs(turn)))
   // Only a deliberate hold can go into reverse once the sled stops.
   const brake = glacier && !swipes.holdingBrake ? Math.min(swipes.brake, 0.5) : swipes.brake

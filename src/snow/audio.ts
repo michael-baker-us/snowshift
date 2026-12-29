@@ -1,119 +1,224 @@
 import type { Sled } from './physics.ts'
 import type { Conditions } from './atmosphere/conditions.ts'
-// Wind and runner noise, filtered continuously by speed and lateral load.
-interface Channel {
-  gain: AudioParam
-  cut: AudioParam
+import type { Impact } from './types.ts'
+import { clamp, random, smooth, unit } from '../shared/math.ts'
+import { contactBuffer, contactSound, type ContactSound } from './contacts.ts'
+
+// Slip across the blade and speed along it produce different sounds.
+// Keep gusts in flight but lose the contact layers as the base lifts.
+export function snowMix(s: Sled) {
+  const speed = Math.hypot(s.v, s.vx)
+  const pace = unit(speed / 26)
+  const contact = s.ground && !s.grind ? smooth(speed / 3) : 0
+  const [left, right] = s.runners
+  const plow = unit((left.plow + right.plow) * 0.5)
+  const shear = unit(Math.abs(left.slip + right.slip) / 15)
+  const soft = unit(s.powder * 0.87 + plow * 0.21)
+  const cut = unit(0.23 * Math.abs(s.edge) + 0.56 * shear + s.brake * 0.61 + 0.56 * s.slash)
+  const load = contact * (0.14 + 0.86 * pace) * (1 - 0.44 * unit(s.unload))
+  const rush = unit(Math.hypot(s.v, s.vx - s.wind, s.vy) / 31)
+  const rub = load * (s.fallen ? 0.08 : s.motor ? 0.43 : 1)
+  return {
+    pace,
+    rush,
+    soft,
+    cut,
+    pan: clamp(-(s.edge * 0.37 + s.steer * 0.15), -0.6, 0.6),
+    base: rub * (s.board ? 0.115 : 0.085) * (1 - soft * 0.47),
+    edge: rub * (0.017 + 0.31 * cut) * (1 - 0.68 * soft),
+    powder: load * (0.06 + soft * 0.32 + plow * 0.29 + 0.21 * cut + s.fall * 0.64),
+    rail: s.grind ? 0.04 + 0.08 * pace : 0,
+    belt: s.motor ? load * (0.15 + s.throttle * 0.08) : 0,
+  }
+}
+
+export function snowMixer(ctx: BaseAudioContext) {
+  const master = ctx.createGain()
+  master.gain.value = 0
+  const limiter = ctx.createDynamicsCompressor()
+  limiter.threshold.value = -11
+  limiter.knee.value = 6
+  limiter.ratio.value = 12
+  limiter.attack.value = 0.003
+  limiter.release.value = 0.14
+  master.connect(limiter).connect(ctx.destination)
+  const wind = ctx.createGain()
+  wind.connect(master)
+  const pan = ctx.createStereoPanner()
+  pan.connect(master)
+  const rand = random(4637)
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
+  const noise = buffer.getChannelData(0)
+  for (let i = 0; i < noise.length; i++) noise[i] = rand() * 2 - 1
+  // Offset the loops so that stereo layers don't phase-cancel in mono.
+  function layer(to: AudioNode, type: BiquadFilterType, q = 0.7) {
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    src.loop = true
+    const eq = ctx.createBiquadFilter()
+    eq.type = type
+    eq.Q.value = q
+    const level = ctx.createGain()
+    level.gain.value = 0
+    src.connect(eq).connect(level).connect(to)
+    src.start(0, rand() * 3)
+    return (gain: number, hz: number, t: number, lag = 0.042) => {
+      level.gain.setTargetAtTime(gain, t, lag)
+      eq.frequency.setTargetAtTime(hz, t, lag)
+    }
+  }
+  const gusts = [-0.74, 0.74].map((side) => {
+    const ear = ctx.createStereoPanner()
+    ear.pan.value = side
+    ear.connect(wind)
+    return layer(ear, 'lowpass')
+  })
+  const base = layer(master, 'bandpass')
+  const edge = layer(pan, 'bandpass', 1.26)
+  const powder = layer(pan, 'lowpass')
+  const steel = layer(master, 'bandpass', 4.8)
+  const track = layer(master, 'bandpass')
+  const rumble = layer(master, 'lowpass')
+  const crack = layer(master, 'bandpass')
+  const engine = ctx.createOscillator()
+  engine.setPeriodicWave(
+    ctx.createPeriodicWave(
+      new Float32Array(9),
+      Float32Array.of(0, 0.58, 0.9, 0.4, 0.27, 0.45, 0.2, 0.15, 0.13),
+    ),
+  )
+  const exhaust = ctx.createBiquadFilter()
+  const volume = ctx.createGain()
+  volume.gain.value = 0
+  engine.connect(exhaust).connect(volume).connect(master)
+  engine.start()
+
+  const sounds = new Map<ContactSound, AudioBuffer>()
+  function play(name: ContactSound, force: number, side: number, t: number) {
+    if (!sounds.has(name)) sounds.set(name, contactBuffer(ctx, name))
+    const source = ctx.createBufferSource()
+    source.buffer = sounds.get(name)!
+    source.playbackRate.value = 1.12 - 0.21 * force + rand() * 0.1
+    const gain = ctx.createGain()
+    gain.gain.value = unit(force) ** 0.72
+    const at = ctx.createStereoPanner()
+    at.pan.value = clamp(side, -0.76, 0.76)
+    source.connect(gain).connect(at).connect(master)
+    source.start(t)
+  }
+  let running = false,
+    grinding = false,
+    onSnow = true,
+    lastEdge = 0
+  function silence() {
+    if (!running) return
+    master.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
+    running = false
+  }
+  function update(s: Sled, weather: Conditions, slide = 0, t = ctx.currentTime) {
+    const m = snowMix(s)
+    if (!running) {
+      master.gain.setTargetAtTime(0.61, t, 0.023)
+      running = true
+      onSnow = s.ground
+      grinding = !!s.grind
+      lastEdge = 0
+    }
+    if (onSnow && !s.ground && s.air.jumping) play('release', 0.48 + 0.31 * m.pace, m.pan, t)
+    if (!grinding && s.grind) play('metal', 0.63, 0, t)
+    grinding = !!s.grind
+    onSnow = s.ground
+    const gust = unit(Math.abs(s.wind) / 13)
+    const rush = m.rush ** 2
+    wind.gain.setTargetAtTime(1 - s.fall * 0.74, t, 0.07)
+    for (let i = 0; i < 2; i++) {
+      const flutter = 1 + 0.14 * Math.sin(6.7 * t + i * 2.3) + 0.08 * Math.sin(17 * t + i)
+      gusts[i]((0.03 + 0.31 * rush + 0.086 * gust) * flutter, 180 + 790 * rush + 310 * gust, t, 0.1)
+    }
+    const grit = 1 + 0.15 * Math.sin(11.2 * s.travel) + 0.09 * Math.sin(4.6 * s.travel)
+    // The edge chatters on firmer patches. Tie the spacing to travel so
+    // the texture slows with the board, independent of the display rate.
+    const chatter =
+      1 +
+      m.cut * (1 - m.soft) * (0.24 * Math.sin(s.travel * 2.6) + 0.17 * Math.sin(s.travel * 5.23))
+    base(m.base * grit, (s.board ? 840 : 1160) + 650 * m.pace - 310 * m.soft, t, 0.025)
+    edge(m.edge * chatter, (s.board ? 2050 : 2570) + 2510 * m.cut - 1280 * m.soft, t, 0.017)
+    powder(m.powder * grit, 290 + 490 * m.soft + 220 * m.cut, t, 0.034)
+    pan.pan.setTargetAtTime(m.pan, t, 0.035)
+    // A short bite at the start of a skid, with hysteresis between turns.
+    if (m.cut > 0.72 && lastEdge < 0.45 && m.edge > 0.045) {
+      play('snow', m.edge * 1.16, m.pan, t)
+      lastEdge = m.cut
+    } else if (m.cut < 0.4) lastEdge = m.cut
+    steel(m.rail * grit, 1480 + 1030 * m.pace, t)
+    const throttle = s.motor && !s.fallen ? s.throttle : 0
+    engine.frequency.setTargetAtTime(
+      27 + m.pace * 49 + throttle * 63 + 0.74 * Math.sin(19 * t),
+      t,
+      0.092,
+    )
+    exhaust.frequency.setTargetAtTime(215 + m.pace * 204 + throttle * 493, t, 0.1)
+    volume.gain.setTargetAtTime(s.motor ? 0.039 + 0.042 * m.pace + 0.081 * throttle : 0, t, 0.06)
+    track(m.belt * grit, 430 + 650 * m.pace, t)
+    const thunder = Math.max(weather.rumble, slide * 0.86)
+    rumble(thunder * 1.45, 82 + 86 * thunder, t)
+    crack(0.42 * weather.crack, 218 + 840 * weather.crack, t, 0.012)
+  }
+  return { update, silence, play }
 }
 
 export class SnowAudio {
-  ctx!: AudioContext
-  motor!: { rpm: AudioParam; volume: AudioParam; cut: AudioParam }
-  rumble!: Channel
-  crack!: Channel
-  wind!: Channel
-  rustle!: Channel
-  ski!: Channel
-  bump!: Channel
-  track!: Channel
-  enabled = false
-  toggle() {
-    if (!this.ctx) {
-      const ctx = (this.ctx = new AudioContext())
-      const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
-      const values = buffer.getChannelData(0)
-      for (let i = 0; i < values.length; i++) values[i] = Math.random() * 2 - 1
-      const source = ctx.createBufferSource()
-      source.buffer = buffer
-      source.loop = true
-      const channel = (frequency: number, type: BiquadFilterType) => {
-        const gain = ctx.createGain()
-        gain.gain.value = 0
-        const eq = ctx.createBiquadFilter()
-        eq.type = type
-        eq.frequency.value = frequency
-        source.connect(eq).connect(gain).connect(ctx.destination)
-        return { gain: gain.gain, cut: eq.frequency }
-      }
-      this.rumble = channel(95, 'lowpass')
-      this.crack = channel(590, 'bandpass')
-      this.wind = channel(300, 'lowpass')
-      this.rustle = channel(3900, 'bandpass')
-      this.ski = channel(1800, 'bandpass')
-      this.bump = channel(130, 'lowpass')
-      // Filter a pulsed engine cycle and mix in broadband track noise.
-      const engine = ctx.createOscillator()
-      engine.setPeriodicWave(
-        ctx.createPeriodicWave(
-          new Float32Array(9),
-          Float32Array.of(0, 0.58, 0.9, 0.4, 0.27, 0.45, 0.2, 0.15, 0.13),
-        ),
-      )
-      const exhaust = ctx.createBiquadFilter()
-      exhaust.frequency.value = 440
-      const volume = ctx.createGain()
-      volume.gain.value = 0
-      engine.connect(exhaust).connect(volume).connect(ctx.destination)
-      engine.start()
-      this.motor = { rpm: engine.frequency, volume: volume.gain, cut: exhaust.frequency }
-      this.track = channel(580, 'bandpass')
-      source.start()
+  private idle?: number
+  private ctx?: AudioContext
+  private mixer?: ReturnType<typeof snowMixer>
+  enabled = true
+  constructor() {
+    try {
+      this.enabled = localStorage.getItem('wildline.sound') !== 'off'
+    } catch {
+      /* Private browsing can keep a session choice. */
     }
+  }
+  start() {
+    if (!this.enabled || typeof AudioContext === 'undefined') return
+    window.clearTimeout(this.idle)
+    try {
+      if (!this.ctx) {
+        this.ctx = new AudioContext({ latencyHint: 'interactive' })
+        this.mixer = snowMixer(this.ctx)
+      }
+      void this.ctx.resume().catch(() => {})
+    } catch {
+      // If Safari refuses an audio session the run must still start.
+      void this.ctx?.close()
+      this.ctx = undefined
+      this.enabled = false
+    }
+  }
+  toggle(playing: boolean) {
     this.enabled = !this.enabled
-    if (this.enabled) this.ctx.resume()
-    else this.ctx.suspend()
+    try {
+      localStorage.setItem('wildline.sound', this.enabled ? 'on' : 'off')
+    } catch {
+      /* Session only. */
+    }
+    if (this.enabled && playing) this.start()
+    else this.pause()
     return this.enabled
   }
-  update(...[s, paused, conditions, slide]: [Sled, false, Conditions, number?] | [null, true]) {
-    if (!this.enabled) return
-    const t = this.ctx.currentTime
-    const rumble = paused ? 0 : Math.max(conditions.rumble, (slide ?? 0) * 0.86)
-    const crack = paused ? 0 : conditions.crack
-    this.rumble.gain.setTargetAtTime(1.45 * rumble, t, 0.043)
-    this.rumble.cut.setTargetAtTime(82 + 86 * rumble, t, 0.084)
-    this.crack.gain.setTargetAtTime(0.42 * crack, t, 0.012)
-    this.crack.cut.setTargetAtTime(218 + 840 * crack, t, 0.031)
-    const pace = paused ? 0 : s.v / 32
-    const running = !paused && s.motor
-    const throttle = running ? s.throttle : 0
-    this.motor.rpm.setTargetAtTime(27 + pace * 53 + throttle * 66 + Math.sin(19 * t) * 0.68, t, 0.1)
-    this.motor.cut.setTargetAtTime(215 + pace * 204 + throttle * 493, t, 0.12)
-    this.motor.volume.setTargetAtTime(running ? 0.027 + 0.037 * pace + 0.064 * throttle : 0, t, 0.062)
-    this.track.gain.setTargetAtTime(running && s.ground ? pace * 0.083 + throttle * 0.04 : 0, t, 0.09)
-    this.track.cut.setTargetAtTime(410 + pace * 760, t, 0.1)
-    // Air rush builds with relative airspeed, including crosswind on a carve.
-    const rush = paused ? 0 : Math.min(1, Math.hypot(s.v, s.vx - s.wind, s.vy) / 23)
-    const gust = paused ? 0 : Math.abs(s.wind) / 10
-    this.wind.cut.setTargetAtTime(235 + rush * 860 + rush * rush * 680 + gust * 360, t, 0.16)
-    this.rustle.gain.setTargetAtTime(paused ? 0 : s.brush * 0.32, t, 0.045)
-    this.wind.gain.setTargetAtTime(
-      paused ? 0 : 0.018 + 0.45 * rush * rush + 0.09 * gust * gust,
-      t,
-      0.13,
-    )
-    const resistance = paused ? 0 : (s.runners[0].plow + s.runners[1].plow) / 2
-    this.ski.cut.setTargetAtTime(
-      paused ? 1400 : 2100 - 970 * s.powder + 580 * s.skid - 265 * resistance,
-      t,
-      0.075,
-    )
-    this.ski.gain.setTargetAtTime(
-      !paused && s.ground
-        ? pace *
-            (0.027 +
-              resistance * 0.05 +
-              s.brake * 0.095 +
-              s.skid * 0.18 +
-              s.powder * 0.082 +
-              Math.abs(s.edge) * 0.07)
-        : 0,
-      t,
-      0.05,
-    )
-    this.bump.gain.setTargetAtTime(
-      paused ? 0 : Math.max(0, s.hit - 0.29) * 5 + s.compression * 0.58,
-      t,
-      0.028,
-    )
+  pause() {
+    if (!this.ctx) return
+    this.mixer?.silence()
+    // Let the gain ramp finish before sleeping the whole graph.
+    window.clearTimeout(this.idle)
+    this.idle = window.setTimeout(() => void this.ctx?.suspend().catch(() => {}), 110)
+  }
+  hit = (s: Sled, ...[p, force, kind]: Parameters<Impact>) => {
+    if (!this.enabled || !this.mixer || !this.ctx) return
+    const side = p ? p.x - s.x : kind === 'tumble' ? -s.tumble.side * 0.43 : -s.edge * 0.33
+    this.mixer.play(contactSound(p, kind), force, side, this.ctx.currentTime)
+  }
+  update(s: Sled, conditions: Conditions, slide?: number) {
+    if (this.enabled) this.mixer?.update(s, conditions, slide)
   }
 }

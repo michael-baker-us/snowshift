@@ -1,5 +1,6 @@
 import { JumpSwipe } from '../shared/swipes.ts'
-import { type AirBody, swipeTricks, trickKeys } from '../snow/aerial.ts'
+import type { Sled } from '../snow/physics.ts'
+import { swipeTricks, trickKeys } from '../snow/aerial.ts'
 import { RideControls, swipeRide, type RideInput, type Stick } from '../snow/controls.ts'
 import type { TouchControls } from './touch.ts'
 import { el, onInterrupt } from '../shared/dom.ts'
@@ -21,14 +22,22 @@ export function bindRide(
   const stick = el('#stick')
   const speedStick = el('#speedStick')
   const jump = new JumpSwipe()
-  function reset() {
+  let fallen = false,
+    canRise = false,
+    heldGrab = false
+  function clearContact() {
     controls.reset()
     touch.reset()
     jump.reset()
-    input.jumpHeld = false
+    stick.style.display = speedStick.style.display = 'none'
+  }
+  function reset() {
+    fallen = canRise = heldGrab = false
+    clearContact()
+    input.slash = 0
+    input.grab = input.jumpHeld = false
     input.jump = false
     input.trick = null
-    stick.style.display = speedStick.style.display = 'none'
     keys.clear()
     input.turn = input.tuck = input.throttle = 0
     input.straighten = false
@@ -47,7 +56,7 @@ export function bindRide(
     if (e.target instanceof HTMLButtonElement && ['Enter', 'Space'].includes(e.code)) return
     if (e.repeat) return
     keys.add(e.code)
-    if (state() === 'running') {
+    if (state() === 'running' && !fallen) {
       controls.keyDown(e.code)
       const trick = trickKeys[e.code]
       if (trick) input.trick = trick
@@ -67,7 +76,8 @@ export function bindRide(
   })
   window.addEventListener('keyup', (e) => {
     if (e.code === 'KeyJ' && keys.has(e.code) && state() === 'running') {
-      input.jump = true
+      if (!heldGrab) input.jump = true
+      heldGrab = false
     }
     keys.delete(e.code)
   })
@@ -103,6 +113,10 @@ export function bindRide(
   }
   canvas.onpointerdown = (e) => {
     if (state() !== 'running' || (controls.stick && controls.speed) || e.button !== 0) return
+    if (fallen) {
+      if (canRise) input.jump = true
+      return
+    }
     if (input.jump && input.level !== 'glacier') touch.tricks = true
     const { pointerId, clientX, clientY } = e
     const swipes = touch.swipes
@@ -150,11 +164,26 @@ export function bindRide(
       }
   canvas.oncontextmenu = (e) => e.preventDefault()
 
-  function sampleDrive(s: Pick<AirBody, 'v' | 'vx' | 'ground' | 'air'>, dt: number) {
+  function sampleDrive(
+    s: Pick<Sled, 'v' | 'vx' | 'ground' | 'air' | 'fallen' | 'canRise'>,
+    dt: number,
+  ) {
+    if (s.fallen && !fallen) clearContact()
+    fallen = s.fallen
+    canRise = s.canRise
+    if (fallen) {
+      input.jumpHeld = input.grab = false
+      input.turn = input.tuck = input.throttle = input.brake = input.slash = 0
+      input.trick = null
+      return
+    }
     const speed = Math.hypot(s.v, s.vx)
     const inJump = !s.ground && s.air.jumping
     const flying = input.level !== 'glacier' && inJump
-    input.jumpHeld = jump.held(inJump) || keys.has('KeyJ')
+    // A J press used for an airborne grab is spent even if the key
+    // comes up just after the board touches down.
+    if (inJump && keys.has('KeyJ')) heldGrab = true
+    input.jumpHeld = jump.held(inJump) || (keys.has('KeyJ') && (inJump || !heldGrab))
     controls.read(input, keys, preferences.sensitivity, dt, speed, s.vx)
     if (input.level !== 'glacier')
       controls.applyTricks(input, flying ? s.air.airtime : 0, dt, keys.has('Space'))

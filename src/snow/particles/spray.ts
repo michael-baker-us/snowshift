@@ -38,21 +38,28 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
   const pace = clamp(speed / 13, 0, 1.35)
   const drive = Math.min(1, speed / 4)
   const load = (0.61 + 0.39 * blade.load) * (blade.plow * 0.38 + blade.churn * 0.61)
+  const outside = Math.max(0, -blade.side * s.steer) * s.slash
   const power = clamp(
-    impact + (s.skiing ? 0.76 : s.board ? 0.84 : 1) * drive * (load + 0.24 * blade.depth),
+    impact +
+      outside * 0.42 +
+      (s.skiing ? 0.76 : s.board ? 0.84 : 1) * drive * (load + 0.24 * blade.depth),
     0,
     1.22,
   )
   const bias = Math.tanh(blade.slip * 0.44)
   const side = blade.side
   const [gx, gd] = grade(blade.x, blade.d)
+  const c = Math.cos(blade.yaw ?? s.yaw)
+  const t = Math.sin(blade.yaw ?? s.yaw)
+  const reach = s.ride.reach - 0.14
+  const tail = s.motor ? 0 : s.slash * reach * 0.69
   return {
-    x: blade.x,
-    d: blade.d,
-    y: height(blade.x, blade.d) + blanket(blade.depth),
-    c: Math.cos(blade.yaw ?? s.yaw),
-    t: Math.sin(blade.yaw ?? s.yaw),
-    reach: s.ride.reach - 0.14,
+    x: blade.x + tail * t,
+    d: blade.d - tail * c,
+    y: height(blade.x, blade.d) + blanket(blade.depth) + tail * (gx * t - gd * c),
+    c,
+    t,
+    reach: reach - tail,
     offset: s.board ? 0.025 : s.ride.width + 0.037,
     gx,
     gd,
@@ -62,6 +69,7 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
     depth: blade.depth,
     jet:
       (0.48 * drive +
+        2.3 * outside +
         (4.51 + 0.83 * bias * side) * power +
         Math.min(2.3, Math.abs(blade.slip) * 0.28)) *
       (0.54 + pace * 0.59),

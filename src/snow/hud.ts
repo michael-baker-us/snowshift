@@ -4,14 +4,26 @@ import { el, setText } from '../shared/dom.ts'
 import { clockLabel } from './atmosphere/day.ts'
 
 function statusLabel(s: Sled, input: GameInput) {
-  if (s.canRise) return 'Get up'
+  if (s.canRise) return document.body.dataset.controls ? 'Tap to rise' : 'J · Get up'
   if (s.fallen) return ''
   if (s.air.preload > 0) return s.air.preload >= 1 ? 'Jump ready' : 'Charging'
+  if (s.ground && !s.grind && s.slash > 0.14) return s.motor ? 'Drift' : 'Slash'
   if (s.air.switchStance) return 'Switch'
   if (s.reverseTime > 0.36) return 'Reverse'
   if (input.brake) return 'Braking'
   if (input.throttle) return 'Throttle'
   return input.tuck ? 'Tuck' : ''
+}
+
+function actionLabel(s: Sled, flying: boolean) {
+  if (s.fallen) return 'Wipeout · ' + s.crashReason
+  if (s.grind) {
+    const cue = s.balance < -0.15 ? '→  ' : s.balance > 0.15 ? '←  ' : ''
+    return cue + 'Balance ' + Math.round(Math.abs(s.balance) * 100) + '%'
+  }
+  const label = flying ? s.air.activeTrick : s.air.label
+  const grabbed = flying ? s.grab > 0.5 : s.grabTime > 0.17 && label.startsWith('Landed')
+  return grabbed ? (label ? label + ' + Grab' : 'Grab') : label
 }
 
 export function createHud() {
@@ -31,22 +43,7 @@ export function createHud() {
     }
     const flying = !s.ground && !s.fallen
     if (airLabel.dataset.airborne !== String(flying)) airLabel.dataset.airborne = String(flying)
-    setText(
-      airLabel,
-      s.grind
-        ? (s.balance < -0.15 ? '→  ' : '') +
-            'Balance ' +
-            Math.round(Math.abs(s.balance) * 100) +
-            '%' +
-            (s.balance > 0.15 ? '  ←' : '')
-        : s.grab > 0.5
-          ? 'Grab'
-          : s.fallen
-            ? 'Wipeout · ' + s.crashReason
-            : flying
-              ? s.air.activeTrick
-              : s.air.label,
-    )
+    setText(airLabel, actionLabel(s, flying))
     const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
     setText(speed, Math.round(v * (metric ? 1 : 0.621371)))
     const value = s.travel * (metric ? 1 : 3.28084)

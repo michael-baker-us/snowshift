@@ -414,7 +414,8 @@ export function createRider(
     const correction = stanceSign * (0.12 * crosswind + 0.16 * guard + 0.095 * balance)
     const plant = Math.sin(s.travel * 1.38) * push
     extension = approach(extension, air.extension, air.extension > extension ? 24 : 10, dt)
-    const spread = extension + air.recovery + 0.55 * s.fall
+    const flinch = s.tumble.strike * s.fall
+    const spread = extension + air.recovery + 0.51 * flinch
     load = approach(load, edge, board ? 12 : 15, dt)
     follow = approach(follow, load, 6.5, dt)
     landing = approach(landing, s.compression, s.compression > landing ? 28 : 6, dt)
@@ -429,6 +430,7 @@ export function createRider(
       0.14 * brace +
       0.06 * Math.abs(crosswind) +
       0.35 * Math.abs(load) +
+      0.36 * s.slash +
       0.37 * s.brake +
       (style === 'original' || board ? 0.48 : 0.58) * s.tuck
     const flex = clamp(
@@ -436,7 +438,8 @@ export function createRider(
         airborne * (0.23 + 0.78 * air.tuck - 0.13 * extension) +
         0.78 * landing +
         0.56 * coil +
-        0.85 * s.fall,
+        0.23 * s.fall +
+        0.84 * flinch,
       0,
       1,
     )
@@ -489,9 +492,13 @@ export function createRider(
     deck.rotation.z = -0.51 * edge * (1 - Math.abs(heel)) + heel * 0.46
     deck.position.y = 0.128 * Math.abs(Math.sin(deck.rotation.z))
 
+    const sprawl = s.fall * s.tumble.side * stanceSign
+    const unwind = s.slash * load - 0.91 * sprawl
     const twist = motor
       ? -0.1 * load + counter * 0.24
-      : (board ? -0.71 - 0.15 * follow - 0.22 * s.brake : 0.18 * load + 0.13 * follow) + counter
+      : (board ? -0.71 - 0.15 * follow - 0.22 * s.brake : 0.18 * load + 0.13 * follow) +
+        counter +
+        0.51 * unwind
     const lean = motor
       ? 0.36 + 0.13 * pace + 0.13 * s.throttle + 0.085 * landing + 0.115 * coil - 0.11 * air.look
       : board
@@ -507,12 +514,15 @@ export function createRider(
       (board ? 0.912 : 0.935) - flex * 0.285 + breathe,
       board ? -0.02 + 0.091 * s.brake : 0.124 + 0.12 * flex,
     )
-    hips.z -= 0.066 * air.look
+    hips.z += 0.082 * s.slash - 0.066 * air.look
     if (s.grab) {
       hips.y -= s.grab * 0.25
       hips.z += s.grab * 0.09
     }
-    hips.x += 0.085 * air.recovery * Math.sign(air.spin)
+    // Settle the loaded hip onto the shoulder side, independent of
+    // the boarder's normal stance offset.
+    hips.x *= 1 - s.fall
+    hips.x += -(board ? 0.066 : 0.14) * sprawl + 0.085 * air.recovery * Math.sign(air.spin)
     if (motor)
       hips.set(
         0.146 * load,
@@ -585,7 +595,8 @@ export function createRider(
         0.1 * flex +
         (miniature ? -0.024 : 0.14) * tuck +
         0.37 * air.look,
-      -0.21 * look +
+      0.42 * unwind -
+        0.21 * look +
         0.28 * guard -
         0.16 * s.steer -
         0.085 * load -
@@ -616,9 +627,9 @@ export function createRider(
         ski.position.set(
           (s.spacing - 0.082 * air.tuck) * side,
           0.024 * Math.abs(edge) + side * lift,
-          -0.093 * inside + side * 0.081 * air.tuck,
+          -0.093 * inside + side * (0.081 * air.tuck + 0.18 * sprawl),
         )
-        ski.rotation.set(0, side * s.wedge, -edge * 0.49, 'YXZ')
+        ski.rotation.set(0, side * (s.wedge + 0.19 * s.fall), -edge * 0.49, 'YXZ')
         boot.position.copy(ski.position)
         boot.rotation.copy(ski.rotation)
       }
@@ -683,6 +694,8 @@ export function createRider(
       glove.position.lerp(axis, tuck * (1 - push))
       // Reach and drive both poles in the first strides, then fold into
       // the tuck. Widen the stance on a skid and shield the near arm.
+      glove.position.y -= 0.21 * side * unwind
+      glove.position.z += side * 0.18 * s.slash
       const shield = Math.max(0, guard * side)
       const reachOut = 0.11 * Math.abs(balance) + 0.07 * Math.abs(crosswind)
       glove.position.y += 0.254 * shield + reachOut + 0.062 * side * balance
@@ -706,6 +719,19 @@ export function createRider(
         const polePlant = side * swing * (1 - airborne)
         glove.position.y -= 0.057 * polePlant
         glove.position.z -= 0.105 * polePlant
+      }
+      // Fold the downhill elbow to break the fall. The free arm swings
+      // across the chest, then reaches out while the feet settle.
+      if (s.fallen) {
+        const low = side * sprawl < 0
+        glove.position.lerp(
+          axis.set(
+            low ? -side * 0.11 : side * 0.24,
+            -0.11 - 0.23 * flinch,
+            low ? -0.44 : -0.36 + flinch * 0.46,
+          ),
+          s.fall,
+        )
       }
       if (side > 0 && s.grab > 0) glove.position.lerp(axis.set(0.12, -0.55, 0.12), s.grab)
       // Keep the target within reach even during a hard reversal.

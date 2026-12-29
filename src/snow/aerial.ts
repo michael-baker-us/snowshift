@@ -26,7 +26,7 @@ export type AirBody = Pick<
   | 'air'
   | 'crash'
   | 'fallen'
-  | 'fallSide'
+  | 'tumble'
   | 'fall'
 >
 
@@ -317,8 +317,13 @@ export class Aerial {
     this.spin = Math.max(-1, Math.min(1, residual))
     this.flip = Math.max(-0.28, Math.min(0.28, pitch))
     if (caught || impact > 14) {
-      const reason = Math.abs(pitch) > 0.91 ? 'Missed flip' : caught ? 'Caught edge' : 'Hard landing'
-      s.crash(reason, residual || pitch || s.vx)
+      const reason =
+        Math.abs(pitch) > 0.91 ? 'Missed flip' : caught ? 'Caught edge' : 'Hard landing'
+      s.crash(
+        reason,
+        residual || pitch || s.vx,
+        Math.hypot(impact, crossed * Math.hypot(s.v, s.vx)),
+      )
       return
     }
     if (missed || error > 0.56 || across > 0.74) this.result = 'Off balance'
@@ -372,9 +377,19 @@ export function rotateTrick(object: T.Object3D, s: AirBody) {
   object.translateY(-pivot)
   if (air.switchStance && !s.motor) object.rotateY(Math.PI)
   if (s.fallen) {
-    const side = s.fallSide * (air.switchStance && !s.motor ? -1 : 1)
-    const roll = s.fall * (s.motor ? 1.06 : 1.43)
-    object.translateY(Math.sin(roll) * (s.motor ? 0.52 : s.skiing ? 0.265 : 0.15))
+    const fall = s.tumble
+    const side = fall.side * (air.switchStance && !s.motor ? -1 : 1)
+    const roll = fall.roll * fall.down
+    const pitch = -(s.motor ? 0.08 : 0.19 + 0.36 * fall.strike) * s.fall
+    // Support the low runner on the slope, then the shoulder as the
+    // boots kick up. Keep the rotation centred near the hips.
+    const width = s.motor ? 0.57 : s.skiing ? 0.28 : 0.15
+    const gear = width * Math.sin(roll) + Math.abs(Math.cos(roll) * Math.sin(pitch)) * 0.82
+    const shoulder = 0.28 * Math.sin(roll) - 1.1 * Math.cos(roll)
+    object.translateY(Math.max(gear, shoulder))
+    object.rotateY(fall.twist * fall.down * (s.motor ? 0.38 : 1))
+    object.translateX(side * Math.sin(roll) * (s.motor ? 0.23 : 0.53))
     object.rotateZ(side * roll)
+    object.rotateX(pitch)
   }
 }

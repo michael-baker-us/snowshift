@@ -414,3 +414,6 @@ body[data-escape] #wl-hud.falling small {
 #rear-view span {
   margin-left: 4px;
 }
+body:not([data-state='paused']) #wl-links #wl-look {
+  display: none;
+}

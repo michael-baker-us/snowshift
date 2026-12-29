@@ -53,6 +53,40 @@ export class JumpSwipe {
   }
 }
 
+// Only arm after a sideways push. Moving farther across the screen
+// moves the origin along with the thumb, so a diagonal is still one axis.
+export class CarveHook {
+  private x = 0
+  private y = 0
+  private side = 0
+  private vertical = false
+  pressure = 0
+
+  reset() {
+    this.side = this.pressure = 0
+    this.vertical = false
+  }
+
+  move(x: number, y: number, turn: number, down: number) {
+    const side = Math.sign(turn)
+    if (this.side && (side !== this.side || Math.abs(turn) < 0.25)) this.reset()
+    if (!this.side && Math.abs(down) > 20) this.vertical = true
+    if (this.vertical) return
+    if (!this.side) {
+      if (Math.abs(turn) < 0.4) return
+      this.side = side
+      this.x = x
+      this.y = y
+    }
+    const run = Math.abs(x - this.x)
+    if (!this.pressure && (y < this.y || run > 0.7 * (y - this.y))) {
+      this.x = x
+      this.y = y
+    }
+    this.pressure = smooth((y - this.y - 18) / 29)
+  }
+}
+
 type Stroke = {
   id: number
   x: number
@@ -67,6 +101,10 @@ type Stroke = {
 
 export class Swipes {
   private stroke?: Stroke
+  private readonly hook = new CarveHook()
+  private pulse = 0
+  private hooked = 0
+  slash = 0
   private amount = 0
   private remaining = 0
   private duration = 0
@@ -84,6 +122,8 @@ export class Swipes {
 
   center() {
     this.amount = this.remaining = 0
+    this.hook.reset()
+    this.pulse = this.hooked = this.slash = 0
   }
 
   takeoff() {
@@ -96,6 +136,8 @@ export class Swipes {
 
   press(id: number, x: number, y: number, width: number, height: number, sensitivity: number) {
     if (this.stroke) return false
+    this.hook.reset()
+    this.hooked = this.pulse = this.slash = 0
     const reach = clamp(Math.min(width, height) * 0.24, 78, 112) / Math.sqrt(sensitivity)
     this.stroke = { id, x, y, reach, held: 0, peak: 0, air: false, resting: 0 }
     return true
@@ -153,6 +195,9 @@ export class Swipes {
     const strength = unit((p.peak - threshold) / (p.reach - threshold))
     const pressure = (0.16 + 0.84 * strength) * smooth(distance / threshold)
     this.amount = sign * pressure
+    this.hook.move(x, y, this.amount, dy)
+    this.slash = this.hook.pressure
+    if (!this.slash) this.hooked = 0
     this.duration = 0.22 + 0.55 * strength
     this.remaining = this.duration
     return cue
@@ -180,6 +225,13 @@ export class Swipes {
     if (p.air) return
     if (p.direction === 'down') this.stopping = Math.max(0.12, 0.27 + 0.53 * this.pressure - p.held)
     if (p.direction === 'left' || p.direction === 'right') {
+      // Keep a quick hook that arrived between ticks, but don't replay
+      // a whole steering arc after the rider deliberately releases a slash.
+      if (this.slash > 0) {
+        this.pulse = Math.max(0, 0.105 - this.hooked)
+        if (!this.pulse) this.center()
+        return
+      }
       // A held turn has already delivered most of the requested arc.
       this.remaining = Math.max(0, this.duration - p.held)
       if (!this.remaining) this.center()
@@ -201,6 +253,12 @@ export class Swipes {
       this.stopping = Math.max(0, this.stopping - dt)
     }
     if (!this.amount) return 0
+    if (this.pulse > 0) {
+      this.pulse = Math.max(0, this.pulse - dt)
+      return this.amount
+    }
+    if (this.slash && !p) this.center()
+    if (this.slash) this.hooked += dt
     if (p && !p.air && (p.direction === 'left' || p.direction === 'right')) {
       p.held += dt / turnTime
       return this.amount

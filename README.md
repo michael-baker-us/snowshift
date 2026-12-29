@@ -37,7 +37,7 @@ Try [Poly in Chase](https://michael-baker-us.github.io/wildline/?home=pass&style
 
 Use `?level=pass&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](art/style-prompts.md) for the texture sources and menu capture workflow.
 
-**Photo mode** in Pause hides the controls for a screenshot. Tap to return.
+**Photo mode** in Pause hides the controls for a screenshot. Choose **Look back** when paused to see your last turns from below. Tap either view to return.
 
 Rally, boating and surfing live in [Wildline Extras](https://github.com/michael-baker-us/wildline-extras).
 
@@ -91,8 +91,8 @@ With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways
 | Try a 180 on skis or a board | Start a spin, then swipe the other way early | Tap ← then →, or → then ← |
 | Try a 720 or double flip | Repeat the first swipe | Tap the same direction twice |
 | Open up to slow rotation | In Joystick mode, pull down late unless repeating a backflip | Space |
-| Grab in Summit Park | Hold still in the air | Hold J in the air |
-| Recover when **Get up** appears | Hold still, then swipe up | Tap J |
+| Grab on skis or a snowboard | Hold still in the air | Hold Shift or J in the air |
+| Recover from a wipeout | Tap when **Tap to rise** appears | Tap J when prompted |
 
 You can also use Q / E to spin and F / B to flip.
 
@@ -108,7 +108,9 @@ Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To swi
 
 Flick to adjust your line or hold a turn to traverse the slope. Release to glide along the new line. Ease your thumb toward its starting point to relax the turn, then move past it to change edges. To face downhill again, tap the slope in either touch mode or press **X** on the keyboard. A new turn cancels the correction. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can leave the trail and weave through the trees. On Summit Park the safety nets mark the boundary.
 
-Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. Use the jump gesture or J when **Get up** appears to recover early, or wait for the rider to stand up. You resume where you fell.
+For a **slash**, steer sideways and hook down without lifting, or hold **Shift** as you turn. On the snowmobile this starts a drift. A deeper hook swings the tail farther out and scrubs more speed. Lift to glide on the new line. In Swipes, your previous tuck or throttle resumes. Start a separate downward stroke to brake.
+
+Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. The rider rebounds, hits the snow and slides. Tap the slope or press J when prompted to recover early, or wait for the rider to stand up. You resume where you fell.
 
 Push forward from a slow glide on skis to plant the poles, then settle into a tuck. The rider looks into the turn and bends ahead of a bump. Crossing a bank of powder slows one ski before the other. A snowboarder reaches out for balance in a skid, while the snowmobile rider lifts off the seat to absorb a rise. Brush a snow-covered spruce to see the near arm react and powder cling to that shoulder. Holding an edge or tucking reduces the effect of a gust.
 
@@ -118,13 +120,13 @@ The [skier](docs/skier.jpg) cuts two narrow tracks, changes direction quickly, a
 
 **Joystick with two thumbs** — Touch down first with your steering thumb. Put the other thumb down to carry over your current tuck or throttle. The control splits into horizontal steering and vertical speed. Slide the speed thumb down to brake. Lift either thumb to release its control. [Watch a two-thumb run](docs/handling.mp4).
 
-Pause to adjust steering sensitivity, camera distance, wind, and units. Lower sensitivity gives keyboard taps a gentler response while held keys still reach a full turn. Higher sensitivity brings the edges in sooner. On touch, sensitivity changes how far to swipe or drag for a full turn. The browser remembers the setting. Sound starts off.
+Pause to adjust steering sensitivity, camera distance, wind, and units. Lower sensitivity gives keyboard taps a gentler response while held keys still reach a full turn. Higher sensitivity brings the edges in sooner. On touch, sensitivity changes how far to swipe or drag for a full turn. The browser remembers the setting. Sound starts on drop-in. Tap the speaker or press **M** to mute. The game remembers this choice across visits. Listen for the edge scrape as the tail slides, the wind on a jump, and a second thump when your shoulder hits the snow.
 
 [Compare the chase cameras](docs/speed-comparison.mp4) on the same run. The camera moves closer to the snow as you accelerate and eases back for jumps. Enable Reduce Motion on your device to keep the field of view steady.
 
 On the snowmobile, try coasting to the lift, then accelerate and turn. The front skis cut two thin grooves. The rear track presses a wider tread between them and throws a plume of powder as you add power. Pull down to brake and watch the tail light reflect on the snow.
 
-You can also change **Ride settings → Weather** at the start or while paused. Frostline Pass starts with flurries. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. Tap the speaker for audio. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
+You can also change **Ride settings → Weather** at the start or while paused. Frostline Pass starts with flurries. Clear opens the sky, Snowfall adds larger flakes, Fog limits visibility, and Blizzard sends sheets of snow across the trail. Thunderstorm brings snow, lightning over the ridge and delayed thunder. The system’s Reduce Motion preference disables lightning flashes. The [weather preview](docs/weather.mp4) includes one flash.
 
 Carve across the slope at golden hour and watch the sunlight catch the loose snow beside your tracks. High banks settle into the grooves. Fresh snowfall gradually fills them in, especially behind a ridge in a crosswind. Switch to **Clear** to keep the packed lines visible while nearby powder still moves. The settling and lighting were inspired by [wobble FX’s snow lab](https://github.com/dxu/wobble-fx/tree/main/snow).
 
@@ -146,6 +148,7 @@ To test the wind, watch the flags and low sheets of blowing snow as a gust cross
 | Hold W or ↑ | Accelerate the snowmobile or tuck on skis or a snowboard |
 | A and D, left and right arrows, or pointer drag | Steer |
 | Space, S, or down arrow | Brake |
+| Shift | Slash or drift while turning, grab in the air on skis or a board |
 | C | Switch between Chase and Isometric |
 | P or Escape | Pause |
 | R | Return to the launch |

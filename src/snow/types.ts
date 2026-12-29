@@ -11,6 +11,8 @@ export type WindMode = 'variable' | 'calm' | 'left' | 'right' | 'breeze' | 'gust
 export interface Drive {
   turn: number
   turnResponse?: number
+  slash?: number
+  grab?: boolean
   straighten?: boolean
   tuck: number
   throttle: number
@@ -58,7 +60,7 @@ export interface Prop extends Position {
   flex?: number
 }
 
-export type Impact = (prop: Prop | null, force: number, kind?: 'brush') => void
+export type Impact = (prop: Prop | null, force: number, kind?: 'brush' | 'tumble') => void
 export type Release = (
   tree: Prop,
   force: number,

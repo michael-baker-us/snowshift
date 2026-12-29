@@ -241,28 +241,40 @@ export class SnowWake {
     const { density, width, rows, stride } = this
     this.follow(s.x, s.d)
     const speed = Math.hypot(s.v, s.vx)
-    if (!s.ground || speed < 0.12) {
+    const sliding = s.fall > 0.64
+    if (!s.ground || (speed < 0.12 && !(sliding && s.tumble.strike > 0.32))) {
       s.track.plow = 0
       for (const blade of s.runners) blade.plow = 0
       return
     }
     // Press the entire snowboard once. The two edges still emit separately.
-    const contacts = s.board ? 1 : s.runners.length + (s.motor ? 1 : 0)
+    // A hip or the side of the chassis flattens a single broad patch
+    // across the direction of travel instead of cutting parallel tracks.
+    const single = s.board || sliding
+    const contacts = single ? 1 : s.runners.length + (s.motor ? 1 : 0)
     for (let contact = 0; contact < contacts; contact++) {
       const track = contact === s.runners.length
       const runner = track ? s.track : s.runners[contact]
-      const c = Math.cos(runner.yaw ?? s.yaw),
-        t = Math.sin(runner.yaw ?? s.yaw)
+      const yaw = (runner.yaw ?? s.yaw) + (sliding ? s.tumble.twist * s.tumble.down : 0)
+      const c = Math.cos(yaw),
+        t = Math.sin(yaw)
       const { depth } = runner
-      const load = s.board ? 1 + 0.69 * s.compression : runner.load
-      const churn = s.board ? Math.max(runner.churn, s.runners[1].churn) : runner.churn
-      const narrow = this.bankCompression > 0 && s.skiing
-      const halfWidth =
-        (track ? 0.203 : narrow ? 0.059 : s.ride.width) * (1 + 0.428 * churn + 0.263 * depth)
+      const load = single ? 1 + 0.69 * s.compression : runner.load
+      const churn = sliding
+        ? 1
+        : s.board
+          ? Math.max(runner.churn, s.runners[1].churn)
+          : runner.churn
+      const narrow = !sliding && this.bankCompression > 0 && s.skiing
+      const halfWidth = sliding
+        ? s.motor
+          ? 0.51
+          : 0.33
+        : (track ? 0.203 : narrow ? 0.059 : s.ride.width) * (1 + 0.428 * churn + 0.263 * depth)
       const dig = (255 * penetration(depth, load, churn)) / cutScale
-      const cx = ((s.board ? s.x : runner.x) - this.x) * density - 0.5
-      const cy = ((s.board ? s.d : runner.d) - this.d) * density - 0.5
-      const reach = track ? 0.71 : s.ride.reach
+      const cx = ((single ? s.x : runner.x) - this.x) * density - 0.5
+      const cy = ((single ? s.d : runner.d) - this.d) * density - 0.5
+      const reach = sliding ? (s.motor ? 1.12 : 0.61) : track ? 0.71 : s.ride.reach
       const tail = reach - 0.08
       const rx = (halfWidth * 1.16 + reach * Math.abs(t)) * density
       const ry = (reach + halfWidth * 1.16 * Math.abs(t)) * density
@@ -326,14 +338,15 @@ export class SnowWake {
           }
         }
       }
-      const area = (moved * cutScale) / (255 * density * density * speed * tick)
+      const area = (moved * cutScale) / (255 * density * density * Math.max(0.12, speed) * tick)
       runner.plow = approach(
         runner.plow,
         clamp(area / (track ? 0.103 : s.board ? 0.082 : 0.052), 0, 1.8),
         14,
         tick,
       )
-      if (s.board) s.runners[1].plow = runner.plow
+      if (single) s.runners[1].plow = runner.plow
+      if (sliding) s.track.plow = 0
     }
     this.changed = true
   }

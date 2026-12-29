@@ -110,12 +110,14 @@ export function chaseCamera(camera: PerspectiveCamera, styled = false) {
     const framing = (inPark ? 1.14 : 1) * zoom * (1 - close * 0.036)
     const reach = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
     const back = reach * Math.cos(orbit)
-    const up = framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion)
+    const up =
+      framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion)
     // A small over-the-shoulder offset keeps both bindings visible on a glide.
-    const shoulder = s.board ? -0.84 * motion * zoom : 0
+    const shoulder =
+      (s.board ? -0.84 * motion * zoom : 0) + (reduced ? 0 : 0.54 * s.fall * s.tumble.side)
     const camX = s.x - lag + shoulder - reach * Math.sin(orbit)
     const camY = Math.max(anchorY + up, height(camX, s.d - back) + 1.1 - 0.35 * lens.rush)
-    shake = reduced ? 0 : shake * Math.exp(-dt * 6)
+    shake = reduced ? 0 : shake * Math.exp(-dt * 8)
     camera.position.set(
       camX + shake * 0.1 * Math.sin(102 * time),
       camY + shake * 0.14 * Math.cos(133 * time),
@@ -135,12 +137,12 @@ export function chaseCamera(camera: PerspectiveCamera, styled = false) {
     )
     camRoll = approach(camRoll, reduced ? 0 : -s.edge * (0.032 + lens.rush * 0.021), 5, dt)
     camera.rotation.set(
-      -look + close * 0.017,
+      -look + close * 0.017 - (reduced ? 0 : 0.1 * s.fall),
       -Math.atan2(s.x - camX + shoulder, back) - lead + Math.atan2(shoulder, back) * 0.81,
       camRoll,
       'YXZ',
     )
-    camera.fov = lens.fov - close * (3.4 + lens.rush * 11.5)
+    camera.fov = lens.fov - (reduced ? 0 : 5 * s.fall) - close * (3.4 + lens.rush * 11.5)
     camera.updateProjectionMatrix()
   }
   return { lens, reset, impact, follow }

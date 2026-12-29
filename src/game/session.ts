@@ -44,7 +44,7 @@ const skills: Record<Course, string> = {
   pass: 'Carve at speed',
   park: 'Land jumps and tricks',
 }
-export function session(course: Course) {
+export function session(course: Course, lookBack: (active: boolean) => void) {
   const touch = new TouchControls(course)
   const events = calendar[course]
   const id = query.get('event')
@@ -65,13 +65,15 @@ export function session(course: Course) {
   back.href = home
   dialog.insertAdjacentHTML(
     'beforeend',
-    `<div id="wl-links"><a href="${home}">Wildline home</a><button id="wl-photo">Photo mode</button></div>`,
+    `<div id="wl-links"><a href="${home}">Wildline home</a><button id="wl-look">Look back</button><button id="wl-photo">Photo mode</button></div>`,
   )
-  el('#wl-photo').onclick = (ev) => {
+  function photo(ev: MouseEvent, uphill: boolean) {
     ev.stopPropagation()
+    if (uphill) lookBack(true)
     dialog.classList.add('wl-photo')
     document.body.classList.add('wl-photo')
     const exit = () => {
+      if (uphill) lookBack(false)
       dialog.classList.remove('wl-photo')
       document.body.classList.remove('wl-photo')
       dialog.removeEventListener('click', exit)
@@ -80,6 +82,8 @@ export function session(course: Course) {
     dialog.addEventListener('click', exit)
     dialog.addEventListener('close', exit)
   }
+  el('#wl-photo').onclick = (e) => photo(e, false)
+  el('#wl-look').onclick = (e) => photo(e, true)
   if (!competition || !event || preview)
     return {
       touch,
@@ -289,7 +293,9 @@ export function session(course: Course) {
       else if (touch.mobile && (course === 'park' || mountainCourse(course)))
         instructions = 'Swipe in the air to spin or flip.'
       if (e.kind === 'score' && e.ride)
-        instructions += touch.mobile ? ' Hold still in the air to grab.' : ' · Hold J in air to grab'
+        instructions += touch.mobile
+          ? ' Hold still in the air to grab.'
+          : ' · Hold J in air to grab'
       card.innerHTML = `<div class="wl-brief">${label}<strong>${e.brief ? e.name : e.kind === 'score' ? 'Score attack' : e.kind === 'trial' ? 'Time trial' : e.kind === 'clean' ? 'Clean run' : 'Survival'}</strong>
    <p>${objective(e)}</p>
    <div class="wl-goals">${goals}</div>

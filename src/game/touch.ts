@@ -12,14 +12,14 @@ const choice = `<div class="touch-choice" role="group" aria-label="Touch control
 </div>`
 
 function help(course: Course, swipe: boolean) {
-  if (!swipe) {
-    if (course === 'glacier')
-      return 'Drag to steer. Slide up for power or down to brake. Hold down to reverse.'
-    return 'Drag to carve. Lift to glide. Tap to point downhill.\n↑ Speed · ↓ Brake · Second thumb for speed'
-  }
-  const turn = 'Flick sideways to steer. Swipe farther for a tighter turn. Tap to straighten.\n'
-  if (course === 'glacier') return turn + '↑ Full power · ↓ Brake and hold to reverse'
-  return 'Swipe to carve. Lift to glide on that line. Tap to point downhill.\n↑ Speed · ↓ Brake'
+  const steer = swipe ? 'Swipe' : 'Drag'
+  const hook = steer + ' sideways, then hook down to slide.'
+  if (course === 'glacier') return hook + '\n↑ Power · ↓ Brake · Hold ↓ to reverse'
+  return (
+    hook +
+    '\nTap for downhill · ↑ Speed · ↓ Brake' +
+    '\nHold then swipe ↑ to jump. Hold in air to grab.'
+  )
 }
 
 // Shared by briefings, pause sheets and free roam. Desktop keeps its mouse
@@ -68,8 +68,12 @@ export class TouchControls {
   }
 
   move(e: PointerEvent) {
+    const wasSliding = this.input.slash > 0
     const cue = this.input.move(e.pointerId, e.clientX, e.clientY, this.tricks)
     if (cue) this.signal(cue, e)
+    else if (!wasSliding && this.input.slash) {
+      this.show(document.body.dataset.vehicle === 'snowmobile' ? 'Drift' : 'Slash', 'slash', e)
+    }
   }
 
   release(e: PointerEvent) {
@@ -97,7 +101,7 @@ export class TouchControls {
         String(button.dataset.control === document.body.dataset.controls),
       )
     for (const hint of document.querySelectorAll('.touch-help'))
-      hint.textContent = help(this.course, this.enabled) + '\nHold still, then swipe ↑ to jump.'
+      hint.textContent = help(this.course, this.enabled)
   }
 
   private label(cue: Gesture) {
@@ -112,8 +116,12 @@ export class TouchControls {
 
   private signal(cue: Gesture, e: PointerEvent) {
     this.onGesture?.(cue, this.tricks)
+    this.show(arrows[cue] + ' ' + this.label(cue), cue, e)
+  }
+
+  private show(text: string, cue: string, e: PointerEvent) {
     const node = this.feedback
-    node.textContent = arrows[cue] + ' ' + this.label(cue)
+    node.textContent = text
     node.dataset.gesture = cue
     node.style.left = clamp(e.clientX, 60, innerWidth - 60) + 'px'
     node.style.top = clamp(e.clientY - 70, 54, innerHeight - 50) + 'px'

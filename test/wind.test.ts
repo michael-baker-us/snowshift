@@ -64,6 +64,10 @@ test('a glancing pass dusts the near side without triggering a trunk hit', () =>
     for (let i = 0; i < 55; i++) {
       s.step({ turn: 0 }, [tree], (p, force, kind) => {
         events.push(kind ?? 'trunk')
+        if (kind === 'tumble') {
+          assert.equal(p, null)
+          return
+        }
         assert.ok(p)
         knock(p, s, force, { time: i * tick, at: () => 0 }, () => {})
       })
@@ -75,7 +79,7 @@ test('a glancing pass dusts the near side without triggering a trunk hit', () =>
     clear = drive(4)
   assert.deepEqual(clear.events, [])
   assert.deepEqual(edge.events, ['brush'])
-  assert.ok(middle.events.includes('trunk'))
+  assert.deepEqual(middle.events.slice(-2), ['trunk', 'tumble'])
   assert.ok(clear.s.v > edge.s.v && edge.s.v > middle.s.v)
   assert.ok(edge.s.coating[1] > edge.s.coating[0])
   const start = edge.s.coating[1]

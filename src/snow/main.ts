@@ -26,7 +26,9 @@ document.body.innerHTML = markup
 
 const levelParam = query.get('level')
 const level = snowCourse(levelParam) ? levelParam : 'pass'
-const game = session(level)
+const game = session(level, (active) => {
+  if (state === 'paused') world.frame(0, true, input, active ? 'uphill' : undefined)
+})
 if (game.event) el('header').append(el('#wl-hud'))
 const forced = level === 'glacier' ? 'snowmobile' : game.event?.ride
 selectLevel(level, game.event?.id === 'pipe', !!game.escape)
@@ -89,7 +91,7 @@ if (level === 'glacier') {
   el('#trickHint .touch').textContent = 'Hold then swipe ↑ to jump'
   el('#trickHint .keys').textContent = 'Hold and release J to jump'
 } else {
-  el('#intro .swipe-only').textContent = 'Swipe to carve · Tap for downhill · ↑ Speed · ↓ Brake'
+  el('#intro .swipe-only').textContent = 'Swipe to carve · Hook ↓ to slash · Tap for downhill'
   for (const hint of document.querySelectorAll('.help.keys'))
     hint.insertAdjacentHTML('beforeend', '<i></i> <kbd>X</kbd> Downhill')
 }
@@ -136,12 +138,17 @@ for (const button of levels)
   }
 function change(next: GameState) {
   state = document.body.dataset.state = next
+  if (next !== 'running') sound.pause()
   ride.reset()
   el('#status').style.display = 'none'
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 function start() {
   change('running')
+  if (!preview) {
+    sound.start()
+    showSound()
+  }
   last = performance.now()
 }
 function settings() {
@@ -173,12 +180,17 @@ el('#resume').onclick = el('#close').onclick = () => dialog.close()
 el('#again').onclick = el('#reset').onclick = restart
 el('#start').onclick = start
 el('#options').onclick = el('#hold').onclick = settings
-el('#audio').onclick = () => {
-  const on = sound.toggle()
+function showSound() {
+  const on = sound.enabled
   el('#audio')
     .querySelector('use')!
     .setAttribute('href', on ? '#sound' : '#mute')
   el('#audio').setAttribute('aria-label', on ? 'Mute sound' : 'Enable sound')
+}
+showSound()
+el('#audio').onclick = () => {
+  sound.toggle(state === 'running')
+  showSound()
   el('#audio').blur()
 }
 const ride = bindRide(input, game.touch, preferences, () => state, start, restart, settings)
@@ -191,7 +203,6 @@ function animate(t: number) {
   const dt = clamp((t - last) / 1000, 0, 0.075)
   last = t
   if (state === 'finished' || state === 'paused' || (dialog.open && state === 'ready')) {
-    sound.update(null, true)
     requestAnimationFrame(animate)
     return
   }
@@ -233,7 +244,7 @@ function animate(t: number) {
       change('finished')
     }
   }
-  sound.update(s, false, world.conditions, state === 'running' ? game.run?.escape?.pressure : 0)
+  if (state === 'running' && !preview) sound.update(s, world.conditions, game.run?.escape?.pressure)
   requestAnimationFrame(animate)
 }
 el('#load').textContent = 'Loading ' + el('#levelName').textContent + '…'
@@ -244,6 +255,7 @@ world = await createWorld(
   !!game.event,
   ride.sampleDrive,
   game.escape,
+  sound.hit,
 )
 await world.prepare(input)
 animate((last = performance.now()))

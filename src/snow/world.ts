@@ -14,7 +14,7 @@ import { createRenderer, pixelRatio, style } from '../shared/renderer.ts'
 import { loadClouds } from '../shared/clouds.ts'
 import { chaseCamera, rideView } from './chase.ts'
 import { modelMesh } from '../shared/models.ts'
-import type { Prop, GameInput, Level } from './types.ts'
+import type { Prop, GameInput, Level, Impact } from './types.ts'
 import { venue, courseDye } from './scenery/venue.ts'
 import { mountain, inPipe, inGlacier, inPark, selectLevel } from './park.ts'
 import * as T from 'three/webgpu'
@@ -39,6 +39,7 @@ export async function createWorld(
   event = false,
   sampleDrive?: (player: Sled, dt: number) => void,
   readEscape?: () => Escape,
+  sound?: (s: Sled, ...args: Parameters<Impact>) => void,
 ) {
   // Only free ride can switch between the pass and park without navigating.
   const includePark = initial === 'park' || (!event && !forecastPreview && initial === 'pass')
@@ -157,10 +158,14 @@ export async function createWorld(
   }
   resize()
   window.addEventListener('resize', resize)
-  function hit(p: Prop | null, force: number, kind?: 'brush') {
+  function hit(p: Prop | null, force: number, kind?: 'brush' | 'tumble') {
+    sound?.(player, p, force, kind)
     if (p?.type === 'Spruce') knock(p, player, force, air.flow, fx.release)
     if (kind !== 'brush') fx.hit(p, force, player)
-    chase.impact(force, kind === 'brush' ? 'brush' : p ? 'collision' : 'landing')
+    chase.impact(
+      force,
+      kind === 'brush' ? 'brush' : p || kind === 'tumble' ? 'collision' : 'landing',
+    )
   }
   let sampleTime = 0,
     frames = 0,
@@ -199,7 +204,7 @@ export async function createWorld(
   }
 
   let focusDistance = 5
-  function update(dt: number, playing: boolean, input: GameInput, riderAngle?: number) {
+  function update(dt: number, playing: boolean, input: GameInput, riderAngle?: number | 'uphill') {
     updateResolution(dt, playing)
     time += dt
     player.setRider(input.rider)
@@ -232,7 +237,18 @@ export async function createWorld(
     // Keep the chase rig warm so returning from overhead has no stale lag.
     chase.follow(s, motion, input.zoom, portrait, motionPreference.matches, time, dt)
     const isometric = input.isometric && riderAngle === undefined
-    if (riderAngle !== undefined) {
+    if (riderAngle === 'uphill') {
+      // Pause photo taken from ahead of the rider. Aim uphill along the
+      // incoming line so the last turn is visible behind the bindings.
+      const heading = Math.atan2(s.vx, Math.max(s.v, 5)) + 0.36
+      const reach = (s.motor ? 5.1 : 3.65) + portrait * 0.64
+      const x = s.x + reach * Math.sin(heading)
+      const d = s.d + reach * Math.cos(heading)
+      camera.position.set(x, Math.max(s.y + 2.2, height(x, d) + 1.28), -d)
+      camera.lookAt(s.x, s.y + 1.26, -s.d)
+      camera.fov = 50 + 8 * portrait
+      camera.updateProjectionMatrix()
+    } else if (riderAngle !== undefined) {
       // Orbit the camera, leaving the boots, shadows and tracks on the slope.
       // Looking uphill foreshortens the downhill end of the skis. Leave
       // room for the tips and the controls along the bottom of the view.
@@ -306,7 +322,7 @@ export async function createWorld(
       update(0, false, input)
       await renderer.compileAsync(scene, camera)
     },
-    frame(dt: number, playing: boolean, input: GameInput, riderAngle?: number) {
+    frame(dt: number, playing: boolean, input: GameInput, riderAngle?: number | 'uphill') {
       update(dt, playing, input, riderAngle)
       if (art) art.render(focusDistance)
       else if (pipeline) pipeline.render()
