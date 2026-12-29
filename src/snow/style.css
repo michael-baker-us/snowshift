@@ -631,6 +631,23 @@ body[data-state='ready'] #levels {
   top: max(95px, calc(var(--safe-top, env(safe-area-inset-top)) + 66px));
   font: 700 14px Barlow;
   background: #10274296;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+}
+#airLabel[data-cue]:not([data-cue='']) {
+  background: #0c233de0;
+}
+#airLabel[data-cue]:not([data-cue=''])::after {
+  content: attr(data-cue);
+  display: inline-block;
+  color: #ffdaaf;
+  border-left: 1px solid #ffffff45;
+  margin-left: 10px;
+  padding-left: 10px;
+  font-size: 13px;
 }
 body[data-state='ready'] #trickHint,
 body[data-state='running'] #airLabel:not(:empty) {
@@ -664,7 +681,15 @@ body[data-state='running'] #airLabel:not(:empty) {
   }
   #airLabel {
     top: 25px;
-    font-size: 16px;
+    /* Leave room for the camera and pause buttons beside long combinations. */
+    --controls-width: calc(203px + max(var(--edge), var(--safe-right, env(safe-area-inset-right))));
+    max-width: calc(100vw - 2 * var(--controls-width));
+  }
+}
+@media (max-height: 550px) and (max-width: 719px) {
+  #airLabel {
+    top: 70px;
+    max-width: calc(100vw - 48px);
   }
 }
 @media (max-width: 690px) and (min-height: 551px) {

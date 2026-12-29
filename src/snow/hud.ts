@@ -4,9 +4,14 @@ import type { Sled } from './physics.ts'
 import { el, setText } from '../shared/dom.ts'
 import { clockLabel } from './atmosphere/day.ts'
 
+function stance(s: Sled, switched: boolean) {
+  return switched ? 'Switch' : s.board ? 'Regular' : 'Forward'
+}
+
 function statusLabel(s: Sled, input: GameInput) {
   if (s.canRise) return document.body.dataset.controls ? 'Tap to rise' : 'J · Get up'
   if (s.fallen) return ''
+  if (!s.motor && !s.ground && s.air.spinMove) return ''
   if (s.revert.active) return s.air.switchStance ? (s.board ? 'Regular' : 'Forward') : 'Switching'
   if (s.air.preload > 0) return s.air.preload >= 1 ? 'Jump ready' : 'Charging'
   if (s.ground && !s.grind && s.slash > 0.14) return s.motor ? 'Drift' : 'Slash'
@@ -35,8 +40,10 @@ function actionLabel(s: Sled, flying: boolean, metric: boolean) {
       : Math.round(s.air.distance * 3.28084) + ' ft'
     return label && !long ? label + ' · ' + mark : mark + ' · ' + s.air.flightTime.toFixed(1) + ' s'
   }
-  if (!flying || s.grab < 0.85) return label
-  return label ? label + ' + ' + s.grabName : s.grabName
+  if (!flying) return label
+  const trick = s.grab < 0.85 ? label : label ? label + ' + ' + s.grabName : s.grabName
+  if (s.motor || !s.air.spinMove) return trick
+  return trick + ' → ' + stance(s, s.air.landingSwitch)
 }
 
 export function createHud() {
@@ -58,6 +65,13 @@ export function createHud() {
     const flying = !s.ground && !s.fallen
     if (airLabel.dataset.airborne !== String(flying)) airLabel.dataset.airborne = String(flying)
     setText(airLabel, actionLabel(s, flying, metric))
+    const spin = flying && !s.motor && s.air.spinMove
+    let cue = ''
+    if (spin && s.air.alternateTarget(s, spin)) {
+      const next = stance(s, !s.air.landingSwitch)
+      cue = document.body.dataset.controls ? 'Tap for ' + next : 'Z for ' + next
+    }
+    if (airLabel.dataset.cue !== cue) airLabel.dataset.cue = cue
     const v = Math.hypot(s.v, s.vx, s.vy) * 3.6
     setText(speed, Math.round(v * (metric ? 1 : 0.621371)))
     setText(units, metric ? 'KM/H' : 'MPH')

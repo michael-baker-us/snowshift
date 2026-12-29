@@ -273,6 +273,103 @@ test('checking a spin rides away switch and the next half-turn restores the stan
   }
 })
 
+test('a landing request starts a 180 from either stance and only changes feet on contact', () => {
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    for (const switched of [false, true]) {
+      const s = takeoff(rider)
+      s.air.switchStance = switched
+      fly(s, (i) => {
+        assert.equal(s.air.switchStance, switched)
+        if (i > 65) assert.equal(s.air.landingSwitch, !switched)
+        return { switchStance: i === 65 }
+      })
+      assert.equal(s.air.switchStance, !switched)
+      assert.match(s.air.label, /^Landed · (Left|Right) 180$/)
+      assert.ok(Math.abs(s.air.spin) < 0.1 && !s.revert.active)
+    }
+  }
+})
+
+test('a checked spin can be extended again, without reversing or jumping the feet', () => {
+  for (const trick of ['left', 'right'] as const) {
+    for (const switched of [false, true]) {
+      const s = takeoff('skier')
+      s.air.switchStance = switched
+      const frames = fly(s, (i) => {
+        if (i > 2) assert.equal(s.air.landingSwitch, i > 44 && i <= 82 ? !switched : switched)
+        return { trick: i === 2 ? trick : null, switchStance: i === 44 || i === 82 }
+      })
+      for (let i = 1; i < frames.length; ++i) {
+        const delta = (frames[i].spin - frames[i - 1].spin) * (trick === 'left' ? 1 : -1)
+        assert.ok(delta >= 0 && delta < 11 * tick)
+      }
+      assert.match(s.air.label, /^Landed · (Left|Right) 360$/)
+      assert.equal(s.air.switchStance, switched)
+    }
+  }
+})
+
+test('a later stance change can aim past 360, and a counter can trim 720 to 540', () => {
+  for (const repeat of [false, true]) {
+    const s = takeoff('snowboarder', 19)
+    fly(s, (i) => {
+      if (i === 146) {
+        assert.ok(s.air.spin > Math.PI)
+        assert.equal(s.air.alternateTarget(s, s.air.spinMove!), 1.5)
+      }
+      if (i === 220) assert.ok(s.switchWeight > 0)
+      const trick = i === 2 || (repeat && i === 26) ? 'left' : repeat && i === 146 ? 'right' : null
+      return { trick, switchStance: !repeat && i === 146 }
+    })
+    assert.equal(s.air.label, 'Landed · Left 540')
+    assert.ok(s.air.switchStance)
+  }
+})
+
+test('holding drives rotation earlier and a release settles without losing the landing', () => {
+  const jump = (hold: number) => {
+    const s = takeoff()
+    const frames = fly(s, (i) => ({
+      trick: i === 2 ? 'right' : null,
+      spinPressure: i < hold ? 1 : 0,
+    }))
+    assert.equal(s.air.label, 'Landed · Right 360')
+    return Math.abs(frames[100].spin)
+  }
+  const released = jump(50)
+  assert.ok(jump(180) > released + 0.2 && released > jump(0) + 0.2)
+})
+
+test('opening the tuck still lets a rider check a spin to switch', () => {
+  const s = takeoff('skier')
+  fly(s, (i) => ({
+    trick: i === 3 ? 'right' : null,
+    brake: i > 16 ? 1 : 0,
+    switchStance: i === 60,
+  }))
+  assert.equal(s.air.label, 'Landed · Right 180')
+  assert.ok(s.air.switchStance && s.air.landingSwitch)
+})
+
+test('a landing change keeps a flip intact and ignores impossible last-second corrections', () => {
+  const s = takeoff()
+  fly(s, (i) => {
+    if (s.air.remaining < 0.2) {
+      assert.equal(s.air.alternateTarget(s, s.air.spinMove!), undefined)
+      assert.equal(s.air.landingSwitch, true)
+    }
+    return {
+      trick: i === 2 ? 'left' : i === 15 ? 'back' : null,
+      switchStance: i === 47 || i === 205,
+    }
+  })
+  assert.equal(s.air.label, 'Landed · Left 180 + Backflip')
+  assert.ok(s.air.switchStance)
+  const motor = takeoff('snowmobile')
+  fly(motor, (i) => ({ switchStance: i === 5 }))
+  assert.ok(!motor.air.spinMove && !motor.air.switchStance)
+})
+
 test('repeating a cue can land a 720, a 540 to switch or a double flip, and risking too much can crash', () => {
   const perform = (speed: number, trick: 'left' | 'back') => {
     const s = takeoff('snowboarder', speed)

@@ -21,7 +21,7 @@ Wildline is a free-roam snow sandbox. Pick a mountain, choose a rider and explor
 **Touch controls** default to **Swipes**. Choose **Swipes** or **Joystick** in **Pause → Controls**. The browser saves your choice across all six mountains.
 
 - Flick sideways anywhere on the course and lift. A short flick trims your line. Swipe farther for a stronger turn, keep your thumb down to sustain it, or tap to end the turn early. You can also swipe back the other way without lifting.
-- On downhill snow runs, lift to glide along your new line. Tap to point downhill again. Swipe up immediately to tuck or apply throttle. Hold still briefly, then swipe up to jump. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
+- On downhill snow runs, lift to glide along your new line. Tap to point downhill again. Swipe up immediately to tuck or apply throttle. Hold still briefly, then swipe up to jump. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power. On skis or a board, tap once in the air to change your landing stance.
 - Look for polished blue ice on exposed trails. Start turning and braking earlier there. A firmly set edge has more bite than a flat base. Deep drifts and the groomed park stay free of these patches.
 - The Glacier Run snowmobile cruises automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
 - **Joystick** keeps continuous drag steering, including two-thumb steering and speed control. Adjust **Steering sensitivity** in either mode.
@@ -99,7 +99,9 @@ In **Swipes**, lift after jumping and make a fresh swipe as you leave the snow. 
 
 For a **grab**, keep your thumb down at the end of a trick swipe or hold still in the air. On a keyboard, hold **Shift** or **J** in flight. A left spin on a snowboard reaches the heel edge for a **Melon**. A right spin or a straight jump reaches the toe edge for an **Indy**. Skiers reach behind one binding for a **Safety**. Hold contact to earn the name on landing. The rider lets go before touchdown.
 
-On a small jump, an early sideways swipe can land a **180** and leave you riding switch. A late cue gives a **Shifty**. On bigger jumps you can still check a spin by swiping the other way.
+**Choose your landing** on skis or a snowboard. Tap the slope once in the air or press **Z** to start a 180. During a spin the trick label shows the stance you're aiming for. If it reads **Right 360 → Regular**, tap or press **Z** early to trim it to **Right 180 → Switch**. Change your mind? Use the same control again while the hint is visible. If you've gone past 180, a long jump may still have room for a 540.
+
+**Control the spin** by holding the direction to turn faster, then releasing to ease into the landing. To slow down and cut a half turn, steer the other way. In Swipes mode you can pull your thumb back without lifting it. Steer into the spin again to add rotation. A second push into a 360 aims for a 720 when there's room, or a 540 on a shorter flight.
 
 With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways just before or after the lip to spin. For a flip, push up or down as you leave the snow. If you're already holding forward for speed, ease off and push again. A diagonal input combines both moves when the jump is big enough.
 
@@ -110,7 +112,8 @@ With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways
 | Spin left or right | Steer left or right | ← / → or A / D |
 | Frontflip | Push up | ↑ or W |
 | Backflip | Pull down | ↓ or S |
-| Try a 180 on skis or a board | Start a spin, then swipe the other way early | Tap ← then →, or → then ← |
+| Start a 180 or change landing stance | Tap once in the air | Z in the air |
+| Cut a half turn | Pull back against the spin | Press the opposite direction |
 | Try a 720 or double flip | Repeat the first swipe | Tap the same direction twice |
 | Open up to slow rotation | In Joystick mode, pull down late unless repeating a backflip | Space |
 | Grab on skis or a snowboard | Hold in the air or hold the end of a trick swipe | Hold Shift or J in the air |
@@ -120,7 +123,7 @@ You can also use Q / E to spin and F / B to flip.
 
 Set the rotation at takeoff or in the first 0.4 seconds of flight. The first input window grows to 0.67 seconds on the longest jumps. On a big jump you can combine a spin and a flip by entering both directions early. The rider tucks to rotate faster and extends to meet the landing slope. Opening up too soon can leave you short of a full turn. A hard or sideways landing costs speed.
 
-Once a rotation is underway, a second input can change it until the last 0.22 seconds of flight. On skis or a board you can land a half turn or a 540 and ride away **switch**. Another half turn puts you back in your original stance. The snowmobile needs more airtime and must land facing forward.
+You can adjust the target more than once. The hint disappears when momentum and remaining airtime rule out the other stance. The rider still has to line up with the snow. A 180 or 540 changes your stance, while a 360 or 720 keeps the stance you started in. The snowmobile needs more airtime and must land facing forward.
 
 On a short hop, a sideways swipe turns your feet across the slope and back for a shifty. Try a double on a bigger jump. Landing sideways can catch an edge and an unfinished flip can send you sliding.
 

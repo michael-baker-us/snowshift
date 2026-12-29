@@ -38,6 +38,7 @@ export function bindRide(
     input.grab = input.jumpHeld = false
     input.jump = input.switchStance = false
     input.trick = null
+    input.spinPressure = 0
     keys.clear()
     input.turn = input.tuck = input.throttle = 0
     input.straighten = false
@@ -130,7 +131,7 @@ export function bindRide(
     drawStick(speedStick, controls.speed)
   }
   function releaseStick(id: number, cancel: boolean, tap?: PointerEvent) {
-    controls.release(id, cancel, tap)
+    controls.release(id, cancel, tap, touch.tricks)
     drawStick(stick, controls.stick)
     drawStick(speedStick, controls.speed)
   }
@@ -158,7 +159,7 @@ export function bindRide(
         if (held && e.type === 'pointerup') return discardStroke(e.pointerId)
         const tap = input.rider !== 'snowmobile' ? e : undefined
         if (touch.swipes) {
-          if (touch.release(e) && input.level !== 'glacier') controls.tap(tap)
+          if (touch.release(e) && input.level !== 'glacier') controls.tap(tap, touch.tricks)
         } else releaseStick(e.pointerId, e.type !== 'pointerup', tap)
       }
   surface.oncontextmenu = (e) => e.preventDefault()

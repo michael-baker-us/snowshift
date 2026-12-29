@@ -235,8 +235,13 @@ export class Sled {
   get switchWeight() {
     let change = 0
     if (this.revert.active) change = smooth((this.revert.phase - 0.07) / 0.77)
-    else if (!this.ground && this.air.moves.some((m) => m.axis === 'spin' && m.target === 0.5))
-      change = smooth((Math.abs(this.air.spin) / Math.PI - 0.05) / 0.81)
+    else if (!this.ground) {
+      const spin = this.air.spinMove
+      if (spin && !Number.isInteger(spin.target)) {
+        const lastHalf = spin.target * 2 - 1
+        change = smooth((Math.abs(this.air.spin) / Math.PI - lastHalf - 0.05) / 0.81)
+      }
+    }
     return this.air.switchStance ? 1 - change : change
   }
   step(input: DriveCommand, props: Prop[], impact: Impact) {
@@ -265,7 +270,7 @@ export class Sled {
       return
     }
     this.updateGrab(input)
-    const landed = this.updateFlight(slope[0])
+    const landed = this.updateFlight(slope[0], input)
     this.alignToTerrain(contact)
     this.collide(props, impact, slope, contact)
     this.stride.update(this, !!contact.pressure, tick)
@@ -286,7 +291,7 @@ export class Sled {
     if (grabbing && !this.grab && !this.grabTime) {
       // Take the leading hand into a left rotation, trailing into a right.
       // Lock it until release, including counter-steering through switch.
-      const turn = this.air.moves.find((m) => m.axis === 'spin')
+      const turn = this.air.spinMove
       this.grabSide = (turn ? turn.sign > 0 : this.steer < -0.24) ? -1 : 1
     }
     this.grab = clamp(this.grab + tick * (grabbing ? 4.25 : -4.9), 0, 1)
@@ -788,7 +793,7 @@ export class Sled {
     }
   }
 
-  private updateFlight(gx: number) {
+  private updateFlight(gx: number, input: DriveCommand) {
     const floor = height(this.x, this.d)
     // A cut park lip ends contact at the edge. Sample the last length
     // of the takeoff only, excluding the drop behind the deck.
@@ -860,7 +865,7 @@ export class Sled {
         this.grabTime = 0
         this.air.start(this, height, airCoast, tick)
       }
-      this.air.fly(this, tick)
+      this.air.fly(this, tick, input)
     }
     return landed
   }

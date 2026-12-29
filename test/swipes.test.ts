@@ -188,6 +188,25 @@ test('only a fresh air stroke calls a trick, without braking or undoing the tuck
   assert.ok(w.power)
 })
 
+test('a thumb can ease off, check and resume one airborne stroke without steering on landing', () => {
+  const w = new Swipes()
+  flick(w, 0, -50)
+  start(w)
+  assert.equal(w.move(1, 193, 410, true), 'right')
+  w.takeoff()
+  assert.equal(w.move(1, 285, 410, true), undefined)
+  assert.equal(w.spinPressure, 1)
+  assert.equal(w.move(1, 268, 410, true), undefined)
+  assert.ok(w.spinPressure > 0 && w.spinPressure < 1)
+  assert.equal(w.move(1, 220, 410, true), 'left')
+  assert.equal(w.spinPressure, -1)
+  assert.equal(w.move(1, 280, 410, true), 'right')
+  assert.equal(w.move(1, 155, 410, false), undefined)
+  assert.equal(w.release(1), undefined)
+  assert.equal(w.spinPressure, 0)
+  assert.deepEqual([w.sample(tick), w.slash, w.brake, w.power], [0, 0, 0, true])
+})
+
 function snowRun(rider: Rider, level: Level, w: Swipes, speed: number) {
   selectLevel(level)
   const c = new RideControls()

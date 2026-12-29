@@ -81,7 +81,7 @@ export class TouchControls {
 
   release(e: PointerEvent) {
     const cue = this.input.release(e.pointerId, e.type !== 'pointerup')
-    return cue === 'center' && !this.tricks
+    return cue === 'center'
   }
 
   reset() {
@@ -110,6 +110,10 @@ export class TouchControls {
         stance.className = 'stance-hint'
         stance.textContent = ' · Double-tap to switch stance'
         hint.prepend('Tap for downhill', stance, '\n')
+        const landing = document.createElement('span')
+        landing.className = 'stance-hint'
+        landing.textContent = '\nTap in the air to change your landing stance.'
+        hint.append(landing)
       }
     }
   }

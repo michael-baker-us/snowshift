@@ -104,6 +104,7 @@ type Stroke = {
   held: number
   peak: number
   air: boolean
+  spin?: number
   resting: number
 }
 
@@ -145,6 +146,10 @@ export class Swipes {
     this.stopping = this.brake = this.brakeTurn = 0
   }
 
+  get spinPressure() {
+    return this.stroke?.spin ?? 0
+  }
+
   press(id: number, x: number, y: number, width: number, height: number, sensitivity: number) {
     if (this.stroke) return false
     this.hook.reset()
@@ -156,7 +161,22 @@ export class Swipes {
 
   move(id: number, x: number, y: number, airborne = false): Gesture | undefined {
     const p = this.stroke
-    if (!p || id !== p.id || p.air) return
+    if (!p || id !== p.id) return
+    if (p.air) {
+      if (!airborne || p.spin === undefined) return
+      // Follow the thumb so a deliberate pull back checks the rotation
+      // even near the bezel. Small retreats only soften the pressure.
+      const side = p.direction === 'left' ? -1 : 1
+      const travel = side * (x - p.x)
+      if (travel <= -Math.max(30, p.reach * 0.42)) {
+        p.x = x
+        p.spin = -side
+        return (p.direction = side > 0 ? 'left' : 'right')
+      }
+      if (travel > 0) p.x = x
+      p.spin = side * unit(1 + travel / (p.reach * 0.38))
+      return
+    }
     const dx = x - p.x
     const dy = y - p.y
     let cue: Gesture | undefined
@@ -166,6 +186,10 @@ export class Swipes {
       p.direction = cue
       if (airborne) {
         p.air = true
+        if (cue === 'left' || cue === 'right') {
+          p.spin = cue === 'left' ? -1 : 1
+          p.x = x
+        }
         this.center()
         return cue
       }

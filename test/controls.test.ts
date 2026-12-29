@@ -180,6 +180,38 @@ test('a fresh second swipe can tighten or check an ongoing turn after the initia
   }
 })
 
+test('landing taps work on the first frame, are spent once and cannot trigger a ground pivot', () => {
+  const { controls, frame } = flightControls()
+  const tap = { clientX: 120, clientY: 345, timeStamp: 1200 }
+  frame(0)
+  controls.tap(tap, true)
+  assert.equal(frame(tick).switchStance, true)
+  assert.equal(frame(tick * 2).switchStance, false)
+  controls.press(1, 120, 345, 390, 844, 1)
+  controls.release(1, false, tap, true)
+  assert.equal(frame(0.25).switchStance, true)
+  controls.tap(tap, true)
+  assert.equal(frame(0).switchStance, false)
+  assert.equal(frame(tick).switchStance, false)
+})
+
+test('held steering drives the spin separately from yaw, including a quick overlapping check', () => {
+  const { controls, keys, frame } = flightControls()
+  frame(0.02)
+  keys.add('KeyA')
+  controls.keyDown('KeyA')
+  assert.equal(frame(0.03).trick, 'left')
+  const held = frame(0.12)
+  assert.deepEqual([held.trick, held.spinPressure, held.turn], [null, -1, 0])
+  keys.add('KeyD')
+  controls.keyDown('KeyD')
+  const check = frame(0.35)
+  assert.deepEqual([check.trick, check.spinPressure, check.turn], ['right', 0, 0])
+  keys.clear()
+  assert.equal(frame(0.42).spinPressure, 0)
+  assert.equal(frame(0).spinPressure, 0)
+})
+
 test('repeating down during a backflip is a second cue and space can still open the tuck', () => {
   const { controls, keys, frame } = flightControls()
   keys.add('ArrowDown')

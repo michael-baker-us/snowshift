@@ -9,6 +9,8 @@ export type RideInput = Drive & {
   rider: GameInput['rider']
 }
 
+type Tap = Pick<PointerEvent, 'clientX' | 'clientY' | 'timeStamp'>
+
 const push = 0.32
 function crossed(previous: number, current: number) {
   return Math.abs(current) >= push && previous * Math.sign(current) < push
@@ -47,6 +49,7 @@ export class RideControls {
   private lastTap?: { x: number; y: number; time: number }
   private tapDelay = 0
   private changeStance = false
+  private landingTap = false
 
   stick: Stick | null = null
   speed: Stick | null = null
@@ -55,7 +58,7 @@ export class RideControls {
     this.stick = this.speed = null
     this.alignTime = this.tapTime = this.tapDelay = 0
     this.lastTap = undefined
-    this.changeStance = false
+    this.changeStance = this.landingTap = false
     this.steering.reset()
     this.spin = this.flip = null
     this.flying = this.spinning = this.backHeld = this.backflip = false
@@ -71,7 +74,11 @@ export class RideControls {
 
   // Both touch modes report only short, stationary, one-thumb taps.
   // Leave time for a second tap before pulling a traverse downhill.
-  tap(e?: Pick<PointerEvent, 'clientX' | 'clientY' | 'timeStamp'>) {
+  tap(e?: Tap, airborne = this.flying) {
+    if (airborne) {
+      this.landingTap = !!e
+      return
+    }
     if (!e) return this.pointDownhill(true)
     const previous = this.lastTap
     const { clientX: x, clientY: y, timeStamp: time } = e
@@ -170,7 +177,7 @@ export class RideControls {
     return p
   }
 
-  release(id: number, cancelled = false, tap?: PointerEvent) {
+  release(id: number, cancelled = false, tap?: Tap, airborne = this.flying) {
     if (this.speed?.id === id) {
       if (cancelled) this.flip = null
       this.speed = null
@@ -180,7 +187,7 @@ export class RideControls {
         this.spin = null
         if (!this.speed) this.flip = null
       }
-      if (!cancelled && this.tapTime && !this.flying) this.tap(tap)
+      if (!cancelled && this.tapTime) this.tap(tap, airborne)
       this.hook.reset()
       this.stick = null
     }
@@ -189,6 +196,11 @@ export class RideControls {
   // Call after reading the ground controls. The existing aerial simulation
   // decides whether there's time for a full rotation, a tweak, or neither.
   applyTricks(input: Drive, airtime: number, dt: number, space: boolean, duration = 0) {
+    input.spinPressure = 0
+    // A tap may arrive on the first rendered frame after takeoff, one
+    // physics step before 'flying' changes. Spend it only in this jump.
+    if (this.landingTap && airtime) input.switchStance = true
+    this.landingTap = false
     this.spinTime -= dt
     this.flipTime -= dt
     if (this.spinTime <= 0) this.spin = null
@@ -213,17 +225,20 @@ export class RideControls {
     } else if (this.spin) {
       input.trick = this.spin
       this.spin = null
-      this.spinning = true
     } else if (this.flip) {
       input.trick = this.flip
       this.backHeld = this.flip === 'back'
       this.flip = null
     }
 
+    if (input.trick === 'left' || input.trick === 'right') this.spinning = true
     if (input.trick === 'back') this.backflip = true
     // Don't yaw across the landing or open out of a backflip just because
     // the player kept the direction held. Space always opens the tuck.
-    if (this.spinning) input.turn = 0
+    if (this.spinning) {
+      input.spinPressure = input.turn
+      input.turn = 0
+    }
     if (!input.brake) this.backHeld = false
     if (!space && (this.backHeld || this.flip === 'back')) input.brake = 0
   }
@@ -250,7 +265,8 @@ export class RideControls {
     vx?: number,
   ) {
     const direction = turnKeys(keys)
-    if (direction === 0 && !this.stick) this.spin = null
+    // During a spin the second key is a check even if the first is still down.
+    if (!this.flying && direction === 0 && !this.stick) this.spin = null
     const tap = this.steering.sample(direction, dt, this.stick?.turn)
     // A lower sensitivity gives keyboard taps a finer first cut. Holding
     // the key still reaches full edge pressure. Touch already has a range.
@@ -295,7 +311,7 @@ export function swipeRide(
   swipes: Swipes,
   input: Pick<
     RideInput,
-    'turn' | 'slash' | 'throttle' | 'brake' | 'brakeTurn' | 'tuck' | 'rider' | 'level'
+    'turn' | 'slash' | 'throttle' | 'brake' | 'brakeTurn' | 'tuck' | 'rider' | 'level' | 'spinPressure'
   >,
   keys: ReadonlySet<string>,
   speed: number,
@@ -304,8 +320,10 @@ export function swipeRide(
 ) {
   const glacier = input.level === 'glacier'
   const downhill = !glacier
-  if (flying) swipes.takeoff()
-  else if (turnKeys(keys) !== undefined || (downhill && keys.has('KeyX'))) swipes.center()
+  if (flying) {
+    swipes.takeoff()
+    if (swipes.spinPressure) input.spinPressure = swipes.spinPressure
+  } else if (turnKeys(keys) !== undefined || (downhill && keys.has('KeyX'))) swipes.center()
   // A flick sets a new bearing. Keep its impulse short because the skis
   // carry that bearing after the turn instead of unwinding immediately.
   // Allow a little more time for the skier and boarder to load the

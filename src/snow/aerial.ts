@@ -1,4 +1,4 @@
-import { smooth, unit } from '../shared/math.ts'
+import { clamp, smooth, unit } from '../shared/math.ts'
 import type { Sled } from './physics.ts'
 import type { DriveCommand } from './types.ts'
 import type * as T from 'three/webgpu'
@@ -63,6 +63,36 @@ export function trickWindow(duration: number, combo: boolean) {
   return (combo ? 0.5 : 0.4) + 0.27 * smooth((duration - 2.1) / 0.88)
 }
 const tau = Math.PI * 2
+const spinCompact = 0.99
+const spinAcceleration = 24
+const correctionCutoff = 0.22
+
+function minimumTime(s: AirBody, spin: boolean) {
+  const inertia = s.motor ? 1.3 : s.board ? 0.96 : 1
+  return (spin ? 0.93 : 1.06) * inertia
+}
+
+function spinLimit(s: AirBody) {
+  return tau / (minimumTime(s, true) * 0.88 * (1 + 0.59 * spinCompact))
+}
+
+// Integral of smoothstep from zero to t. Account for the tuck still
+// available at the instant the rider asks for a different landing.
+function area(t: number) {
+  return t * t * t * (1 - 0.5 * t)
+}
+
+function rotationSpan(air: Aerial, compact = spinCompact) {
+  const t = air.airtime / air.duration
+  const folded =
+    t < 0.31
+      ? 0.59 - 0.26 * area(unit((t - 0.05) / 0.26))
+      : t < 0.63
+        ? 0.77 - t
+        : 0.28 * area(unit((0.91 - t) / 0.28))
+  return air.remaining + compact * air.duration * folded
+}
+
 function wrap(angle: number) {
   return angle - tau * Math.round(angle / tau)
 }
@@ -228,73 +258,122 @@ export class Aerial {
     this.tuck = 0
   }
 
-  throw(s: AirBody, move: Move) {
+  get spinMove() {
+    return this.moves.find((m) => m.axis === 'spin')
+  }
+
+  get landingSwitch() {
+    const spin = this.airtime && this.spinMove
+    return this.switchStance !== (!!spin && !Number.isInteger(spin.target))
+  }
+
+  // The shoulders have already turned by 'twist' beyond the feet. Even
+  // at full extension that motion takes time to check. Never rewind it.
+  private reachable(s: AirBody, spin: Rotation, target: number) {
+    if (target < 0.5 || target > 2 || this.remaining < correctionCutoff) return false
+    const angle = target * tau - (this.spin + spin.twist) * spin.sign
+    const speed = Math.abs(spin.momentum)
+    const limit = spinLimit(s)
+    const ramp = (1 + spin.compact * this.tuck) / (2 * spinAcceleration)
+    const minimum = speed * speed * ramp
+    const span = rotationSpan(this, spin.compact * (1 - 0.28 * s.brake))
+    const maximum = limit * span - (limit - speed) ** 2 * ramp
+    return angle >= minimum - 0.12 && angle <= maximum + 0.12
+  }
+
+  // The hint and the control use the same forecast. Check to the earlier
+  // stance first, then try the next one further round the same spin.
+  alternateTarget(s: AirBody, spin: Rotation) {
+    if (this.reachable(s, spin, spin.target - 0.5)) return spin.target - 0.5
+    if (this.reachable(s, spin, spin.target + 0.5)) return spin.target + 0.5
+  }
+
+  private changeLanding(s: AirBody) {
+    const spin = this.spinMove
+    if (spin) {
+      spin.target = this.alternateTarget(s, spin) ?? spin.target
+    } else if (rotationSpan(this) * spinLimit(s) >= Math.PI) {
+      const right = s.board ? this.switchStance : s.steer > 0.21
+      this.throw(s, right ? turns.right : turns.left, true)
+    }
+  }
+
+  private steerSpin(s: AirBody, spin: Rotation, pressure: number, h: number) {
+    // A held turn pulls the rotation forward. Ease into the spot on
+    // release and leave the last instant of extension to momentum alone.
+    if (this.remaining < 0.14) return
+    const angle = spin.target * tau - (this.spin + spin.twist) * spin.sign
+    const drive = -spin.sign * pressure * smooth((this.remaining - 0.26) / 0.55)
+    const limit = spinLimit(s)
+    const pace = clamp(angle / rotationSpan(this), 0, limit)
+    // Keep enough range to finish the turn after easing off on a short jump.
+    const wanted = pace + drive * Math.min(0.36 * pace, limit - pace)
+    const step = spinAcceleration * h
+    spin.momentum += clamp(spin.sign * wanted - spin.momentum, -step, step)
+  }
+
+  private throw(s: AirBody, move: Move, changeStance = false) {
     if (this.tweak) return
     const spin = move.axis === 'spin'
-    const inertia = s.motor ? 1.3 : s.board ? 0.96 : 1
-    const minimum = (spin ? 0.93 : 1.06) * inertia
+    const minimum = minimumTime(s, spin)
     const current = this.moves.find((m) => m.axis === move.axis)
     if (current) {
+      if (spin && !s.motor) {
+        const repeat = current.sign === move.sign
+        const target = current.target + (repeat ? 0.5 : -0.5)
+        if (repeat && current.target === 1 && this.reachable(s, current, 2)) current.target = 2
+        else if (this.reachable(s, current, target)) current.target = target
+        return
+      }
       // A second cue spends the remaining range of the tuck. Limit the
       // rate instead of guaranteeing enough rotation to land the move.
-      if (this.remaining < 0.22 || current.target !== 1) return
+      if (this.remaining < correctionCutoff || current.target !== 1) return
       if (current.sign === move.sign) {
         const limit = tau / (minimum * 0.88 * (1 + 0.59 * current.compact))
         const extra = tau / (this.remaining * (1 + 0.64 * current.compact))
         current.momentum = move.sign * Math.min(limit, Math.abs(current.momentum) + extra)
         current.target = 2
-      } else if (spin && !s.motor) {
-        // Counter-rotate to check a spin. A late check carries past
-        // switch. It cannot rewind a turn that's already happened.
-        current.momentum *= 0.42
-        if (!this.switchStance) this.switchShoulder = current.sign
-        current.target = 0.5
       }
       return
     }
     // On a small lip there can be enough flight for switch but not
     // a full spin. Only an early, deliberate cue can commit to a 180.
-    const half =
+    const shortHop =
       spin &&
       !s.motor &&
       !this.moves.length &&
       this.airtime <= 0.24 &&
-      this.remaining >= minimum * 0.56 &&
       this.remaining < minimum * 0.91
+    const half = changeStance || shortHop
     const window = trickWindow(this.duration, this.moves.length > 0)
     if (
-      this.airtime > window ||
-      (!half && this.remaining < minimum * 0.91) ||
+      (!changeStance && this.airtime > window) ||
+      this.remaining < minimum * (half ? 0.56 : 0.91) ||
       (this.moves.length && this.duration < 1.55)
     ) {
-      if (this.moves.length || this.remaining < 0.14) return
+      if (changeStance || this.moves.length || this.remaining < 0.14) return
       this.tweak = move
       this.tweakTime = this.remaining
       return
     }
-    const compact = s.motor ? 0.27 : spin ? 0.99 : 1.53
-    // Integrate only the portion of the tuck left at the actual release.
-    const t = unit((this.airtime / this.duration - 0.05) / 0.26)
-    const folded = this.duration * (0.59 - 0.26 * t * t * t * (1 - 0.5 * t))
-    if (half && !this.switchStance) this.switchShoulder = move.sign
+    const compact = s.motor ? 0.27 : spin ? spinCompact : 1.53
+    if (spin && !s.motor && !this.switchStance) this.switchShoulder = move.sign
     const target = half ? 0.5 : 1
-    const span = Math.max(
-      this.remaining + compact * folded,
-      minimum * target * (1 + 0.59 * compact),
-    )
-    // With angular momentum fixed, rate = L / I. Choose the initial
-    // impulse for the expected flight and the integrated tuck below.
+    // Rate = L / I. Choose an initial impulse using the portion of the
+    // tuck still available at release and the rider's takeoff edge.
+    const span = Math.max(rotationSpan(this, compact), minimum * target * (1 + 0.59 * compact))
     const wind = spin ? 1 - 0.067 * move.sign * s.edge : 1 - 0.035 * Math.abs(s.steer)
     const momentum = (move.sign * tau * target * wind) / span
     this.moves.push({ ...move, compact, momentum, target, start: this.airtime, twist: 0 })
     this.tweak = null
   }
 
-  fly(s: AirBody, h: number) {
+  fly(s: AirBody, h: number, input: DriveCommand) {
     if (this.queueTime > 0 && this.queued) {
       this.throw(s, this.queued)
       this.queueTime = 0
     }
+    if (input.switchStance && !s.motor && this.airtime && this.jumping) this.changeLanding(s)
     const t = unit((this.airtime + h * 0.5) / this.duration)
     // Area under this envelope is .59. Opening early with the brake
     // increases inertia, so the rider can actually come up short.
@@ -307,6 +386,7 @@ export class Aerial {
     this.extension = this.jumping ? smooth((t - 0.67) / 0.28) : 0
     this.windup *= Math.exp(-13 * h)
     for (const move of this.moves) {
+      if (move.axis === 'spin' && !s.motor) this.steerSpin(s, move, input.spinPressure ?? 0, h)
       const rate = move.momentum * (1 + move.compact * this.tuck)
       // A cue changes the angular momentum first. The shoulders wind
       // ahead while the feet catch up, including a second spin or check.
@@ -334,7 +414,7 @@ export class Aerial {
 
   land(s: AirBody, impact: number) {
     this.popped = false
-    const spin = this.moves.find((move) => move.axis === 'spin')
+    const spin = this.spinMove
     const yaw = wrap(this.spin + this.shift)
     // Skis and boards can run backwards. Carry the stance through the
     // next turn and jump, keeping the physical travel direction unchanged.

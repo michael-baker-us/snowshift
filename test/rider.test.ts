@@ -239,7 +239,7 @@ test('a ground 180 sweeps the snow without jumping, reversing momentum or replay
   }
 })
 
-test('switch input is spent in the air, during a fall and on a snowmobile', () => {
+test('a late switch request never carries onto snow, through a fall or onto a snowmobile', () => {
   const s = new Sled()
   const step = (switchStance = false) => s.step({ switchStance }, [], () => {})
   step(true)
@@ -247,6 +247,8 @@ test('switch input is spent in the air, during a fall and on a snowmobile', () =
   s.setRider('skier')
   s.v = 14
   s.step({ jump: true }, [], () => {})
+  while (!s.ground && s.air.remaining > 0.16) step()
+  assert.ok(!s.ground)
   step(true)
   for (let i = 0; i < 110; i++) step()
   assert.ok(s.ground && !s.revert.active && !s.air.switchStance)
