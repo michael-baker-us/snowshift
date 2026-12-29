@@ -179,14 +179,23 @@ export class SnowAudio {
       /* Private browsing can keep a session choice. */
     }
   }
+  // Desktop device discovery can block the first click. Keep the context
+  // silent and suspended until a user gesture starts the mixer.
+  prepare() {
+    if (this.ctx || !this.enabled || typeof AudioContext === 'undefined') return
+    try {
+      this.ctx = new AudioContext({ latencyHint: 'interactive' })
+      void this.ctx.suspend().catch(() => {})
+    } catch {
+      // A browser may require the gesture even for construction.
+    }
+  }
   start() {
     if (!this.enabled || typeof AudioContext === 'undefined') return
     window.clearTimeout(this.idle)
     try {
-      if (!this.ctx) {
-        this.ctx = new AudioContext({ latencyHint: 'interactive' })
-        this.mixer = snowMixer(this.ctx)
-      }
+      this.ctx ??= new AudioContext({ latencyHint: 'interactive' })
+      this.mixer ??= snowMixer(this.ctx)
       void this.ctx.resume().catch(() => {})
     } catch {
       // If Safari refuses an audio session the run must still start.

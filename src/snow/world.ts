@@ -1,3 +1,4 @@
+import { rideHost } from '../shared/rideHost.ts'
 import { wayfinding } from './scenery/wayfinding.ts'
 import { escapeView } from '../game/escapeView.ts'
 import type { Escape } from '../game/escape.ts'
@@ -42,7 +43,8 @@ export async function createWorld(
   sound?: (s: Sled, ...args: Parameters<Impact>) => void,
 ) {
   // Only free ride can switch between the pass and park without navigating.
-  const includePark = initial === 'park' || (!event && !forecastPreview && initial === 'pass')
+  const includePark =
+    initial === 'park' || (!event && !rideHost && !forecastPreview && initial === 'pass')
   const [display, assets, [cloudData, highData]] = await Promise.all([
     createRenderer(canvas, 1.04),
     loadAssets(includePark),
@@ -50,6 +52,10 @@ export async function createWorld(
   ])
   const { renderer, gpu, mobile: phone, lite, stats } = display
   const { gltf, peaks, powder, atlas, spindrift, lump, kit, maps, parkModels } = assets
+  // Give the menu a chance to paint and process a swipe between large
+  // allocations, including the first build of the tree and rider geometry.
+  const yieldMenu = () => new Promise<void>((resolve) => window.setTimeout(resolve, 0))
+  if (rideHost) await yieldMenu()
   const scene = new T.Scene()
   const slide = readEscape && escapeView(scene, readEscape, center, height, phone || lite)
   const camera = new T.PerspectiveCamera(54, 1, 0.1, 410)
@@ -90,6 +96,7 @@ export async function createWorld(
   const stadium = new T.Group()
   scene.add(stadium)
   let arrange: ReturnType<typeof venue> | undefined
+  if (rideHost) await yieldMenu()
   const course = forest(
     scene,
     gltf.scene,
@@ -104,6 +111,7 @@ export async function createWorld(
     style,
     phone,
   )
+  if (rideHost) await yieldMenu()
   const signs =
     initial === 'glacier' || readEscape ? undefined : wayfinding(scene, air, mountain ?? 'pass')
   const arrangeCourse = fixtures(scene, air, style, detail, course.gateMask)
@@ -316,9 +324,9 @@ export async function createWorld(
   return {
     competition,
     async prepare(input: GameInput) {
-      if (!phone) return
+      if (!phone && !rideHost) return
       // Pose the visible riders and course before compiling. Three can then
-      // yield between shaders while Safari still displays the loading screen.
+      // yield between shaders and keep the menu responsive.
       update(0, false, input)
       await renderer.compileAsync(scene, camera)
     },

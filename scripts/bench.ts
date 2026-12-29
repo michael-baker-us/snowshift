@@ -17,7 +17,7 @@ async function measureGarage(page: Page) {
     await page.waitForSelector('#scene img')
     const result = await page.evaluate(async () => {
       const frame = () => new Promise(requestAnimationFrame)
-      const button = document.querySelector<HTMLButtonElement>('nav [data-page=Garage]')!
+      const button = document.querySelector<HTMLButtonElement>('[data-page=Garage]')!
       async function open() {
         const t = performance.now()
         button.click()
@@ -34,7 +34,7 @@ async function measureGarage(page: Page) {
       await frame()
       await frame()
       const paintMs = Math.round(performance.now() - t)
-      document.querySelector<HTMLButtonElement>('nav [data-page=Home]')!.click()
+      document.querySelector<HTMLButtonElement>('#close')!.click()
       await frame()
       return { firstMs, paintMs, reopenMs: await open() }
     })
@@ -47,10 +47,10 @@ async function measureMenu(page: Page, mobile: boolean) {
   await page.waitForSelector('#next-course')
   await page.waitForTimeout(3200)
   let requests = 0,
-    previews = 0
+    worlds = 0
   page.on('request', (r) => {
     requests++
-    if (new URL(r.url()).searchParams.has('preview')) previews++
+    if (r.isNavigationRequest() && new URL(r.url()).searchParams.has('level')) worlds++
   })
   const stats = await page.evaluateHandle(() => {
     const gaps: number[] = []
@@ -67,20 +67,34 @@ async function measureMenu(page: Page, mobile: boolean) {
     ...Array(6).fill('#next-course'),
     '#course-list',
     '#dismiss',
+    '#categories [data-category=rider]',
     '[data-page=Garage]',
     '[data-paint="1"]',
     '[data-paint="2"]',
-    '[data-page=Home]',
+    '#close',
   ]) {
     if (mobile) await page.tap(selector)
     else await page.click(selector)
     await page.waitForTimeout(650)
   }
   await page.waitForTimeout(1700)
+  await page.waitForSelector('#mountain[data-live]:not([data-browsing])')
   const gaps = await stats.jsonValue()
+  const drop = await page.evaluate(async () => {
+    const frame = document.querySelector<HTMLIFrameElement>('#mountain')!
+    const t = performance.now()
+    document.querySelector<HTMLButtonElement>('#play')!.click()
+    if (frame.contentDocument?.body.dataset.state !== 'running')
+      throw new Error('Prepared mountain did not start on the same click')
+    const runningMs = Math.round(performance.now() - t)
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    return { runningMs, twoFramesMs: Math.round(performance.now() - t) }
+  })
   return {
     requests,
-    previews,
+    worlds,
+    ...drop,
     gapsOver50ms: gaps.filter((g) => g > 50).length,
     maxGapMs: Math.round(Math.max(...gaps)),
   }

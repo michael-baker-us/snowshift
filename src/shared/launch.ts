@@ -1,3 +1,4 @@
+import { rideHost } from './rideHost.ts'
 import { mobileDisplay } from './quality.ts'
 
 const params = new URLSearchParams(location.search)
@@ -27,6 +28,7 @@ function clearLoad() {
 
 export function loadFailed() {
   clearLoad()
+  if (rideHost) return rideHost.failed()
   if (forecastPreview) {
     parent.postMessage('wildline-forecast-failed', location.origin)
     return
@@ -70,6 +72,14 @@ export async function launch(start: () => Promise<unknown>) {
     await start()
     requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(clearLoad)))
   } catch (error) {
+    if (rideHost) {
+      // During navigation WebKit rejects pending asset requests before
+      // pagehide. Let the retiring document close before reporting a fault.
+      clearLoad()
+      const host = rideHost
+      requestAnimationFrame(() => host.failed(error))
+      return
+    }
     console.error(error)
     loadFailed()
   }

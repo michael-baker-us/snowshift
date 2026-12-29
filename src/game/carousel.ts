@@ -41,7 +41,7 @@ export function bindCarousel(
       const x = dir * Math.min(innerWidth * 0.18, 128)
       // Live scenes change in place. Pan back to the rider without copying
       // pixels from the GPU or starting another renderer for the animation.
-      if (surface.id !== 'scene')
+      if (surface.id !== 'scene' && !surface.hasAttribute('data-browsing'))
         animation = surface.animate(
           [
             { transform: translate(from || x), opacity: 0.72 },
@@ -75,7 +75,7 @@ export function bindCarousel(
   addEventListener('pointerdown', (e) => {
     if (!e.isPrimary) return cancel()
     if (!active() || e.button !== 0 || !(e.target instanceof Element)) return
-    if (e.target.closest('button, input, select, a, [inert]')) return
+    if (e.target.closest('input, select, a, [inert], button:not(#play, #course-list)')) return
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, surface: layer() }
     e.target.setPointerCapture(e.pointerId)
   })
@@ -98,6 +98,13 @@ export function bindCarousel(
     const result = release(drag.axis ?? axis(dx, dy), dx, dy)
     const { surface } = drag
     drag = undefined
+    // A drag starting on the title or launch button can end with a synthetic
+    // click on that same control. Consume it only for the current gesture.
+    if (result || Math.hypot(dx, dy) > 12) {
+      const block = (event: MouseEvent) => event.stopPropagation()
+      addEventListener('click', block, { capture: true, once: true })
+      window.setTimeout(() => removeEventListener('click', block, true), 0)
+    }
     if (result === 'launch') launch()
     else {
       if (result) step(result, offset)

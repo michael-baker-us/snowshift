@@ -1,3 +1,4 @@
+import { rideHost } from './shared/rideHost.ts'
 import { snowCourse } from './snow/levels.ts'
 import './game/loading.css'
 import { competition, freeRoamQuery } from './game/experience.ts'
@@ -16,7 +17,7 @@ if (!competition) {
 }
 const level = params.get('level')
 if (params.has('preview') || forecastPreview) document.documentElement.dataset.preview = 'true'
-else if (snowCourse(level)) {
+else if (!rideHost && snowCourse(level)) {
   const html = document.documentElement
   html.dataset.trip = level
   const portrait = matchMedia('(orientation: portrait)').matches

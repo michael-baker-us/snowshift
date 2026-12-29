@@ -1,129 +1,189 @@
-/* The bottom controls stay put when the live scene takes over from a poster. */
+/* The mountain is the menu backdrop. Only the controls and the vignette
+   leave on drop-in. Keep the rendering surface the same size throughout. */
+body[data-roam] {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --rim: #d4eeff45;
+  --glass: #051d32ac;
+}
 body[data-roam][data-page='Home'] {
-  --sides: max(4.2vw, env(safe-area-inset-left), env(safe-area-inset-right));
-  --foot: max(2.7dvh, 14px, env(safe-area-inset-bottom));
-  --hot: #ff622a;
-  --image-bottom: clamp(190px, 26vh, 310px);
-  padding: max(6px, env(safe-area-inset-top)) var(--sides) var(--foot);
+  --sides: max(4.5vw, var(--safe-left), var(--safe-right));
+  --foot: max(2.6dvh, 14px, var(--safe-bottom));
+  --gap: clamp(9px, 1.55dvh, 16px);
+  --hot: #ff692c;
+  padding: max(10px, var(--safe-top)) var(--sides) var(--foot);
   background: #061726;
   touch-action: none;
 }
-body[data-roam][data-page='Home'] #hero {
+body[data-roam] header {
+  height: clamp(44px, 6.5vh, 70px);
+  border: 0;
+  flex-wrap: nowrap;
+}
+body[data-roam] .word {
+  font-size: clamp(21px, min(6vw, 4.5vh), 34px);
+  text-shadow: 0 2px 9px #07182777;
+}
+body[data-roam] .wallet {
+  gap: 8px;
+}
+body[data-page='Garage'] #change-camera {
+  display: none;
+}
+body[data-roam] #hero {
   touch-action: none;
   container-type: normal;
 }
 body[data-roam][data-page='Home'] #scene img[data-course] {
-  height: calc(100% - var(--image-bottom) + 110px);
-  object-position: 50% 74%;
-  mask-image: linear-gradient(black 65%, transparent 99%);
+  height: 100%;
+  object-position: center 68%;
+  mask-image: none;
   animation: none;
+}
+#mountain {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  border: none;
+  opacity: 0;
+  z-index: -1;
+}
+#mountain[data-live] {
+  opacity: 1;
 }
 body[data-roam][data-page='Home'] #veil {
   background: linear-gradient(
     180deg,
-    #061524eb,
-    transparent 23%,
-    transparent 40%,
-    #051421c2 76%,
-    #061726 96%
+    #04162999,
+    transparent 20%,
+    transparent 45%,
+    #04172aa8 70%,
+    #051829fb 92%
   );
 }
-body[data-roam][data-page='Home'] header {
-  border-bottom: 0;
+body[data-roam][data-state='riding'] #mountain {
+  z-index: 1;
+  pointer-events: auto;
 }
-body[data-roam][data-page='Home'] #forecast[open] {
-  display: grid;
-  background: #061726;
-  grid-template-rows: minmax(0, 1fr) auto;
-  padding-bottom: var(--foot);
-  overflow: hidden;
-  touch-action: none;
+body[data-roam][data-state='riding'] > :not(#mountain) {
+  visibility: hidden;
 }
-body[data-roam] #forecast .preview-tabs {
-  display: none;
-}
-body[data-roam] .sky-view {
-  position: relative;
-  margin-bottom: -35px;
-  mask-image: linear-gradient(black 80%, transparent);
-  background: var(--fallback, none) center / cover no-repeat;
-}
-body[data-roam] #forecast[data-state='live'] .sky-view {
-  background-image: none;
-}
-body[data-roam] #sky-name {
-  font-size: clamp(23px, 3.2vw, 40px);
-}
-body[data-roam] .sky-title {
-  padding: max(2dvh, env(safe-area-inset-top)) var(--sides) 44px;
-}
-body[data-roam] #sky-status {
-  font-size: 11px;
-}
-#hero #wheel,
-#forecast #wheel {
-  width: min(100%, 680px);
+#hero #wheel {
+  width: min(100%, 530px);
   margin-inline: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  color: #fff;
   text-align: center;
-  position: relative;
-  --row: clamp(56px, 7.6dvh, 84px);
-  --action: clamp(52px, 7dvh, 72px);
-  --display-size: clamp(38px, min(12.6vw, 8dvh), 84px);
-}
-#forecast #wheel {
-  grid-area: 2/1;
-  width: min(calc(100% - 2 * var(--sides)), 680px);
+  gap: var(--gap);
+  --row: clamp(56px, 7.2dvh, 74px);
+  --action: clamp(56px, 7.7dvh, 76px);
+  --display-size: clamp(32px, min(11vw, 6.8dvh), 62px);
 }
 #readout {
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr) 46px;
   align-items: center;
+  padding-bottom: 4px;
 }
-#readout button {
-  border: 1px solid #dbf1ff78;
+#readout > button,
+body[data-roam] .wallet button {
+  border: 1px solid var(--rim);
   display: grid;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   place-content: center;
   border-radius: 50%;
   color: white;
-  background: #06182896;
+  background: var(--glass);
 }
-#readout button:disabled {
+#readout > button:disabled {
   visibility: hidden;
 }
-#readout button svg {
-  width: 24px;
-  height: 24px;
-  stroke-width: 2.3;
+#readout > button svg {
+  width: 25px;
+  height: 25px;
+  stroke-width: 2.4;
 }
 #caption {
-  text-shadow: 0 2px 14px #061728bf;
+  text-shadow: 0 2px 12px #061728b0;
 }
-#caption #discipline {
-  display: block;
-  color: #e0f4ff;
-  letter-spacing: 0.19em;
-  text-transform: uppercase;
-  font-size: clamp(10px, 1.5dvh, 15px);
-  line-height: 1.3;
+#overview,
+#back-mountain {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #f2f8ff;
   font-weight: 700;
+  font-size: clamp(12px, 3.45vw, 16px);
+  white-space: nowrap;
+}
+#overview #machine {
+  color: inherit;
+  width: auto;
+  height: auto;
+  font: inherit;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+#overview #machine::after,
+#overview #report > svg {
+  display: none;
+}
+#overview #report span {
+  border: 0;
+  gap: 4px;
+}
+#overview #report span::before {
+  content: '';
+  height: 3px;
+  width: 3px;
+  border-radius: 50%;
+  background: #f4fbffaf;
+  margin: 0 5px 0 9px;
+}
+#overview #report svg {
+  color: inherit;
+}
+#back-mountain {
+  margin: 0 auto -4px;
+  gap: 4px;
+}
+#back-mountain svg {
+  width: 16px;
+  transform: rotate(180deg);
 }
 #caption h1 {
   font: var(--display);
   font-size: var(--display-size);
-  margin: 0.03em 0 0.18em;
+  margin: 0.02em 0 0.25em;
   text-transform: uppercase;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.018em;
   white-space: nowrap;
   line-height: 1;
 }
+#caption #course-list {
+  padding: 0;
+  width: 100%;
+  justify-content: center;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-shadow: inherit;
+  gap: 6px;
+}
+#course-list svg {
+  width: 18px;
+  transform: rotate(90deg);
+  stroke-width: 3;
+}
 #caption[data-long] h1 {
-  font-size: min(var(--display-size), 10.55vw);
+  font-size: min(var(--display-size), 9.6vw);
 }
 #marks {
   display: flex;
@@ -135,217 +195,120 @@ body[data-roam] #sky-status {
   width: 5px;
   height: 5px;
   border-radius: 4px;
-  background: #c2ddf27d;
+  background: #dfedff8c;
 }
 #marks i.on {
   width: 20px;
   background: var(--hot);
 }
-#choices {
-  margin: clamp(5px, 1dvh, 12px) 0;
-  height: var(--row);
-  display: grid;
-  align-items: center;
-  --card-height: var(--row);
-}
-#overview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-#overview button {
-  width: auto;
-  color: #e0edf5;
-  padding: 0 clamp(9px, 1.7vw, 20px);
-  font-size: clamp(13px, 1.68dvh, 17px);
-  font-weight: 600;
-  margin: 0;
-  justify-content: center;
-  height: 44px;
-  gap: 7px;
-  position: relative;
-}
-#overview #machine::after,
-#overview #report > svg {
-  display: none;
-}
-#overview #report span {
-  gap: 5px;
-  border: none;
-}
-#overview button + button::before {
-  content: '';
-  height: 15px;
-  width: 1px;
-  position: absolute;
-  left: 0;
-  background: #cfe5ff45;
-}
-#overview #course-list {
-  letter-spacing: 0;
-}
-#overview #course-list svg {
-  width: 17px;
-}
+#wheel-actions,
 #categories {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  background: #122b40e8;
-  border-radius: 13px;
-  padding: 4px;
-  box-shadow: inset 0 0 0 1px #b6dfff26;
+  display: flex;
+  gap: clamp(6px, 2vw, 12px);
 }
+#wheel-actions > button,
 #categories button {
-  color: #c3d8ea;
+  background: #15324a;
+  color: #f1f8ff;
+  box-shadow:
+    inset 0 0 0 1px #b7e0ff33,
+    0 3px #051321;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  font-size: clamp(10px, 2.78vw, 14px);
-  line-height: 1;
-  font-weight: 700;
-  min-height: clamp(53px, 7.4dvh, 74px);
-  border-radius: 9px;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  height: var(--action);
+  font:
+    700 clamp(12px, 3.3vw, 16px)/1 Barlow,
+    sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  border-radius: 13px;
+  flex: 0 0 22%;
 }
-#categories svg {
-  width: clamp(21px, 2.9dvh, 30px);
+#categories button {
+  flex: 1;
+  height: var(--row);
+}
+#wheel-actions > button svg,
+#categories button svg {
+  width: clamp(21px, 2.9dvh, 27px);
   height: auto;
-  stroke-width: 1.7;
+  color: #cdedff;
+  stroke-width: 1.85;
+  transform: none;
 }
-#categories [aria-pressed='true'] {
-  background: #f1f7fd;
-  color: #081f34;
+#categories [aria-pressed='true'],
+body[data-roam] #change-camera[aria-pressed='true'] {
+  background: #edf7ff;
+  color: #061d30;
 }
 #categories [aria-pressed='true'] svg {
-  stroke-width: 2;
+  color: currentColor;
 }
-#wheel-actions,
-#wheel .sky-actions {
-  margin-top: clamp(10px, 1.6dvh, 20px);
-  gap: 12px;
-  display: flex;
-  height: var(--action);
-  min-height: 0;
-}
-#wheel #play,
-#wheel #sky-apply {
+#wheel-actions #play {
   flex: 1;
   margin: 0;
-  height: 100%;
-  padding-inline: 20px;
-  border-radius: 10px;
-  color: #071a2a;
-  clip-path: none;
+  color: #0c1a28;
   font: var(--display);
-  font-size: clamp(24px, 3.4dvh, 36px);
+  font-size: clamp(26px, 3.8dvh, 36px);
   text-transform: uppercase;
   background: var(--hot);
+  box-shadow:
+    inset 0 1px #ffc09b,
+    0 4px #ad360e,
+    0 6px 12px #00152766;
 }
-#wheel #play strong {
-  font: inherit;
-}
-#wheel #play span {
+#play span {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font:
-    700 clamp(11px, 1.55dvh, 15px)/1 Barlow,
-    sans-serif;
-  letter-spacing: 0.09em;
+  gap: 9px;
 }
-#wheel #play span svg {
-  width: 20px;
-  height: 20px;
-}
-#wheel #plan-trail,
-#wheel #sky-reset {
-  color: white;
-  background: #112c42;
-  border: 1px solid #d8eaff38;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 0 14px;
-  width: clamp(62px, 25vw, 148px);
-  font-size: 14px;
-}
-#wheel #plan-trail svg {
+#wheel-actions #play svg {
   color: inherit;
+  stroke-width: 3;
+}
+#play[aria-busy='true'] span::after {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #11253744;
+  border-right-color: currentColor;
+  animation: loading 0.7s linear infinite;
+}
+#play[aria-busy='true'] span svg {
+  display: none;
+}
+#choices {
+  --card-height: var(--row);
 }
 #wheel #art {
   padding: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 #wheel #art::before,
-#wheel #art-title,
-#wheel .art-heading::after,
-#wheel[data-category='style'] #camera-options,
-#wheel[data-category='camera'] :is(#style-list, #style-open) {
+#wheel .art-heading,
+#wheel #style-list i {
   display: none;
 }
 #wheel #style-list {
-  flex: 1;
-  order: -1;
-}
-#wheel .art-heading {
-  height: auto;
-  margin: 0;
-  color: white;
-}
-#wheel #style-open {
-  color: white;
-  gap: 4px;
-  flex-direction: column;
-  font-size: 10px;
+  gap: 5px;
 }
 #wheel #style-list span {
-  font-size: clamp(11px, 2.96vw, 18px);
+  font-size: clamp(12px, 3.3vw, 17px);
   left: 0;
   width: 100%;
   justify-content: center;
   bottom: 6px;
 }
-#wheel #style-list button {
-  border-radius: 7px;
-}
-#wheel #style-list i {
-  display: none;
-}
-#wheel[data-category='camera'] .art-heading,
-#wheel #camera-options {
-  width: 100%;
-}
-#wheel #camera-options {
-  gap: 8px;
-}
-#wheel #camera-options button {
-  flex: 1;
-  color: #c6dced;
-  min-height: var(--row);
-  border-radius: 8px;
-  background: #112c42;
-}
-#wheel #camera-options button::before {
-  display: none;
-}
-#wheel #camera-options [aria-pressed='true'] {
-  color: white;
-  box-shadow: inset 0 -3px var(--hot);
-  background: #28506b;
-}
-#wheel #camera-options svg {
-  display: block;
-}
 #wheel .sky-panel {
   background: transparent;
   color: white;
   display: flex;
-  gap: 12px;
+  gap: 10px;
   padding: 0;
   align-items: center;
 }
@@ -357,9 +320,9 @@ body[data-roam] #sky-status {
   margin: 0;
 }
 #wheel :is(#rider-options, #weather-options) button {
-  background: #15334b;
+  background: #122d44;
   color: #d4e5f4;
-  font-size: clamp(10px, 2.7vw, 14px);
+  font-size: clamp(10px, 2.8vw, 14px);
   min-height: var(--row);
 }
 #wheel :is(#rider-options, #weather-options) [aria-pressed='true'] {
@@ -368,242 +331,131 @@ body[data-roam] #sky-status {
   box-shadow: inset 0 -3px var(--hot);
 }
 #wheel .rider-choice h3,
-#wheel .sky-weather h3 {
+#wheel .sky-weather h3,
+#wheel .sky-time label,
+#wheel .rider-view button {
   display: none;
 }
 #wheel .sky-panel .rider-view {
-  flex: 0.6;
+  flex: 0.44;
 }
 #wheel .rider-view h3 {
-  font-size: 10px;
-  padding-inline: 8px;
+  font-size: 11px;
 }
 #wheel .time-controls {
   min-height: 44px;
-  gap: 4px;
 }
-#wheel .rider-view .time-controls button {
-  flex-basis: 23px;
-}
-#wheel #rider-angle {
-  height: 40px;
-}
-#wheel #forecast-time,
-#wheel #rider-angle {
-  filter: drop-shadow(0 1px 3px #04142555);
+#wheel .time-controls button {
+  flex-basis: 44px;
 }
 #wheel .sky-time h3 {
   justify-content: center;
   font-size: 14px;
 }
-#wheel .sky-time label {
-  display: none;
-}
-#wheel .sky-actions {
-  grid-row: 4;
-}
 @media (hover: hover) {
-  #categories button[aria-pressed='false']:hover,
-  #readout button:hover,
-  #wheel #plan-trail:hover {
-    background: #325772;
-    color: white;
-  }
-  #wheel #play:hover,
-  #wheel #sky-apply:hover {
-    background: #ff7946;
-  }
-  #overview button:hover {
-    color: #ff9964;
+  #wheel button:not(:disabled):hover,
+  body[data-roam] .wallet button:hover {
+    filter: brightness(1.26);
   }
 }
-@media (max-width: 550px) {
-  #wheel #plan-trail span {
-    display: none;
+@media (prefers-reduced-motion: no-preference) {
+  body[data-state='home'] #mountain[data-live]:not([data-browsing]) {
+    animation: settle-in 0.16s ease-out;
   }
-  #wheel #plan-trail,
-  #wheel #sky-reset {
-    width: var(--action);
+  @keyframes settle-in {
+    from {
+      opacity: 0;
+    }
   }
-  #wheel #sky-reset {
-    font-size: 0;
-    gap: 0;
+  #wheel button {
+    transition:
+      translate 90ms ease-out,
+      filter 90ms;
   }
-  #wheel #sky-reset svg {
-    width: 20px;
+  #wheel button:not(:disabled):active {
+    translate: 0 2px;
+    transition-duration: 36ms;
   }
-  #caption h1 {
-    font-size: 11.1vw;
-  }
-  #caption[data-long] h1 {
-    font-size: 9.65vw;
-  }
-  #readout {
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
-  }
-  #readout button {
-    width: 44px;
-    height: 44px;
-  }
-  #overview button {
-    padding-inline: 9px;
-    font-size: clamp(12px, 3.3vw, 15px);
-  }
-  #wheel #rider-options button {
-    font-size: 10px;
-  }
-  #wheel .rider-view .time-controls button {
-    display: none;
-  }
-  #wheel .rider-view h3 {
-    padding-inline: 0;
-  }
-  #wheel .sky-panel .rider-view {
-    flex: 0.45;
-  }
-  #wheel #style-open {
-    font-size: 9px;
-  }
-  #wheel #style-list {
-    gap: 4px;
-  }
-  #wheel #style-list span {
-    font-size: clamp(10px, 2.75vw, 13px);
+}
+@media (prefers-reduced-motion: reduce) {
+  #play[aria-busy='true'] span::after {
+    animation: none;
   }
 }
 @media (max-width: 370px) {
-  #overview #course-list svg,
   #overview #report svg {
     display: none;
   }
-  #categories button {
-    font-size: 9px;
+  #caption[data-long] h1 {
+    font-size: 9vw;
+  }
+  #wheel .sky-panel .rider-view {
+    flex: 0.36;
   }
   #wheel #rider-options button {
     font-size: 9px;
   }
-  #wheel #play {
-    padding-inline: 12px;
+  #overview {
+    font-size: 11px;
   }
 }
-@media (max-height: 670px) {
-  #choices {
-    margin: 4px 0;
-  }
-  #categories button {
-    min-height: 48px;
-  }
-  #wheel-actions,
-  #wheel .sky-actions {
-    margin-top: 8px;
-  }
-  #hero #wheel,
-  #forecast #wheel {
-    --row: 50px;
-    --action: 48px;
+@media (max-height: 710px) {
+  #hero #wheel {
+    --row: 51px;
+    --action: 51px;
   }
   #wheel .time-controls {
-    min-height: 38px;
+    min-height: 40px;
   }
   #wheel .sky-time h3 {
     font-size: 11px;
   }
-  #wheel .rider-view h3 {
-    font-size: 9px;
-  }
   body[data-roam][data-page='Home'] {
-    --foot: max(9px, env(safe-area-inset-bottom));
+    --foot: max(9px, var(--safe-bottom));
+    --gap: 9px;
   }
 }
 @media (orientation: landscape) and (max-height: 580px) {
   body[data-roam][data-page='Home'] {
-    --image-bottom: 120px;
-    --sides: max(2.6vw, env(safe-area-inset-left), env(safe-area-inset-right));
-  }
-  #hero #wheel,
-  #forecast #wheel {
-    grid-template-columns: 1fr 1fr;
-    column-gap: 3.7vw;
-    --display-size: min(5.65vw, 10vh);
+    --sides: max(2.6vw, var(--safe-left), var(--safe-right));
   }
   #hero #wheel {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 5vw;
     width: 100%;
-  }
-  #forecast #wheel {
-    width: calc(100% - 2 * var(--sides));
+    --display-size: min(5vw, 10vh);
   }
   #readout,
   #choices {
     grid-column: 1;
   }
-  #categories {
+  #readout {
+    grid-row: 1/3;
+  }
+  #wheel:not([data-category='mountain']) #readout {
+    grid-row: 1;
+  }
+  #wheel-actions {
     grid-area: 1/2;
   }
-  #wheel-actions,
-  #wheel .sky-actions {
+  #categories {
     grid-area: 2/2;
   }
-  #wheel #play {
-    padding-inline: 14px;
-    font-size: 21px;
-  }
-  #caption h1 {
-    font-size: var(--display-size);
-  }
   #caption[data-long] h1 {
-    font-size: min(4.75vw, 10vh);
+    font-size: min(4.35vw, 10vh);
   }
-  body[data-roam][data-page='Home'] #scene img[data-course] {
-    height: calc(100% - 64px);
-    object-position: 50% 66%;
+  #back-mountain {
+    margin-top: -18px;
   }
-  #caption #discipline {
-    font-size: 9px;
-  }
-  #readout {
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
-  }
-  #readout button {
-    width: 44px;
-    height: 44px;
-  }
-  #categories button {
-    font-size: 10px;
-  }
-  #categories button svg {
-    width: 20px;
-  }
-  #wheel #plan-trail,
-  #wheel #sky-reset {
-    width: var(--action);
-    font-size: 0;
-    gap: 0;
-  }
-  #overview button {
+  #overview {
     font-size: 12px;
-    padding-inline: 7px;
   }
-  #overview #course-list svg {
-    display: none;
-  }
-  #wheel #sky-reset svg {
-    width: 20px;
-  }
-  #wheel #plan-trail span {
-    display: none;
-  }
-  #wheel .rider-view .time-controls button {
-    display: none;
-  }
-  #wheel #style-list span,
   #wheel #rider-options button {
     font-size: 10px;
   }
-  #wheel .rider-view h3 {
-    padding: 0;
-  }
-  #wheel .sky-panel .rider-view {
-    flex: 0.45;
+  #wheel-actions,
+  #categories {
+    gap: 6px;
   }
   #wheel .sky-time {
     display: flex;
@@ -612,32 +464,30 @@ body[data-roam] #sky-status {
   #wheel .sky-time .time-controls {
     flex: 1;
   }
-  #wheel .sky-time h3 {
-    font-size: 10px;
-  }
-  body[data-roam] .sky-title {
-    padding-top: 10px;
-  }
 }
 
-@media (orientation: landscape) and (max-height: 580px) and (max-width: 700px) {
-  #wheel #rider-options button {
-    font-size: 9px;
-  }
-  #wheel .sky-panel {
-    gap: 8px;
-  }
-  #wheel .sky-panel .rider-view {
-    flex: 0.4;
-  }
-  #wheel .rider-view h3 {
-    font-size: 8px;
-  }
-  #categories button {
-    font-size: 9px;
-  }
-  #wheel #weather-options button {
-    font-size: 0;
-    gap: 0;
-  }
+#wheel-actions #style-open {
+  order: 0;
+}
+#mountain[data-browsing],
+body[data-roam]:has(#scene[data-previewing]) #mountain[inert] {
+  opacity: 0;
+}
+body[data-roam] #chooser,
+body[data-roam] #trail-picker {
+  border: 1px solid #d4eeff30;
+  border-radius: 20px;
+  background: #091e31;
+}
+body[data-roam] #grid button {
+  border-radius: 10px;
+  overflow: hidden;
+}
+body[data-roam] #grid button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+#wheel #play,
+#wheel #course-list {
+  touch-action: none;
 }

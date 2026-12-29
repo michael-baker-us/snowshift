@@ -1,14 +1,13 @@
 import './homeCarousel.css'
 import { el, setText } from '../shared/dom.ts'
 import { artStyles, cameraOptions, isStyle, readCamera, readStyle } from '../shared/art.ts'
-import { courses, snowLevels, type SnowLevel } from '../snow/levels.ts'
+import { courses, mountainCourse, snowLevels, type SnowLevel } from '../snow/levels.ts'
 import { query } from './links.ts'
 import { bindCarousel, wrapped } from './carousel.ts'
 import type { mountainPreview, Section } from './mountainPreview.ts'
 import type { stylePicker } from './stylePicker.ts'
 
 const groups = {
-  mountain: ['Mountain', 'M1 20 10 4l4.4 7.8L17 8l6 12H1ZM6 11l3 2 2-2 4 3'],
   rider: [
     'Rider',
     'M3 14C2 6 7 3 12 3c7 0 10 5 10 11l-12 1v3q0 3-3 2l-3-2ZM22 10l-11 1-1 4M3 9l8 2',
@@ -19,12 +18,11 @@ const groups = {
   ],
   time: ['Time', 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3.5 2'],
   style: ['Style', 'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5'],
-  camera: ['Camera', 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
 }
-type Category = keyof typeof groups
+type Category = 'mountain' | keyof typeof groups
 const live = (id: Category): id is Section => id === 'rider' || id === 'weather' || id === 'time'
 const arrow = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'
-const keys = Object.keys(groups) as Category[]
+const keys = Object.keys(groups) as (keyof typeof groups)[]
 const looks = Object.keys(artStyles).filter(isStyle)
 
 export const carouselMarkup = `
@@ -32,28 +30,29 @@ export const carouselMarkup = `
     <section id="readout" aria-label="Current selection" aria-roledescription="carousel">
       <button id="previous-course">${arrow}</button>
       <div id="caption" aria-live="polite" aria-atomic="true">
-        <div id="discipline"></div>
-        <h1></h1>
+        <div id="overview"><span id="machine"><span></span></span><span id="report"></span></div>
+        <button id="back-mountain" hidden>${arrow}<span></span></button>
+        <h1><button id="course-list" aria-haspopup="dialog"><span></span>${arrow}</button><span id="option-name" hidden></span></h1>
         <div id="marks" aria-hidden="true"></div>
       </div>
       <button id="next-course">${arrow}</button>
     </section>
-    <div id="choices">
-      <div id="overview">
-        <button id="course-list" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></svg><span id="position"></span></button>
-        <button id="machine"><span></span></button>
-        <button id="report"></button>
-      </div>
+    <div id="choices" hidden>
       <section id="art" aria-label="Art style and camera" hidden></section>
-    </div>
-    <div id="categories" role="group" aria-label="Choose what to swipe">
-      ${keys.map((id) => `<button data-category="${id}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${groups[id][1]}"/></svg>${groups[id][0]}</button>`).join('')}
     </div>
     <div id="wheel-actions">
       <button id="plan-trail" aria-haspopup="dialog" title="Trail map" aria-label="Trail map">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/></svg><span>Trail map</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/></svg>Trails
       </button>
-      <button class="launch" id="play"><strong></strong><small hidden></small><span>Swipe up <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 17 7-7 7 7M5 11l7-7 7 7"/></svg></span></button>
+      <button data-page="Garage" title="Gear color" hidden>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3 2 6l2 6 3-1v10h10V11l3 1 2-6-6-3q-4 6-8 0Z"/></svg>Gear
+      </button>
+      <button class="launch" id="play" title="Tap or swipe up to ride">
+        <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 17 7-7 7 7M5 11l7-7 7 7"/></svg><strong>Drop in</strong></span>
+      </button>
+    </div>
+    <div id="categories" role="group" aria-label="Customize your ride">
+      ${keys.map((id) => `<button data-category="${id}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${groups[id][1]}"/></svg>${groups[id][0]}</button>`).join('')}
     </div>
   </div>`
 
@@ -65,6 +64,7 @@ export function homeCarousel(
   play: () => void,
   slide: (dir: number, offset: number) => void,
   active: () => boolean,
+  update: (editing: boolean, angle?: number) => void,
 ) {
   const wheel = el('#wheel')
   const previous = el<HTMLButtonElement>('#previous-course')
@@ -72,7 +72,10 @@ export function homeCarousel(
   const caption = el('#caption')
   const tabs = keys.map((id) => el('#categories [data-category=' + id + ']'))
   let category: Category = 'mountain'
-  let lastBase: Category = 'mountain'
+  const back = el('#back-mountain')
+  const camera = el('#change-camera')
+  const compare = el('#style-open')
+  el('#wheel-actions').prepend(compare)
 
   function summary() {
     const course = level()
@@ -80,10 +83,6 @@ export function homeCarousel(
     if (category === 'style') {
       const look = readStyle(query)
       return { name: artStyles[look], index: looks.indexOf(look), count: looks.length }
-    }
-    if (category === 'camera') {
-      const camera = readCamera(query)
-      return { name: camera, index: cameraOptions.indexOf(camera), count: cameraOptions.length }
     }
     return {
       name: courses[course].name,
@@ -94,17 +93,20 @@ export function homeCarousel(
   function refresh() {
     const { name, index, count } = summary()
     const course = courses[level()]
-    const label = groups[category][0]
-    const kicker =
-      category === 'mountain'
-        ? course.sport
-        : count === 1
-          ? 'Snowmobile only'
-          : live(category)
-            ? label
-            : course.name + ' · ' + label
-    setText(el('#discipline'), kicker)
-    setText(el('h1'), name)
+    const mountain = category === 'mountain'
+    const label = category === 'mountain' ? 'Mountain' : groups[category][0]
+    setText(el('#course-list span'), course.name)
+    el('#course-list').setAttribute('aria-label', course.name + ', choose a mountain')
+    setText(el('#back-mountain span'), course.name)
+    setText(el('#option-name'), name)
+    el('#plan-trail').hidden = !mountain || !mountainCourse(level())
+    const view = readCamera(query)
+    camera.setAttribute(
+      'aria-label',
+      view + ' camera. Switch to ' + wrapped(cameraOptions, view, 1),
+    )
+    camera.setAttribute('aria-pressed', String(view === 'Isometric'))
+    update(live(category), category === 'rider' ? setup.angle : undefined)
     caption.toggleAttribute('data-long', name.length > 12)
     const marks = el('#marks')
     const key = index + '/' + count
@@ -122,45 +124,41 @@ export function homeCarousel(
     previous.setAttribute('aria-label', 'Previous ' + label.toLowerCase())
     next.setAttribute('aria-label', 'Next ' + label.toLowerCase())
   }
-  function choose(id: Category): void {
-    if (setup.dialog.open && !live(id)) return setup.apply(() => choose(id))
+  function choose(id: Category) {
+    const previous = category
     category = id
     wheel.dataset.category = id
     for (const [i, tab] of tabs.entries()) tab.setAttribute('aria-pressed', String(keys[i] === id))
-    el('#overview').hidden = id !== 'mountain'
-    el('#art').hidden = id !== 'style' && id !== 'camera'
-    el('#wheel-actions').hidden = live(id)
+    const mountain = id === 'mountain'
+    el('#overview').hidden = el('#course-list').hidden = !mountain
+    el('#choices').hidden = el('#option-name').hidden = back.hidden = mountain
+    el('#art').hidden = compare.hidden = id !== 'style'
+    el('.sky-panel').hidden = !live(id)
+    el('#sky-reset').hidden = id !== 'weather' && id !== 'time'
+    el('[data-page=Garage]').hidden = id !== 'rider'
     if (live(id)) {
-      if (setup.dialog.open) setup.changeSection(id)
+      if (live(previous)) setup.changeSection(id)
       else setup.open(level(), id)
-    } else lastBase = id
+    }
     refresh()
   }
-  for (const [i, tab] of tabs.entries()) tab.onclick = () => choose(keys[i])
-  el('#machine').onclick = () => choose('rider')
-  el('#report').onclick = (e) =>
-    choose((e.target as Element).closest('span:first-child') ? 'time' : 'weather')
+  for (const [i, tab] of tabs.entries())
+    tab.onclick = () => choose(category === keys[i] ? 'mountain' : keys[i])
+  back.onclick = () => choose('mountain')
+  camera.onclick = () => styles.setCamera(wrapped(cameraOptions, readCamera(query), 1))
   function step(direction: number, offset: number) {
     if (!live(category)) slide(direction, offset)
     if (category === 'mountain') cycle(direction)
     else if (category === 'style') styles.select(wrapped(looks, readStyle(query), direction))
-    else if (category === 'camera')
-      styles.setCamera(wrapped(cameraOptions, readCamera(query), direction))
     else setup.step(direction)
-  }
-  function launch() {
-    if (setup.dialog.open) {
-      setup.accept()
-      // The browser can restore this same document on Back.
-      choose('mountain')
-    }
-    play()
   }
   const move = bindCarousel(
     active,
     step,
-    launch,
-    () => (setup.dialog.open ? el('.sky-view') : el('#scene')),
+    play,
+    () =>
+      document.querySelector<HTMLElement>('#mountain[data-live]:not([data-browsing])') ??
+      el('#scene'),
     caption,
     () => !previous.disabled,
   )
@@ -171,15 +169,15 @@ export function homeCarousel(
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
       move(e.key === 'ArrowRight' ? 1 : -1)
-    } else if (e.key === 'Escape' && !setup.dialog.open) {
+    } else if (e.key === 'Escape') {
       choose('mountain')
     } else if (e.key === 'ArrowUp' || (e.key === 'Enter' && e.target === document.body)) {
       e.preventDefault()
-      if (!e.repeat) launch()
-    } else if (e.code === 'KeyC' && !setup.dialog.open && !e.repeat) {
+      if (!e.repeat) play()
+    } else if (e.code === 'KeyC' && !e.repeat) {
       styles.setCamera(wrapped(cameraOptions, readCamera(query), 1))
     }
   }
   choose('mountain')
-  return { refresh, key, home: () => choose('mountain'), restore: () => choose(lastBase) }
+  return { refresh, key, home: () => choose('mountain') }
 }

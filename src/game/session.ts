@@ -63,10 +63,7 @@ export function session(course: Course, lookBack: (active: boolean) => void) {
   const dialog = el<HTMLDialogElement>('dialog')
   const back = el<HTMLAnchorElement>('header a')
   back.href = home
-  dialog.insertAdjacentHTML(
-    'beforeend',
-    `<div id="wl-links"><a href="${home}">Wildline home</a><button id="wl-look">Look back</button><button id="wl-photo">Photo mode</button></div>`,
-  )
+  el<HTMLAnchorElement>('#wl-links a').href = home
   function photo(ev: MouseEvent, uphill: boolean) {
     ev.stopPropagation()
     if (uphill) lookBack(true)

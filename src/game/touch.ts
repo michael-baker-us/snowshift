@@ -44,7 +44,7 @@ export class TouchControls {
     } catch {
       // Private browsing can still switch modes for this run.
     }
-    el('dialog .row').insertAdjacentHTML('afterend', choice + '<div class="touch-help"></div>')
+    el('#controls').insertAdjacentHTML('afterbegin', choice + '<div class="touch-help"></div>')
     this.feedback.id = 'swipe-cue'
     this.feedback.setAttribute('aria-hidden', 'true')
     document.body.append(this.feedback)

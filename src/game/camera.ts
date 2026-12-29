@@ -28,6 +28,7 @@ export function bindCamera() {
     button.blur()
   }
   return {
+    set,
     get current() {
       return current
     },

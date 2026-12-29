@@ -1,0 +1,166 @@
+body #pause[open]:not(.wl-photo) {
+  --pad: clamp(12px, 4.5vw, 24px);
+  --gap: clamp(8px, 1.5dvh, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  background: #0a2033;
+  color: #f1f7ff;
+  width: min(430px, 94vw);
+  max-height: calc(
+    100dvh - var(--safe-top, env(safe-area-inset-top)) -
+      var(--safe-bottom, env(safe-area-inset-bottom)) - 18px
+  );
+  padding: 12px var(--pad) calc(var(--pad) + 3px);
+  border: 1px solid #d8ebff38;
+  border-radius: 24px;
+  overflow: hidden;
+}
+#pause .row,
+.pause-tabs,
+#pause #resume {
+  flex: none;
+}
+#pause #close {
+  background: #19334b;
+  border-radius: 50%;
+}
+#pause-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  height: min(38dvh, 294px);
+}
+#pause #summit-name {
+  font-size: 23px;
+  margin: 4px 0 var(--gap);
+  text-transform: none;
+}
+.pause-tabs {
+  display: flex;
+  padding: 4px;
+  background: #031525;
+  border-radius: 13px;
+}
+#pause .pause-tabs button {
+  flex: 1;
+  border-radius: 10px;
+  background: transparent;
+  color: #d6e3ef;
+  height: 44px;
+  padding: 0;
+  font-size: 15px;
+}
+#pause .pause-tabs [aria-pressed='true'] {
+  background: #eff7ff;
+  color: #081c2d;
+}
+#pause #wl-links {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin: var(--gap) 0 0;
+  border: 0;
+}
+#pause #wl-links > *,
+#pause select {
+  border-radius: 10px;
+  background-color: #193954;
+  min-height: 46px;
+  margin: 0;
+  justify-content: center;
+  font-size: 16px;
+  text-decoration: none;
+}
+#pause #wl-links button,
+#pause #wl-links a {
+  width: 100%;
+}
+#pause label {
+  margin: 0;
+  font-size: 15px;
+}
+#pause .conditions label + label {
+  margin-top: 6px;
+}
+#pause label[for='cloudSpeed'] {
+  margin-top: 10px;
+}
+#pause input {
+  height: 40px;
+  display: block;
+  margin: 0;
+  touch-action: none;
+}
+#pause .touch-choice {
+  margin: 0;
+  border-radius: 12px;
+}
+#pause .touch-choice button {
+  border-radius: 9px;
+}
+#pause .keys {
+  margin: 4px 0 16px;
+  line-height: 1.5;
+}
+#pause #resume {
+  height: 54px;
+  margin: 0;
+  border-radius: 12px;
+  background: #ff692c;
+  clip-path: none;
+  box-shadow: 0 3px #ad360e;
+}
+#pause #resume:focus-visible {
+  outline-offset: -5px;
+}
+#pause :is(button, a):active {
+  filter: brightness(0.8);
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  body #pause[open]:not(.wl-photo) {
+    width: 100%;
+    max-width: 100%;
+    margin: auto auto 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: max(21px, calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 8px));
+  }
+  #pause-content {
+    height: 294px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  body #pause[open]:not(.wl-photo) {
+    width: min(
+      700px,
+      94vw - var(--safe-left, env(safe-area-inset-left)) -
+        var(--safe-right, env(safe-area-inset-right))
+    );
+    display: grid;
+    grid-template-columns: 29% 1fr;
+    grid-template-rows: auto 1fr auto;
+    gap: 8px 14px;
+    padding: 10px 14px 14px;
+  }
+  #pause h2 {
+    font-size: 22px;
+  }
+  #pause .row {
+    grid-area: 1/1;
+  }
+  #pause .pause-tabs {
+    grid-area: 2/1;
+    flex-direction: column;
+  }
+  #pause .pause-tabs button {
+    min-height: 44px;
+  }
+  #pause-content {
+    grid-area: 1/2/4/3;
+    height: min(75dvh, 284px);
+  }
+  #pause #resume {
+    grid-area: 3/1;
+    height: 44px;
+  }
+}

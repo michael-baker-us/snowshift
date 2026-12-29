@@ -1,3 +1,4 @@
+import { liveMountain } from './liveMountain.ts'
 import { mountainCourse } from '../snow/levels.ts'
 import './home.css'
 import { competition } from './experience.ts'
@@ -75,6 +76,7 @@ const paths = {
   survival: 'M2 12h5l3-8 4 16 3-8h5',
   lock: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3m-4 5v1',
   credits: 'M12 2 21 7v10l-9 5-9-5V7zM15 9H9v6h6',
+  camera: 'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   sound: 'M11 4 5 9H2v6h3l6 5zM16 9q3 3 0 6m3-9q6 6 0 12',
   mute: 'M11 4 5 9H2v6h3l6 5zM16 10l5 5m0-5-5 5',
   check: 'm4 12 5 5L20 6',
@@ -108,8 +110,8 @@ document.body.innerHTML = `
 <div id="scene" aria-hidden="true"></div><div id="veil"></div>
 <header>
  <div class="word"><img src="./wildline.svg" alt="">Wildline</div>
- <nav aria-label="Main">${pages.map((name) => `<button data-page="${name}">${pageLabels[name]}</button>`).join('')}</nav>
- <div class="wallet"><button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button>${competition ? `<button data-page="Profile" id="account" aria-label="Open profile" title="Profile">${icon('profile')}<span id="rank"></span>${icon('credits')}<span id="balance"></span></button>` : ''}</div>
+ ${competition ? `<nav aria-label="Main">${pages.map((name) => `<button data-page="${name}">${pageLabels[name]}</button>`).join('')}</nav>` : ''}
+ <div class="wallet">${competition ? '' : `<button id="change-camera" title="Switch camera (C)">${icon('camera')}</button>`}<button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button>${competition ? `<button data-page="Profile" id="account" aria-label="Open profile" title="Profile">${icon('profile')}<span id="rank"></span>${icon('credits')}<span id="balance"></span></button>` : ''}</div>
 </header>
 <main>
  <div id="studio" hidden>
@@ -166,12 +168,12 @@ document.body.innerHTML = `
  </section>
 </main>
 <dialog id="trail-picker" aria-labelledby="trail-title">
- <div class="panel-head"><div><div class="kicker">Free roam · Follow a trail</div><h2 id="trail-title"></h2></div><button id="plan-close" aria-label="Close trail map">${icon('close')}</button></div>
+ <div class="panel-head"><div><div class="kicker">Trail map</div><h2 id="trail-title"></h2></div><button id="plan-close" aria-label="Close trail map">${icon('close')}</button></div>
  <div class="route-plan"><canvas width="440" height="570"></canvas><div id="route-list"></div></div>
  <p>Pick a run to highlight it on your map. You can change course anywhere.</p>
 </dialog>
 <dialog id="chooser"  aria-labelledby="chooser-title">
- <div class="panel-head"><div><div class="kicker">Choose course</div><h2 id="chooser-title"></h2></div>
+ <div class="panel-head"><div><h2 id="chooser-title"></h2></div>
  <button id="dismiss" aria-label="Back to play">${icon('close')}</button></div>
  <div id="grid"></div>
 </dialog>`
@@ -188,7 +190,11 @@ el('#plan-trail').onclick = () => {
       const button = document.createElement('button')
       button.innerHTML = `<b style="background:${trailColors[i]}">${i + 1}</b><span>${name}<small>${difficulty(i)}</small></span>${icon('next')}`
       button.onpointerenter = button.onfocus = () => preview(i)
-      button.onclick = () => location.assign(playLink(id, undefined, 'free') + '&trail=' + (i + 1))
+      button.onclick = () => {
+        if (!mount) return location.assign(playLink(id, undefined, 'free') + '&trail=' + (i + 1))
+        planner.close()
+        mount.launch(i + 1)
+      }
       return button
     }),
   )
@@ -202,13 +208,24 @@ const panel = el('#panel'),
   hero = el('#hero')
 const stage = showroom(el('#scene'), panel)
 let carousel: ReturnType<typeof homeCarousel> | undefined
+const mount = competition
+  ? null
+  : liveMountain(
+      () => course,
+      () => {
+        rememberMenu()
+        showVehicle()
+        setup.report(course)
+        showSound()
+        carousel?.home()
+      },
+    )
 const setup = mountainPreview(
   (image) => {
     showVehicle()
     stage.setStill(image)
   },
   () => carousel?.refresh(),
-  () => carousel?.restore(),
 )
 const styles = stylePicker(el('#art'), stage.showPoster, () => carousel?.refresh())
 if (competition) {
@@ -217,7 +234,19 @@ if (competition) {
 }
 let sound: ReturnType<typeof ambience> | undefined
 const wind = el('#wind')
+function showSound() {
+  if (!mount) return
+  const on = mount.sound.enabled
+  wind.setAttribute('aria-pressed', String(on))
+  wind.setAttribute('aria-label', on ? 'Mute sound' : 'Enable sound')
+  wind.innerHTML = icon(on ? 'sound' : 'mute')
+}
+showSound()
 wind.onclick = () => {
+  if (mount) {
+    mount.sound.toggle(false)
+    return showSound()
+  }
   sound ??= ambience()
   const enabled = wind.getAttribute('aria-pressed') !== 'true'
   wind.setAttribute('aria-pressed', String(enabled))
@@ -228,6 +257,7 @@ wind.onclick = () => {
   } else void sound.ctx.suspend()
 }
 addEventListener('pagehide', () => {
+  if (mount) return
   void sound?.ctx.close()
   sound = undefined
   wind.setAttribute('aria-pressed', 'false')
@@ -481,6 +511,7 @@ function openPage(next: Page, group?: string) {
       select(modeCourse(mode, id))
     } else showVehicle()
   }
+  if (next === 'Garage') mount?.release()
   page = next
   stage.showPoster(background())
   document.body.dataset.page = page
@@ -490,7 +521,10 @@ function openPage(next: Page, group?: string) {
   el('#garage').hidden = page !== 'Garage'
   content.hidden = page === 'Garage'
   el('#filter').hidden = page === 'Cup'
-  if (panel.hidden) return rememberMenu()
+  if (panel.hidden) {
+    carousel?.home()
+    return rememberMenu()
+  }
   const courseOptions = order.map((id) => [id, courses[id].name])
   let title = '',
     context = ''
@@ -533,6 +567,9 @@ function openPage(next: Page, group?: string) {
 }
 function showVehicle() {
   const model = garageVehicle()
+  const name = riders[model].name
+  setText(el('#machine span'), name)
+  if (!competition) return
   const event = startEvent(mode, course, model)
   el('#play small').hidden = !competition
   setText(el('#play strong'), mode === 'escape' ? 'Start escape' : (event?.name ?? modes.free))
@@ -544,8 +581,6 @@ function showVehicle() {
         ? modes.downhill + ' · ' + event.distance + ' m'
         : summary(event),
   )
-  const name = riders[model].name
-  setText(el('#machine span'), name)
   el('#machine').setAttribute(
     'aria-label',
     name + (course === 'glacier' ? ' · Preview rider' : ' · Change rider'),
@@ -568,10 +603,11 @@ function select(id: Course) {
   styles.update(posterFor(course, mode === 'escape'))
   hero.dataset.course = course
   const data = courses[course]
-  setText(
-    el('#position'),
-    single ? 'All courses' : two(choices.indexOf(course) + 1) + ' / ' + two(choices.length),
-  )
+  if (competition)
+    setText(
+      el('#position'),
+      single ? 'All courses' : two(choices.indexOf(course) + 1) + ' / ' + two(choices.length),
+    )
   showVehicle()
   const escape = mode === 'escape' ? escapeFor(id) : undefined
   el('#plan-trail').hidden = !mountainCourse(id) || !!escape
@@ -589,6 +625,7 @@ function select(id: Course) {
   setText(el('#course-detail'), detail)
 }
 function play() {
+  if (mount) return mount.launch()
   const event = startEvent(mode, course, garageVehicle())
   location.assign(playLink(course, event?.id, mode))
 }
@@ -678,8 +715,7 @@ document.addEventListener('click', (e) => {
   const target = (e.target as Element).closest('button')
   if (!target) return
   const d = target.dataset
-  if (!competition && d.page === 'Home' && page === 'Home') browse('free')
-  else if (d.page) openPage(d.page as Page)
+  if (d.page) openPage(d.page as Page)
   if (d.mode) {
     mode = readMode(d.mode)
     select(modeCourse(mode, course))
@@ -717,10 +753,26 @@ function cycle(delta: number) {
   select(choices[(choices.indexOf(course) + choices.length + delta) % choices.length])
 }
 function available() {
-  return page === 'Home' && !planner.open && !styles.dialog.open && !chooser.open && !setup.busy()
+  return (
+    !mount?.busy() &&
+    page === 'Home' &&
+    !planner.open &&
+    !styles.dialog.open &&
+    !chooser.open &&
+    !setup.busy()
+  )
 }
-if (!competition)
-  carousel = homeCarousel(setup, styles, () => course, cycle, play, stage.slide, available)
+if (mount)
+  carousel = homeCarousel(
+    setup,
+    styles,
+    () => course,
+    cycle,
+    play,
+    stage.slide,
+    available,
+    mount.update,
+  )
 else {
   el('#previous-course').onclick = () => cycle(-1)
   el('#next-course').onclick = () => cycle(1)
@@ -739,7 +791,7 @@ else {
   }
 }
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.altKey || e.ctrlKey) return
+  if (mount?.busy() || e.metaKey || e.altKey || e.ctrlKey) return
   if (carousel && available()) return carousel.key(e)
   if (setup.dialog.open || planner.open || styles.dialog.open || chooser.open) return
   if (e.code === 'Escape') {

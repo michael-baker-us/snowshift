@@ -103,3 +103,35 @@ export function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' |
   }
   return preferences
 }
+
+// Leave the tabs and Resume anchored even when the viewport is short.
+export function pauseMenu(dialog: HTMLDialogElement) {
+  const tabs = [...dialog.querySelectorAll<HTMLButtonElement>('[data-settings]')]
+  function select(active: HTMLButtonElement) {
+    for (const tab of tabs) {
+      const selected = tab === active
+      tab.setAttribute('aria-pressed', String(selected))
+      el('#' + tab.dataset.settings).hidden = !selected
+    }
+    el('#pause-content').scrollTop = 0
+  }
+  for (const tab of tabs) tab.onclick = () => select(tab)
+  dialog.onclick = (event) => {
+    if (event.target !== dialog || dialog.classList.contains('wl-photo')) return
+    const box = dialog.getBoundingClientRect()
+    if (
+      event.clientY < box.top ||
+      event.clientY > box.bottom ||
+      event.clientX < box.left ||
+      event.clientX > box.right
+    )
+      dialog.close()
+  }
+  return (paused: boolean, mountain: string) => {
+    select(tabs[0])
+    el('#pause-title').textContent = paused ? 'Paused' : 'Ride settings'
+    el('#summit-name').textContent = mountain
+    el('#resume').textContent = paused ? 'Resume' : 'Done'
+    dialog.showModal()
+  }
+}

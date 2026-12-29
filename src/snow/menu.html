@@ -2,8 +2,12 @@
   <symbol id="sound" viewBox="0 0 24 24">
     <path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14" />
   </symbol>
-  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5" /></symbol>
-  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.2" d="M8 6v12m8-12v12" /></symbol>
+  <symbol id="mute" viewBox="0 0 24 24">
+    <path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5" />
+  </symbol>
+  <symbol id="pause-icon" viewBox="0 0 24 24">
+    <path stroke-width="4.2" d="M8 6v12m8-12v12" />
+  </symbol>
   <symbol id="tune" viewBox="0 0 24 24">
     <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
     <circle cx="8.5" cy="7" r="2.5" />
@@ -20,7 +24,9 @@
 <header>
   <div class="brand">
     <a href="?" class="logo"><img src="./wildline.svg" alt="" />WILDLINE</a>
-    <div class="pass"><span id="levelName">Frostline Pass</span> <time id="localTime">06:24</time></div>
+    <div class="pass">
+      <span id="levelName">Frostline Pass</span> <time id="localTime">06:24</time>
+    </div>
   </div>
   <nav>
     <button id="audio" class="round" aria-label="Enable sound" title="Sound (M)">
@@ -39,7 +45,7 @@
       <svg><use href="#tune" /></svg>
     </button>
     <button id="hold" class="round" aria-label="Pause" title="Pause (Esc)">
-      <svg><use href="#pause" /></svg>
+      <svg><use href="#pause-icon" /></svg>
     </button>
   </nav>
 </header>
@@ -55,8 +61,7 @@
     >
   </div>
 </div>
-<div id="levels" role="group" aria-label="Choose your course">
-</div>
+<div id="levels" role="group" aria-label="Choose your course"></div>
 <div id="airLabel"></div>
 <div id="trickHint">
   <span class="touch">↑ Speed · ↓ Brake · Hold then swipe ↑ to jump</span>
@@ -72,11 +77,14 @@
     Drop in <svg><use href="#chev" /></svg>
   </button>
   <div class="help keys">
-    <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint"><i></i> <kbd>↑</kbd> <span class="forward">Throttle</span></span>
+    <kbd>←</kbd><kbd>→</kbd> Steer
+    <span class="tuck-hint"><i></i> <kbd>↑</kbd> <span class="forward">Throttle</span></span>
     <i></i> <kbd>Space</kbd> Brake
   </div>
   <div class="help touch drag-only">
-    Drag to steer <span class="tuck-hint"><i></i> Up to <span class="forward">accelerate</span></span> <i></i> Down to brake
+    Drag to steer
+    <span class="tuck-hint"><i></i> Up to <span class="forward">accelerate</span></span>
+    <i></i> Down to brake
   </div>
   <div class="help touch swipe-only">Swipe to steer · Up for speed · Down to brake</div>
 </div>
@@ -84,80 +92,93 @@
 <div id="stick" class="stick" aria-hidden="true"><div></div></div>
 <div id="speedStick" class="stick" aria-hidden="true"><div></div></div>
 <div id="status">Braking</div>
-<dialog>
+<dialog id="pause" aria-labelledby="pause-title">
   <div class="row">
-    <h2>Ride settings</h2>
+    <h2 id="pause-title">Ride settings</h2>
     <button id="close" class="round" aria-label="Close">
       <svg><path d="m6 6 12 12m0-12L6 18" /></svg>
     </button>
   </div>
-  <div>
-    <label>Steering sensitivity <output id="percent">100%</output></label>
-    <input
-      id="sensitivity"
-      aria-label="Steering sensitivity"
-      type="range"
-      min="50"
-      max="160"
-      value="100"
-      step="5"
-    />
-    <label>Camera distance <output id="ratio">1.0×</output></label>
-    <input
-      id="zoom"
-      aria-label="Camera distance"
-      type="range"
-      min="85"
-      max="135"
-      value="100"
-      step="5"
-    />
-    <label for="cloudSpeed">Cloud speed <output id="cloudRate">1×</output></label>
-    <input id="cloudSpeed" type="range" min="0" max="300" value="100" step="10" />
-    <label for="timeSpeed">Time speed <output id="timeRate">1 day in 10 min</output></label>
-    <input id="timeSpeed" type="range" min="0" max="8" value="4" step="1" />
+  <div class="pause-tabs" role="group" aria-label="Settings">
+    <button data-settings="run">Ride</button>
+    <button data-settings="controls">Controls</button>
+    <button data-settings="sky">Weather</button>
   </div>
-  <div class="conditions">
-    <label for="rider"
-      >Ride
-      <select id="rider">
-        <option value="snowmobile">Snowmobile</option>
-        <option value="skier">Skier</option>
-        <option value="snowboarder">Snowboarder</option>
-      </select>
-    </label>
-    <label for="weather"
-      >Weather
-      <select id="weather"></select>
-    </label>
-    <label for="wind"
-      >Wind
-      <select id="wind">
-        <option value="calm">Calm</option>
-        <option value="breeze">Light breeze</option>
-        <option value="variable" selected>Variable</option>
-        <option value="gusty">Strong gusts</option>
-        <option value="left">Steady left</option>
-        <option value="right">Steady right</option>
-      </select>
-    </label>
-    <label for="lighting"
-      >Start time
-      <select id="lighting"></select>
-    </label>
-    <label for="unit"
-      >Units
-      <select id="unit">
-        <option value="km">Metric</option>
-        <option value="mi">Imperial</option>
-      </select>
-    </label>
+  <div id="pause-content">
+    <section id="run" class="conditions">
+      <h3 id="summit-name"></h3>
+      <label for="rider"
+        >Ride
+        <select id="rider">
+          <option value="snowmobile">Snowmobile</option>
+          <option value="skier">Skier</option>
+          <option value="snowboarder">Snowboarder</option>
+        </select>
+      </label>
+      <div id="wl-links">
+        <button id="wl-look">Look back</button>
+        <button id="wl-photo">Photo mode</button>
+        <button id="reset">Restart</button>
+        <a href="?">Mountains</a>
+      </div>
+    </section>
+    <section id="controls" hidden>
+      <p class="keys">
+        ← → Steer · ↑ Speed · Space to brake<br />J to jump · Shift to slash or grab
+      </p>
+      <label for="sensitivity">Steering sensitivity <output id="percent">100%</output></label>
+      <input
+        id="sensitivity"
+        aria-label="Steering sensitivity"
+        type="range"
+        min="50"
+        max="160"
+        value="100"
+        step="5"
+      />
+      <label for="zoom">Camera distance <output id="ratio">1.0×</output></label>
+      <input
+        id="zoom"
+        aria-label="Camera distance"
+        type="range"
+        min="85"
+        max="135"
+        value="100"
+        step="5"
+      />
+      <label for="unit"
+        >Units
+        <select id="unit">
+          <option value="km">Metric</option>
+          <option value="mi">Imperial</option>
+        </select>
+      </label>
+    </section>
+    <section id="sky" class="conditions" hidden>
+      <label for="weather"
+        >Weather
+        <select id="weather"></select>
+      </label>
+      <label for="wind"
+        >Wind
+        <select id="wind">
+          <option value="calm">Calm</option>
+          <option value="breeze">Light breeze</option>
+          <option value="variable" selected>Variable</option>
+          <option value="gusty">Strong gusts</option>
+          <option value="left">Steady left</option>
+          <option value="right">Steady right</option>
+        </select>
+      </label>
+      <label for="lighting"
+        >Start time
+        <select id="lighting"></select>
+      </label>
+      <label for="cloudSpeed">Cloud speed <output id="cloudRate">1×</output></label>
+      <input id="cloudSpeed" type="range" min="0" max="300" value="100" step="10" />
+      <label for="timeSpeed">Time speed <output id="timeRate">1 day in 10 min</output></label>
+      <input id="timeSpeed" type="range" min="0" max="8" value="4" step="1" />
+    </section>
   </div>
-  <div class="help keys">
-    <kbd>←</kbd><kbd>→</kbd> Steer <span class="tuck-hint"><i></i> <kbd>↑</kbd> <span class="forward">Throttle</span></span>
-    <i></i> <kbd>Space</kbd> Brake
-  </div>
-  <div class="help split-hint">Repeat for a double · Opposite for a 180 on skis or board</div>
-  <button id="resume" class="primary">Done</button>
-  <button id="reset">Back to start</button>
+  <button id="resume" class="primary" autofocus>Done</button>
 </dialog>

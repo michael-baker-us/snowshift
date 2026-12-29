@@ -1,7 +1,7 @@
 import './mountainPreview.css'
 import { wrapped } from './carousel.ts'
 import { riderPicker, riderControls } from './riderPicker.ts'
-import { saveRider } from './riders.ts'
+import { saveRider, selectedRider } from './riders.ts'
 import { clockLabel, startHours } from '../shared/day.ts'
 import { readCamera, readStyle } from '../shared/art.ts'
 import { el, setText } from '../shared/dom.ts'
@@ -40,11 +40,7 @@ const arrow = icon('m9 5 7 7-7 7')
 
 export type Section = 'rider' | 'weather' | 'time'
 
-export function mountainPreview(
-  onApply: (image?: Blob) => void,
-  refresh: () => void,
-  restore: () => void,
-) {
+export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => void) {
   const wheel = document.querySelector<HTMLElement>('#wheel')
   const trigger = el('#report')
   const dialog = document.createElement('dialog')
@@ -83,9 +79,16 @@ export function mountainPreview(
     </div>`
   document.body.append(dialog)
   const view = el('.sky-view')
+  let initializing = false
   const picker = riderPicker(() => {
-    if (dialog.open) refresh()
-    send()
+    if (initializing) return
+    if (wheel) {
+      if (selectedRider(query, level) !== picker.rider) {
+        saveRider(query, level, picker.rider)
+        onApply()
+      }
+      refresh()
+    } else send()
   })
   const actions = el('.sky-actions')
   const tabs = el('.preview-tabs')
@@ -102,7 +105,12 @@ export function mountainPreview(
   let frame: HTMLIFrameElement | undefined
   let timer = 0
   let snapshot: MessagePort | undefined
-  let afterApply = restore
+  if (wheel) {
+    el('#choices').append(panel)
+    el('#wheel-actions').prepend(el('#sky-reset'))
+    actions.remove()
+    dialog.remove()
+  }
 
   function report(course: SnowLevel) {
     const { lighting, weather } = readForecast(course, query)
@@ -168,8 +176,11 @@ export function mountainPreview(
     const label = clockLabel(startHours[draft.lighting]) + ' · ' + lightNames[draft.lighting]
     setText(el('#sky-clock'), wheel ? clockLabel(startHours[draft.lighting]) : label)
     time.setAttribute('aria-valuetext', label)
-    if (dialog.open) refresh()
-    send()
+    if (wheel && !initializing) {
+      saveForecast(level, draft, query)
+      report(level)
+      refresh()
+    } else send()
   }
   function setTime(i: number) {
     draft.lighting = lights[i]
@@ -215,33 +226,19 @@ export function mountainPreview(
     frame = undefined
     view.replaceChildren()
     view.style.removeProperty('--fallback')
-    if (wheel) wheel.inert = false
     tabs.inert = panel.inert = false
     delete dialog.dataset.state
   }
   function close() {
     release()
     dialog.close()
-    if (wheel) {
-      panel.append(actions)
-      dialog.append(panel)
-      el('#hero').append(wheel)
-    }
   }
-  function cancel() {
-    close()
-    restore()
-  }
-  function accept(image?: Blob) {
+  function commit(image?: Blob) {
     saveForecast(level, draft, query)
     saveRider(query, level, picker.rider)
     close()
     report(level)
     onApply(image)
-  }
-  function commit(image?: Blob) {
-    accept(image)
-    afterApply()
   }
   function unavailable() {
     if (panel.inert) return commit()
@@ -249,15 +246,18 @@ export function mountainPreview(
     setText(status, 'Live preview unavailable')
   }
 
-  // Keep the heavy scene in its own document. Removing the frame releases
-  // the Three.js renderer before the player starts a level or opens Gear.
+  // Free roam edits the already mounted world. Only the competition menu
+  // needs a separate, temporary preview and a snapshot when applying.
   function open(course: SnowLevel, section: Section) {
     level = course
     dialog.dataset.course = course
+    initializing = true
     picker.open(level)
     changeSection(section)
     draft = readForecast(course, query)
     update()
+    initializing = false
+    if (wheel) return
     setText(el('#sky-name'), courses[course].name)
     setText(status, 'Loading preview…')
     dialog.dataset.state = 'loading'
@@ -277,15 +277,6 @@ export function mountainPreview(
     frame.tabIndex = -1
     frame.setAttribute('aria-hidden', 'true')
     frame.src = '?' + params
-    if (wheel) {
-      // Keep one set of category buttons and arrows in the same place as
-      // the preview switches between menu artwork and the live mountain.
-      const photo = document.querySelector<HTMLImageElement>('#scene img')
-      if (photo) view.style.setProperty('--fallback', 'url("' + photo.src + '")')
-      dialog.append(wheel)
-      el('#choices').append(panel)
-      wheel.append(actions)
-    }
     dialog.showModal()
     view.append(frame)
     timer = window.setTimeout(unavailable, 20000)
@@ -300,12 +291,9 @@ export function mountainPreview(
       send()
     }
   })
-  apply.onclick = () => save(restore)
-  function save(done: () => void) {
+  apply.onclick = () => {
     if (panel.inert) return
-    afterApply = done
     if (dialog.dataset.state !== 'live') return commit()
-    if (wheel) wheel.inert = true
     tabs.inert = panel.inert = true
     // WebKit can report a different WindowProxy for a message sent
     // from a canvas encoder callback. Give just this capture a reply port.
@@ -317,18 +305,19 @@ export function mountainPreview(
     send(channel.port2)
     timer = window.setTimeout(() => commit(), 1500)
   }
-  el('#sky-cancel').onclick = cancel
-  dialog.oncancel = cancel
+  dialog.querySelector<HTMLButtonElement>('#sky-cancel')!.onclick = close
+  dialog.oncancel = close
   addEventListener('pagehide', () => {
-    if (dialog.open) cancel()
+    if (dialog.open) close()
   })
   return {
     dialog,
     report,
     open,
     changeSection,
-    apply: save,
-    accept,
+    get angle() {
+      return picker.angle
+    },
     current,
     step,
     busy: () => panel.inert,

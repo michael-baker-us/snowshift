@@ -1,3 +1,4 @@
+import { rideHost } from '../shared/rideHost.ts'
 import { forecastPreview } from '../shared/launch.ts'
 import { clearMountainLink } from './climate.ts'
 import { bindForecastPreview } from './forecastPreview.ts'
@@ -12,7 +13,7 @@ import { bindCamera } from '../game/camera.ts'
 import { session } from '../game/session.ts'
 import { preview, homeLink, query } from '../game/links.ts'
 import markup from './menu.html?raw'
-import { bindSettings } from './settings.ts'
+import { bindSettings, pauseMenu } from './settings.ts'
 import { createHud } from './hud.ts'
 import { el } from '../shared/dom.ts'
 import { bindRide } from '../game/rideInputs.ts'
@@ -39,6 +40,7 @@ type GameState = 'finished' | 'loading' | 'ready' | 'running' | 'paused'
 const canvas = el<HTMLCanvasElement>('#game')
 const dialog = el<HTMLDialogElement>('dialog')
 const cameras = bindCamera()
+const openPause = pauseMenu(dialog)
 const input: GameInput = {
   get isometric() {
     return cameras.current === 'Isometric'
@@ -73,8 +75,15 @@ if (preview) {
     })
 }
 const hud = createHud()
-const map = guide(() => change('paused'), start)
-const sound = new SnowAudio()
+const map = guide(
+  () => change('paused'),
+  () => {
+    if (state === 'paused') start()
+  },
+)
+const sound = rideHost?.sound ?? new SnowAudio()
+let menuAngle: number | undefined
+let dirty = false
 let world: Awaited<ReturnType<typeof createWorld>>,
   state: GameState = 'loading',
   last: number
@@ -153,9 +162,7 @@ function start() {
 }
 function settings() {
   if (state === 'running') change('paused')
-  dialog.querySelector('h2')!.textContent = state === 'paused' ? 'Paused' : 'Ride settings'
-  el('#resume').textContent = state === 'paused' ? 'Resume' : 'Done'
-  dialog.showModal()
+  openPause(state === 'paused', courses[input.level].name)
 }
 function begin() {
   race = new GateRun()
@@ -170,8 +177,9 @@ function restart() {
   if (game.restart) return game.restart()
   input.hour = startHours[input.lighting]
   world.reset(input.level)
-  change('ready')
   dialog.close()
+  if (rideHost) start()
+  else change('ready')
 }
 dialog.onclose = () => {
   if (state === 'paused') start()
@@ -195,14 +203,33 @@ el('#audio').onclick = () => {
 }
 const ride = bindRide(input, game.touch, preferences, () => state, start, restart, settings)
 function animate(t: number) {
-  // Respond on the next frame while dragging. Cap idle preview draws on phones.
-  if (state === 'ready' && !forecast?.changed && t - last < (forecast ? 48 : 31)) {
+  // Keep the summit alive at low cost. An edit or drop bypasses the idle cap.
+  const summit = state === 'ready' ? rideHost : undefined
+  if (
+    state === 'ready' &&
+    !dirty &&
+    !forecast?.changed &&
+    t - last < (summit ? 80 : forecast ? 48 : 31)
+  ) {
     requestAnimationFrame(animate)
     return
   }
   const dt = clamp((t - last) / 1000, 0, 0.075)
   last = t
   if (state === 'finished' || state === 'paused' || (dialog.open && state === 'ready')) {
+    requestAnimationFrame(animate)
+    return
+  }
+  if (summit) {
+    if (summit.visible && !document.hidden) {
+      world.frame(dt, false, input, menuAngle)
+      if (dirty) {
+        canvas.dataset.rider = input.rider
+        canvas.dataset.weather = input.weather
+        canvas.dataset.lighting = input.lighting
+        dirty = false
+      }
+    }
     requestAnimationFrame(animate)
     return
   }
@@ -258,6 +285,51 @@ world = await createWorld(
   sound.hit,
 )
 await world.prepare(input)
-animate((last = performance.now()))
 change('ready')
+dirty = true
+animate((last = performance.now()))
+dirty = false
 game.ready(begin)
+
+if (rideHost) {
+  // Keep the simulation at the start until the menu passes control to it.
+  // A return to the same mountain can reuse all the geometry and shaders.
+  document.body.dataset.mounted = document.body.dataset.summit = ''
+  const home = rideHost
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('header a, #wl-links a'))
+    a.onclick = (e) => {
+      e.preventDefault()
+      home.home()
+    }
+  function configure(search: string) {
+    const next = new URLSearchParams(search)
+    for (const key of [...query.keys()]) query.delete(key)
+    for (const [key, value] of next) query.set(key, value)
+    preferences.updateMountain()
+    if (world.conditions.mode !== input.weather) world.conditions.reset()
+    dirty = true
+  }
+  requestAnimationFrame(() =>
+    home.ready({
+      preview(search, camera, angle) {
+        configure(search)
+        cameras.set(camera)
+        menuAngle = angle === undefined ? undefined : (angle * Math.PI) / 180
+      },
+      ride(search) {
+        configure(search)
+        map.reset()
+        delete document.body.dataset.summit
+        start()
+      },
+      stop() {
+        change('ready')
+        document.body.dataset.summit = ''
+        dialog.close()
+        map.reset()
+        world.reset(input.level)
+        return query.toString()
+      },
+    }),
+  )
+}

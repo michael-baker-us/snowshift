@@ -250,6 +250,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
       slide = { dir, offset }
     },
     showPoster(next: Poster, style = readStyle(query)) {
+      stage.toggleAttribute('data-previewing', style !== readStyle(query))
       const view = readCamera(query)
       if (next === artwork && style === look && view === camera) {
         slide = undefined

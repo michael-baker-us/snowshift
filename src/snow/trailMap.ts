@@ -8,8 +8,11 @@ import { draw, difficulty } from './trailDrawing.ts'
 import { query } from '../game/links.ts'
 
 export function guide(pause: () => void, resume: () => void) {
-  const requested = query.get('trail')
-  let route = mountain && requested && /^[1-5]$/.test(requested) ? Number(requested) - 1 : -1
+  function selection() {
+    const requested = query.get('trail')
+    return mountain && requested && /^[1-5]$/.test(requested) ? Number(requested) - 1 : -1
+  }
+  let route = selection()
   if (mountain && route >= 0)
     el('#start').firstChild!.textContent = 'Ride ' + trailNames[mountain][route] + ' '
   const toggle = document.createElement('button')
@@ -87,5 +90,11 @@ export function guide(pause: () => void, resume: () => void) {
     }
     draw(mini, id, x, d, false, route)
   }
-  return update
+  return Object.assign(update, {
+    reset() {
+      sheet.close()
+      route = selection()
+      previous = null
+    },
+  })
 }

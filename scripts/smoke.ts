@@ -41,6 +41,11 @@ try {
       const press = (id: string) => (mobile ? page.tap('#' + id) : page.click('#' + id))
       const category = async (id: string) => {
         if (competition) return
+        if (id === 'mountain') {
+          if (await page.isVisible('#back-mountain')) await press('back-mountain')
+          return
+        }
+        if ((await page.getAttribute('#wheel', 'data-category')) === id) return
         const choice = page.locator('#categories [data-category=' + id + ']')
         if (mobile) await choice.tap()
         else await choice.click()
@@ -56,6 +61,28 @@ try {
         await page.mouse.up()
       }
       const startRide = competition ? 'wl-go' : 'start'
+      const checkPause = async () => {
+        // Playwright can scroll an overflowing dialog to click a clipped
+        // tab. The player should see all tabs and Resume at the same time.
+        const clipped = await page.locator('#pause').evaluate((dialog) => {
+          const box = dialog.getBoundingClientRect()
+          const targets = dialog.querySelectorAll('[data-settings], #close, #resume')
+          return [...targets]
+            .filter((button) => {
+              const rect = button.getBoundingClientRect()
+              return (
+                rect.height < 44 ||
+                rect.width < 44 ||
+                rect.top < Math.max(0, box.top) ||
+                rect.bottom > Math.min(innerHeight, box.bottom) ||
+                rect.left < Math.max(0, box.left) ||
+                rect.right > Math.min(innerWidth, box.right)
+              )
+            })
+            .map((button) => button.textContent?.trim() || button.id)
+        })
+        assert.deepEqual(clipped, [], 'Clipped or undersized pause controls')
+      }
       const waitForRide = async () => {
         await page.waitForSelector('#' + startRide)
         if (!competition) {
@@ -63,11 +90,23 @@ try {
           assert.equal(new URL(page.url()).searchParams.has('event'), false)
         }
       }
+      const drop = async () => {
+        if (competition) {
+          await press(startRide)
+          return page.mainFrame()
+        }
+        await page.waitForSelector('body[data-state=riding] #mountain[data-live]')
+        const scene = page.frames().find((frame) => frame.parentFrame())
+        assert.ok(scene)
+        await scene.waitForSelector('body[data-state=running]')
+        assert.equal(await scene.isVisible('#start'), false)
+        assert.equal(await scene.isVisible('#levels'), false)
+        assert.equal(await page.locator('iframe').count(), 1)
+        return scene
+      }
       await page.goto(url)
       await page.waitForSelector('#scene img')
-      assert.equal(await page.locator('footer, iframe').count(), 0)
-      // Preview the real start, edit it without reloading, then verify
-      // that the menu releases its renderer before entering free roam.
+      assert.equal(await page.locator('footer').count(), 0)
       if (!competition) {
         await dragPreview(80)
         assert.equal(await page.getAttribute('#hero', 'data-course'), 'cloudbreak')
@@ -75,80 +114,67 @@ try {
         assert.equal(await page.getAttribute('#hero', 'data-course'), 'pass')
         await page.goto(url + '?home=cinder&style=original')
         await category('weather')
-        await page.waitForSelector('#forecast[data-state=live]')
-        const frame = page.frameLocator('#forecast iframe')
-        await frame.locator('#game[data-weather=flurry][data-lighting=sunset]').waitFor()
+        await page.waitForSelector('#mountain[data-live]')
+        const scene = page.frames().find((frame) => frame.parentFrame())
+        assert.ok(scene)
+        const canvas = await scene.waitForSelector(
+          '#game[data-weather=flurry][data-lighting=sunset]',
+        )
         await dragPreview(-84)
-        await frame.locator('#game[data-weather=snow]').waitFor()
+        await scene.waitForSelector('#game[data-weather=snow]')
         await page.click('[data-weather=blizzard]')
         await category('time')
         await dragPreview(80)
-        await frame.locator('#game[data-weather=blizzard][data-lighting=day]').waitFor()
+        await scene.waitForSelector('#game[data-weather=blizzard][data-lighting=day]')
         await press('sky-reset')
-        await frame.locator('#game[data-weather=blizzard][data-lighting=sunset]').waitFor()
+        await scene.waitForSelector('#game[data-weather=blizzard][data-lighting=sunset]')
         await category('weather')
         await press('sky-reset')
-        await frame.locator('#game[data-weather=flurry][data-lighting=sunset]').waitFor()
+        await scene.waitForSelector('#game[data-weather=flurry][data-lighting=sunset]')
         await page.click('[data-weather=clear]')
         await category('time')
         await press('later')
-        await frame.locator('#game[data-weather=clear][data-lighting=alpine]').waitFor()
-        await press('sky-apply')
-        await page.waitForSelector('#scene img[src^="blob:"]')
-        assert.equal(await page.locator('iframe').count(), 0)
-        assert.match(await page.innerText('#report'), /18:48/)
-        await press('machine')
-        await page.waitForSelector('#forecast[data-state=live]')
-        const model = (id: string) => frame.locator('#game[data-rider=' + id + ']').waitFor()
-        await model('skier')
+        await scene.waitForSelector('#game[data-weather=clear][data-lighting=alpine]')
+        await category('rider')
         await page.click('[data-rider=snowmobile]')
-        await model('snowmobile')
+        await scene.waitForSelector('#game[data-rider=snowmobile]')
         await page.fill('#rider-angle', '70')
         assert.equal(await page.inputValue('#rider-angle'), '70')
-        await press('sky-reset')
-        await model('skier')
-        assert.equal(await page.inputValue('#rider-angle'), '40')
-        await page.click('[data-rider=snowboarder]')
-        await model('snowboarder')
-        await category('weather')
-        await frame
-          .locator('#game[data-rider=snowboarder][data-weather=clear][data-lighting=alpine]')
-          .waitFor()
-        await page.click('[data-weather=fog]')
-        await press('sky-cancel')
-        assert.equal(await page.textContent('#machine span'), 'Skier')
-        assert.equal(await page.locator('iframe').count(), 0)
-        assert.match(await page.innerText('#report'), /Clear/i)
-        const previousImage = await page.getAttribute('#scene img', 'src')
-        await press('report')
-        await page.waitForSelector('#forecast[data-state=live]')
-        const scene = page.frames().find((f) => f.parentFrame())
-        await category('rider')
+        await page.click('[data-rider=skier]')
         await dragPreview(-78)
-        await model('snowboarder')
-        assert.ok(scene && !scene.isDetached())
-        await press('sky-apply')
-        await page.waitForSelector('#forecast', { state: 'hidden' })
-        await page.waitForFunction((old) => {
-          const src = document.querySelector('img[data-course=cinder]')?.getAttribute('src')
-          return src?.startsWith('blob:') && src !== old
-        }, previousImage)
+        await scene.waitForSelector(
+          '#game[data-rider=snowboarder][data-weather=clear][data-lighting=alpine]',
+        )
+        await category('mountain')
+        assert.match(await page.innerText('#report'), /18:48/)
+        assert.match(await page.innerText('#report'), /Clear/i)
         assert.equal(await page.textContent('#machine span'), 'Snowboarder')
+        await category('time')
+        await dragPreview(0, -110)
+        assert.ok((await drop()) === scene, 'Launch must reuse the live mountain')
+        assert.ok(await canvas.evaluate((c) => c === document.querySelector('#game')))
+        assert.equal(await scene.inputValue('#rider'), 'snowboarder')
+        assert.equal(await scene.inputValue('#weather'), 'clear')
+        assert.equal(await scene.inputValue('#lighting'), 'alpine')
+        await scene.click('#hold')
+        await scene.click('[data-settings=sky]')
+        await scene.selectOption('#weather', 'flurry')
+        await scene.selectOption('#lighting', 'sunset')
+        await scene.click('[data-settings=run]')
+        await scene.click('#wl-links a')
+        await page.waitForSelector('body[data-state=home]')
+        assert.match(await page.innerText('#report'), /17:36/)
+        await press('play')
+        assert.ok((await drop()) === scene)
+        await scene.click('#again')
+        await scene.waitForFunction(
+          () => Number(document.querySelector('#meters')?.textContent) > 1,
+        )
+        await page.goBack()
+        await page.waitForSelector('body[data-state=home]')
         await page.reload()
         await page.waitForSelector('#machine span')
         assert.equal(await page.textContent('#machine span'), 'Snowboarder')
-        await dragPreview(0, -110)
-        await waitForRide()
-        assert.equal(await page.inputValue('#rider'), 'snowboarder')
-        assert.equal(await page.inputValue('#weather'), 'clear')
-        assert.equal(await page.inputValue('#lighting'), 'alpine')
-        await press('options')
-        await page.selectOption('#weather', 'flurry')
-        await page.selectOption('#lighting', 'sunset')
-        await press('resume')
-        await page.click('header a')
-        await page.waitForSelector('#scene img[data-course=cinder]')
-        assert.match(await page.innerText('#report'), /17:36/)
         await page.goto(url)
         await page.waitForSelector('#scene img')
       }
@@ -196,9 +222,8 @@ try {
       assert.equal(await selectedStyle(), 'poly')
       assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), 'poly')
       assert.equal(await selectedCamera(), 'chase')
-      await category('camera')
       if (competition) await page.click('[data-camera=isometric]')
-      else await dragPreview(-87)
+      else await press('change-camera')
       assert.equal(await selectedCamera(), 'isometric')
       assert.equal(await selectedStyle(), 'poly')
       await page.waitForSelector('#scene img[src*="/isometric/poly/pass"]')
@@ -206,11 +231,16 @@ try {
       await press('style-open')
       assert.equal(await page.locator('.comparison img[src*="/isometric/"]').count(), 2)
       await press('style-close')
-      assert.equal(await page.textContent('#play strong'), competition ? 'Slalom' : 'Free Roam')
+      assert.equal(await page.textContent('#play strong'), competition ? 'Slalom' : 'Drop in')
       assert.equal(await page.textContent('#machine span'), 'Skier')
       assert.equal(await page.isVisible('#daily'), competition)
       if (!competition) {
-        assert.deepEqual(await page.locator('nav button').allTextContents(), ['Mountains', 'Gear'])
+        assert.deepEqual(await page.locator('#categories button').allTextContents(), [
+          'Rider',
+          'Weather',
+          'Time',
+          'Style',
+        ])
         assert.equal(await page.locator('#account, #daily, #modes').count(), 0)
       }
       await category('mountain')
@@ -241,7 +271,7 @@ try {
         assert.equal(await page.isVisible('#next-course'), false)
         await page.click('[data-mode=all]')
       } else {
-        await page.click('nav [data-page=Home]')
+        await press('course-list')
         await page.click('#grid [data-course=aurora]')
         await page.waitForSelector('#hero[data-course=aurora]')
         await page.goto(url + '?home=pass&mode=escape&tab=cup&cup=snow')
@@ -256,9 +286,11 @@ try {
       }
       await page.waitForSelector('#scene img[src*="/isometric/original/pass"]')
       await page.reload()
-      await category('camera')
-      await page.waitForSelector('[data-camera=isometric][aria-pressed=true]')
-      await page.click('[data-camera=chase]')
+      await page.waitForSelector('[data-camera=isometric][aria-pressed=true]', {
+        state: 'attached',
+      })
+      if (competition) await page.click('[data-camera=chase]')
+      else await press('change-camera')
       await category('mountain')
       await page.waitForSelector('#scene img[src*="/scenes/pass"]')
       const chooseMode = async (mode: string, course: string, title: string) => {
@@ -269,6 +301,7 @@ try {
         assert.equal(await page.getAttribute('#hero', 'data-course'), course)
         assert.equal(await page.textContent('#play strong'), title)
       }
+      await category('rider')
       await page.click('[data-page=Garage]')
       assert.equal(await page.locator('#picker option').count(), 3)
       await page.waitForSelector('#turntable[data-model=skier]')
@@ -279,6 +312,7 @@ try {
         assert.equal(await page.textContent('#equip'), 'Done')
         await press('equip')
         await page.reload()
+        await category('rider')
         await page.click('[data-page=Garage]')
         assert.equal(await page.getAttribute('[data-paint="1"]', 'aria-pressed'), 'true')
         assert.equal(
@@ -292,19 +326,23 @@ try {
       await page.waitForSelector('#turntable[data-model=snowboarder]')
       await press('close')
       assert.equal(await page.textContent('#machine span'), 'Snowboarder')
-      assert.equal(
-        await page.textContent('#play strong'),
-        competition ? 'First tracks' : 'Free Roam',
-      )
+      assert.equal(await page.textContent('#play strong'), competition ? 'First tracks' : 'Drop in')
+      await category('rider')
       await page.click('[data-page=Garage]')
       assert.equal(await page.inputValue('#picker'), 'snowboarder')
       await page.selectOption('#picker', 'snowmobile')
       await page.waitForSelector('#turntable[data-model=snowmobile]')
-      await page.click('[data-page=Home]')
+      await press('close')
       assert.equal(await page.textContent('#machine span'), 'Snowmobile')
       if (competition) await chooseMode('free', 'pass', 'Free Roam')
       await press('play')
-      await page.waitForURL('**/wildline/?level=pass&mode=free')
+      if (!competition) {
+        const scene = await drop()
+        assert.equal(await scene.inputValue('#rider'), 'snowmobile')
+        await page.waitForURL('**/wildline/?level=pass')
+        // Reload the URL directly to check standalone entry and its controls.
+        await page.reload()
+      } else await page.waitForURL('**/wildline/?level=pass&mode=free')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       const cameraMode = () => page.getAttribute('#camera', 'data-view')
       assert.equal(await cameraMode(), 'Chase')
@@ -319,25 +357,31 @@ try {
       else await skier.click()
       assert.equal(await chosen(), 'skier')
       await press('options')
+      await checkPause()
+      await page.click('[data-settings=controls]')
       if (mobile) {
         await page.tap('dialog [data-control=joystick]')
         assert.equal(await page.getAttribute('body', 'data-controls'), 'joystick')
       }
       assert.equal(await page.inputValue('#rider'), 'skier')
       assert.equal(await page.inputValue('#weather'), 'flurry')
+      await page.click('[data-settings=sky]')
       await page.selectOption('#weather', 'blizzard')
       assert.equal(await page.inputValue('#wind'), 'variable')
       assert.equal(await page.inputValue('#lighting'), 'golden')
       assert.equal(await page.inputValue('#cloudSpeed'), '100')
       assert.equal(await page.textContent('#timeRate'), '1 day in 10 min')
+      await page.click('[data-settings=controls]')
       await page.fill('#sensitivity', '105')
       assert.equal(await page.textContent('#percent'), '105%')
+      await page.click('[data-settings=sky]')
       await page.fill('#timeSpeed', '0')
       assert.equal(await page.textContent('#timeRate'), 'Frozen')
       await page.selectOption('#lighting', 'day')
       await page.fill('#cloudSpeed', '0')
       assert.equal(await page.textContent('#cloudRate'), '0×')
       await page.selectOption('#wind', 'gusty')
+      await page.click('[data-settings=controls]')
       await page.selectOption('#unit', 'mi')
       await press('resume')
       await press('audio')
@@ -367,7 +411,9 @@ try {
       await page.waitForSelector('#status', { state: 'hidden' })
       await press('hold')
       await page.waitForSelector('body[data-state=paused]', { state: 'attached' })
+      await checkPause()
       assert.equal(await page.inputValue('#weather'), 'blizzard')
+      await page.click('[data-settings=sky]')
       await page.selectOption('#weather', 'thunder')
       assert.equal(await page.inputValue('#wind'), 'gusty')
       assert.equal(await page.inputValue('#lighting'), 'day')
@@ -377,6 +423,7 @@ try {
       assert.equal(await page.textContent('#timeRate'), '1 day in 30 sec')
       await page.fill('#cloudSpeed', '160')
       await page.selectOption('#wind', 'left')
+      await page.click('[data-settings=run]')
       await page.selectOption('#rider', 'snowboarder')
       const value = await page.textContent('#meters')
       await page.waitForTimeout(220)
@@ -399,6 +446,7 @@ try {
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       assert.equal(await chosen(), 'snowboarder')
       await press('options')
+      await checkPause()
       assert.equal(await page.inputValue('#rider'), 'snowboarder')
       assert.equal(await page.inputValue('#weather'), 'thunder')
       assert.equal(await page.inputValue('#sensitivity'), '105')
@@ -409,6 +457,7 @@ try {
       assert.equal(await page.textContent('#cloudRate'), '1.6×')
       assert.equal(await page.inputValue('#timeSpeed'), '8')
       const time = await page.textContent('#localTime')
+      await page.click('[data-settings=sky]')
       await page.selectOption('#wind', 'calm')
       await press('resume')
       await press('start')
@@ -536,20 +585,13 @@ try {
         if (!competition) {
           await page.goto(url + '?home=' + level + '&tab=events&mode=races')
           if (level === 'glacier') {
-            await press('machine')
+            await category('rider')
             assert.equal(await page.isDisabled('[data-rider=skier]'), true)
             assert.equal(await page.isDisabled('[data-rider=snowboarder]'), true)
             assert.equal(await page.getAttribute('[data-rider=snowmobile]', 'aria-pressed'), 'true')
-            await press('sky-cancel')
+            await category('mountain')
           }
           await press('play')
-          await waitForRide()
-          assert.equal(new URL(page.url()).searchParams.get('level'), level)
-          if (mobile && level === 'park') {
-            await press('options')
-            await page.tap('dialog [data-control=swipes]')
-            await press('resume')
-          }
         } else if (level === 'glacier') {
           await page.goto(url + '?home=pass&tab=events')
           await page.click('[data-event=race][data-preview=glacier]')
@@ -561,41 +603,48 @@ try {
         } else await page.goto(url + '?level=' + level + '&event=' + event)
         if (competition && mobile && level === 'park')
           await page.tap('#wl-card [data-control=swipes]')
-        await press(startRide)
-        if (ride) assert.equal(await page.inputValue('#rider'), ride)
+        const run = await drop()
+        assert.equal(new URL(page.url()).searchParams.get('level'), level)
+        if (!competition && mobile && level === 'park') {
+          await run.click('#hold')
+          await run.click('[data-settings=controls]')
+          await run.tap('dialog [data-control=swipes]')
+          await run.click('#resume')
+        }
+        if (ride) assert.equal(await run.inputValue('#rider'), ride)
         if (mobile && level !== 'glacier') {
           const { width, height } = page.viewportSize()!
-          assert.equal(await page.getAttribute('body', 'data-controls'), 'swipes')
+          assert.equal(await run.getAttribute('body', 'data-controls'), 'swipes')
           await page.mouse.move(width * 0.4, height * 0.62)
           await page.mouse.down()
           await page.mouse.move(width * 0.41, height * 0.35, { steps: 4 })
           await page.mouse.up()
-          assert.equal(await page.getAttribute('#swipe-cue', 'data-gesture'), 'up')
+          assert.equal(await run.getAttribute('#swipe-cue', 'data-gesture'), 'up')
           if (level === 'park') {
-            await page.waitForFunction(
+            await run.waitForFunction(
               () => document.querySelector('#status')!.textContent === 'Tuck',
             )
-            assert.ok(!(await page.isVisible('#stick')))
+            assert.ok(!(await run.isVisible('#stick')))
             // A held upstroke jumps without losing the speed set by the quick one.
             await page.mouse.move(width * 0.7, height * 0.64)
             await page.mouse.down()
-            await page.waitForFunction(
+            await run.waitForFunction(
               () => document.querySelector('#status')!.textContent === 'Jump ready',
             )
             await page.mouse.move(width * 0.7, height * 0.4)
             await page.mouse.up()
-            await page.waitForSelector('#airLabel[data-airborne=true]', { state: 'attached' })
-            await page.waitForSelector('#airLabel[data-airborne=false]', { state: 'attached' })
-            assert.equal(await page.textContent('#status'), 'Tuck')
+            await run.waitForSelector('#airLabel[data-airborne=true]', { state: 'attached' })
+            await run.waitForSelector('#airLabel[data-airborne=false]', { state: 'attached' })
+            assert.equal(await run.textContent('#status'), 'Tuck')
           }
         }
         if (level === 'glacier') {
           if (!mobile) await page.keyboard.down('w')
-          await page.waitForFunction(
+          await run.waitForFunction(
             () => Number(document.querySelector('#speed')?.textContent) > 10,
           )
           if (!mobile) await page.keyboard.up('w')
-          if (competition) assert.match(await page.innerText('#wl-hud b'), /P[1-4]\/4/)
+          if (competition) assert.match(await run.innerText('#wl-hud b'), /P[1-4]\/4/)
         }
       }
       if (mobile) {
@@ -610,7 +659,10 @@ try {
           }, recovery)
         await page.waitForFunction(() => !sessionStorage.getItem('wildline.loading'))
         const canvas = page.locator('canvas[data-renderer]')
-        assert.ok(await canvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth * 1.25))
+        const lastCanvas = competition ? canvas : page.frameLocator('#mountain').locator('#game')
+        assert.ok(
+          await lastCanvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth * 1.25),
+        )
         await page.setViewportSize({ width: 402, height: 780 })
         await page.evaluate(() => localStorage.setItem('wildline.artStyle', 'painterly'))
         await mark(false)
@@ -636,16 +688,15 @@ try {
         await page.reload()
         assert.equal(await selectedStyle(), 'pixel')
         await press('play')
-        await waitForRide()
-        assert.equal(await canvas.getAttribute('data-style'), 'pixel')
+        const pixel = await drop()
+        assert.equal(await pixel.getAttribute('#game', 'data-style'), 'pixel')
         await page.goto(url + '?home=pass&style=miniature')
         await page.waitForSelector('#scene img[src$="/miniature/pass-tall.webp"]')
         await press('play')
-        await waitForRide()
-        assert.equal(await canvas.getAttribute('data-style'), 'miniature')
+        const mini = await drop()
+        assert.equal(await mini.getAttribute('#game', 'data-style'), 'miniature')
         assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), 'pixel')
-        await press(startRide)
-        await page.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 5)
+        await mini.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 5)
       }
       for (const [level, lighting] of [
         ['aurora', 'night'],
@@ -655,16 +706,15 @@ try {
         await page.goto(url + '?home=' + level + '&mode=downhill&style=original')
         await page.waitForSelector('#scene img[data-course=' + level + ']')
         await press('play')
-        await waitForRide()
-        assert.equal(await page.inputValue('#lighting'), lighting)
-        await press(startRide)
-        await page.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 4)
-        await press('trail-guide')
-        await page.waitForSelector('body[data-state=paused] #trail-sheet[open]')
-        assert.equal(await page.locator('#trail-sheet li').count(), 5)
-        const stopped = Number(await page.textContent('#meters'))
-        await page.click('#trail-sheet .primary')
-        await page.waitForFunction(
+        const run = await drop()
+        assert.equal(await run.inputValue('#lighting'), lighting)
+        await run.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 4)
+        await run.click('#trail-guide')
+        await run.waitForSelector('body[data-state=paused] #trail-sheet[open]')
+        assert.equal(await run.locator('#trail-sheet li').count(), 5)
+        const stopped = Number(await run.textContent('#meters'))
+        await run.click('#trail-sheet .primary')
+        await run.waitForFunction(
           (d) => Number(document.querySelector('#meters')?.textContent) > d + 2,
           stopped,
         )
@@ -673,16 +723,15 @@ try {
       await press('plan-trail')
       assert.equal(await page.locator('#route-list button').count(), 5)
       await page.click('#route-list button:first-child')
-      await page.waitForSelector('body[data-state=ready]')
-      assert.match((await page.textContent('#start')) ?? '', /Hearthside/)
-      await press('start')
-      await page.waitForSelector('body[data-state=running] #trail-guide')
-      assert.match((await page.textContent('#trail-guide span')) ?? '', /Hearthside/)
-      await press('trail-guide')
-      await page.click('#trail-sheet li:nth-child(3) button')
-      await page.click('#trail-sheet .primary')
-      await page.waitForSelector('body[data-state=running] #trail-guide')
-      assert.match((await page.textContent('#trail-guide span')) ?? '', /North Star/)
+      if (competition) await press('start')
+      const guided = competition ? page.mainFrame() : await drop()
+      await guided.waitForSelector('body[data-state=running] #trail-guide')
+      assert.match((await guided.textContent('#trail-guide span')) ?? '', /Hearthside/)
+      await guided.click('#trail-guide')
+      await guided.click('#trail-sheet li:nth-child(3) button')
+      await guided.click('#trail-sheet .primary')
+      await guided.waitForSelector('body[data-state=running] #trail-guide')
+      assert.match((await guided.textContent('#trail-guide span')) ?? '', /North Star/)
       if (!competition) {
         await page.goto(url + '?level=pass&event=avalanche&mode=escape&cup=snow')
         await waitForRide()
