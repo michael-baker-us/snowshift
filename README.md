@@ -9,9 +9,9 @@ Free roam on skis, a snowboard or a snowmobile. Switch between five art styles o
 Tap a clip to try that style with the same rider, weather and light.
 
 [![Original. A skier cuts twin tracks through sunlit trees in light flurries.](docs/runs/original.gif)][original]
-[![Painterly. A skier spins over a ridge beneath streaks of blue and pink cloud.](docs/runs/painterly.gif)][painterly]
+[![Painterly. A skier grabs a ski over a ridge and glides into a wide turn.](docs/runs/painterly.gif)][painterly]
 [![Pixel art. A skier carves through powder and crosses ice that reflects the sunset.](docs/runs/pixel.gif)][pixel]
-[![Miniature. A snowboarder weaves between snow-covered cabins in the evening sun.](docs/runs/miniature.gif)][miniature]
+[![Miniature. A snowboarder glides past snow-covered cabins in the evening sun.](docs/runs/miniature.gif)][miniature]
 [![Poly. A snowboarder lands a 360 with a grab and carves into the next jump.](docs/runs/poly.gif)][poly]
 
 ## How to ride
