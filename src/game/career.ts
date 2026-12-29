@@ -315,8 +315,6 @@ export class Run {
   combo = 0
   multiplier = 1
   chainTime = 0
-  label = ''
-  notice = 0
   private pace = 0
   private hitting = false
   end = ''
@@ -345,12 +343,10 @@ export class Run {
         ).length
       : 0
   }
-  private award(name: string, amount: number) {
+  private award(amount: number) {
     this.multiplier = this.combo ? Math.min(5, this.multiplier + 0.5) : 1
     this.combo += Math.round(amount * this.multiplier)
-    this.label = name
     this.chainTime = 3
-    this.notice = 1.6
   }
   private settle() {
     this.bank += this.combo
@@ -382,21 +378,18 @@ export class Run {
     if (s.missed) this.penalty += 5
     this.elapsed += dt
     this.distance = Math.max(this.distance, s.distance)
-    this.notice -= dt
     this.chainTime -= dt
     if (this.chainTime <= 0) this.settle()
     if (hit) {
       this.combo = this.pace = 0
       this.settle()
-      this.label = 'Chain lost'
-      this.notice = 1.5
       if (e.kind === 'clean' || e.kind === 'survival') this.end = 'Crashed'
       if (e.kind === 'trial') this.penalty += 2
     } else if (!s.impact) {
-      if (s.action) this.award(s.action, s.bonus ?? 100)
+      if (s.action) this.award(s.bonus ?? 100)
       this.pace = s.speed >= courses[this.course].speed ? this.pace + dt : 0
       if (this.pace >= 2 && !(e.kind === 'score' && e.ride)) {
-        this.award('High speed', 45)
+        this.award(45)
         this.pace -= 2
       }
     }
@@ -408,7 +401,7 @@ export class Run {
       else if (this.distance >= e.distance * this.checkpoint) {
         this.remaining = Math.min(35, this.remaining + Math.max(9, 19 - this.checkpoint * 0.8))
         this.checkpoint++
-        this.award('Checkpoint', 150)
+        this.award(150)
       }
     } else if (e.kind === 'score') {
       this.remaining = Math.max(0, scoreDuration - this.elapsed)

@@ -73,7 +73,7 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
         </div>
       </div>
       <div class="sky-actions">
-        <button id="sky-reset" aria-label="Reset to mountain defaults" title="Reset to mountain defaults">${icon('M3 4v6h6M3.5 10a9 9 0 1 1 1 7')}Reset</button>
+        <button id="sky-reset" aria-label="Reset to mountain defaults">${icon('M3 4v6h6M3.5 10a9 9 0 1 1 1 7')}Reset</button>
         <button id="sky-apply">Apply</button>
       </div>
     </div>`
@@ -142,7 +142,6 @@ export function mountainPreview(onApply: (image?: Blob) => void, refresh: () => 
         ? 'Reset ' + section
         : 'Reset weather and time of day'
     el('#sky-reset').setAttribute('aria-label', label)
-    el('#sky-reset').title = label
     send()
   }
   rider.onclick = () => changeSection('rider')

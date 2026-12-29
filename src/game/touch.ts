@@ -1,11 +1,9 @@
 import { el } from '../shared/dom.ts'
-import { clamp } from '../shared/math.ts'
 import { Swipes, type Gesture } from '../shared/swipes.ts'
 import type { Course } from './career.ts'
 import './touch.css'
 
 const preference = 'wildline.touch'
-const arrows = { left: '←', right: '→', up: '↑', down: '↓', center: '•' }
 const choice = `<div class="touch-choice" role="group" aria-label="Touch controls">
   <button type="button" data-control="swipes">Swipes</button>
   <button type="button" data-control="joystick">Joystick</button>
@@ -32,8 +30,6 @@ export class TouchControls {
   private readonly course: Course
   private readonly input: Swipes
   private enabled = false
-  private readonly feedback = document.createElement('div')
-  private fade?: Animation
   tricks = false
   onGesture?: (cue: Gesture, tricks: boolean) => void
 
@@ -48,9 +44,6 @@ export class TouchControls {
       // Private browsing can still switch modes for this run.
     }
     el('#controls').insertAdjacentHTML('afterbegin', choice + '<div class="touch-help"></div>')
-    this.feedback.id = 'swipe-cue'
-    this.feedback.setAttribute('aria-hidden', 'true')
-    document.body.append(this.feedback)
     document.addEventListener('click', (e) => {
       const button = (e.target as Element).closest<HTMLButtonElement>('[data-control]')
       if (!button) return
@@ -71,12 +64,8 @@ export class TouchControls {
   }
 
   move(e: PointerEvent) {
-    const wasSliding = this.input.slash > 0
     const cue = this.input.move(e.pointerId, e.clientX, e.clientY, this.tricks)
-    if (cue) this.signal(cue, e)
-    else if (!wasSliding && this.input.slash) {
-      this.show(document.body.dataset.vehicle === 'snowmobile' ? 'Drift' : 'Slash', 'slash', e)
-    }
+    if (cue) this.onGesture?.(cue, this.tricks)
   }
 
   release(e: PointerEvent) {
@@ -87,7 +76,6 @@ export class TouchControls {
   reset() {
     this.input.reset()
     this.tricks = false
-    this.fade?.cancel()
   }
 
   briefing() {
@@ -116,33 +104,5 @@ export class TouchControls {
         hint.append(landing)
       }
     }
-  }
-
-  private label(cue: Gesture) {
-    if (cue === 'center') return 'Straight'
-    const horizontal = cue === 'left' || cue === 'right'
-    if (this.tricks) return horizontal ? 'Spin' : 'Flip'
-    if (horizontal) return 'Turn'
-    if (cue === 'down') return 'Brake'
-    const rider = document.body.dataset.vehicle
-    return rider === 'skier' || rider === 'snowboarder' ? 'Tuck' : 'Power'
-  }
-
-  private signal(cue: Gesture, e: PointerEvent) {
-    this.onGesture?.(cue, this.tricks)
-    this.show(arrows[cue] + ' ' + this.label(cue), cue, e)
-  }
-
-  private show(text: string, cue: string, e: PointerEvent) {
-    const node = this.feedback
-    node.textContent = text
-    node.dataset.gesture = cue
-    node.style.left = clamp(e.clientX, 60, innerWidth - 60) + 'px'
-    // Keep trick feedback above the rider, including a long swipe
-    // across the centre of a portrait screen.
-    const ceiling = this.tricks ? innerHeight * 0.37 : innerHeight - 50
-    node.style.top = clamp(e.clientY - 70, 54, ceiling) + 'px'
-    this.fade?.cancel()
-    this.fade = node.animate([{ opacity: 1 }, { opacity: 1, offset: 0.48 }, { opacity: 0 }], 480)
   }
 }

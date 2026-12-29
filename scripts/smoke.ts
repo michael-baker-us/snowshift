@@ -486,22 +486,25 @@ try {
         await page.mouse.move(130, 430)
         await page.mouse.down()
         await page.mouse.move(200, 355, { steps: 4 })
-        await page.waitForFunction(() => document.querySelector('#status')!.textContent === 'Tuck')
+        await page.waitForSelector('#slope[data-drive=tuck]', { state: 'attached' })
         await page.mouse.move(216, 521, { steps: 6 })
         await page.waitForSelector('#stick', { state: 'visible' })
       } else {
         await page.keyboard.down('ArrowRight')
         await page.keyboard.down('KeyW')
-        await page.waitForFunction(() => document.querySelector('#status')!.textContent === 'Tuck')
+        await page.waitForSelector('#slope[data-drive=tuck]', { state: 'attached' })
         await page.keyboard.down('Space')
       }
-      await page.waitForSelector('#status', { state: 'visible' })
-      await page.waitForFunction(() => document.querySelector('#status')!.textContent === 'Braking')
+      assert.equal(
+        await page.locator('#status, #airLabel, #trickHint, #swipe-cue, header button[title]').count(),
+        0,
+      )
+      await page.waitForSelector('#slope[data-drive=brake]', { state: 'attached' })
       await page.mouse.up()
       await page.keyboard.up('KeyW')
       await page.keyboard.up('ArrowRight')
       await page.keyboard.up('Space')
-      await page.waitForSelector('#status', { state: 'hidden' })
+      await page.waitForSelector('#slope[data-drive=glide]', { state: 'attached' })
       await press('hold')
       await page.waitForSelector('body[data-state=paused]', { state: 'attached' })
       await checkPause()
@@ -541,9 +544,9 @@ try {
       await page.setViewportSize({ width: 844, height: 390 })
       await page.keyboard.down('ArrowUp')
       await page.waitForSelector('body[data-state=running]', { state: 'attached' })
-      await page.waitForFunction(() => document.querySelector('#status')!.textContent === 'Tuck')
+      await page.waitForSelector('#slope[data-drive=tuck]', { state: 'attached' })
       await page.keyboard.up('ArrowUp')
-      await page.waitForSelector('#status', { state: 'hidden' })
+      await page.waitForSelector('#slope[data-drive=glide]', { state: 'attached' })
       await page.reload()
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       assert.equal(await chosen(), 'snowboarder')
@@ -575,16 +578,14 @@ try {
         await page.mouse.down()
         await page.mouse.move(360, 149, { steps: 4 })
       } else await page.keyboard.down('ArrowUp')
-      await page.waitForFunction(
-        () => document.querySelector('#status')!.textContent === 'Throttle',
-      )
+      await page.waitForSelector('#slope[data-drive=throttle]', { state: 'attached' })
       await page.waitForFunction(
         (before) => document.querySelector('#localTime')!.textContent !== before,
         time,
       )
       if (mobile) await page.mouse.up()
       else await page.keyboard.up('ArrowUp')
-      await page.waitForSelector('#status', { state: 'hidden' })
+      await page.waitForSelector('#slope[data-drive=glide]', { state: 'attached' })
       await press('again')
       await page.click('[data-level="park"]')
       assert.equal(await page.textContent('#levelName'), 'Summit Park')
@@ -602,9 +603,7 @@ try {
       if (mobile) {
         await page.mouse.move(320, 240)
         await page.mouse.down()
-        await page.waitForFunction(
-          () => document.querySelector('#status')!.textContent === 'Charging',
-        )
+        await page.waitForSelector('#slope[data-drive=charging]', { state: 'attached' })
         await page.mouse.move(320, 180)
         await page.mouse.up()
         await page.mouse.move(290, 200)
@@ -617,24 +616,23 @@ try {
       }
       await page.waitForFunction(
         () =>
-          document.querySelector('#airLabel')!.textContent === 'Shifty' &&
-          document.querySelector<HTMLElement>('#airLabel')!.dataset.airborne === 'false',
+          document.querySelector<HTMLElement>('#slope')!.dataset.landing === 'Shifty' &&
+          document.querySelector<HTMLElement>('#slope')!.dataset.airborne === 'false',
       )
       if (mobile) {
         await page.mouse.move(210, 180)
         await page.mouse.down()
       }
       await page.keyboard.down('ArrowUp')
-      await page.waitForFunction(
-        () => document.querySelector<HTMLElement>('#airLabel')!.dataset.airborne === 'true',
-      )
+      await page.waitForSelector('#slope[data-airborne=true]', { state: 'attached' })
       // Leave forward held and trigger the trick from the normal controls.
       if (mobile) {
         await page.mouse.move(210, 250)
         await page.mouse.up()
       } else await page.keyboard.press('ArrowLeft')
       await page.waitForFunction(
-        (expected) => document.querySelector('#airLabel')!.textContent === 'Landed · ' + expected,
+        (expected) =>
+          document.querySelector<HTMLElement>('#slope')!.dataset.landing === 'Landed · ' + expected,
         mobile ? 'Backflip' : 'Left 360',
       )
 
@@ -729,23 +727,21 @@ try {
           await page.mouse.down()
           await page.mouse.move(width * 0.41, height * 0.35, { steps: 4 })
           await page.mouse.up()
-          assert.equal(await run.getAttribute('#swipe-cue', 'data-gesture'), 'up')
+          assert.equal(await run.locator('#swipe-cue, #airLabel, #status').count(), 0)
+          await run.waitForSelector('#slope:is([data-drive=tuck], [data-drive=throttle])', {
+            state: 'attached',
+          })
           if (level === 'park') {
-            await run.waitForFunction(
-              () => document.querySelector('#status')!.textContent === 'Tuck',
-            )
             assert.ok(!(await run.isVisible('#stick')))
             // A held upstroke jumps without losing the speed set by the quick one.
             await page.mouse.move(width * 0.7, height * 0.64)
             await page.mouse.down()
-            await run.waitForFunction(
-              () => document.querySelector('#status')!.textContent === 'Jump ready',
-            )
+            await run.waitForSelector('#slope[data-drive=charged]', { state: 'attached' })
             await page.mouse.move(width * 0.7, height * 0.4)
             await page.mouse.up()
-            await run.waitForSelector('#airLabel[data-airborne=true]', { state: 'attached' })
-            await run.waitForSelector('#airLabel[data-airborne=false]', { state: 'attached' })
-            assert.equal(await run.textContent('#status'), 'Tuck')
+            await run.waitForSelector('#slope[data-airborne=true]', { state: 'attached' })
+            await run.waitForSelector('#slope[data-airborne=false]', { state: 'attached' })
+            assert.equal(await run.getAttribute('#slope', 'data-drive'), 'tuck')
           }
         }
         if (level === 'glacier') {

@@ -198,9 +198,6 @@ body[data-event] #message {
     font-size: 12px;
   }
 }
-body[data-event] #trickHint {
-  display: none !important;
-}
 @media (max-width: 380px) {
   #wl-hud strong {
     font-size: 18px;
@@ -213,11 +210,6 @@ body[data-event] #trickHint {
   }
   #wl-card strong {
     font-size: 38px;
-  }
-}
-@media (max-width: 740px) {
-  body[data-event] #airLabel {
-    top: calc(max(20px, env(safe-area-inset-top)) + 175px);
   }
 }
 /* Shared shell for settings, race briefings and results. Avoid filtering
@@ -346,8 +338,7 @@ dialog :focus-visible {
   }
 }
 
-body:has(#wl-overlay:not([hidden]))
-  > :is(header, #speed, #airLabel, #status) {
+body:has(#wl-overlay:not([hidden])) > :is(header, #speed) {
   visibility: hidden;
 }
 body dialog #resume {

@@ -281,8 +281,8 @@ export class Aerial {
     return angle >= minimum - 0.12 && angle <= maximum + 0.12
   }
 
-  // The hint and the control use the same forecast. Check to the earlier
-  // stance first, then try the next one further round the same spin.
+  // Check to the earlier stance first, then try the next matching
+  // orientation further round the same spin.
   alternateTarget(s: AirBody, spin: Rotation) {
     if (this.reachable(s, spin, spin.target - 0.5)) return spin.target - 0.5
     if (this.reachable(s, spin, spin.target + 0.5)) return spin.target + 0.5

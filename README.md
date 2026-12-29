@@ -73,7 +73,7 @@ Earlier builds · [Watch a branch brush](docs/wind-run.mp4) · [Watch a powder r
 
 ## Jumps and tricks
 
-[Summit Park](https://michael-baker-us.github.io/wildline/?level=park) starts with a rolling drop-in. Swipe up immediately or hold forward to tuck. Aim between the blue lines. The lips launch you automatically. The numbered lines down the landing hill are metres from takeoff. After a big jump the HUD reports your horizontal distance in your selected units.
+[Summit Park](https://michael-baker-us.github.io/wildline/?level=park) starts with a rolling drop-in. Swipe up immediately or hold forward to tuck. Aim between the blue lines. The lips launch you automatically. The numbered lines down the landing hill are metres from takeoff.
 
 The 432 m course repeats downhill. On Split and Step Up, stay left of the divider for the high takeoff or steer right for the lower lip. The outside lanes have rails and boxes. Ease off before a ramp to shorten the flight. Speed and the takeoff angle determine whether you reach the landing, clear the steepest section or overshoot.
 
@@ -93,13 +93,13 @@ The chase view draws on [SuperTuxKart’s speed and skid camera](https://github.
 
 [Watch the same jump with three different inputs](docs/freeride.mp4) · [Watch the updated jump physics](docs/jump-physics.mp4)
 
-In either touch mode, **hold still, then swipe up** on the slope to jump. Swipe as soon as **Charging** appears for a short hop. For more height, wait for **Jump ready**. Lift without swiping to cancel. On a keyboard, tap **J** to hop or hold it and release to jump higher. Riding off a lip uses your stored energy automatically.
+In either touch mode, **hold still, then swipe up** on the slope to jump. Hold for about a quarter of a second for a short hop or a little over half a second for full height. Watch the rider crouch as the jump loads. Lift without swiping to cancel. On a keyboard, tap **J** to hop or hold it and release to jump higher. Riding off a lip uses your stored energy automatically.
 
 In **Swipes**, lift after jumping and make a fresh swipe as you leave the snow. Flick sideways to spin, up to frontflip or down to backflip. Swipe again to combine a spin and a flip. Your approach speed setting carries through the jump.
 
 For a **grab**, keep your thumb down at the end of a trick swipe or hold still in the air. On a keyboard, hold **Shift** or **J** in flight. A left spin on a snowboard reaches the heel edge for a **Melon**. A right spin or a straight jump reaches the toe edge for an **Indy**. Skiers reach behind one binding for a **Safety**. Hold contact to earn the name on landing. The rider lets go before touchdown.
 
-**Choose your landing** on skis or a snowboard. Tap the slope once in the air or press **Z** to start a 180. During a spin the trick label shows the stance you're aiming for. If it reads **Right 360 → Regular**, tap or press **Z** early to trim it to **Right 180 → Switch**. Change your mind? Use the same control again while the hint is visible. If you've gone past 180, a long jump may still have room for a 540.
+**Choose your landing** on skis or a snowboard. Tap the slope once in the air or press **Z** to start a 180. During a 360, tap or press **Z** early to trim it to a 180. Use the same control again to bring the full turn back if you have enough airtime. If you've gone past 180, a long jump may still have room for a 540.
 
 **Control the spin** by holding the direction to turn faster, then releasing to ease into the landing. To slow down and cut a half turn, steer the other way. In Swipes mode you can pull your thumb back without lifting it. Steer into the spin again to add rotation. A second push into a 360 aims for a 720 when there's room, or a 540 on a shorter flight.
 
@@ -117,13 +117,13 @@ With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways
 | Try a 720 or double flip | Repeat the first swipe | Tap the same direction twice |
 | Open up to slow rotation | In Joystick mode, pull down late unless repeating a backflip | Space |
 | Grab on skis or a snowboard | Hold in the air or hold the end of a trick swipe | Hold Shift or J in the air |
-| Recover from a wipeout | Tap when **Tap to rise** appears | Tap J when prompted |
+| Recover from a wipeout | Tap the slope after the initial fall | Press J after the initial fall |
 
 You can also use Q / E to spin and F / B to flip.
 
 Set the rotation at takeoff or in the first 0.4 seconds of flight. The first input window grows to 0.67 seconds on the longest jumps. On a big jump you can combine a spin and a flip by entering both directions early. The rider tucks to rotate faster and extends to meet the landing slope. Opening up too soon can leave you short of a full turn. A hard or sideways landing costs speed.
 
-You can adjust the target more than once. The hint disappears when momentum and remaining airtime rule out the other stance. The rider still has to line up with the snow. A 180 or 540 changes your stance, while a 360 or 720 keeps the stance you started in. The snowmobile needs more airtime and must land facing forward.
+Momentum and remaining airtime limit how much you can adjust the spin. The rider still has to line up with the snow. A 180 or 540 changes your stance, while a 360 or 720 keeps the stance you started in. The snowmobile needs more airtime and must land facing forward.
 
 On a short hop, a sideways swipe turns your feet across the slope and back for a shifty. Try a double on a bigger jump. Landing sideways can catch an edge and an unfinished flip can send you sliding.
 
@@ -141,7 +141,7 @@ For a **slash**, steer sideways and hook down without lifting, or hold **Shift**
 
 [Watch the skier and snowboarder turn, land a trick and recover from a fall](docs/rider-motion.mp4). Change edges and the rider rises a little before settling into the next turn. A quick brake checks your speed. In the air, the shoulders lead a spin and the legs draw in to speed it up. Leave time to open up for the landing.
 
-Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. On skis or a board the rider rolls onto a shoulder, slides, then plants a hand and pushes up. Tap the slope or press **J** when prompted to recover early, or wait for the rider to get up. You can steer again from a crouch before the legs fully straighten.
+Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. On skis or a board the rider rolls onto a shoulder, slides, then plants a hand and pushes up. Tap the slope or press **J** once you’ve been down for about half a second to recover early, or wait for the rider to get up. You can steer again from a crouch before the legs fully straighten.
 
 [Watch both riders start and stop](docs/push-off.mp4). At low speed the skier steps from ski to ski and plants the opposite pole. The snowboarder shifts weight between the bindings to lift the nose and tail in turn. Release the brake to start again. Swipe up immediately or hold **W** to push harder and settle into a tuck as speed builds.
 

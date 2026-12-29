@@ -19,7 +19,6 @@ export function guide(pause: () => void, resume: () => void) {
   toggle.id = 'trail-guide'
   toggle.hidden = true
   toggle.setAttribute('aria-label', 'Open trail map')
-  toggle.title = 'Trail map'
   toggle.innerHTML = '<canvas width="224" height="116"></canvas><span></span>'
   el('header').append(toggle)
   const sheet = document.createElement('dialog')

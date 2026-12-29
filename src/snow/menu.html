@@ -29,22 +29,22 @@
     </div>
   </div>
   <nav>
-    <button id="audio" class="round" aria-label="Enable sound" title="Sound (M)">
+    <button id="audio" class="round" aria-label="Enable sound" aria-keyshortcuts="M">
       <svg><use href="#mute" /></svg>
     </button>
-    <button id="camera" class="round" aria-label="Switch camera">
+    <button id="camera" class="round" aria-label="Switch camera" aria-keyshortcuts="C">
       <svg viewBox="0 0 24 24">
         <path d="M3 7h4l2-3h6l2 3h4v13H3z" />
         <circle cx="12" cy="13" r="4" />
       </svg>
     </button>
-    <button id="again" class="round" aria-label="Restart" title="Restart (R)">
+    <button id="again" class="round" aria-label="Restart" aria-keyshortcuts="R">
       <svg><use href="#return" /></svg>
     </button>
-    <button id="options" class="round" aria-label="Settings" title="Ride settings">
+    <button id="options" class="round" aria-label="Settings">
       <svg><use href="#tune" /></svg>
     </button>
-    <button id="hold" class="round" aria-label="Pause" title="Pause (Esc)">
+    <button id="hold" class="round" aria-label="Pause" aria-keyshortcuts="Escape P">
       <svg><use href="#pause-icon" /></svg>
     </button>
   </nav>
@@ -62,11 +62,6 @@
   </div>
 </div>
 <div id="levels" role="group" aria-label="Choose your course"></div>
-<div id="airLabel"></div>
-<div id="trickHint">
-  <span class="touch">↑ Speed · ↓ Brake · Hold then swipe ↑ to jump</span>
-  <span class="keys">J Jump<span class="stance-hint">　Z Switch</span>　Shift Slash / Grab　In air　← → Spin　↑ ↓ Flip</span>
-</div>
 <div id="rides" role="group" aria-label="Choose your ride">
   <button data-ride="snowmobile">Snowmobile</button>
   <button data-ride="skier">Skier</button>
@@ -91,7 +86,6 @@
 <div id="load" role="status">Carving the pass…</div>
 <div id="stick" class="stick" aria-hidden="true"><div></div></div>
 <div id="speedStick" class="stick" aria-hidden="true"><div></div></div>
-<div id="status">Braking</div>
 <dialog id="pause" aria-labelledby="pause-title">
   <div class="row">
     <h2 id="pause-title">Ride settings</h2>

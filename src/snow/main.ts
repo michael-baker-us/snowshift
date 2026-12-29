@@ -97,8 +97,6 @@ const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
 if (level === 'glacier') {
   el('#rides').style.display = 'none'
   el('#start').firstChild!.textContent = 'Ride out '
-  el('#trickHint .touch').textContent = 'Hold then swipe ↑ to jump'
-  el('#trickHint .keys').textContent = 'Hold and release J to jump'
 } else {
   el('#intro .swipe-only').textContent = 'Swipe to carve · Hook ↓ to slash · Tap for downhill'
   for (const hint of document.querySelectorAll('.help.keys'))
@@ -150,7 +148,6 @@ function change(next: GameState) {
   state = document.body.dataset.state = next
   if (next !== 'running') sound.pause()
   ride.reset()
-  el('#status').style.display = 'none'
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 function start() {

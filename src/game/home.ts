@@ -111,7 +111,7 @@ document.body.innerHTML = `
 <header>
  <div class="word"><img src="./wildline.svg" alt="">Wildline</div>
  ${competition ? `<nav aria-label="Main">${pages.map((name) => `<button data-page="${name}">${pageLabels[name]}</button>`).join('')}</nav>` : ''}
- <div class="wallet">${competition ? '' : `<button id="change-camera" title="Switch camera (C)">${icon('camera')}</button>`}<button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button>${competition ? `<button data-page="Profile" id="account" aria-label="Open profile" title="Profile">${icon('profile')}<span id="rank"></span>${icon('credits')}<span id="balance"></span></button>` : ''}</div>
+ <div class="wallet">${competition ? '' : `<button id="change-camera" aria-label="Switch camera" aria-keyshortcuts="C">${icon('camera')}</button>`}<button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button>${competition ? `<button data-page="Profile" id="account" aria-label="Open profile">${icon('profile')}<span id="rank"></span>${icon('credits')}<span id="balance"></span></button>` : ''}</div>
 </header>
 <main>
  <div id="studio" hidden>
@@ -137,7 +137,7 @@ document.body.innerHTML = `
        <div id="discipline"></div>
       </div>
       <h1 aria-live="polite"></h1>
-      <div id="conditions"><button id="report" aria-haspopup="dialog" title="Preview weather and time of day"></button><span id="course-detail"></span><button id="plan-trail" aria-haspopup="dialog">${icon('map')}Trail map ${icon('next')}</button></div>
+      <div id="conditions"><button id="report" aria-haspopup="dialog" aria-description="Preview weather and time of day"></button><span id="course-detail"></span><button id="plan-trail" aria-haspopup="dialog">${icon('map')}Trail map ${icon('next')}</button></div>
     </div>
     <section id="art" aria-label="Art style and camera"></section>
     <div id="drop">
@@ -161,7 +161,7 @@ document.body.innerHTML = `
    <div class="inspect">
      <label for="orbit">Rotate</label>
      <input type="range" min="-180" max="180" id="orbit" disabled>
-     <button id="reset-view" aria-label="Reset camera angle" title="Reset camera angle" disabled>${icon('reset')}</button>
+     <button id="reset-view" aria-label="Reset camera angle" disabled>${icon('reset')}</button>
    </div>
    <button id="equip" class="launch"></button>
   </div>
@@ -398,7 +398,6 @@ function configure() {
     else if (competition)
       label += p.owned.includes(index) ? ', owned' : ', ' + paints[index].cost + ' CR'
     button.setAttribute('aria-label', label)
-    button.title = label
   }
   setText(el('#color-name'), paint.name)
   const equipButton = el<HTMLButtonElement>('#equip')

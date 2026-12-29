@@ -45,20 +45,6 @@ body dialog .touch-help,
   color: #d4dde6;
   margin: 7px 0 10px;
 }
-#swipe-cue {
-  position: fixed;
-  transform: translate(-50%, -50%);
-  padding: 6px 12px;
-  border-radius: 16px;
-  background: #091728eb;
-  font:
-    700 13px/1.25 Barlow,
-    sans-serif;
-  color: #ffdaaf;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 20;
-}
 body[data-controls='swipes'] :is(.stick, .drag-only),
 body:not([data-controls='swipes']) .swipe-only {
   display: none !important;

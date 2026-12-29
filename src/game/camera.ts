@@ -14,7 +14,6 @@ export function bindCamera() {
     const next = nextMode()
     const title = current + ' camera. Switch to ' + next
     button.dataset.view = current
-    button.title = title + ' (C)'
     button.setAttribute('aria-label', title)
     if (label) label.textContent = current
   }

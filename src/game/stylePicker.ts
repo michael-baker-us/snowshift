@@ -44,7 +44,7 @@ export function stylePicker(
     <div class="art-heading">
       <h2 id="art-title">Art style</h2>
       <div id="camera-options" role="group" aria-label="Starting camera">
-        ${cameraOptions.map((mode, i) => `<button data-camera="${mode.toLowerCase()}" title="${mode} camera">${icon(viewIcons[i])}${mode}</button>`).join('')}
+        ${cameraOptions.map((mode, i) => `<button data-camera="${mode.toLowerCase()}" aria-label="${mode} camera">${icon(viewIcons[i])}${mode}</button>`).join('')}
       </div>
       <button id="style-open" aria-haspopup="dialog">${icon('M12 2v20M8 5H3v14h5M16 5h5v14h-5')}Compare</button>
     </div>

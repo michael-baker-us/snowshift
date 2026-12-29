@@ -41,13 +41,13 @@ export const carouselMarkup = `
       <section id="art" aria-label="Art style and camera" hidden></section>
     </div>
     <div id="wheel-actions">
-      <button id="plan-trail" aria-haspopup="dialog" title="Trail map" aria-label="Trail map">
+      <button id="plan-trail" aria-haspopup="dialog" aria-label="Trail map">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/></svg>Trails
       </button>
-      <button data-page="Garage" title="Gear color" hidden>
+      <button data-page="Garage" hidden>
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3 2 6l2 6 3-1v10h10V11l3 1 2-6-6-3q-4 6-8 0Z"/></svg>Gear
       </button>
-      <button class="launch" id="play" title="Tap or swipe up to ride">
+      <button class="launch" id="play">
         <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 17 7-7 7 7M5 11l7-7 7 7"/></svg><strong>Drop in</strong></span>
       </button>
     </div>

@@ -136,7 +136,7 @@ export function session(course: Course, lookBack: (active: boolean) => void) {
   if (run.escape) {
     hud.insertAdjacentHTML(
       'beforeend',
-      '<button id="rear-view" title="Hold to look back · V" aria-label="Hold to look back">Look back <span>↓</span></button>',
+      '<button id="rear-view" aria-keyshortcuts="V" aria-label="Hold to look back">Look back <span>↓</span></button>',
     )
     const back = el('#rear-view')
     const release = () => {
@@ -205,13 +205,9 @@ export function session(course: Course, lookBack: (active: boolean) => void) {
       chain,
       run.detail
         ? run.split || (run.penalty ? '+' + run.penalty + ' s penalty' : '')
-        : run.notice > 0
-          ? run.label
-          : run.combo
-            ? 'Banking +' + run.combo
-            : timed(e) && run.penalty
-              ? '+' + run.penalty + ' s penalty'
-              : '',
+        : timed(e) && run.penalty
+          ? '+' + run.penalty + ' s penalty'
+          : '',
     )
   }
   function finish() {
