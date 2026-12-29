@@ -15,9 +15,10 @@ import { snowLevels } from '../src/snow/terrain/levels.ts'
 
 test('menu presets and start times are valid for every mountain', () => {
   assert.deepEqual(Object.keys(lightNames).sort(), Object.keys(startHours).sort())
-  assert.equal(Object.keys(weatherNames).length, 6)
+  assert.equal(Object.keys(weatherNames).length, 7)
   for (const level of snowLevels) {
-    const preset = defaultForecast(level)
+    const preset = readForecast(level, new URLSearchParams())
+    assert.deepEqual(preset, { lighting: 'dawn', weather: 'variable' })
     assert.ok(isLighting(preset.lighting))
     assert.ok(isWeather(preset.weather))
   }
@@ -46,20 +47,20 @@ test('weather follows the rider while lighting and wind retain their own setting
     const old = { lighting: 'sunset', weather: 'snow' }
     for (const level of ['pass', 'park'] as const)
       assert.deepEqual(readForecast(level, params), old)
-    assert.deepEqual(readForecast('aurora', params), { lighting: 'night', weather: 'clear' })
+    assert.deepEqual(readForecast('aurora', params), defaultForecast)
     const setup = { lighting: 'day', weather: 'blizzard' } as const
     saveForecast('pass', setup, params)
     assert.deepEqual(readForecast('pass', params), setup)
     assert.deepEqual(readForecast('park', params), { lighting: 'sunset', weather: 'blizzard' })
-    assert.deepEqual(readForecast('aurora', params), { lighting: 'night', weather: 'blizzard' })
+    assert.deepEqual(readForecast('aurora', params), { lighting: 'dawn', weather: 'blizzard' })
     const linked = new URLSearchParams('weather=fog')
     saveForecast('park', { lighting: 'dawn', weather: 'fog' }, linked, 'lighting')
     assert.equal(linked.get('weather'), 'fog')
     assert.deepEqual(readForecast('park', params), { lighting: 'dawn', weather: 'blizzard' })
     assert.deepEqual(readForecast('pass', params), setup)
     assert.equal(stored.get('downhill.wind'), 'left')
-    saveForecast('pass', defaultForecast('pass'), params)
-    assert.deepEqual(readForecast('pass', params), { lighting: 'golden', weather: 'flurry' })
+    saveForecast('pass', defaultForecast, params)
+    assert.deepEqual(readForecast('pass', params), defaultForecast)
   } finally {
     if (before) Object.defineProperty(globalThis, 'localStorage', before)
     else Reflect.deleteProperty(globalThis, 'localStorage')
@@ -71,5 +72,5 @@ test('mountain switches carry linked choices and let the destination set the tim
   assert.deepEqual(readForecast('cloudbreak', q), { lighting: 'midnight', weather: 'fog' })
   changeMountain(q, 'cloudbreak')
   assert.equal(q.toString(), 'weather=fog&rider=snowmobile&style=poly')
-  assert.deepEqual(readForecast('aurora', q), { lighting: 'night', weather: 'fog' })
+  assert.deepEqual(readForecast('aurora', q), { lighting: 'dawn', weather: 'fog' })
 })

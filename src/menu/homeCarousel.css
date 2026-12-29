@@ -334,6 +334,16 @@ body[data-page] #change-camera[aria-pressed='true'] {
   font-size: clamp(10px, 2.8vw, 14px);
   min-height: var(--row);
 }
+#wheel #weather-options button {
+  min-width: 0;
+  padding-inline: 0;
+  font-size: clamp(9px, 2.6vw, 14px);
+}
+@media (orientation: landscape) and (max-height: 580px) {
+  #wheel #weather-options button {
+    font-size: clamp(8px, 1.2vw, 12px);
+  }
+}
 #wheel :is(#rider-options, #weather-options) [aria-pressed='true'] {
   background: #29506c;
   color: white;

@@ -128,9 +128,8 @@ export function mountainPreview(onApply: () => void, refresh: () => void) {
   later.onclick = () => setTime(time.valueAsNumber + 1)
   el('#sky-reset').onclick = () => {
     if (section === 'rider') return picker.reset()
-    const preset = defaultForecast(level)
-    if (section === 'time') draft.lighting = preset.lighting
-    else draft.weather = preset.weather
+    if (section === 'time') draft.lighting = defaultForecast.lighting
+    else draft.weather = defaultForecast.weather
     update()
   }
   function current() {

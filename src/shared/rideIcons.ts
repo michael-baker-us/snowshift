@@ -1,6 +1,8 @@
 import type { Rider } from '../snow/types.ts'
 
 export const weatherIcons = {
+  variable:
+    'M8 2v1M2 8h1m.7-4.3.8.8m7 0 .8-.8M5.5 11a4 4 0 1 1 6.3-4.2M7 21a4 4 0 0 1-.3-8 6 6 0 0 1 11.7.2A4 4 0 0 1 18 21Z',
   clear:
     'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
   flurry:

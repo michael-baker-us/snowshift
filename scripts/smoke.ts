@@ -117,7 +117,8 @@ try {
       {
         await dragPreview(80)
         assert.equal(await page.getAttribute('#hero', 'data-course'), 'cloudbreak')
-        assert.match(await page.innerText('#report'), /Flurries/i)
+        assert.match(await page.innerText('#report'), /Variable/i)
+        assert.match(await page.innerText('#report'), /05:30/)
         await dragPreview(-90)
         assert.equal(await page.getAttribute('#hero', 'data-course'), 'pass')
         await page.goto(url + '?home=cinder&style=original')
@@ -126,7 +127,7 @@ try {
         const scene = page.frames().find((frame) => frame.parentFrame())
         assert.ok(scene)
         const canvas = await scene.waitForSelector(
-          '#game[data-weather=flurry][data-lighting=sunset]',
+          '#game[data-weather=variable][data-lighting=dawn]',
         )
         const fillsViewport = () =>
           canvas.evaluate((element) => {
@@ -135,18 +136,19 @@ try {
           })
         assert.ok(await fillsViewport(), 'The mountain picker exposed a canvas edge')
         await dragPreview(-84)
-        await scene.waitForSelector('#game[data-weather=snow]')
+        await scene.waitForSelector('#game[data-weather=clear]')
         await page.click('[data-weather=blizzard]')
         await category('time')
         await dragPreview(80)
-        await scene.waitForSelector('#game[data-weather=blizzard][data-lighting=day]')
+        await scene.waitForSelector('#game[data-weather=blizzard][data-lighting=midnight]')
         await press('sky-reset')
-        await scene.waitForSelector('#game[data-weather=blizzard][data-lighting=sunset]')
+        await scene.waitForSelector('#game[data-weather=blizzard][data-lighting=dawn]')
         await category('weather')
         await press('sky-reset')
-        await scene.waitForSelector('#game[data-weather=flurry][data-lighting=sunset]')
+        await scene.waitForSelector('#game[data-weather=variable][data-lighting=dawn]')
         await page.click('[data-weather=clear]')
         await category('time')
+        await page.fill('#forecast-time', '4')
         await press('later')
         await scene.waitForSelector('#game[data-weather=clear][data-lighting=alpine]')
         await category('rider')
@@ -326,7 +328,7 @@ try {
         await page
           .frameLocator('#mountain')
           .locator(
-            '#game[data-style=poly][data-rider=snowboarder][data-weather=snow][data-lighting=night]',
+            '#game[data-style=poly][data-rider=snowboarder][data-weather=snow][data-lighting=dawn]',
           )
           .waitFor()
         await press('play')
@@ -413,9 +415,9 @@ try {
       await page.click('[data-settings=sky]')
       await page.selectOption('#weather', 'blizzard')
       assert.equal(await page.inputValue('#wind'), 'variable')
-      assert.equal(await page.inputValue('#lighting'), 'golden')
+      assert.equal(await page.inputValue('#lighting'), 'dawn')
       assert.equal(await page.inputValue('#cloudSpeed'), '100')
-      assert.equal(await page.textContent('#timeRate'), '1 day in 10 min')
+      assert.equal(await page.textContent('#timeRate'), '1 day in 2 min')
       await page.click('[data-settings=controls]')
       await page.fill('#sensitivity', '105')
       assert.equal(await page.textContent('#percent'), '105%')
@@ -715,9 +717,9 @@ try {
         await mini.waitForFunction(() => Number(document.querySelector('#meters')?.textContent) > 5)
       }
       for (const [level, lighting] of [
-        ['aurora', 'night'],
+        ['aurora', 'dawn'],
         ['cinder', 'sunset'],
-        ['cloudbreak', 'day'],
+        ['cloudbreak', 'dawn'],
       ]) {
         await page.goto(url + '?home=' + level + '&style=original')
         await page.waitForSelector('#scene img[data-course=' + level + ']')
@@ -751,26 +753,28 @@ try {
       await waitForRide()
       assert.equal(new URL(page.url()).search, '?level=pass')
       assert.equal(await page.locator('#rear-view').count(), 0)
-      assert.equal(await page.isVisible('#live-settings'), false)
+      assert.equal(await page.isVisible('#live-weather'), false)
+      assert.equal(await page.isVisible('#live-lighting'), false)
       await press('start')
+      assert.deepEqual(
+        await page.locator('.quick button:visible').evaluateAll(buttons => buttons.map(b => b.id)),
+        ['camera', 'live-weather', 'live-lighting'],
+      )
       await page.keyboard.down('w')
-      const ids = [
-        'weather', 'lighting', 'wind',
-        'rider', 'zoom', 'unit',
-        'cloudSpeed', 'timeSpeed', 'sensitivity',
-      ]
-      for (const [i, id] of ids.entries()) {
-        if (mobile && i && !(i % 3)) await press('live-next')
+      for (const [i, id] of ['weather', 'lighting'].entries()) {
         const before = await page.inputValue('#' + id)
         if (mobile) await press('live-' + id)
         else await page.keyboard.press('Digit' + (i + 1))
         assert.notEqual(await page.inputValue('#' + id), before, id)
         assert.equal(await page.getAttribute('body', 'data-state'), 'running')
+        assert.equal(await page.locator('dialog[open]').count(), 0)
       }
+      const extra = page.locator('#wind, #rider, #zoom, #unit, #cloudSpeed, #timeSpeed, #sensitivity')
+      const values = () => extra.evaluateAll(nodes => nodes.map(n => (n as HTMLInputElement).value))
+      const saved = await values()
+      for (let n = 3; n <= 9; n++) await page.keyboard.press('Digit' + n)
+      assert.deepEqual(await values(), saved)
       await page.keyboard.up('w')
-      // The desktop checks also finish in a narrow landscape viewport.
-      if (await page.isVisible('#live-next')) await press('live-next')
-      await page.waitForFunction(() => document.querySelector('#live-pages')!.scrollLeft === 0)
       await press('hold')
       const paused = await page.inputValue('#weather')
       await page.keyboard.press('Digit1')
@@ -779,7 +783,7 @@ try {
       await page.selectOption('#weather', 'blizzard')
       await press('resume')
       await page.waitForSelector('#live-weather')
-      assert.equal(await page.textContent('#live-weather span'), 'Blizzard')
+      assert.match((await page.getAttribute('#live-weather', 'aria-label'))!, /Blizzard/)
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')
     } finally {

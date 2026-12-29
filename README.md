@@ -29,7 +29,7 @@ Swipe to pick a mountain. Use **Style → Compare** to see two styles side by si
 
 Tap the slope or press **X** to point downhill. Prefer a joystick? Choose **Pause → Controls**.
 
-Tap weather, time or wind at the top of the screen while riding. Swipe the strip for more [live settings](docs/riding.md#live-settings), or use **1–9**.
+Tap the camera, weather or clock icon while riding to cycle views, forecasts or time of day. The keyboard shortcuts are **C**, **1** and **2**.
 
 ## Run locally
 

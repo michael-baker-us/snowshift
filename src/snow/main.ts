@@ -16,6 +16,7 @@ import { el } from '../shared/dom.ts'
 import { bindRide } from './input/rideInputs.ts'
 import './ui/style.css'
 import { advanceHour, startHours } from './atmosphere/day.ts'
+import { defaultForecast } from './atmosphere/climate.ts'
 import { createWorld } from './world.ts'
 import { maxFrameTime } from './physics/physicsClock.ts'
 import { clamp } from '../shared/math.ts'
@@ -46,17 +47,16 @@ const input: GameInput = {
   trick: null,
   level,
   rider: 'snowmobile',
-  weather: 'flurry',
+  ...defaultForecast,
   wind: 'variable',
-  lighting: 'golden',
-  hour: startHours.golden,
+  hour: startHours[defaultForecast.lighting],
   cloudSpeed: 1,
   timeSpeed: 0,
 }
 const preferences = bindSettings(input)
 if (preview) input.timeSpeed = 0
-const live = bindLiveSettings(input)
-const hud = createHud(live.tick)
+const showWeather = bindLiveSettings(input)
+const hud = createHud()
 const map = guide(
   () => change('paused'),
   () => {
@@ -129,9 +129,8 @@ function change(next: GameState) {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 function start() {
-  const resume = state === 'paused'
   change('running')
-  if (!resume) live.reset()
+  showWeather()
   if (!preview) {
     sound.start()
     showSound()
@@ -206,7 +205,7 @@ function animate(t: number) {
     requestAnimationFrame(animate)
     return
   }
-  if (!dialog.open) input.hour = advanceHour(input.hour, dt, input.timeSpeed)
+  if (state === 'running') input.hour = advanceHour(input.hour, dt, input.timeSpeed)
   const s = world.frame(elapsed, state === 'running', input)
   // A jump released just before the lip is already committed. Let the
   // player queue a trick during that short wait, without applying brakes.

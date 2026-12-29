@@ -1,4 +1,4 @@
-import { approach, clamp, random } from '../../shared/math.ts'
+import { approach, clamp, mix, random } from '../../shared/math.ts'
 import type { SnowLevel } from '../terrain/levels.ts'
 import type { Position } from '../types.ts'
 
@@ -28,7 +28,7 @@ const presets = {
   thunder: { clear: 0, cover: 0.92, snow: 1.7, haze: 0.16, gale: 0.68, squall: 0, storm: 1 },
   fog: { clear: 0, cover: 0.47, snow: 0, haze: 1, gale: 0, squall: 0, storm: 0 },
 }
-export type WeatherMode = keyof typeof presets
+export type WeatherMode = keyof typeof presets | 'variable'
 const fields = Object.keys(presets.flurry) as (keyof typeof presets.flurry)[]
 
 export class Conditions {
@@ -65,11 +65,18 @@ export class Conditions {
     this.rand = random(8926)
   }
   update(mode: WeatherMode, dt: number, reducedMotion = false, bank = 0) {
-    const target = presets[mode] ?? presets.flurry
+    // A passing front takes the sky from clear (-1) through flurries (0)
+    // to snowfall (1). Use real riding time so skipping ahead never pops the sky.
+    const front = mode === 'variable'
+      ? clamp(0.95 * Math.sin(this.elapsed * 0.075 - 0.35) +
+          0.28 * Math.sin(this.elapsed * 0.189) + 0.35 * bank, -1, 1)
+      : 0
+    const target = mode === 'variable'
+      ? (front < 0 ? presets.clear : presets.snow)
+      : presets[mode] ?? presets.flurry
     for (const key of fields) {
       const value = this[key]
-      let goal = target[key]
-      // Modulate the selected forecast, never switch weather mid-run.
+      let goal = mode === 'variable' ? mix(presets.flurry[key], target[key], Math.abs(front)) : target[key]
       // Keep clear skies dry, and respect the four-flurry particle budget.
       if (key === 'snow') goal = Math.min(4, goal * (1 + bank * 0.28))
       if (key === 'haze') goal = Math.min(1, goal * (1 + bank * 0.36))
@@ -78,7 +85,7 @@ export class Conditions {
         !this.mode || Math.abs(value - goal) < 0.001 ? goal : approach(value, goal, 2.4, dt)
     }
     this.elapsed += dt
-    this.mode = presets[mode] ? mode : 'flurry'
+    this.mode = mode === 'variable' || presets[mode] ? mode : 'flurry'
     // Use simulation seconds, independent of the accelerated day clock.
     // Leaving the storm cancels any thunder still travelling up the valley.
     this.flash = this.rumble = this.crack = 0

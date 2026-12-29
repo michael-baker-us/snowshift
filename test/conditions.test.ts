@@ -36,6 +36,26 @@ test('weather follows the terrain on long descents and traverses', () => {
   }
 })
 
+test('variable weather moves smoothly through clear skies, flurries and snowfall', () => {
+  const c = new Conditions()
+  c.update('variable', 0)
+  let low = c.snow, high = c.snow
+  for (let i = 0; i < 120 * 30; i++) {
+    const previous = c.snow
+    c.update('variable', 1 / 30)
+    assert.equal(c.mode, 'variable')
+    assert.ok(Math.abs(c.snow - previous) < 0.02)
+    assert.equal(c.flash, 0)
+    low = Math.min(low, c.snow)
+    high = Math.max(high, c.snow)
+  }
+  assert.equal(low, 0)
+  assert.ok(high > 2)
+  for (let i = 0; i < 120; i++) c.update('clear', 1 / 30)
+  assert.equal(c.snow, 0)
+  assert.equal(c.clear, 1)
+})
+
 test('weather bands retain the selected forecast and stay inside particle and fog limits', () => {
   const c = new Conditions()
   for (const mode of ['clear', 'fog', 'flurry', 'snow', 'blizzard', 'thunder'] as const) {

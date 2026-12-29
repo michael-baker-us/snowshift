@@ -91,6 +91,25 @@ nav {
   gap: 11px;
   pointer-events: auto;
 }
+.quick {
+  display: flex;
+  gap: inherit;
+}
+body:not([data-state='running']) :is(#live-weather, #live-lighting) {
+  display: none;
+}
+@media (max-width: 530px) {
+  body[data-state='running'] .quick {
+    position: absolute;
+    left: 0;
+    top: calc(100% + clamp(6px, 1.5vh, 16px));
+    gap: 7px;
+  }
+  body[data-state='running'] .quick .round {
+    width: 44px;
+    height: 44px;
+  }
+}
 button,
 select {
   color: inherit;

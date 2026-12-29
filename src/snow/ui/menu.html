@@ -25,18 +25,29 @@
   <div class="brand">
     <a href="?" class="logo"><img src="./wildline.svg" alt="" />WILDLINE</a>
     <div class="pass">
-      <span id="levelName">Frostline Pass</span> <time id="localTime">06:24</time>
+      <span id="levelName">Frostline Pass</span> <time id="localTime">05:30</time>
     </div>
   </div>
   <nav>
+    <div class="quick" role="group" aria-label="View and conditions">
+      <button id="camera" class="round" aria-label="Switch camera" aria-keyshortcuts="C">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 7h4l2-3h6l2 3h4v13H3z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+      </button>
+      <button id="live-weather" class="round" aria-label="Cycle weather" aria-keyshortcuts="1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+      </button>
+      <button id="live-lighting" class="round" aria-label="Cycle time of day" aria-describedby="localTime" aria-keyshortcuts="2">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 6.5v6l4 2" />
+        </svg>
+      </button>
+    </div>
     <button id="audio" class="round" aria-label="Enable sound" aria-keyshortcuts="M">
       <svg><use href="#mute" /></svg>
-    </button>
-    <button id="camera" class="round" aria-label="Switch camera" aria-keyshortcuts="C">
-      <svg viewBox="0 0 24 24">
-        <path d="M3 7h4l2-3h6l2 3h4v13H3z" />
-        <circle cx="12" cy="13" r="4" />
-      </svg>
     </button>
     <button id="again" class="round" aria-label="Restart" aria-keyshortcuts="R">
       <svg><use href="#return" /></svg>
@@ -48,13 +59,6 @@
       <svg><use href="#pause-icon" /></svg>
     </button>
   </nav>
-  <div id="live-settings" role="group" aria-label="Live ride settings">
-    <div id="live-pages"></div>
-    <button id="live-next" aria-controls="live-pages">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
-      <span aria-hidden="true"><i></i><i></i><i></i></span>
-    </button>
-  </div>
 </header>
 <div class="instruments">
   <div class="speed">
@@ -183,8 +187,8 @@
       </label>
       <label for="cloudSpeed">Cloud speed <output id="cloudRate">1×</output></label>
       <input id="cloudSpeed" type="range" min="0" max="300" value="100" step="10" />
-      <label for="timeSpeed">Time speed <output id="timeRate">1 day in 10 min</output></label>
-      <input id="timeSpeed" type="range" min="0" max="8" value="4" step="1" />
+      <label for="timeSpeed">Time speed <output id="timeRate">1 day in 2 min</output></label>
+      <input id="timeSpeed" type="range" min="0" max="8" value="6" step="1" />
     </section>
   </div>
   <button id="resume" class="primary" autofocus>Done</button>

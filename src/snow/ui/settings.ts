@@ -4,11 +4,11 @@ import { selectedRider, saveRider } from '../../game/riders.ts'
 import { el } from '../../shared/dom.ts'
 import { remember, savedSlider } from '../../shared/preferences.ts'
 import { startHours, rateLabel } from '../atmosphere/day.ts'
-import { localClimate, readForecast, saveForecast, lightNames, weatherNames } from '../atmosphere/climate.ts'
+import { localWind, readForecast, saveForecast, lightNames, weatherNames } from '../atmosphere/climate.ts'
 import type { GameInput } from '../types.ts'
 
 export function bindSettings(input: GameInput) {
-  const climate = localClimate(input.level)
+  const wind = localWind[input.level]
   const initial = readForecast(input.level, query)
   const rides = document.querySelectorAll<HTMLButtonElement>('[data-ride]')
   function bindSetting<K extends 'rider' | 'weather' | 'wind' | 'lighting'>(name: K) {
@@ -21,8 +21,8 @@ export function bindSettings(input: GameInput) {
       for (const [key, label] of Object.entries(options)) select.add(new Option(label, key))
       select.value = initial[name]
     } else {
-      if (climate) select.value = climate.wind
-      remember(select, climate ? input.level + '.' : '')
+      if (wind) select.value = wind
+      remember(select, wind ? input.level + '.' : '')
     }
     function sync() {
       input[name] = select.value as GameInput[K]

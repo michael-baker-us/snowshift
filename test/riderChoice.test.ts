@@ -85,7 +85,7 @@ test('a first swipe retains the starting setup even with storage blocked', () =>
     const params = new URLSearchParams()
     changeMountain(params, 'pass')
     assert.equal(selectedRider(params, 'park'), 'skier')
-    assert.equal(readForecast('aurora', params).weather, 'flurry')
+    assert.equal(readForecast('aurora', params).weather, 'variable')
     changeMountain(params, 'aurora')
     assert.equal(selectedRider(params, 'park'), 'skier')
   } finally {

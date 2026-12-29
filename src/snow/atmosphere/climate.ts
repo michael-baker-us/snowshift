@@ -1,22 +1,20 @@
-import { mountainCourse, type SnowLevel } from '../terrain/levels.ts'
+import type { SnowLevel } from '../terrain/levels.ts'
 import type { GameInput } from '../types.ts'
 import { startHours } from './day.ts'
 
 export type Forecast = Pick<GameInput, 'lighting' | 'weather'>
 
-const climates = {
-  aurora: { lighting: 'night', weather: 'clear', wind: 'breeze' },
-  cinder: { lighting: 'sunset', weather: 'flurry', wind: 'gusty' },
-  cloudbreak: { lighting: 'day', weather: 'clear', wind: 'variable' },
-} satisfies Record<string, Forecast & Pick<GameInput, 'wind'>>
-
-export function localClimate(level: SnowLevel) {
-  return mountainCourse(level) && level !== 'pass' ? climates[level] : null
+export const defaultForecast: Forecast = { lighting: 'dawn', weather: 'variable' }
+export const localWind: Partial<Record<SnowLevel, GameInput['wind']>> = {
+  aurora: 'breeze',
+  cinder: 'gusty',
+  cloudbreak: 'variable',
 }
 
 export const weatherKey = 'wildline.weather'
 
 export const weatherNames = {
+  variable: 'Variable',
   clear: 'Clear',
   flurry: 'Flurries',
   snow: 'Snowfall',
@@ -35,11 +33,6 @@ export const lightNames = {
   night: 'Moonlight',
 } satisfies Record<Forecast['lighting'], string>
 
-export function defaultForecast(level: SnowLevel): Forecast {
-  const preset = localClimate(level)
-  return { lighting: preset?.lighting ?? 'golden', weather: preset?.weather ?? 'flurry' }
-}
-
 export function isWeather(value: unknown): value is Forecast['weather'] {
   return typeof value === 'string' && Object.hasOwn(weatherNames, value)
 }
@@ -49,7 +42,6 @@ export function isLighting(value: unknown): value is Forecast['lighting'] {
 }
 
 export function readForecast(level: SnowLevel, params: URLSearchParams): Forecast {
-  const defaults = defaultForecast(level)
   function read(field: keyof Forecast) {
     const override = params.get(field)
     if (field === 'weather' ? isWeather(override) : isLighting(override)) return override
@@ -61,7 +53,7 @@ export function readForecast(level: SnowLevel, params: URLSearchParams): Forecas
       // Older versions saved forecasts by mountain.
       return (
         localStorage.getItem('downhill.' + level + '.' + field) ??
-        (!localClimate(level) ? localStorage.getItem('downhill.' + field) : null)
+        (!localWind[level] ? localStorage.getItem('downhill.' + field) : null)
       )
     } catch {
       return null
@@ -70,8 +62,8 @@ export function readForecast(level: SnowLevel, params: URLSearchParams): Forecas
   const weather = read('weather')
   const lighting = read('lighting')
   return {
-    weather: isWeather(weather) ? weather : defaults.weather,
-    lighting: isLighting(lighting) ? lighting : defaults.lighting,
+    weather: isWeather(weather) ? weather : defaultForecast.weather,
+    lighting: isLighting(lighting) ? lighting : defaultForecast.lighting,
   }
 }
 

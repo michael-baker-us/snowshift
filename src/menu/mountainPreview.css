@@ -23,7 +23,7 @@
 }
 :is(#weather-options, #rider-options) {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: clamp(4px, 0.5vw, 12px);
 }
 :is(#weather-options, #rider-options) button {

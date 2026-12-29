@@ -11,15 +11,15 @@ Swipe sideways to browse mountains or tap the mountain name to see all five. Cho
 
 ## Mountains
 
-Every mountain supports skis, a snowboard and a snowmobile. Your rider, style and weather follow you between mountains. Each mountain remembers its own start time.
+Every mountain supports skis, a snowboard and a snowmobile. Your rider, style and weather follow you between mountains. Each mountain starts at dawn (05:30) unless you choose another time. It remembers that choice.
 
-| Mountain | Starting conditions | Line to try |
-| --- | --- | --- |
-| [Frostline Pass](https://michael-baker-us.github.io/wildline/?level=pass) | Sunrise and flurries | Head left past the lift to explore the glades on Aspen Way. |
-| [Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora) | Clear moonlight and moving northern lights | Follow Lantern Way left, then turn left again for the long route past the village on Hearthside. |
-| [Cinder Chute](https://michael-baker-us.github.io/wildline/?level=cinder) | Gusts and snow flurries at sunset | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
-| [Cloudbreak](https://michael-baker-us.github.io/wildline/?level=cloudbreak) | Midday sun above a moving cloud layer | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
-| [Summit Park](https://michael-baker-us.github.io/wildline/?level=park) | Groomed snow and floodlights | Link five jumps or take the side rail and box lines. |
+| Mountain | Line to try |
+| --- | --- |
+| [Frostline Pass](https://michael-baker-us.github.io/wildline/?level=pass) | Head left past the lift to explore the glades on Aspen Way. |
+| [Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora) | Follow Lantern Way left, then turn left again for the long route past the village on Hearthside. |
+| [Cinder Chute](https://michael-baker-us.github.io/wildline/?level=cinder) | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
+| [Cloudbreak](https://michael-baker-us.github.io/wildline/?level=cloudbreak) | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
+| [Summit Park](https://michael-baker-us.github.io/wildline/?level=park) | Link five jumps or take the side rail and box lines. |
 
 On the four open mountains, choose **Trails** before dropping in. Follow the orange line or leave it anywhere. Tap the map during a run to pause and pick another route. Tap the active route to clear it. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora&trail=1).
 
@@ -36,7 +36,8 @@ Green circles, blue squares and black diamonds mark easier, intermediate and exp
 | Shift | Slash or drift while turning, grab in the air on skis or a board |
 | Z | Switch stance on skis or a snowboard |
 | C | Switch between Chase and Isometric |
-| 1–9 | Cycle live settings while riding |
+| 1 | Cycle weather |
+| 2 | Skip to the next time of day |
 | P or Escape | Pause |
 | R | Return to the launch |
 | M | Toggle sound |
@@ -44,18 +45,6 @@ Green circles, blue squares and black diamonds mark easier, intermediate and exp
 **Swipes** are the default. Flick sideways to adjust your line, hold to turn, then lift to glide. Tap the slope or press **X** to point downhill. Swipe up immediately to tuck or accelerate, down to brake. For a slash or drift, swipe sideways and hook down without lifting.
 
 Under **Pause → Controls**, change steering sensitivity, switch to metric units or select **Joystick**. Drag diagonally with one thumb to steer and adjust speed. For separate controls, put your steering thumb down first, then slide a second thumb up or down for speed.
-
-### Live settings
-
-Tap a setting at the top of the slope to cycle its value without pausing. On smaller screens, swipe across the strip or tap its arrow to reach the other controls.
-
-| First control | Second control | Third control |
-| --- | --- | --- |
-| **1** Weather | **2** Time of day | **3** Wind |
-| **4** Rider | **5** Camera distance | **6** Units |
-| **7** Cloud speed | **8** Day length | **9** Steering sensitivity |
-
-The clock button follows the sky. Tap it to skip to the next light preset. **Day** sets how long a full day takes, including **Frozen** to hold the current light. Use the sliders in Pause for finer adjustments.
 
 ### Snow and braking
 
@@ -123,9 +112,11 @@ The [Aspen park crew interview](https://www.snowboarder.com/snowboarders/buildin
 
 ## Weather and light
 
-Tap the weather or wind icon while riding, or pick an exact setting in **Pause → Weather**. Set Clear to keep your tracks visible or Snowfall to watch fresh snow fill them. Fog shortens the view, Blizzard blows sheets of snow across the trail and Thunderstorm adds lightning and delayed thunder. Reduce Motion disables lightning flashes.
+Tap the weather icon to cycle forecasts or the clock to skip to the next time of day. **Variable** is the default. It moves gradually between clear skies, flurries and snowfall. Choose a fixed forecast or adjust wind and timing in **Pause → Weather**.
 
-- **Time speed** ranges from a frozen sky to a 30-second day. The default day takes ten minutes. Restart returns to your chosen time.
+Set Clear to keep your tracks visible or Snowfall to watch fresh snow fill them. Fog shortens the view, Blizzard blows sheets of snow across the trail and Thunderstorm adds lightning and delayed thunder. Reduce Motion disables lightning flashes.
+
+- **Time speed** ranges from a frozen sky to a 30-second day. The default day takes two minutes and starts when you drop in. Restart returns to your chosen time.
 - **Cloud speed** sets drift independently from 0× to 3×. Calm wind stops drift.
 - **Wind** can vary, gust or blow steadily left or right. Watch the flags and the spray behind each turn.
 
