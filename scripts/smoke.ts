@@ -439,14 +439,18 @@ try {
       await press('start')
       // A short hop on the flat permits a shifty. A full rotation
       // needs an actual takeoff and room to extend before touchdown.
+      assert.equal(await page.locator('#jump').count(), 0)
       if (mobile) {
-        const button = await page.locator('#jump').boundingBox()
-        assert.ok(button)
-        const x = button.x + button.width / 2
-        const y = button.y + button.height / 2
-        await page.mouse.move(x, y)
+        await page.mouse.move(320, 240)
         await page.mouse.down()
-        await page.mouse.move(x - 42, y)
+        await page.waitForFunction(
+          () => document.querySelector('#status')!.textContent === 'Charging',
+        )
+        await page.mouse.move(320, 180)
+        await page.mouse.up()
+        await page.mouse.move(290, 200)
+        await page.mouse.down()
+        await page.mouse.move(220, 200)
         await page.mouse.up()
       } else {
         await page.keyboard.press('j')
@@ -455,7 +459,7 @@ try {
       await page.waitForFunction(
         () =>
           document.querySelector('#airLabel')!.textContent === 'Shifty' &&
-          document.querySelector<HTMLElement>('#jump')!.dataset.airborne === 'false',
+          document.querySelector<HTMLElement>('#airLabel')!.dataset.airborne === 'false',
       )
       if (mobile) {
         await page.mouse.move(210, 180)
@@ -463,7 +467,7 @@ try {
       }
       await page.keyboard.down('ArrowUp')
       await page.waitForFunction(
-        () => document.querySelector<HTMLElement>('#jump')!.dataset.airborne === 'true',
+        () => document.querySelector<HTMLElement>('#airLabel')!.dataset.airborne === 'true',
       )
       // Leave forward held and trigger the trick from the normal controls.
       if (mobile) {
@@ -572,6 +576,17 @@ try {
               () => document.querySelector('#status')!.textContent === 'Tuck',
             )
             assert.ok(!(await page.isVisible('#stick')))
+            // A held upstroke jumps without losing the speed set by the quick one.
+            await page.mouse.move(width * 0.7, height * 0.64)
+            await page.mouse.down()
+            await page.waitForFunction(
+              () => document.querySelector('#status')!.textContent === 'Jump ready',
+            )
+            await page.mouse.move(width * 0.7, height * 0.4)
+            await page.mouse.up()
+            await page.waitForSelector('#airLabel[data-airborne=true]', { state: 'attached' })
+            await page.waitForSelector('#airLabel[data-airborne=false]', { state: 'attached' })
+            assert.equal(await page.textContent('#status'), 'Tuck')
           }
         }
         if (level === 'glacier') {

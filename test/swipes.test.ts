@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Swipes } from '../src/shared/swipes.ts'
+import { JumpSwipe, Swipes } from '../src/shared/swipes.ts'
 import { swipeRide, RideControls } from '../src/snow/controls.ts'
 import { selectLevel } from '../src/snow/park.ts'
 import { Sled, tick } from '../src/snow/physics.ts'
@@ -15,6 +15,61 @@ function flick(w: Swipes, dx: number, dy = 0, air = false) {
   w.release(1)
   return cue
 }
+
+function pointer(timeStamp: number, clientX = 150, clientY = 410, pointerId = 1) {
+  return { pointerId, clientX, clientY, timeStamp }
+}
+
+test('only a stationary hold followed by an upward swipe jumps, once per stroke', () => {
+  const jump = new JumpSwipe()
+  jump.press(pointer(0), false)
+  assert.equal(jump.move(pointer(90, 149, 354), false), false) // quick up is speed
+  assert.equal(jump.move(pointer(220, 149, 300), false), false)
+
+  for (const [x, y] of [
+    [192, 375],
+    [150, 444],
+    [98, 412],
+  ]) {
+    jump.press(pointer(0), false)
+    assert.equal(jump.move(pointer(300, x, y), false), false)
+    assert.equal(jump.move(pointer(350, 150, 316), false), false)
+  }
+  jump.press(pointer(0), false)
+  assert.equal(jump.move(pointer(150, 153, 405), false), false)
+  assert.equal(jump.move(pointer(220, 150, 330, 2), false), false)
+  assert.equal(jump.move(pointer(240, 162, 364), false), true)
+  assert.equal(jump.move(pointer(270, 162, 305), false), false)
+})
+
+test('lifting, pausing or going airborne clears the jump without a delayed pop', () => {
+  const jump = new JumpSwipe()
+  const start = performance.now() - 500
+  const up = pointer(start + 550, 150, 345)
+  jump.press(pointer(start), false)
+  assert.ok(jump.held(false))
+  assert.ok(jump.release(pointer(start + 500)))
+  assert.ok(!jump.held(false) && !jump.move(up, false))
+  jump.press(pointer(start), false)
+  jump.reset()
+  assert.ok(!jump.held(false) && !jump.move(up, false))
+  jump.press(pointer(start), false)
+  assert.ok(jump.held(true)) // grab
+  assert.ok(!jump.held(false) && !jump.move(up, false))
+  jump.press(pointer(start), true)
+  assert.ok(!jump.move(up, true)) // a fresh upward swipe in air is a flip
+})
+
+test('consuming a jump stroke preserves speed and leaves the next swipe free for a trick', () => {
+  const w = new Swipes()
+  flick(w, 0, -58)
+  start(w)
+  w.discard(1)
+  assert.equal(w.move(1, 150, 232, true), undefined)
+  assert.equal(w.release(1), undefined)
+  assert.equal(flick(w, -55, 0, true), 'left')
+  assert.ok(w.power)
+})
 
 test('a little finger motion is a tap, and an extra finger cannot hijack a stroke', () => {
   const w = new Swipes()

@@ -48,11 +48,7 @@ export const trickKeys: Partial<Record<string, Trick>> = {
   KeyF: 'front',
   KeyB: 'back',
 }
-export function flick(x: number, y: number) {
-  if (Math.max(Math.abs(x), Math.abs(y)) < 18) return null
-  if (Math.abs(x) > Math.abs(y)) return x < 0 ? 'left' : 'right'
-  return y < 0 ? 'front' : 'back'
-}
+export const swipeTricks = { left: 'left', right: 'right', up: 'front', down: 'back' } as const
 
 // Leave time to react to the lip on a phone. The remaining flight time
 // and inertia still limit how much rotation the rider can complete.
@@ -167,7 +163,7 @@ export class Aerial {
     this.extension = 0
     const setup = this.queueTime > 0 && this.queued?.axis === 'spin' ? -this.queued.sign : 0
     this.windup += (setup - this.windup) * (1 - Math.exp(-14 * h))
-    // Crouch on approach. Only deliberate pressure on Jump loads a
+    // Crouch on approach. Holding before the jump loads a
     // stronger release. Rolling over a lip consumes the held preload.
     if (!input.jumpHeld && !press) this.consumed = false
     const loading = input.jumpHeld && !this.consumed && !this.cooldown

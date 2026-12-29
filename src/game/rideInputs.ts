@@ -1,4 +1,5 @@
-import { type AirBody, flick, trickKeys } from '../snow/aerial.ts'
+import { JumpSwipe } from '../shared/swipes.ts'
+import { type AirBody, swipeTricks, trickKeys } from '../snow/aerial.ts'
 import { RideControls, swipeRide, type RideInput, type Stick } from '../snow/controls.ts'
 import type { TouchControls } from './touch.ts'
 import { el, onInterrupt } from '../shared/dom.ts'
@@ -19,18 +20,11 @@ export function bindRide(
   const controls = new RideControls()
   const stick = el('#stick')
   const speedStick = el('#speedStick')
-  let jumpTouch: {
-    start: number
-    id: number
-    x: number
-    y: number
-    inAir: boolean
-    sent?: boolean
-  } | null = null
+  const jump = new JumpSwipe()
   function reset() {
     controls.reset()
     touch.reset()
-    jumpTouch = null
+    jump.reset()
     input.jumpHeld = false
     input.jump = false
     input.trick = null
@@ -55,7 +49,6 @@ export function bindRide(
     keys.add(e.code)
     if (state() === 'running') {
       controls.keyDown(e.code)
-      if (e.code === 'KeyJ') input.jumpHeld = true
       const trick = trickKeys[e.code]
       if (trick) input.trick = trick
     }
@@ -74,7 +67,6 @@ export function bindRide(
   })
   window.addEventListener('keyup', (e) => {
     if (e.code === 'KeyJ' && keys.has(e.code) && state() === 'running') {
-      input.jumpHeld = false
       input.jump = true
     }
     keys.delete(e.code)
@@ -82,48 +74,6 @@ export function bindRide(
   onInterrupt(() => {
     if (state() === 'running') settings()
   })
-  const jumpButton = el('#jump')
-  jumpButton.onpointerdown = (e) => {
-    if (state() !== 'running' || jumpTouch || e.button !== 0) return
-    e.preventDefault()
-    jumpButton.setPointerCapture(e.pointerId)
-    const inAir = jumpButton.dataset.airborne === 'true'
-    jumpTouch = { start: performance.now(), id: e.pointerId, x: e.clientX, y: e.clientY, inAir }
-    input.jumpHeld = true
-  }
-  jumpButton.onpointermove = (e) => {
-    if (jumpTouch?.id !== e.pointerId || jumpTouch.sent) return
-    const move = flick(e.clientX - jumpTouch.x, e.clientY - jumpTouch.y)
-    if (move) {
-      input.trick = move
-      if (!jumpTouch.inAir) {
-        input.jumpHeld = false
-        input.jump = true
-      }
-      jumpTouch.sent = true
-    }
-  }
-  jumpButton.onpointerup = (e) => {
-    if (jumpTouch?.id !== e.pointerId) return
-    const move = flick(e.clientX - jumpTouch.x, e.clientY - jumpTouch.y)
-    if (!jumpTouch.sent && (move || (jumpTouch.inAir && performance.now() - jumpTouch.start < 180)))
-      input.trick = move ?? 'back'
-    if (!jumpTouch.inAir && !jumpTouch.sent) input.jump = true
-    input.jumpHeld = false
-    jumpTouch = null
-  }
-  jumpButton.onlostpointercapture = jumpButton.onpointercancel = (e) => {
-    if (jumpTouch?.id === e.pointerId) {
-      input.jumpHeld = false
-      jumpTouch = null
-    }
-  }
-  jumpButton.oncontextmenu = (e) => e.preventDefault()
-  jumpButton.onclick = (e) => {
-    if (e.detail !== 0 || state() !== 'running' || ('pointerType' in e && e.pointerType)) return
-    if (jumpButton.dataset.airborne === 'true') input.trick = 'back'
-    else input.jump = true
-  }
   function drawStick(el: HTMLElement, point: Stick | null) {
     el.style.display = point ? 'block' : 'none'
     if (!point) return
@@ -149,42 +99,62 @@ export function bindRide(
       if (cue === 'center') controls.pointDownhill(true)
       else if (cue === 'left' || cue === 'right') controls.pointDownhill(false)
     }
-    if (tricks && cue !== 'center')
-      input.trick = cue === 'up' ? 'front' : cue === 'down' ? 'back' : cue
+    if (tricks && cue !== 'center') input.trick = swipeTricks[cue]
   }
   canvas.onpointerdown = (e) => {
     if (state() !== 'running' || (controls.stick && controls.speed) || e.button !== 0) return
     if (input.jump && input.level !== 'glacier') touch.tricks = true
-    if (touch.press(e, preferences.sensitivity)) return
-    canvas.setPointerCapture(e.pointerId)
-    controls.press(
-      e.pointerId,
-      e.clientX,
-      e.clientY,
-      innerWidth,
-      innerHeight,
-      preferences.sensitivity,
+    const { pointerId, clientX, clientY } = e
+    const swipes = touch.swipes
+    if (
+      swipes &&
+      !swipes.press(pointerId, clientX, clientY, innerWidth, innerHeight, preferences.sensitivity)
     )
+      return
+    canvas.setPointerCapture(pointerId)
+    if (!controls.stick && !controls.speed) jump.press(e, touch.tricks)
+    if (swipes) return
+    controls.press(pointerId, clientX, clientY, innerWidth, innerHeight, preferences.sensitivity)
     drawStick(stick, controls.stick)
     drawStick(speedStick, controls.speed)
   }
-  canvas.onpointermove = (e) => {
+  function releaseStick(id: number, cancel: boolean) {
+    controls.release(id, cancel)
+    drawStick(stick, controls.stick)
+    drawStick(speedStick, controls.speed)
+  }
+  function discardStroke(id: number) {
+    if (touch.swipes) touch.swipes.discard(id)
+    else releaseStick(id, true)
+  }
+  function move(e: PointerEvent) {
+    if (jump.move(e, touch.tricks)) {
+      discardStroke(e.pointerId)
+      input.jump = true
+      return
+    }
+    if (touch.swipes) return touch.move(e)
     const point = controls.move(e.pointerId, e.clientX, e.clientY)
     if (point) drawStick(point === controls.stick ? stick : speedStick, point)
   }
+  canvas.onpointermove = move
   canvas.onlostpointercapture =
     canvas.onpointerup =
     canvas.onpointercancel =
       (e) => {
-        controls.release(e.pointerId, e.type !== 'pointerup')
-        drawStick(stick, controls.stick)
-        drawStick(speedStick, controls.speed)
+        if (e.type === 'pointerup') move(e)
+        const held = jump.release(e)
+        if (held && e.type === 'pointerup') return discardStroke(e.pointerId)
+        if (touch.swipes) return touch.release(e)
+        releaseStick(e.pointerId, e.type !== 'pointerup')
       }
   canvas.oncontextmenu = (e) => e.preventDefault()
 
   function sampleDrive(s: Pick<AirBody, 'v' | 'vx' | 'ground' | 'air'>, dt: number) {
     const speed = Math.hypot(s.v, s.vx)
-    const flying = input.level !== 'glacier' && !s.ground && s.air.jumping
+    const inJump = !s.ground && s.air.jumping
+    const flying = input.level !== 'glacier' && inJump
+    input.jumpHeld = jump.held(inJump) || keys.has('KeyJ')
     controls.read(input, keys, preferences.sensitivity, dt, speed, s.vx)
     if (input.level !== 'glacier')
       controls.applyTricks(input, flying ? s.air.airtime : 0, dt, keys.has('Space'))

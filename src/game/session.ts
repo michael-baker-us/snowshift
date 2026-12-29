@@ -287,9 +287,9 @@ export function session(course: Course) {
           ? 'Hold Look back to check your lead.'
           : ' · Hold V to look back'
       else if (touch.mobile && (course === 'park' || mountainCourse(course)))
-        instructions = 'Release Jump, then swipe in the air to spin or flip.'
+        instructions = 'Swipe in the air to spin or flip.'
       if (e.kind === 'score' && e.ride)
-        instructions += touch.mobile ? ' Hold Trick to grab.' : ' · Hold J in air to grab'
+        instructions += touch.mobile ? ' Hold still in the air to grab.' : ' · Hold J in air to grab'
       card.innerHTML = `<div class="wl-brief">${label}<strong>${e.brief ? e.name : e.kind === 'score' ? 'Score attack' : e.kind === 'trial' ? 'Time trial' : e.kind === 'clean' ? 'Clean run' : 'Survival'}</strong>
    <p>${objective(e)}</p>
    <div class="wl-goals">${goals}</div>

@@ -21,7 +21,7 @@ Choose **Mountain**, **Rider**, **Weather**, **Time**, **Style** or **Camera** i
 **Touch controls** default to **Swipes**. Pick **Swipes** or **Joystick** in the course settings or Pause. The browser saves your choice across all six mountains.
 
 - Flick sideways anywhere on the course and lift. A short flick trims your line. Swipe farther for a stronger turn, keep your thumb down to sustain it, or tap to end the turn early. You can also swipe back the other way without lifting.
-- On downhill snow runs, lift to glide along your new line. Tap to point downhill again. Swipe up once to tuck or apply throttle. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
+- On downhill snow runs, lift to glide along your new line. Tap to point downhill again. Swipe up immediately to tuck or apply throttle. Hold still briefly, then swipe up to jump. Swipe down to brake. In the air, a fresh swipe spins or flips without changing power.
 - The Glacier Run snowmobile cruises automatically. Swipe up for full power or down to brake. On Glacier Run, hold down after stopping to reverse.
 - **Joystick** keeps continuous drag steering, including two-thumb steering and speed control. Adjust **Steering sensitivity** in either mode.
 
@@ -76,24 +76,25 @@ In Summit Park, aim between the blue lines and hold forward to build speed. The 
 
 [Watch the same jump with three different inputs](docs/freeride.mp4) · [Watch the updated jump physics](docs/jump-physics.mp4)
 
-Tap **Jump** for a short hop on either course. For more height, hold **Jump** to bend your knees or load the suspension, then release near the blue lip. The ring fills in about 0.4 seconds. If you ride off the lip while holding, the jump uses that stored energy automatically. You can steer with your other thumb.
+In either touch mode, **hold still, then swipe up** on the slope to jump. Swipe as soon as **Charging** appears for a short hop. For more height, wait for **Jump ready**. Lift without swiping to cancel. On a keyboard, tap **J** to hop or hold it and release to jump higher. Riding off a lip uses your stored energy automatically.
 
-In **Swipes**, flick sideways to spin, up to frontflip or down to backflip as you leave the snow. Approaching the lip, you can release Jump and swipe immediately. To combine a spin and a flip, lift your finger and swipe again. Your approach speed setting carries through the jump.
+In **Swipes**, lift after jumping and make a fresh swipe as you leave the snow. Flick sideways to spin, up to frontflip or down to backflip. Swipe again to combine a spin and a flip. Your approach speed setting carries through the jump.
 
 With **Joystick** or the keyboard, hold a turn through takeoff or flick sideways just before or after the lip to spin. For a flip, push up or down as you leave the snow. If you're already holding forward for speed, ease off and push again. A diagonal input combines both moves when the jump is big enough.
 
 | Move | iPhone | Keyboard |
 | --- | --- | --- |
-| Jump | Hold and release Jump | Hold and release J |
+| Jump | Hold still, then swipe up | Hold and release J |
 | Spin left or right | Steer left or right | ← / → or A / D |
 | Frontflip | Push up | ↑ or W |
 | Backflip | Pull down | ↓ or S |
 | Try a 180 on skis or a board | Start a spin, then swipe the other way early | Tap ← then →, or → then ← |
 | Try a 720 or double flip | Repeat the first swipe | Tap the same direction twice |
 | Open up to slow rotation | In Joystick mode, pull down late unless repeating a backflip | Space |
-| Recover from a fall | Tap **Get up** | Tap J when **Get up** appears |
+| Grab in Summit Park | Hold still in the air | Hold J in the air |
+| Recover when **Get up** appears | Hold still, then swipe up | Tap J |
 
-You can still swipe from Jump, tap Trick for a backflip, or use Q / E to spin and F / B to flip.
+You can also use Q / E to spin and F / B to flip.
 
 Set the rotation at takeoff or in the first 0.4 seconds of flight. On a big jump you can combine a spin and a flip by entering both directions early. The rider tucks to rotate faster and extends to meet the landing slope. Opening up too soon can leave you short of a full turn. A hard or sideways landing costs speed.
 
@@ -107,7 +108,7 @@ Choose **Snowmobile**, **Skier**, or **Snowboarder** and tap **Drop in**. To swi
 
 Flick to adjust your line or hold a turn to traverse the slope. Release to glide along the new line. Ease your thumb toward its starting point to relax the turn, then move past it to change edges. To face downhill again, tap the slope in either touch mode or press **X** on the keyboard. A new turn cancels the correction. You can keep steering over short ripples without starting a trick. Directional tricks work on deliberate jumps and longer flights. On Frostline Pass you can leave the trail and weave through the trees. On Summit Park the safety nets mark the boundary.
 
-Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. Tap **Get up** to recover early or wait for the rider to stand up. You resume where you fell.
+Glancing blows scrub speed. Hit a trunk, rock, lodge or safety net hard enough and you'll wipe out. Use the jump gesture or J when **Get up** appears to recover early, or wait for the rider to stand up. You resume where you fell.
 
 Push forward from a slow glide on skis to plant the poles, then settle into a tuck. The rider looks into the turn and bends ahead of a bump. Crossing a bank of powder slows one ski before the other. A snowboarder reaches out for balance in a skid, while the snowmobile rider lifts off the seat to absorb a rise. Brush a snow-covered spruce to see the near arm react and powder cling to that shoulder. Holding an edge or tucking reduces the effect of a gust.
 

@@ -19,7 +19,7 @@ function help(course: Course, swipe: boolean) {
   }
   const turn = 'Flick sideways to steer. Swipe farther for a tighter turn. Tap to straighten.\n'
   if (course === 'glacier') return turn + '↑ Full power · ↓ Brake and hold to reverse'
-  return 'Swipe to carve. Lift to glide on that line. Tap to point downhill.\n↑ Hold speed · ↓ Brake'
+  return 'Swipe to carve. Lift to glide on that line. Tap to point downhill.\n↑ Speed · ↓ Brake'
 }
 
 // Shared by briefings, pause sheets and free roam. Desktop keeps its mouse
@@ -60,20 +60,6 @@ export class TouchControls {
         // Continue with the in-memory choice.
       }
     })
-    const canvas = el('canvas')
-    const move = (e: PointerEvent) => {
-      const cue = this.input.move(e.pointerId, e.clientX, e.clientY, this.tricks)
-      if (cue) this.signal(cue, e)
-    }
-    const end = (e: PointerEvent) => {
-      if (e.type === 'pointerup') move(e)
-      const cue = this.input.release(e.pointerId, e.type !== 'pointerup')
-      if (cue) this.signal(cue, e)
-    }
-    canvas.addEventListener('pointermove', move)
-    canvas.addEventListener('pointerup', end)
-    canvas.addEventListener('pointercancel', end)
-    canvas.addEventListener('lostpointercapture', end)
     this.render()
   }
 
@@ -81,14 +67,14 @@ export class TouchControls {
     return this.enabled ? this.input : undefined
   }
 
-  press(e: PointerEvent, sensitivity: number) {
-    if (!this.enabled) return false
-    if (
-      e.button === 0 &&
-      this.input.press(e.pointerId, e.clientX, e.clientY, innerWidth, innerHeight, sensitivity)
-    )
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    return true
+  move(e: PointerEvent) {
+    const cue = this.input.move(e.pointerId, e.clientX, e.clientY, this.tricks)
+    if (cue) this.signal(cue, e)
+  }
+
+  release(e: PointerEvent) {
+    const cue = this.input.release(e.pointerId, e.type !== 'pointerup')
+    if (cue) this.signal(cue, e)
   }
 
   reset() {
@@ -111,7 +97,7 @@ export class TouchControls {
         String(button.dataset.control === document.body.dataset.controls),
       )
     for (const hint of document.querySelectorAll('.touch-help'))
-      hint.textContent = help(this.course, this.enabled)
+      hint.textContent = help(this.course, this.enabled) + '\nHold still, then swipe ↑ to jump.'
   }
 
   private label(cue: Gesture) {

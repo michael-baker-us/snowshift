@@ -6,7 +6,8 @@ import { Sled, tick } from '../src/snow/physics.ts'
 import { section } from '../src/snow/course.ts'
 import { height, center } from '../src/snow/terrain.ts'
 import { lines, parkLength, selectLevel } from '../src/snow/park.ts'
-import { flick } from '../src/snow/aerial.ts'
+import { swipeTricks } from '../src/snow/aerial.ts'
+import { Swipes } from '../src/shared/swipes.ts'
 
 afterEach(() => selectLevel('pass'))
 const step = (s: Sled, input: Partial<Drive> = {}) => s.step(input, [], () => {})
@@ -99,7 +100,7 @@ function fly(s: Sled, inputs: (i: number) => Partial<Drive> = () => ({})) {
 }
 
 test('flicks initiate opposite rotations and real takeoffs provide enough time for each', () => {
-  assert.equal(flick(4, 5), null)
+  const swipes = new Swipes()
   for (const [x, y, name, axis, sign] of [
     [40, 7, 'right', 'spin', -1],
     [-40, 7, 'left', 'spin', 1],
@@ -107,7 +108,12 @@ test('flicks initiate opposite rotations and real takeoffs provide enough time f
     [0, -42, 'front', 'flip', -1],
   ] as const) {
     const s = takeoff()
-    const trick = flick(x, y)
+    swipes.press(1, 0, 0, 402, 780, 1)
+    assert.equal(swipes.move(1, 4, 5, true), undefined)
+    const direction = swipes.move(1, x, y, true)
+    assert.ok(direction && direction !== 'center')
+    const trick = swipeTricks[direction]
+    swipes.release(1)
     assert.equal(trick, name)
     step(s, { trick })
     for (let i = 0; i < 65; i++) step(s)

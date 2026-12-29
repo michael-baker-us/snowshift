@@ -5,6 +5,54 @@ export type Gesture = 'left' | 'right' | 'up' | 'down' | 'center'
 // CSS pixels, independent of the canvas resolution. A stroke commits to
 // one axis so the arc of a sideways flick never changes power or brakes.
 const threshold = 13
+function direction(dx: number, dy: number) {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return
+  // Bias ambiguous diagonals toward steering.
+  return Math.abs(dy) > Math.abs(dx) * 1.15 ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right'
+}
+
+// A quick upstroke is power. Pause before the first movement to load a
+// jump instead. Use pointer timestamps so a missed frame can't change the
+// meaning of a swipe. Both steering modes share this distinction.
+const holdMs = 180
+type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'timeStamp'>
+
+export class JumpSwipe {
+  private start?: Pointer & { air: boolean }
+
+  press({ pointerId, clientX, clientY, timeStamp }: Pointer, airborne: boolean) {
+    this.start = { pointerId, clientX, clientY, timeStamp, air: airborne }
+  }
+
+  held(airborne: boolean) {
+    const p = this.start
+    if (!p) return false
+    // A stationary thumb can grab in flight, but never reload on landing.
+    if (airborne) p.air = true
+    return (airborne || !p.air) && performance.now() - p.timeStamp >= holdMs
+  }
+
+  move(e: Pointer, airborne: boolean) {
+    const p = this.start
+    if (p?.pointerId !== e.pointerId) return false
+    const cue = direction(e.clientX - p.clientX, e.clientY - p.clientY)
+    if (!cue) return false
+    this.reset()
+    return !p.air && !airborne && cue === 'up' && e.timeStamp - p.timeStamp >= holdMs
+  }
+
+  release(e: Pointer) {
+    const p = this.start
+    if (p?.pointerId !== e.pointerId) return false
+    this.reset()
+    return e.timeStamp - p.timeStamp >= holdMs
+  }
+
+  reset() {
+    this.start = undefined
+  }
+}
+
 type Stroke = {
   id: number
   x: number
@@ -60,11 +108,9 @@ export class Swipes {
     const dy = y - p.y
     let cue: Gesture | undefined
     if (!p.direction) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return
-      // Bias ambiguous diagonals toward steering. A repeated move event
-      // must never queue a second flip.
-      cue = p.direction =
-        Math.abs(dy) > Math.abs(dx) * 1.15 ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right'
+      cue = direction(dx, dy)
+      if (!cue) return
+      p.direction = cue
       if (airborne) {
         p.air = true
         this.center()
@@ -110,6 +156,11 @@ export class Swipes {
     this.duration = 0.22 + 0.55 * strength
     this.remaining = this.duration
     return cue
+  }
+
+  // Consume only the current stroke. Keep the rider's line and power.
+  discard(id: number) {
+    if (this.stroke?.id === id) this.stroke = undefined
   }
 
   release(id: number, cancelled = false): Gesture | undefined {

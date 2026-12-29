@@ -86,6 +86,8 @@ const levels = document.querySelectorAll<HTMLButtonElement>('[data-level]')
 if (level === 'glacier') {
   el('#rides').style.display = 'none'
   el('#start').firstChild!.textContent = 'Ride out '
+  el('#trickHint .touch').textContent = 'Hold then swipe ↑ to jump'
+  el('#trickHint .keys').textContent = 'Hold and release J to jump'
 } else {
   el('#intro .swipe-only').textContent = 'Swipe to carve · Tap for downhill · ↑ Speed · ↓ Brake'
   for (const hint of document.querySelectorAll('.help.keys'))

@@ -347,7 +347,7 @@ dialog :focus-visible {
 }
 
 body:has(#wl-overlay:not([hidden]))
-  > :is(header, #speed, #airLabel, #jump, #status) {
+  > :is(header, #speed, #airLabel, #status) {
   visibility: hidden;
 }
 body dialog #resume {
