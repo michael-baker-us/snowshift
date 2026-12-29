@@ -1,15 +1,10 @@
+import { equipment } from '../shared/rideIcons.ts'
 import { el, setText } from '../shared/dom.ts'
 import type { Level, Rider } from '../snow/types.ts'
 import { defaultRider, riders, selectedRider } from '../game/riders.ts'
 import { query } from '../game/links.ts'
 import { wrapped } from './carousel.ts'
 
-const equipment: Record<Rider, string> = {
-  skier: 'M4 21 9 4q.6-2.6 3-2l-5 20-3-1Zm8 0 5-17q.6-2.6 3-2l-5 20-3-1ZM6 14l3 1m5-1 3 1',
-  snowboarder: 'M4 15 14 4c4-4 10 1 6 5L10 20c-4 4-10-1-6-5Zm3-3 5 4m0-8 5 3',
-  snowmobile:
-    'M2 10h7l3 3h3L12 5H9m4 2h3l5 7-6 2H7l-5-6Zm2 6a2 2 0 1 0 0 4h6a2 2 0 1 0 0-4H4Zm13 0 2 4m-4 0h5q2 0 2-2',
-}
 const choices = Object.keys(equipment) as Rider[]
 const initialAngle = 40
 const arrow = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'

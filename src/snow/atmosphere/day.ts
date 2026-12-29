@@ -10,6 +10,17 @@ export const startHours = {
   midnight: 0,
 }
 
+// Keep the live dial moving with the sky without changing the saved start time.
+export function lightPeriod(hour: number): keyof typeof startHours {
+  if (hour < 4.5 || hour >= 23) return 'midnight'
+  if (hour < 6) return 'dawn'
+  if (hour < 8) return 'golden'
+  if (hour < 16.5) return 'day'
+  if (hour < 18.2) return 'sunset'
+  if (hour < 19.65) return 'alpine'
+  return 'night'
+}
+
 export function rateLabel(index: number) {
   const seconds = dayLengths[index]
   if (!seconds) return 'Frozen'

@@ -202,9 +202,18 @@ try {
           (d) => Number(document.querySelector('#meters')!.textContent) > d + 1,
           distance,
         )
+        // Change the forecast without pausing the embedded ride or replacing its canvas.
+        const ridingCanvas = await scene.waitForSelector('#game')
+        for (const weather of ['flurry', 'snow']) {
+          if (mobile) await scene.tap('#live-weather')
+          else await page.keyboard.press('Digit1')
+          assert.equal(await scene.inputValue('#weather'), weather)
+        }
+        assert.equal(await scene.getAttribute('body', 'data-state'), 'running')
+        assert.ok(await ridingCanvas.evaluate((c) => c === document.querySelector('#game')))
         await scene.click('#hold')
         await scene.click('[data-settings=sky]')
-        await scene.selectOption('#weather', 'snow')
+        assert.equal(await scene.inputValue('#weather'), 'snow')
         await scene.selectOption('#lighting', 'sunset')
         await scene.click('[data-settings=run]')
         await scene.click('#wl-links a')
@@ -742,6 +751,35 @@ try {
       await waitForRide()
       assert.equal(new URL(page.url()).search, '?level=pass')
       assert.equal(await page.locator('#rear-view').count(), 0)
+      assert.equal(await page.isVisible('#live-settings'), false)
+      await press('start')
+      await page.keyboard.down('w')
+      const ids = [
+        'weather', 'lighting', 'wind',
+        'rider', 'zoom', 'unit',
+        'cloudSpeed', 'timeSpeed', 'sensitivity',
+      ]
+      for (const [i, id] of ids.entries()) {
+        if (mobile && i && !(i % 3)) await press('live-next')
+        const before = await page.inputValue('#' + id)
+        if (mobile) await press('live-' + id)
+        else await page.keyboard.press('Digit' + (i + 1))
+        assert.notEqual(await page.inputValue('#' + id), before, id)
+        assert.equal(await page.getAttribute('body', 'data-state'), 'running')
+      }
+      await page.keyboard.up('w')
+      // The desktop checks also finish in a narrow landscape viewport.
+      if (await page.isVisible('#live-next')) await press('live-next')
+      await page.waitForFunction(() => document.querySelector('#live-pages')!.scrollLeft === 0)
+      await press('hold')
+      const paused = await page.inputValue('#weather')
+      await page.keyboard.press('Digit1')
+      assert.equal(await page.inputValue('#weather'), paused)
+      await page.click('[data-settings=sky]')
+      await page.selectOption('#weather', 'blizzard')
+      await press('resume')
+      await page.waitForSelector('#live-weather')
+      assert.equal(await page.textContent('#live-weather span'), 'Blizzard')
       assert.deepEqual(errors, [])
       console.log(mobile ? 'Mobile WebKit passed' : 'Desktop Chromium passed')
     } finally {

@@ -36,6 +36,7 @@ Green circles, blue squares and black diamonds mark easier, intermediate and exp
 | Shift | Slash or drift while turning, grab in the air on skis or a board |
 | Z | Switch stance on skis or a snowboard |
 | C | Switch between Chase and Isometric |
+| 1–9 | Cycle live settings while riding |
 | P or Escape | Pause |
 | R | Return to the launch |
 | M | Toggle sound |
@@ -43,6 +44,18 @@ Green circles, blue squares and black diamonds mark easier, intermediate and exp
 **Swipes** are the default. Flick sideways to adjust your line, hold to turn, then lift to glide. Tap the slope or press **X** to point downhill. Swipe up immediately to tuck or accelerate, down to brake. For a slash or drift, swipe sideways and hook down without lifting.
 
 Under **Pause → Controls**, change steering sensitivity, switch to metric units or select **Joystick**. Drag diagonally with one thumb to steer and adjust speed. For separate controls, put your steering thumb down first, then slide a second thumb up or down for speed.
+
+### Live settings
+
+Tap a setting at the top of the slope to cycle its value without pausing. On smaller screens, swipe across the strip or tap its arrow to reach the other controls.
+
+| First control | Second control | Third control |
+| --- | --- | --- |
+| **1** Weather | **2** Time of day | **3** Wind |
+| **4** Rider | **5** Camera distance | **6** Units |
+| **7** Cloud speed | **8** Day length | **9** Steering sensitivity |
+
+The clock button follows the sky. Tap it to skip to the next light preset. **Day** sets how long a full day takes, including **Frozen** to hold the current light. Use the sliders in Pause for finer adjustments.
 
 ### Snow and braking
 
@@ -110,7 +123,7 @@ The [Aspen park crew interview](https://www.snowboarder.com/snowboarders/buildin
 
 ## Weather and light
 
-Use **Pause → Ride** to change the forecast and wind. Set Clear to keep your tracks visible or Snowfall to watch fresh snow fill them. Fog shortens the view, Blizzard blows sheets of snow across the trail and Thunderstorm adds lightning and delayed thunder. Reduce Motion disables lightning flashes.
+Tap the weather or wind icon while riding, or pick an exact setting in **Pause → Weather**. Set Clear to keep your tracks visible or Snowfall to watch fresh snow fill them. Fog shortens the view, Blizzard blows sheets of snow across the trail and Thunderstorm adds lightning and delayed thunder. Reduce Motion disables lightning flashes.
 
 - **Time speed** ranges from a frozen sky to a 30-second day. The default day takes ten minutes. Restart returns to your chosen time.
 - **Cloud speed** sets drift independently from 0× to 3×. Calm wind stops drift.

@@ -29,6 +29,8 @@ Swipe to pick a mountain. Use **Style → Compare** to see two styles side by si
 
 Tap the slope or press **X** to point downhill. Prefer a joystick? Choose **Pause → Controls**.
 
+Tap weather, time or wind at the top of the screen while riding. Swipe the strip for more [live settings](docs/riding.md#live-settings), or use **1–9**.
+
 ## Run locally
 
 Use Node.js 22.13 or newer.

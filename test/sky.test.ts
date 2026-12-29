@@ -12,7 +12,7 @@ import {
   sunDirection,
   shadowCache,
 } from '../src/snow/atmosphere/cloudShadows.ts'
-import { advanceHour, clockLabel, dayLengths, startHours } from '../src/snow/atmosphere/day.ts'
+import { advanceHour, clockLabel, dayLengths, lightPeriod, startHours } from '../src/snow/atmosphere/day.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
 import { lightAt, skyColors } from '../src/snow/atmosphere/skyLight.ts'
 import { mountainGrade } from '../src/snow/atmosphere/conditions.ts'
@@ -188,6 +188,13 @@ test('projected cloud shadows track direct volume samples at every starting time
       assert.ok(error / 310 < 0.03)
     }
   }
+})
+
+test('live time presets follow the moving sky through sunset and midnight', () => {
+  for (const [name, hour] of Object.entries(startHours)) assert.equal(lightPeriod(hour), name)
+  assert.equal(lightPeriod(advanceHour(12, 2.5, 8)), 'day')
+  assert.equal(lightPeriod(advanceHour(12, 6.75, 8)), 'sunset')
+  assert.equal(lightPeriod(advanceHour(23.5, 1.25, 8)), 'midnight')
 })
 
 test('the game clock freezes, changes speed without jumping, and wraps at midnight', () => {

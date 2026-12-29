@@ -284,12 +284,23 @@ export async function createWorld(
     fx.update(s, dt, time, playing, camera, lens.rush)
   }
   async function prepare(input: GameInput, props?: ReadonlyMap<number, Prop[]>) {
-    const { scene, display } = graphics
+    const { scene, display, machine } = graphics
     if (display.compact || rideHost || props)
       await graphics.course.prime(player.d, yieldToBrowser, props)
-    if (!display.compact && !rideHost) return
     update(0, false, input)
-    await display.renderer.compileAsync(scene, camera)
+    // The first switch to the snowmobile otherwise compiles all its materials
+    // on a riding frame. Include it in the existing preflight, without drawing it.
+    const active = machine.visible
+    if (!active) {
+      machine.visible = true
+      machine.position.set(player.x, player.y, -player.d)
+    }
+    try {
+      if (display.compact || rideHost) await display.renderer.compileAsync(scene, camera)
+      else if (!active) await display.renderer.compileAsync(machine, camera, scene)
+    } finally {
+      machine.visible = active
+    }
   }
   // Leave room for the picker without translating the canvas and exposing
   // its bottom edge. Offsets are fractions of the full viewport height.

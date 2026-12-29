@@ -11,6 +11,7 @@ import { preview, homeLink, query } from '../game/links.ts'
 import markup from './ui/menu.html?raw'
 import { bindArtStyle, bindSettings, pauseMenu } from './ui/settings.ts'
 import { createHud } from './ui/hud.ts'
+import { bindLiveSettings } from './ui/liveSettings.ts'
 import { el } from '../shared/dom.ts'
 import { bindRide } from './input/rideInputs.ts'
 import './ui/style.css'
@@ -54,7 +55,8 @@ const input: GameInput = {
 }
 const preferences = bindSettings(input)
 if (preview) input.timeSpeed = 0
-const hud = createHud()
+const live = bindLiveSettings(input)
+const hud = createHud(live.tick)
 const map = guide(
   () => change('paused'),
   () => {
@@ -127,7 +129,9 @@ function change(next: GameState) {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 function start() {
+  const resume = state === 'paused'
   change('running')
+  if (!resume) live.reset()
   if (!preview) {
     sound.start()
     showSound()
