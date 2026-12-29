@@ -4,15 +4,15 @@
 
 Explore five mountains on skis, a snowboard or a snowmobile. Ride anywhere, from open powder to the jumps at Summit Park.
 
-[![A skier throws a fan of powder across the slope at sunset in Painterly mode](docs/runs/cinder.gif)][cinder]
+[![A skier links deep turns and sprays powder in the sunset light](docs/runs/cinder.gif)][cinder]
 
 **[Painterly · Cinder Chute][cinder]** — Tap any clip to ride.
 
 | [Original][pass]<br>Frostline Pass | [Miniature][cloudbreak]<br>Cloudbreak |
 | :---: | :---: |
-| [![Skis cut twin tracks beneath the gondola](docs/runs/pass.gif)][pass] | [![A snowboard pushes up soft snow above the clouds](docs/runs/cloudbreak.gif)][cloudbreak] |
+| [![A skier cuts twin tracks through the trees](docs/runs/pass.gif)][pass] | [![A snowboarder changes edges and throws powder past a spruce](docs/runs/cloudbreak.gif)][cloudbreak] |
 | **[Pixel art][aurora]<br>Aurora Vale** | **[Poly][park]<br>Summit Park** |
-| [![A snowmobile drifts under the northern lights](docs/runs/aurora.gif)][aurora] | [![A snowboarder spins and grabs the board over a jump](docs/runs/park.gif)][park] |
+| [![A snowmobile weaves between trees under the northern lights](docs/runs/aurora.gif)][aurora] | [![A snowboarder lands a 360 with a grab and carves toward the next jump](docs/runs/park.gif)][park] |
 
 ## How to ride
 
