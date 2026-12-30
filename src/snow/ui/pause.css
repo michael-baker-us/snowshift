@@ -48,7 +48,7 @@ body dialog:not(.wl-photo) {
   background: #0b1523fa;
   color: #f6f8fc;
   border: 0;
-  border-top: 3px solid #ff612c;
+  border-top: 3px solid var(--ice);
   border-radius: 0;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -82,22 +82,17 @@ body dialog select {
   font-size: 16px;
 }
 body dialog input {
-  accent-color: #ff612c;
+  accent-color: var(--ice);
 }
 body dialog output {
-  color: #ffd186;
+  color: var(--ice);
 }
 body dialog #resume {
-  background: #ff612c;
-  color: #0c1118;
-  border: none;
-  border-radius: 0;
   font:
     italic 800 26px/1 'Barlow Condensed',
     sans-serif;
   text-transform: uppercase;
-  box-shadow: none;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  transform: none;
 }
 #wl-links {
   margin-top: 10px;
@@ -114,17 +109,14 @@ dialog :focus-visible {
   outline: 3px solid white;
   outline-offset: -3px;
 }
-body dialog #resume {
-  transform: none;
-}
 body[data-state='paused'] dialog #reset {
   height: 44px;
 }
 
 #camera[data-view='Isometric'],
 #camera[data-view='Hood'] {
-  background: #f2f7fe;
-  color: #071425;
+  background: var(--frost);
+  color: var(--ink);
 }
 body:not([data-state='paused']) #wl-links #wl-look {
   display: none;
@@ -184,8 +176,8 @@ body #pause[open]:not(.wl-photo) {
   font-size: 15px;
 }
 #pause .pause-tabs [aria-pressed='true'] {
-  background: #eff7ff;
-  color: #081c2d;
+  background: var(--frost);
+  color: var(--ink);
 }
 #pause #wl-links {
   display: grid;
@@ -239,9 +231,7 @@ body #pause[open]:not(.wl-photo) {
   height: 54px;
   margin: 0;
   border-radius: 12px;
-  background: #ff692c;
-  clip-path: none;
-  box-shadow: 0 3px #ad360e;
+  box-shadow: 0 3px #226da4;
 }
 #pause[aria-busy='true'] #resume {
   background: #193954;
@@ -249,11 +239,13 @@ body #pause[open]:not(.wl-photo) {
   box-shadow: none;
 }
 #style-error {
-  color: #ffb590;
+  color: #ffc3d6;
   font-size: 15px;
   margin: 6px 0;
 }
-#pause #resume:focus-visible {
+dialog .primary:focus-visible,
+#pause .pause-tabs [aria-pressed='true']:focus-visible {
+  outline-color: var(--ink);
   outline-offset: -5px;
 }
 #pause :is(button, a):active {

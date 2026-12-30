@@ -10,7 +10,7 @@
 }
 #style-list button {
   position: relative;
-  background: #132034;
+  background: var(--ink);
   color: white;
   border-radius: 6px;
   overflow: hidden;
@@ -47,7 +47,7 @@
   letter-spacing: 0.005em;
 }
 #style-list [aria-pressed='true']::after {
-  box-shadow: inset 0 0 0 3px var(--hot);
+  box-shadow: inset 0 0 0 3px var(--ice), inset 0 0 0 4px var(--ink);
   border-radius: 6px;
 }
 #style-list button:focus-visible {
@@ -69,7 +69,7 @@
 }
 @media (orientation: portrait) {
   #style-list [aria-pressed='true']::after {
-    box-shadow: inset 0 0 0 2px var(--hot);
+    box-shadow: inset 0 0 0 2px var(--ice), inset 0 0 0 3px var(--ink);
   }
 }
 
@@ -154,7 +154,7 @@
   padding: 10px;
 }
 #styles:has(#split:focus-visible) .divider svg {
-  outline: 3px solid var(--hot);
+  outline: 3px solid var(--ice);
   outline-offset: 3px;
 }
 .compare-labels,
@@ -180,7 +180,7 @@
 }
 .compare-labels > div:first-child {
   padding: 0 18px;
-  border-left: 3px solid var(--hot);
+  border-left: 3px solid var(--ice);
 }
 .compare-labels > div:last-child {
   text-align: center;

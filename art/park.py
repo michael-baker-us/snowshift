@@ -27,7 +27,7 @@ from scenery import (
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rng = random.Random(922)
-orange, canvas = "fc5218", "122a46"
+glacier, canvas = "46cdf5", "102540"
 FAN = 9
 
 
@@ -74,7 +74,7 @@ def tower():
         tube(cable(j), cable(j + 1), 0.039, seal, METAL, 5)
     block(0, 0, 10.42, 3.35, 1.74, 0.16, steel, METAL)
     block(0, 0, 10.52, 3.36, 1.75, 0.058, snow, PAINT)
-    block(0, 0, 0.78, 1.34, 1.34, 2.14, orange, PAINT)
+    block(0, 0, 0.78, 1.34, 1.34, 2.14, glacier, PAINT)
     for z in (0.58, 1.45):
         block(0, 0, z, 1.36, 1.36, 0.087, seal, FABRIC)
     for x in (-1.14, 0, 1.14):
@@ -253,7 +253,7 @@ def gallery():
             tube((x, s * 1.87, 1.71), (x, s * 1.87, 5.85), 0.065, alloy, METAL, 6)
         tube((-6, s * 1.87, 5.74), (6, s * 1.87, 5.74), 0.085, steel, METAL, 6)
     block(0, -1.91, 1.57, 12.06, 0.086, 1.45, canvas, FABRIC)
-    block(0, -1.97, 2.24, 12.09, 0.052, 0.13, orange, FABRIC)
+    block(0, -1.97, 2.24, 12.09, 0.052, 0.13, glacier, FABRIC)
     tube((-6, -1.87, 2.74), (6, -1.87, 2.74), 0.051, alloy, METAL, 6)
     # Handrail uprights and diagonal safety flashes on the front apron.
     for x in (-5, -2.5, 0, 2.5, 5):
@@ -266,7 +266,7 @@ def gallery():
                 0.213,
                 0.028,
                 1.16,
-                orange if j == 0 else snow,
+                glacier if j == 0 else snow,
                 FABRIC,
                 0.32,
             )

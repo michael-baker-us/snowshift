@@ -1,5 +1,6 @@
 import { rideHost } from './game/rideHost.ts'
 import { snowCourse } from './snow/terrain/levels.ts'
+import './shared/theme.css'
 import './game/loading.css'
 import { freeRoamQuery } from './game/experience.ts'
 import { selectedRider } from './game/riders.ts'

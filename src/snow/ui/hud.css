@@ -6,7 +6,6 @@
 }
 :root {
   --edge: clamp(22px, 3.2vw, 62px);
-  --orange: #ff5815;
   --bottom: max(var(--safe-bottom, env(safe-area-inset-bottom)), clamp(28px, 4.6vh, 60px));
   font:
     700 16px Barlow,
@@ -109,6 +108,10 @@ body:not([data-state='running']) .quick button:not(#camera) {
   height: calc(100% + 2px);
   pointer-events: none;
 }
+.style-dial circle:last-child {
+  stroke: var(--ice);
+  stroke-width: 2.5;
+}
 .style-dial circle:first-child {
   opacity: 0.35;
   stroke-width: 1;
@@ -168,7 +171,7 @@ svg {
   stroke-linejoin: round;
 }
 .round {
-  background: #0d27478c;
+  background: #071f39b8;
   border: 1px solid #ffffff55;
   border-radius: 50%;
   width: 48px;
@@ -194,7 +197,7 @@ strong {
   margin-top: 12px;
   width: 178px;
   height: 11px;
-  background: linear-gradient(to right, var(--orange) var(--power, 5%), #ffffff91 0);
+  background: linear-gradient(to right, var(--ice) var(--power, 5%), #284663da 0);
   mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 10px);
   transform: skew(-16deg);
 }
@@ -227,8 +230,8 @@ strong {
   text-align: center;
 }
 .primary {
-  background: #ff5c24;
-  color: #0a1d2e;
+  background: var(--action);
+  color: var(--ink);
   border: 0;
   border-radius: 7px;
   box-shadow: 0 6px 22px #041c3338;
@@ -379,7 +382,7 @@ label {
   margin-top: 21px;
 }
 output {
-  color: #ff8e54;
+  color: var(--ice);
 }
 select {
   appearance: none;
@@ -395,7 +398,7 @@ select {
 }
 input {
   width: 100%;
-  accent-color: var(--orange);
+  accent-color: var(--ice);
   margin: 12px 0 0;
 }
 #reset {

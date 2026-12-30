@@ -63,7 +63,7 @@ export function gateFabric(air: Air, detail: T.Texture, motion: T.Node<'vec4'>, 
     .add(vec3(dx.mul(side), hang, dz).mul(fabric))
     .add(vec3(bow, 0, 0))
   const base = attribute('color', 'vec3')
-  const dye = mix(vec3(0.84, 0.054, 0.006), vec3(0.01, 0.193, 0.54), motion.w)
+  const dye = mix(vec3(0.006, 0.24, 0.39), vec3(0.016, 0.065, 0.57), motion.w)
   const edge = u.min(u.oneMinus()).min(v.min(v.oneMinus()))
   const border = smoothstep(0.012, 0.024, edge)
   const stripe = smoothstep(0.398, 0.405, v.sub(0.5).abs()).mul(
@@ -79,7 +79,7 @@ export function gateFabric(air: Air, detail: T.Texture, motion: T.Node<'vec4'>, 
     .sub(peak(0.425, 0.505, 1.07))
     .clamp()
   const thread = texture(detail, vec2(u, v).mul(vec2(5, 3))).r
-  const print = mix(dye, vec3(0.97, 0.94, 0.82), stripe.max(logo)).mul(border.mul(0.48).add(0.52))
+  const print = mix(dye, vec3(0.91, 0.98, 1), stripe.max(logo)).mul(border.mul(0.48).add(0.52))
   const cloth =
     style === 'original' ? print.mul(thread.mul(0.21).add(0.89)) : pigment(style, detail, print)
   mat.colorNode = mix(base, cloth, fabric)

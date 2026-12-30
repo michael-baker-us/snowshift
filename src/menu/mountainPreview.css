@@ -67,7 +67,7 @@
 }
 :is(#weather-options, #rider-options) [aria-pressed='true'] {
   color: var(--ink);
-  background: #f4f9ff;
+  background: var(--frost);
   border-color: white;
 }
 :is(#weather-options, #rider-options) button:focus-visible {
@@ -99,9 +99,9 @@
       90deg,
       #14244a,
       #9476a9 16%,
-      #f4ae72 33%,
+      #ffdfa2 33%,
       #51b6e4 50%,
-      #ff984f 66%,
+      #f3aec8 66%,
       #b35584 83%,
       #243364
     )

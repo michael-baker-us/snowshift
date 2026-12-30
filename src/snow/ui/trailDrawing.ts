@@ -45,9 +45,16 @@ export function draw(
     g.stroke(line)
   }
   if (route >= 0 && route < 5) {
-    g.strokeStyle = '#ff6a2a'
-    g.lineWidth = full ? 5 : 6
+    // A pattern keeps the selection distinct from blue intermediate trails.
+    g.save()
+    g.strokeStyle = '#041427'
+    g.lineWidth = full ? 13 : 11
     g.stroke(lines[route])
+    g.strokeStyle = '#e1fbff'
+    g.lineWidth = full ? 7 : 6
+    g.setLineDash(full ? [14, 14] : [10, 12])
+    g.stroke(lines[route])
+    g.restore()
   }
   if (full) {
     const mid = start + 0.48 * span
@@ -69,9 +76,12 @@ export function draw(
   }
   g.beginPath()
   g.arc(screenX(x), screenY(d), full ? 11 : 8, 0, 2 * Math.PI)
-  g.fillStyle = '#ff612c'
+  g.fillStyle = '#79dfff'
   g.strokeStyle = 'white'
-  g.lineWidth = 4
-  g.fill()
+  g.lineWidth = 8
   g.stroke()
+  g.strokeStyle = '#061c30'
+  g.lineWidth = 4
+  g.stroke()
+  g.fill()
 }

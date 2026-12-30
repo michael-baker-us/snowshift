@@ -62,25 +62,25 @@ export function parkRails(stadium: T.Group, style: ArtStyle, detail: T.Texture) 
         slab(0, 0.045, width - 0.028, 0.155, 0x162a42)
         slab(0, 0, width, 0.045, wide ? 0xa9bed0 : 0x93aabe)
         // Brushed edges frame the sliding surface, with a pair of
-        // rubbed-in lines along the box. Orange wraps mark the ends.
+        // rubbed-in lines along the box. Cobalt wraps mark the ends.
         for (const edge of [-1, 1]) {
           slab(edge * (width * 0.5 - 0.018), -0.002, 0.036, 0.048, 0xe6edf1)
           if (wide) slab(edge * 0.24, -0.001, 0.115, 0.006, 0xc3d1da)
         }
         if (wide) {
-          slab(0, 0.2, 1.43, 0.45, 0xff5316)
+          slab(0, 0.2, 1.43, 0.45, 0x1562bc)
           slab(0, 0.45, 1.45, 0.073, 0x192e47)
         } else {
           for (let p = start + 1.7; p < end; p += 3.5) {
             const top = railHeight(f, p) - 0.18
-            box(x, top - 0.39, p, 0.145, 0.78, 0.16, 0xff5418)
+            box(x, top - 0.39, p, 0.145, 0.78, 0.16, 0x164681)
             box(x, top - 0.09, p, 0.19, 0.19, 0.44, 0x34485b, railPitch)
           }
         }
         for (const edge of [-1, 1]) {
           const finish = edge < 0 ? start : end
-          slab(0, 0.012, width + 0.026, 0.21, 0xff501a, finish - edge * 0.084, 0.168)
-          slab(0, -0.003, width, 0.012, 0xff581a, finish - edge * 0.34, 0.11)
+          slab(0, 0.012, width + 0.026, 0.21, 0x1545b4, finish - edge * 0.084, 0.168)
+          slab(0, -0.003, width, 0.012, 0x29c3fb, finish - edge * 0.34, 0.11)
         }
       }
   }

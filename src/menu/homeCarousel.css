@@ -5,9 +5,7 @@ body[data-page] {
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
-  --ink: #071a29;
   --rim: #ebf6ff47;
-  --hot: #ff7638;
   --sides: max(clamp(18px, 4.25vw, 100px), var(--safe-left), var(--safe-right));
 }
 body[data-page='Home'] {
@@ -223,11 +221,11 @@ body[data-page] #hero {
   transform: skewX(-22deg);
   background: linear-gradient(
     90deg,
-    var(--hot) 0 46%,
+    var(--frost) 0 46%,
     transparent 46% 55%,
-    var(--hot) 55% 80%,
+    var(--ice) 55% 80%,
     transparent 80% 89%,
-    var(--hot) 89%
+    #38b6ff 89%
   );
   margin: 0 10px 0 3px;
 }
@@ -323,7 +321,7 @@ body[data-page] #hero {
   color: white;
 }
 #categories button[aria-pressed='true'] svg {
-  color: var(--hot);
+  color: var(--ice);
 }
 #categories button[aria-pressed='true']::before {
   content: '';
@@ -332,7 +330,7 @@ body[data-page] #hero {
   left: 0;
   right: 0;
   height: 3px;
-  background: var(--hot);
+  background: var(--ice);
 }
 #wheel-actions {
   grid-area: actions;
@@ -355,7 +353,8 @@ body[data-page] #hero {
   min-width: clamp(185px, 17.6vw, 336px);
   flex: auto;
   width: auto;
-  background: var(--hot);
+  background: var(--action);
+  box-shadow: inset 0 1px 0 #ffffff9c;
   border: none;
   color: var(--ink);
   margin: 0;
@@ -432,7 +431,7 @@ body[data-page] #trail-picker,
   display: block;
   height: 100%;
   width: 100%;
-  background: var(--hot);
+  background: var(--ice);
 }
 #play[aria-busy='true'] svg {
   display: none;
@@ -449,7 +448,7 @@ body[data-page] #trail-picker,
   #categories button:hover,
   #course-list:hover,
   #back-mountain:hover {
-    color: #ff995f;
+    color: var(--ice);
   }
   #wheel-actions button:not(#play):hover,
   body[data-page] .menu-tools button:hover,
@@ -458,7 +457,7 @@ body[data-page] #trail-picker,
     background: #203950;
   }
   #wheel-actions #play:hover {
-    background: #ff945b;
+    background: var(--frost);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

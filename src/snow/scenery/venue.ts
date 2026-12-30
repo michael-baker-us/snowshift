@@ -160,8 +160,8 @@ const graphics = staticTexture(() => {
   if (compact) c.scale(0.5, 0.5)
   const navy = '#091e37',
     white = '#f4fbff',
-    orange = '#ff5015',
-    ice = '#15b4db'
+    cobalt = '#1260be',
+    ice = '#6ee2ff'
   c.fillStyle = white
   c.fillRect(0, 0, 1024, 2048)
   function stripe(
@@ -224,19 +224,19 @@ const graphics = staticTexture(() => {
     }
     c.restore()
   }
-  panel(1, navy, orange, 'SUMMIT PARK')
-  panel(2, orange, navy, 'SNOWSHIFT')
-  panel(3, '#054268', ice, 'BIG AIR')
+  panel(1, navy, ice, 'SUMMIT PARK')
+  panel(2, cobalt, ice, 'SNOWSHIFT')
+  panel(3, '#075473', ice, 'BIG AIR')
   jumps.forEach(({ name, boards, wing }, i) => {
     const big = boards.length === 2
-    panel(5 + 2 * i, big ? orange : navy, big ? navy : wing ? ice : orange, name, i + 1)
+    panel(5 + 2 * i, big ? cobalt : navy, wing ? cobalt : ice, name, i + 1)
   })
   c.clearRect(0, 512, 1024, 128)
   c.save()
   c.beginPath()
   c.rect(0, 512, 1024, 128)
   c.clip()
-  c.strokeStyle = '#ff5012'
+  c.strokeStyle = cobalt
   c.lineWidth = 2
   c.beginPath()
   for (let x = -112; x < 1140; x += 15) {
@@ -246,7 +246,7 @@ const graphics = staticTexture(() => {
     c.lineTo(x - 86, 640)
   }
   c.stroke()
-  c.fillStyle = orange
+  c.fillStyle = navy
   for (const y of [512, 632]) c.fillRect(0, y, 1024, 8)
   c.restore()
   const tex = new T.CanvasTexture(c.canvas)
@@ -302,7 +302,7 @@ function textileGeometry() {
     for (let i = 0; i < 12; i++) {
       const d = i * 6,
         y = parkHeight(x, d)
-      pole(x, y - 0.25, -d, 2.07, 0.043, 0xfc4710)
+      pole(x, y - 0.25, -d, 2.07, 0.043, 0x145ea4)
       pole(x, y + 1.65, -d, 0.19, 0.054, 0x19283a)
       const row = [1, 2, 4, 4, 3, 4][i % 6]
       const net = row === 4
@@ -327,7 +327,7 @@ function textileGeometry() {
   function flag(side: number, x: number, d: number, h: number, row: number) {
     const y = parkHeight(x, d)
     pole(x, y - 0.32, -d, 1.86, 0.047, 0x162632)
-    pole(x, y - 0.24, -d, 1.47, 0.154, 0xfd4612)
+    pole(x, y - 0.24, -d, 1.47, 0.154, 0x1559a4)
     for (const z of [0.61, 1.1]) pole(x, y + z, -d, 0.074, 0.162, 0x202a3a)
     const full = row >= 5
     const width = full ? 1.22 : 0.98
@@ -353,7 +353,7 @@ function textileGeometry() {
       if (mark < table + 2) continue
       const d = lip + mark
       const y = parkHeight(x, d)
-      pole(x, y - 0.24, -d, 1.45, 0.065, 0xff5316)
+      pole(x, y - 0.24, -d, 1.45, 0.065, 0x1364ca)
       pole(x, y + 0.86, -d, 0.19, 0.073, 0x132748)
       pole(x, y + 1.05, -d, 0.1, 0.073, 0xfff9ea)
     }
@@ -424,7 +424,7 @@ function textileGeometry() {
     panel(-w - 0.18, w + 0.18, -0.2, h + 0.2, -0.26, ink)
     panel(-w - 0.18, w + 0.18, -0.2, h + 0.2, 0.35, ink)
     panel(-w, w, 0, h, 0.365, new T.Color(1.58, 1.58, 1.58), true)
-    panel(-w, w, h + 0.085, h + 0.145, 0.36, new T.Color(4.2, 1.14, 0.17))
+    panel(-w, w, h + 0.085, h + 0.145, 0.36, new T.Color(0.29, 2.65, 4.2))
   }
   function build() {
     const geo = new T.BufferGeometry()

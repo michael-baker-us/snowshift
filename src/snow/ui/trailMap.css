@@ -61,7 +61,7 @@ body #trail-sheet[open] {
 }
 #trail-sheet li [aria-pressed='true'] {
   background: #17364f;
-  box-shadow: inset -3px 0 #ff612c;
+  box-shadow: inset -3px 0 var(--ice);
 }
 #trail-sheet p { margin: 9px 0; }
 #trail-sheet li b {

@@ -7,7 +7,7 @@
   max-width: none;
   max-height: 90dvh;
   border: none;
-  border-top: 3px solid var(--hot);
+  border-top: 3px solid var(--ice);
   overflow: hidden;
 }
 #chooser[open] {
@@ -60,14 +60,14 @@
   margin-top: 3px;
 }
 #grid [aria-pressed='true'] {
-  border-color: var(--hot);
+  border-color: var(--ice);
 }
 #grid [aria-pressed='true']:focus-visible {
   outline-offset: -6px;
   outline-width: 1px;
 }
 #grid [aria-pressed='true'] svg {
-  color: var(--hot);
+  color: var(--ice);
   stroke-width: 3;
 }
 @media (orientation: landscape) and (max-height: 600px) {

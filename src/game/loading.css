@@ -1,7 +1,7 @@
 /* The menu and the next document share the same cached destination art. */
 html[data-trip] body[data-state='loading'] {
   margin: 0;
-  background: #08101a;
+  background: var(--ink);
 }
 html[data-trip] body[data-state='loading'] :is(#loading, #load) {
   position: fixed;
@@ -33,7 +33,7 @@ html[data-trip] body[data-state='loading'] :is(#loading, #load):before {
   width: 1.22em;
   height: 1.22em;
   border: 3px solid #ffffff59;
-  border-top-color: #ff6027;
+  border-top-color: var(--ice);
   border-radius: 50%;
   animation: loading 0.85s linear infinite;
 }
@@ -73,6 +73,6 @@ body[data-state] > #wl-retry {
   text-decoration: none;
 }
 #wl-retry a:first-of-type {
-  background: #ff6027;
-  color: #08101a;
+  background: var(--action);
+  color: var(--ink);
 }

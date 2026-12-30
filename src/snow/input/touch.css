@@ -26,12 +26,12 @@ body .touch-choice button {
   cursor: pointer;
 }
 body .touch-choice [aria-pressed='true'] {
-  background: #eef4fc;
-  color: #081427;
-  box-shadow: inset 0 -3px #ff612c;
+  background: var(--frost);
+  color: var(--ink);
+  box-shadow: inset 0 -3px var(--blue);
 }
 body .touch-choice button:focus-visible {
-  outline: 2px solid #ff612c;
+  outline: 2px solid var(--blue);
   outline-offset: -3px;
 }
 body dialog .touch-help {

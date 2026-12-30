@@ -111,7 +111,7 @@ export function bindRide(
     const y = (-point.drive * ry) / radius
     el.style.setProperty('--length', Math.hypot(x, y) + 'px')
     el.style.setProperty('--angle', Math.atan2(y, x) + 'rad')
-    el.style.setProperty('--pressure', point.drive < 0 ? '#ff622c' : '#fff')
+    el.style.setProperty('--pressure', point.drive < 0 ? 'var(--blue)' : '#fff')
     const thumb = el.firstElementChild as HTMLElement
     thumb.style.transform = `translate3d(${x}px, ${y}px, 0)`
   }

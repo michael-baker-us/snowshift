@@ -83,7 +83,7 @@ vec3 floorLight(vec2 xy){
   float ring=band(r-.61,.0008,width);
   float angle=atan(p.y,p.x);
   float tick=band(sin(angle*60.),.05,min(1.,width*95.))*band(r-.627,.006,width);
-  vec3 trim=vec3(1.,.33,.095);
+  vec3 trim=vec3(.18,.73,1.);
   c+=vec3(.19,.25,.3)*(ring+tick*.68);
   c+=trim*band(r-.61,.003,width)*smoothstep(.74,.8,cos(angle*4.));
   return c;

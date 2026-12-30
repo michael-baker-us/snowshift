@@ -14,7 +14,6 @@
 }
 body {
   --edge: clamp(22px, 4.2vw, 94px);
-  --hot: #ff612c;
   --fine: #e4ecff33;
   --display: italic 800 32px/0.96 'Barlow Condensed', sans-serif;
   margin: 0;
@@ -267,11 +266,11 @@ main,
   transform: skewX(-22deg);
   background: linear-gradient(
     90deg,
-    var(--hot) 58%,
+    var(--ice) 58%,
     transparent 58% 66%,
-    var(--hot) 66% 85%,
+    var(--ice) 66% 85%,
     transparent 85% 92%,
-    var(--hot) 92%
+    var(--ice) 92%
   );
 }
 h2,
@@ -286,11 +285,15 @@ h2,
   padding: 0 6%;
   height: clamp(56px, 7.55vh, 92px);
   margin-top: 9px;
-  background: var(--hot);
+  background: var(--action);
   font-size: clamp(26px, 2.1vw, 40px);
-  color: #0c1118;
+  color: var(--ink);
   letter-spacing: 0.005em;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+}
+.launch:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: -5px;
 }
 .launch svg {
   width: 1em;
@@ -305,7 +308,7 @@ h2,
   display: flex;
   flex-direction: column;
   background: linear-gradient(110deg, #0b1523fa, #09121ef0);
-  border-top: 3px solid var(--hot);
+  border-top: 3px solid var(--ice);
 }
 .panel-head {
   flex: none;
@@ -400,7 +403,7 @@ body[data-page='Garage'] #panel {
 #orbit {
   min-width: 0;
   flex: 1;
-  accent-color: var(--hot);
+  accent-color: var(--ice);
   height: 44px;
 }
 #orbit:disabled {
@@ -428,7 +431,7 @@ body[data-page='Garage'] #panel {
     color: white;
   }
   .launch:hover:not(:disabled) {
-    background: #ff804d;
+    background: var(--frost);
   }
 }
 @media (orientation: portrait) {

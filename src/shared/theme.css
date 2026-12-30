@@ -1,0 +1,12 @@
+/* Shared by the mountain picker, loading screen and ride. */
+:root {
+  --ink: #061c30;
+  --ice: #79dfff;
+  --frost: #dff7ff;
+  --blue: #137bc6;
+  --action: linear-gradient(115deg, #adefff, #79dfff 54%, #5ac1ff);
+}
+.word img,
+.logo img {
+  filter: drop-shadow(0 1px 3px #001b3699);
+}

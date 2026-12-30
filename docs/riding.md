@@ -22,7 +22,7 @@ Every mountain supports skis, a snowboard and a snowmobile. Your rider, style an
 | [Cloudbreak](https://michael-baker-us.github.io/snowshift/?level=cloudbreak) | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
 | [Summit Park](https://michael-baker-us.github.io/snowshift/?level=park) | Link five jumps or take the side rail and box lines. |
 
-On the four open mountains, choose **Trail map** before dropping in. Follow the orange line or leave it anywhere. Tap the map during a run to pause and pick another route. Tap the active route to clear it. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/snowshift/?level=aurora&trail=1).
+On the four open mountains, choose **Trail map** before dropping in. Follow the dashed line or leave it anywhere. Tap the map during a run to pause and pick another route. Tap the active route to clear it. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/snowshift/?level=aurora&trail=1).
 
 Green circles, blue squares and black diamonds mark easier, intermediate and expert trails. Thin lines connect them. The runs meet about every 1.15 km.
 
