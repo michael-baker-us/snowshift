@@ -33,13 +33,13 @@ Tap the **equipment** icon or press **4** to switch between skis, snowboard and 
 
 ## ♦♦ Prism Plunge
 
-Choose **Prism Plunge → Race** for a 1.24-mile alpine time trial. The clock starts at the first arch. Follow blue or red flags around the ravines, or carry speed between the yellow double diamonds to jump them. Green poles mark two lower trails that cross beneath the jumps. You can leave the marked runs anywhere.
+Choose **Prism Plunge → Race** for a 1.24-mile alpine time trial. The clock starts at the first arch. Follow blue or red flags around six ravines, or carry speed between the yellow double diamonds to jump them. Green poles mark two lower trails that cross beneath the jumps. You can leave the marked runs anywhere.
 
 Your best time and splits are saved on this device for each rider. Change riders during a race to set a mixed time.
 
 ## ♦♦ Hollow Crown
 
-Start on the left to cross Crown Gate, stay in the middle to ride under it, or drop right into the ice gully. At the X, take the right exit over the ice tunnel. Stay high on the left, cross the last bridge and carve right around the spire to pass beneath the same bridge. Only the start and finish count.
+Start on the left to cross Crown Gate, stay in the middle to ride under it, or drop right into the ice gully. To link all four jumps, follow the double gold flags down the middle, cut right after landing, then bank left under the ice bridge. For the longer route, take the right exit at the X. Stay high on the left, cross the last bridge and carve right around the spire to pass beneath the same bridge. Only the start and finish count.
 
 ## Run locally
 

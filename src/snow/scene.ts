@@ -114,10 +114,11 @@ export async function createScene(
     display.mobile ? display.renderer : undefined,
   )
   if (pause) await pause()
-  const ice = inPrism ? glaciers(scene, style) : undefined
+  const relief = { style, detail, maps, air }
+  const ice = inPrism ? glaciers(scene, relief) : undefined
   const markers =
     mountain === 'crown'
-      ? crownGeometry(scene, course, style)
+      ? crownGeometry(scene, course, relief)
       : inPrism
         ? raceTrack(scene)
         : wayfinding(scene, air, mountain ?? 'pass', style, detail)

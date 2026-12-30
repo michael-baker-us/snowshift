@@ -1,7 +1,9 @@
+import { jumpAt } from '../crown/jumps.ts'
+import { lipWidth } from './takeoffs.ts'
 import { deck, high, crownIce } from '../crown/layout.ts'
 import { mountainHeight, mountainLine, shoulderRise, trailGap } from './trails.ts'
 import { clamp, mix, smooth, sq } from '../../shared/math.ts'
-import { crossing, lipWidth, raceHeight, routeDistance, ravine } from '../prism/route.ts'
+import { crossing, raceHeight, routeDistance, ravine } from '../prism/route.ts'
 import { mountain, inPrism, inPark, parkHeight, pastLip } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
@@ -50,7 +52,7 @@ export function powderDepth(
 // field drives the streamed piste, the loaded edges and their sound.
 export function surfaceIce(x: number, d: number, depth: number) {
   if (mountain === 'crown') return crownIce(x, d)
-  if (inPrism) return ravine(x, d)
+  if (inPrism) return crossing(d).shape === 'spine' ? 0 : ravine(x, d)
   if (!mountain || d < 40 || depth >= 0.32) return 0
   const shift =
     mountain === 'cinder' ? 0 : mountain === 'pass' ? 38 : mountain === 'aurora' ? 17 : 63
@@ -105,11 +107,15 @@ export function height(x: number, d: number, u = x - center(d), gap?: number) {
     0.045 * Math.sin(0.8 * x + 0.4 * d) * Math.sin(0.39 * x - 0.43 * d)
   )
 }
+export function trialLip(d: number) {
+  return inPrism ? crossing(d) : mountain === 'crown' ? jumpAt(d) : undefined
+}
+
 // At a kicker the part of a ski past the lip no longer carries load.
 // At ravines keep the full footprint on the ramp until takeoff so the
 // cliff face cannot pitch the rider down. In the park only the pose needs it.
 export function grade(x: number, d: number, plantedGear = false) {
-  const gap = inPrism && crossing(d)
+  const gap = trialLip(d)
   const past =
     gap && Math.abs(x - gap.x) <= lipWidth
       ? d - gap.lip

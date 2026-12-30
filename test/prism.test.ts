@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { RideControls, swipeRide } from '../src/snow/input/controls.ts'
 import { Swipes } from '../src/snow/input/swipes.ts'
-import { height } from '../src/snow/terrain/heightfield.ts'
+import { height, surfaceIce } from '../src/snow/terrain/heightfield.ts'
 import { selectLevel } from '../src/snow/terrain/park.ts'
 import { Sled } from '../src/snow/physics/sled.ts'
 import { tick } from '../src/snow/physics/physicsClock.ts'
 import { Trial, raceTime } from '../src/snow/prism/trial.ts'
 import {
   finish,
+  directLine,
   bypass,
   chute,
   crossing,
@@ -61,10 +62,11 @@ function race(rider: Rider, line: Line, drive = 1) {
     }
     const gap = crossing(s.d)
     const lower = line === 'chutes' && gap.crossing
+    const entry = gap.shape === 'couloir' ? -1 : 1
     const side = lower
       ? s.d > gap.lip
-        ? -1
-        : 1
+        ? -entry
+        : entry
       : line === 'jumps'
         ? Math.sign(gap.x)
         : line === 'west'
@@ -75,10 +77,7 @@ function race(rider: Rider, line: Line, drive = 1) {
     let target = bypass(ahead, side)
     if (lower && s.d > gap.lip - 143 && s.d < gap.lip + gap.length + 95)
       target = chute(gap, s.d + s.v * 0.62)
-    if (line === 'jumps' && s.d > gap.lip - 180) {
-      const merge = Math.max(0, Math.min(1, (ahead - gap.lip - gap.length - 43) / 68))
-      target = gap.x + (target - gap.x) * merge
-    }
+    if (line === 'jumps') target = directLine(ahead)
     const turn = s.ground ? Math.max(-1, Math.min(1, (target - s.x - s.vx * 0.62) / 7)) : 0
     const { ground, d } = s
     s.step({ turn, throttle: drive, tuck: drive }, nearby, () => {})
@@ -325,6 +324,27 @@ test('a sustained traverse can leave all three routes and turn back from the rid
       for (let i = 0; i < 500; i++) s.step({ turn: -side }, [], () => {})
       assert.ok(side * (extent - s.x) > 8)
     }
+  } finally {
+    selectLevel('pass')
+  }
+})
+
+test('the two lower crossings approach from opposite sides and the wooded spine stays snow', () => {
+  selectLevel('prism')
+  try {
+    const [first, second] = gaps.filter((g) => g.crossing)
+    for (const g of [first, second]) {
+      const start = chute(g, g.lip) - g.x
+      const end = chute(g, g.lip + g.length) - g.x
+      assert.ok(start * end < 0)
+    }
+    assert.ok(chute(first, first.lip) > first.x && chute(second, second.lip) < second.x)
+    const ridge = gaps.find((g) => g.shape === 'spine')!
+    const drop = gaps.find((g) => g.shape === 'cleft')!
+    const relief = (g: (typeof gaps)[number]) =>
+      height(g.x, g.lip) - height(g.x, g.lip + g.length * 0.5)
+    assert.ok(relief(drop) > relief(ridge) + 10)
+    assert.equal(surfaceIce(ridge.x, ridge.lip + ridge.length * 0.5, 0), 0)
   } finally {
     selectLevel('pass')
   }

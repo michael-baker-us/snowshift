@@ -1,7 +1,7 @@
 import { polySky } from './polySky.ts'
 import { polyRange } from './polyRange.ts'
 import type { Landscape } from './landscape.ts'
-import { aurora, inversion, fjord } from './ranges.ts'
+import { aurora, inversion } from './ranges.ts'
 import { skyline } from './skyline.ts'
 import { cloudTextures, cloudSize } from './clouds.ts'
 import type { Sky } from '../rendering/renderTypes.ts'
@@ -267,16 +267,33 @@ export function atmosphere(
     const eye = cameraPosition.xz.div(lowCloud.scale).sub(lowTravel)
     // The angular panoramas share the projection in art/ranges.py. The
     // valley uses wider hand-composed plates, with a separate crop for toys.
-    const plateUV = angular
+    // The two 3:1 panoramas have a wider central field and finer detail
+    // than the procedural ridgelines. Wrap the flanks as the view turns,
+    // keeping the glacial trough or the sea arch in the portrait frame.
+    const trial = range === 'crown' || range === 'prism'
+    const plateUV = trial
       ? vec2(
-          panorama.add(cameraPosition.x.mul(0.00021)).add(air.park.mul(0.074)).div(3.28).add(0.5),
-          elevation.add(0.41).div(0.68).clamp(),
+          atan(dir.x.mul(range === 'prism' ? 2.14 : 1.68), dir.z.abs())
+            .div(Math.PI)
+            .add(0.5)
+            .add(
+              dir.z.abs().mul(cameraPosition.x.mul(0.00018).add(range === 'crown' ? 0.064 : 0.037)),
+            ),
+          elevation
+            .add(range === 'crown' ? 0.458 : 0.465)
+            .div(0.668)
+            .clamp(),
         )
-      : miniature
-        ? vec2(x.sub(0.321).mul(1.498).add(0.482), y.mul(1.906).sub(0.279))
-        : stylized
-          ? vec2(x.add(0.08), y.mul(1.06).add(0.036))
-          : vec2(x, y)
+      : angular
+        ? vec2(
+            panorama.add(cameraPosition.x.mul(0.00021)).add(air.park.mul(0.074)).div(3.28).add(0.5),
+            elevation.add(0.41).div(0.68).clamp(),
+          )
+        : miniature
+          ? vec2(x.sub(0.321).mul(1.498).add(0.482), y.mul(1.906).sub(0.279))
+          : stylized
+            ? vec2(x.add(0.08), y.mul(1.06).add(0.036))
+            : vec2(x, y)
     const plate = texture(map, plateUV)
     const edge = y.sub(texture(ridge, vec2(x, 0.5)).r)
     const masked = angular || stylized
@@ -286,7 +303,14 @@ export function atmosphere(
     const highlights = smoothstep(0.18, 0.7, rock.r).mul(smoothstep(0.18, 0.46, y))
     const lit = rock.mul(colors.ridge)
     let mountains
-    if (angular && stylized) {
+    if (trial) {
+      const depth = smoothstep(-0.48, -0.13, elevation).oneMinus()
+      const pigment = rock.mul(stylized ? vec3(0.79, 0.83, 0.9) : vec3(0.92, 0.98, 1))
+      mountains = pigment
+        .mul(colors.ridge)
+        .add(solar.mul(highlights).mul(0.065))
+        .add(colors.fog.mul(depth.mul(0.24).add(0.043)))
+    } else if (angular && stylized) {
       // Keep local pigment in the shadows. Let the Cinder alpenglow
       // cool towards slate at noon or under the moon.
       const pigment =
@@ -522,9 +546,7 @@ export function atmosphere(
     const skyView =
       range === 'cloudbreak'
         ? inversion(dir, layers.add(daylight), air, high, style)
-        : range === 'crown' && !poly
-          ? fjord(dir, layers.add(daylight), air)
-          : layers.add(daylight)
+        : layers.add(daylight)
     const view = mix(
       range === 'prism' ? skyView.add(haloLight().mul(above)) : skyView,
       mist,

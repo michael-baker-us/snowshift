@@ -1,3 +1,4 @@
+import { lipWidth } from '../terrain/takeoffs.ts'
 import {
   cameraPosition,
   positionWorld,
@@ -6,7 +7,7 @@ import {
   screenCoordinate,
 } from 'three/tsl'
 import * as T from 'three/webgpu'
-import { bypass, chute, finish, gaps, gates, lipWidth, raceHeight } from './route.ts'
+import { bypass, chute, finish, gaps, gates, raceHeight } from './route.ts'
 
 type Point = [number, number, number]
 const navy: Point = [0.012, 0.035, 0.085]

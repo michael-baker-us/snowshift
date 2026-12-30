@@ -105,3 +105,47 @@ The course posters in `public/scenes/painterly/`, `public/scenes/pixel/`, `publi
 All styles share the [Isometric camera](../src/snow/camera/isometric.ts). Menu shots for this view live under `public/scenes/isometric/<style>/`. Use `npm run bake:styles -- all poly` for both views of Poly, or `npm run bake:styles -- all all isometric` for just the overhead shots across all destinations.
 
 Use `npm run bake:styles -- pass` to recapture only Frostline Pass. The script holds forward on the open mountain for the same duration in all five styles, including Original. The portrait and landscape views feed the full-screen comparison. The mountain and art pickers use the smaller tiles.
+
+## Prism Plunge and Hollow Crown
+
+These courses use separate landscape and evergreen textures generated with the built-in ImageGen tool. The photographic, painted, felt and pixel textures are finished source art. Keep them out of the procedural range bakes for the other mountains. The alpha channel exposes the moving sky. Poly uses the mesh in `polyRange.ts`.
+
+Export to `src/assets/ranges/` and the smaller variants to `src/assets/mobile/ranges/`. The 3:1 WebP panoramas are 2172 pixels wide on desktop and 1320 on phones. Pixel uses a single 516 × 172 lossless image. Original files use the course ID alone. Prefix other names with the style and a hyphen.
+
+The tree sheets use 362 × 724 cells. The upper three form the Original atlas. The lower row provides Painterly, Miniature and Pixel crowns in order. Pack Miniature at x 4–329 and 339–589 on the 960 × 640 village sheet. Save these as `{style}-{course}-fir.webp`. Mobile sheets use 62% width. Pixel shares one 128 × 244 sheet across devices.
+
+### Original panoramas
+
+**Prism Plunge**
+
+Photorealistic natural landscape game skybox layer. Ultra wide panoramic 3:1 landscape. Isolate ONLY a continuous FAR mountain range, TRANSPARENT sky, alpha above the ridgeline. A breathtaking hyper-detailed telephoto landscape photograph from a high altitude in the icy Canadian Rockies. Vast hanging glacier like the Columbia Icefield in morning daylight. The unmistakable silhouette: in the left middle third a massive broad snow-covered mesa with sharply layered dark graphite strata, snow flutes, broad blue ice glacier pouring down over stair-stepped shelves of ledges and icefalls, a deep glacial trough centered slightly RIGHT of center with a long meandering white river of ice winding far into the distance. In the right third a serrated sharp horn and a few snowy crags. Majestic asymmetry. A densely forested ridge with tiny dark green conifers at the foot of the frame on both sides, atmospheric blue mist in the hollows. Bright soft neutral white snow and ice with glacial cyan shadow. True natural geological detail, crisp focus, raking daylight from high left, crevasse patterns, real aerial photography, alpine expedition magazine quality. No foreground objects, people, houses, manmade objects, text or frames. No floating islands. No sky, no sun or clouds above the peaks. The jagged top edge of the range has a small amount of transparent headroom and all peaks in view. The land must completely fill the full bottom and continue out of frame to the left and right. Cutout PNG.
+
+**Hollow Crown**
+
+Photo realistic landscape layer for a film matte painting. Ultra-wide 3:1 alpine panoramic telephoto photograph from a high lookout in the Nordic winter. Completely transparent sky cutout above a continuous range. A majestic snowy volcanic coast inspired by the Faroe Islands. A distant towering, vertical-sided dark rock island with a gigantic natural rock arch through its center and a crown-like cluster of jagged summits rises out of a turquoise Nordic fjord slightly right of picture center. The arch is iconic, dark indigo broken basalt and stratified cliffs with snow on ledges. Dark blue sea visibly goes through the window. To its left, across open reflective sea, a few slender volcanic stacks protrude from the water, and a great dark sheer headland with narrow cascading white waterfalls, forested snow-capped ledges. Staggered snow-laden sea cliffs receding to pale distant blue haze. Sunlit pearl snow and soft pink alpenglow. Center of image shows lots of blue fjord water with a winding silver reflection far below the high viewpoint. Long shorelines, tiny snow-dusted spruce forests along the bottom corners. Wide, open, airy and breathtakingly detailed, natural lighting from left. Real geology, rich natural color. No foreground objects. No humans, buildings, text, sun, sky, clouds above mountaintops or artificial objects. Keep all peaks in frame with a little transparent headroom. Land and sea completely fill bottom edge, continue beyond edges at both sides. Transparent alpha PNG for the sky only. No frame.
+
+### Variants made from each original
+
+**Painterly**
+
+Preserve the exact geography and composition, transparency above the mountains, the full 3:1 aspect ratio and all edges of this wide game background, but hand paint it in a lavish winter gouache storybook illustration style with very clear large confident textured strokes, dark indigo and lavender rock shadow shapes, cornflower and turquoise blues, warm white peach illuminated snow, and saturated sky blue and turquoise for ice or water. Beautiful layered shapes and natural atmospheric perspective. No sky or clouds, transparent alpha cutout sky, rest of image opaque across entire base and both sides. No buildings text or people.
+
+**Miniature**
+
+Transform this exact mountain panorama into a magnificent handcrafted miniature Christmas village diorama of alpine mountains and firs made from fuzzy felt and white cotton batting and sprinkled fake snow. Tactile macro shot of a real tabletop model, plush smooth rounded snowy shapes and dark blue wool shadow, textured snow clumps, trees like toy bottlebrush evergreens, subtle medium blue pastel colors, tilted shallow depth but central summit line in focus. Keep exact composition and 3:1 format, full bleed all the way to the left and right and lower edges. No buildings, people, words, display base or plinth. Preserve transparent alpha above ridgeline, no sky or clouds, everything below is solid. Keep open shapes like the original.
+
+**Pixel**
+
+Redraw this wide landscape as a premium 16-bit pixel art game background texture. Match the same exact composition and outline. Old-school pixel art of mountain, cliffs and ice with stepped edges, clear blocky chunky pixel clusters, limited palette of 14 colors from ink purple and midnight blue through rich blue, bright turquoise, periwinkle, clear ice and peach white highlight. Dithered shading in crisp detailed clusters of squares. Keep the strongest landmarks and avoid busy noise or tiny details. No text, people or interface. Preserve full bleed left right bottom, transparent alpha above mountain outline. No sky. Keep panoramic 3:1 format.
+
+### Tree sheets
+
+High-end alpine game TREE TEXTURE ATLAS, transparent PNG, portrait 3:4 ratio overall. Exactly SIX fully separate winter trees, no ground, no shadows on floor, no labels. Precise regular grid of THREE columns and TWO rows with no visible grid lines. Each isolated tree perfectly centered in its own same-size 1:2 vertical rectangle. Trunks on x 1/6, 1/2, 5/6 of canvas width. Row one from y 1% to 49%, row two from y 51% to 99%. Entire tree visible, bit of transparent breathing room. No branches crossing between cells. Short dark brown visible trunk centered below each. All six are beautiful realistic asymmetric mature snowy alpine trees, organic irregular branch silhouettes, not cones. Rich dark forest green needles and deep cold shadows under thick, fresh ivory-white snow. Light from upper left. TOP ROW: THREE entirely PHOTOGRAPHIC realistic winter conifers, all different, detailed natural crisp individual needles and clumps of dazzling fluffy snow on boughs. BOTTOM ROW: same species of trees in THREE different styles. Left hand painted gouache poster in icy blues, center a real handmade tiny toy train set miniature tree, white fluffy cotton flocking over dark green branches, right 16-bit pixel art game sprite. High-detail. Keep sky, spaces between branches and around trunks transparent, no terrain or background.
+
+Append for Prism Plunge
+
+TALL Canadian mountain Englemann spruce, narrow high crown, a mix of hanging shaggy branches and very thick glacier-white snow drifts weighing down clusters. The front and rear branches obscure sections of the trunk.
+
+Append for Hollow Crown
+
+Windswept coastal pines and Scandinavian winter firs, wide irregular gnarled pads of exposed turquoise pine needles carrying hummocks of snow. Natural rough trunks peeking through gaps and lower limbs swept slightly toward the right by coastal winds.

@@ -1,4 +1,4 @@
-import { lanes, finish, sweep } from '../crown/layout.ts'
+import { lanes, finish, sweep, traverse } from '../crown/layout.ts'
 import type { Mountain } from '../terrain/levels.ts'
 import { mountainLine, routes, trailColors, valleyLength } from '../terrain/trails.ts'
 export const difficulty = (i: number) => (i < 2 ? '● Easy' : i < 4 ? '■ Intermediate' : '◆ Expert')
@@ -33,6 +33,7 @@ export function draw(
   // Each path has its own parameter. A single d scanline intersects
   // the spiral up to four times and cannot describe its topology.
   if (crown) {
+    for (let v = 598; v <= 733; v += 3) lines[6].lineTo(screenX(traverse(v)), screenY(v))
     for (const [index, branch] of [1, 2, 0].entries()) {
       const line = lines[index]
       const add = (u: number, v: number) => line.lineTo(screenX(u), screenY(v))
@@ -43,7 +44,7 @@ export function draw(
         const theta = (j * Math.PI) / 48
         add(60 + 60 * Math.sin(theta), 1160 + 60 * Math.cos(theta))
       }
-      add(0, finish)
+      for (let v = 1240; v <= finish; v += 5) add(lanes(v)[0], v)
     }
   } else
     for (let j = 0; j <= points; j++) {

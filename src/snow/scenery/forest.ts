@@ -1,3 +1,4 @@
+import { buttresses } from '../crown/columns.ts'
 import { roofHeight } from '../crown/contact.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import type { Maps } from '../rendering/renderTypes.ts'
@@ -181,6 +182,7 @@ export function forest(
       (dist < shadowRange.casterEnd + r && sunlight.intersectsSphere(sphere))
     )
   }
+  const cliffs = mountain === 'crown' ? buttresses() : []
   const active: Prop[] = []
   let lastShed = -1
   const trees: Prop[] = []
@@ -318,6 +320,14 @@ export function forest(
       // distance. Keep streaming the full pass as the weather clears.
       const fogEnd = 2.8 / air.fogDensity.value + 20
       const limit = Math.min(sceneryEnd, fogEnd)
+      for (const c of cliffs) {
+        const dist = c.d - sled.d
+        if (dist >= limit || dist < -140) continue
+        if (camera && sun && !inRange(c.x, c.y + c.h * 0.5, c.d, dist, c.width * 1.4 + c.h * 0.61))
+          continue
+        const weight = fade(dist, Math.min(221, limit - 16), limit) * fade(-dist, 95, 140)
+        put(c.name, c.x, c.y, c.d, c.yaw, c.width, c.rise, c.width, 0, 0, weight)
+      }
       const uphill = camera ? uphillLimit(camera) : -Infinity
       layer.show(uphill)
       patchFront.visible = layer.mesh.visible

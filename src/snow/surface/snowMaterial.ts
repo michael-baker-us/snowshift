@@ -278,7 +278,7 @@ export function snow(
   const frostLine = smoothstep(0.75, 0.94, scoured.r.add(fine.mul(0.7)))
   const blue =
     mountain === 'crown'
-      ? mix(vec3(0.009, 0.38, 0.59), vec3(0.38, 1, 1), frostLine)
+      ? mix(vec3(0.094, 0.34, 0.53), vec3(0.38, 1, 1), frostLine)
       : mix(vec3(0.116, 0.405, 0.61), vec3(0.77, 0.94, 1), frostLine.mul(0.72))
   material.colorNode = material.colorNode
     .mul(mix(vec3(1), vec3(0.007, 0.26, 0.77), ink))
@@ -405,7 +405,7 @@ export function snow(
     // Expose the same bedrock on steep cuts as in the rock windows.
     const bare = smoothstep(0.62, 0.79, normalWorldGeometry.y.add(grain.g.mul(0.052))).oneMinus()
     const basalt = mix(vec3(0.036, 0.041, 0.104), vec3(0.135, 0.21, 0.34), grain.g)
-    const frost = vec3(0.014, 0.32, 0.43).mul(ice).mul(air.diffuse)
+    const frost = vec3(0.032, 0.165, 0.245).mul(ice).mul(air.diffuse)
     // Hard-packed lanes meet on one continuous snowfield at the Switchyard.
     const distance = positionWorld.z.negate()
     const glaze = smoothstep(0.04, 0.31, frozen)

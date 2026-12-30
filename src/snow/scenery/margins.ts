@@ -54,5 +54,30 @@ export function forestMargins(i: number, items: Prop[]) {
       if (Math.abs(x - center(d)) > 13.3) extra(x, d, 0.085 + rand() * 0.28, false)
     }
   }
+  // A changing treeline on the glacial shoulders, beyond the three
+  // surveyed race lines. Reuse the instanced, wind-driven canopy.
+  if (inPrism) {
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 6; j++) {
+        const centre = (i + rand()) * length
+        const x0 = side * (62 + rand() * 55)
+        if (Math.cos(centre * 0.028 + side * 2) > 0.72) continue
+        for (let k = 0; k < 6; k++) {
+          const x = x0 + (rand() - 0.5) * 14,
+            d = centre + (rand() - 0.5) * 13
+          extra(x, d, 0.56 + rand() * 1.41, true)
+        }
+      }
+    }
+  }
+  if (mountain === 'crown' && i * length >= 1000 && i * length < 1270) {
+    for (let j = 0; j < 68; j++) {
+      const t = rand() * 3.1
+      const radius = 81 + rand() * 16
+      const d = 1160 + radius * Math.cos(t)
+      if (Math.floor(d / length) === i)
+        extra(60 + radius * Math.sin(t), d, 0.61 + rand() * 1.36, true)
+    }
+  }
   return margins
 }

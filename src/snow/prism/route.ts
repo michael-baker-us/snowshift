@@ -1,3 +1,4 @@
+import { cornice, knuckle, roundOver } from '../terrain/takeoffs.ts'
 import { mix, smooth, sq } from '../../shared/math.ts'
 
 export const raceGrade = 0.395
@@ -10,15 +11,88 @@ export const sectors = ['High saddle', 'Icefall', 'Eagle bowl']
 // Metres in world space. The direct line crosses a lower snow chute.
 // The two shoulders stay skiable at any speed, including after a crash.
 export const gaps = [
-  { lip: 255, x: 2, length: 46, drop: 21, grade: 0.61, depth: 10, lift: 0.342, crossing: false },
-  { lip: 789, x: -15, length: 54, drop: 21.5, grade: 0.64, depth: 14, lift: 0.38, crossing: true },
-  { lip: 1182, x: 17, length: 57, drop: 23, grade: 0.7, depth: 17, lift: 0.48, crossing: false },
-  { lip: 1690, x: -9, length: 65, drop: 29, grade: 0.77, depth: 21, lift: 0.525, crossing: true },
+  {
+    lip: 201,
+    shape: 'scoop',
+    wind: 0.84,
+    toe: 21,
+    x: 2,
+    length: 49,
+    drop: 23,
+    grade: 0.65,
+    depth: 12,
+    lift: 0.327,
+    crossing: false,
+  },
+  {
+    lip: 487,
+    shape: 'gully',
+    wind: -0.74,
+    toe: 24,
+    x: -11,
+    length: 49,
+    drop: 21,
+    grade: 0.64,
+    depth: 13,
+    lift: 0.392,
+    crossing: true,
+  },
+  {
+    lip: 842,
+    shape: 'cleft',
+    wind: -0.91,
+    toe: 20,
+    x: 13,
+    length: 55,
+    drop: 23,
+    grade: 0.69,
+    depth: 19,
+    lift: 0.463,
+    crossing: false,
+  },
+  {
+    lip: 1137,
+    shape: 'spine',
+    wind: 0.35,
+    toe: 36,
+    x: -6,
+    length: 59,
+    drop: 25,
+    grade: 0.73,
+    depth: 2.8,
+    lift: 0.347,
+    crossing: false,
+  },
+  {
+    lip: 1518,
+    shape: 'couloir',
+    wind: 0.52,
+    toe: 27,
+    x: 14,
+    length: 59,
+    drop: 25,
+    grade: 0.73,
+    depth: 18,
+    lift: 0.333,
+    crossing: true,
+  },
+  {
+    lip: 1817,
+    shape: 'bowl',
+    wind: -0.31,
+    toe: 30,
+    x: -9,
+    length: 58,
+    drop: 27,
+    grade: 0.77,
+    depth: 21,
+    lift: 0.341,
+    crossing: false,
+  },
 ] as const
 export type Gap = (typeof gaps)[number]
-export const lipWidth = 6
 export function crossing(d: number) {
-  return gaps[d < 520 ? 0 : d < 1010 ? 1 : d < 1440 ? 2 : 3]
+  return gaps[d < 353 ? 0 : d < sector ? 1 : d < 1004 ? 2 : d < 2 * sector ? 3 : d < 1684 ? 4 : 5]
 }
 
 // Survey the two bypasses once at the same spacing as streamed snow.
@@ -26,21 +100,37 @@ export function crossing(d: number) {
 function survey(d: number, side: number) {
   const gap = crossing(d)
   const t = d - gap.lip
-  const spread = smooth((t + 165) / 97) * smooth((gap.length + 145 - t) / 88)
-  const bend = Math.sin(d * 0.018) * 13 + Math.sin(d * 0.043) * 4
-  const lane = gap.x + side * (27 + Math.sin(t * 0.037 + side) * 4)
+  const longExit = gap.crossing && gap.lip < sector
+  const spread =
+    smooth((t + 132) / 84) *
+    smooth((gap.length + (longExit ? 121 : 101) - t) / (longExit ? 80 : 65))
+  const bend = Math.sin(d * 0.018) * 8 + Math.sin(d * 0.043) * 3
+  const lane = gap.x + side * (24 + Math.sin(t * 0.046 + side) * 2.45)
   const bowl = smooth((Math.abs(d - Math.round(d / sector) * sector) - 25) / 65)
   return mix(side * 5, mix(bend + side * 5, lane, spread), bowl)
 }
 const samples = (finish + 416) * 2
 const west = new Float32Array(samples)
 const east = new Float32Array(samples)
+const line = new Float32Array(samples)
 const fall = new Float32Array(samples)
 for (let i = 0; i < samples; i++) {
   const d = i * 0.5 - 96
   west[i] = survey(d, -1)
   east[i] = survey(d, 1)
+  // Connect the exits to the next lip with a carve, leaving the
+  // runout clear before the next decision.
+  let x: number = gaps[0].x
+  for (let j = 1; j < gaps.length; j++) {
+    const prior = gaps[j - 1]
+    const begin = prior.lip + prior.length + 35
+    x = mix(x, gaps[j].x, smooth((d - begin) / (gaps[j].lip - 64 - begin)))
+  }
+  line[i] = mix(x, 0, smooth((d - (finish - 83)) / 62))
   fall[i] = 4.4 * Math.sin(0.016 * d) + 1.5 * Math.sin(0.034 * d)
+}
+export function directLine(d: number) {
+  return sample(line, d)
 }
 function sample(values: Float32Array, d: number) {
   const k = (d + 96) * 2
@@ -56,17 +146,17 @@ export function bypass(d: number, side: number) {
 // under the flight line. It is possible to ride it without jumping.
 export function chute(gap: Gap, d: number) {
   const t = d - gap.lip
-  const width = 14
-  if (t < -12) return mix(gap.x + width, bypass(d, 1), smooth((-t - 48) / 74))
+  const width = gap.shape === 'couloir' ? -13 : 14
+  if (t < -12) return mix(gap.x + width, bypass(d, width), smooth((-t - 48) / 74))
   if (t > gap.length + 12)
-    return mix(gap.x - width, bypass(d, -1), smooth((t - gap.length - 48) / 74))
+    return mix(gap.x - width, bypass(d, -width), smooth((t - gap.length - 48) / 74))
   return gap.x + width * (1 - 2 * smooth((t + 12) / (gap.length + 24)))
 }
 
 export function routeDistance(x: number, d: number) {
   const gap = crossing(d)
   const t = d - gap.lip
-  const direct = Math.abs(x - gap.x) + Math.max(-135 - t, t - gap.length - 96, 0) * 0.26
+  const direct = Math.abs(x - directLine(d))
   const lower =
     gap.crossing && t > -122 && t < gap.length + 122 ? Math.abs(x - chute(gap, d)) : Infinity
   return Math.min(direct, lower, Math.abs(x - sample(west, d)), Math.abs(x - sample(east, d)))
@@ -81,14 +171,49 @@ export function ravine(x: number, d: number) {
   const u = x - gap.x
   if (t <= -80 || end >= 80 || Math.abs(u) > 24) return 0
   const lower = gap.crossing
-    ? smooth((7.5 - Math.abs(x - chute(gap, d))) / 3.5) *
+    ? smooth((9.6 - Math.abs(x - chute(gap, d))) / 5.1) *
+      smooth((21 - Math.abs(u)) / 5) *
       smooth((t + 80) / 78) *
-      smooth((80 - end) / 78)
+      smooth((80 - end) / 65)
     : 0
   if (t <= 0 || end >= 32) return lower
-  const reach = 17.5 + 1.15 * Math.sin(d * 0.24) - Math.abs(u)
-  const far = end - u * Math.sign(gap.x) * 0.6
-  return Math.max(lower, smooth(reach / 7) * smooth(t / 10) * smooth((5 - far) / 20))
+  // Surface and ice follow the actual drainage. Leave the flanking
+  // pistes continuous even where the gully crosses the fall line.
+  const bank = smooth((19 - Math.abs(u)) / 7)
+  const lip = smooth(t / 9)
+  const phase = t / gap.length
+  const drift = 2.1 * Math.sin(u * 0.59 + gap.wind) + 0.83 * Math.sin(u * 1.47 + t * 0.19)
+  const diagonal = t - gap.wind * u * 1.3 + drift
+  switch (gap.shape) {
+    case 'scoop': {
+      const basin = sq((u + 3 * Math.sin(phase * 4)) / 17) + sq((diagonal - 25) / 28)
+      return lip * smooth((1 - basin) / 0.79)
+    }
+    case 'gully':
+      // A single creek crossing. The two banks grow into opposite sides.
+      return lower
+    case 'cleft': {
+      const slot = u + 6 * Math.sin(t * 0.086) - 1.4 * Math.cos(t * 0.24)
+      return lip * smooth(-end / 22) * smooth((12 - Math.abs(slot)) / 9) * bank
+    }
+    case 'spine': {
+      const fan = 5 * Math.sin(phase * 3.1) + drift * 0.61
+      return lip * smooth(-end / 26) * smooth((17 - Math.abs(u - fan)) / 11) * bank
+    }
+    case 'couloir':
+      return Math.max(lower, lip * smooth((43 - diagonal) / 21) * bank * 0.69)
+    case 'bowl': {
+      const radius = 9 + 6 * smooth(t / 29)
+      const ridge = Math.abs(u + 2.5 * Math.cos(t * 0.2) + drift * 0.55)
+      return (
+        lip *
+        smooth(-end / 17) *
+        smooth((gap.length - 4 - diagonal) / 25) *
+        smooth((radius - ridge) / 8) *
+        bank
+      )
+    }
+  }
 }
 
 function baseHeight(x: number, d: number) {
@@ -105,10 +230,7 @@ export function raceHeight(x: number, d: number, lane = routeDistance(x, d)) {
   const t = d - gap.lip
   const u = Math.abs(x - gap.x)
   // The trough and snow lip are separate. Only the marked cornice launches.
-  const ramp =
-    t >= -32 && t <= 7 && u < lipWidth + 3
-      ? gap.lift * 16 * sq(1 + t / (t > 0 ? -7 : 32)) * smooth((lipWidth + 3 - u) / 3)
-      : 0
+  const ramp = cornice(gap.lift, t, x - gap.x, gap.wind)
   const bank = smooth((lane - 6) / 14)
   const apron = Math.max(0, Math.abs(x) - 42)
   const wall = Math.max(0, Math.abs(x) - 138 - 8 * Math.sin(d * 0.033))
@@ -116,7 +238,7 @@ export function raceHeight(x: number, d: number, lane = routeDistance(x, d)) {
   const ridge = 4.5 + 2.15 * Math.sin(x * 0.16 + d * 0.048) + 1.3 * Math.cos(x * 0.21 - d * 0.063)
   const cut = ravine(x, d)
   const crags =
-    cut > 0 && !gap.crossing
+    cut > 0 && !gap.crossing && gap.shape !== 'spine'
       ? (1 - cut) *
         cut *
         (Math.sin(x * 1.45 + d * 0.51) + 0.71 * Math.cos(x * 2.45 - d * 1.13)) *
@@ -131,13 +253,18 @@ export function raceHeight(x: number, d: number, lane = routeDistance(x, d)) {
     gap.depth * cut +
     crags
   const end = t - gap.length
-  if (end < -14 || end > 62 || u >= 10) return ground
+  if (end < -40 || end > 94 || u >= 15) return ground
   const across =
-    smooth((10 - u) / 4) * (gap.crossing ? smooth((Math.abs(x - chute(gap, d)) - 4.2) / 2.2) : 1)
+    knuckle(end, x - gap.x, gap.toe, gap.wind) *
+    (gap.crossing ? smooth((Math.abs(x - chute(gap, d)) - 6) / 3.4) : 1)
   // Meet the incoming trajectory on sloped snow and ease back to the
   // hillside. Keep the lower crossing clear of the landing shoulder.
   const lip = baseHeight(gap.x, gap.lip) + gap.lift * 16
   const runout = ((gap.grade - raceGrade) * sq(Math.max(0, end - 16))) / 52
   const landing = lip - gap.drop - end * gap.grade + runout
-  return mix(ground, landing, across * smooth((end + 14) / 13) * smooth((62 - end) / 41))
+  return mix(
+    ground,
+    landing - roundOver(end, x - gap.x, gap.grade),
+    across * smooth((94 - end) / 73),
+  )
 }

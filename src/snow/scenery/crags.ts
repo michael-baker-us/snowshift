@@ -1,112 +1,109 @@
-import { attribute, positionWorld, smoothstep, sin, vec3, mix } from 'three/tsl'
 import * as T from 'three/webgpu'
-import { random } from '../../shared/math.ts'
+import { attribute, mix, positionWorld, smoothstep, texture, vec2, vec3 } from 'three/tsl'
 import type { ArtStyle } from '../../shared/art.ts'
+import type { Maps } from '../rendering/renderTypes.ts'
+import type { Air } from '../atmosphere/weather.ts'
+import { pigment } from './pigment.ts'
 
 export type Point = [number, number, number]
-// Build in trail coordinates (x, elevation, downhill metres). Each band is
-// one draw and each triangular face has its own cleavage and lit normal.
-export function outcrop(style: ArtStyle, seed: number) {
-  const rand = random(seed)
+export type Relief = { style: ArtStyle; detail: T.Texture; maps: Maps | null; air: Air }
+export const Surface = {
+  Basalt: 0,
+  Slate: 1,
+  Rime: 2,
+  Snow: 3,
+  Ice: 4,
+  Frost: 5,
+  Flag: 6,
+  Post: 7,
+  Gold: 8,
+} as const
+export type Surface = (typeof Surface)[keyof typeof Surface]
+const palette = [
+  '#3c4053',
+  '#737788',
+  '#a3bdcf',
+  '#eff9ff',
+  '#29aec6',
+  '#a1edf4',
+  '#ff6822',
+  '#1d2740',
+  '#ffbf00',
+].map((c) => new T.Color(c))
+
+// The shared rock shader follows the same material choices as the scattered
+// boulders. World coordinates carry strata across joints and around corners.
+function material({ style, detail, maps, air }: Relief) {
+  const mat = new T.MeshLambertNodeMaterial({ side: T.DoubleSide, flatShading: style === 'poly' })
+  const dye = attribute('tint', 'vec3')
+  const turquoise = dye.g.sub(dye.r).max(0)
+  const signal = dye.r.sub(dye.b).max(0)
+  const p = positionWorld
+  const uv = vec2(p.x.add(p.z.mul(0.79)), p.y.add(p.x.mul(0.21)).sub(p.z.mul(0.12)))
+  let color = pigment(style, detail, dye)
+  if (maps) {
+    // Broken strata and much finer grains use oblique projections with
+    // different axes so no one view sees continuous tiled stone.
+    const seam = texture(detail, uv.mul(vec2(0.026, 0.091))).r
+    const rock = texture(maps.rock, uv.mul(vec2(0.066, 0.12)).add(seam.mul(0.062))).rgb
+    const grit = texture(maps.rock, vec2(p.z.sub(p.x), p.y).mul(0.34)).g
+    const value = rock.mul(3.7).add(grit.mul(1.4)).add(0.31)
+    const cap = smoothstep(0.23, 0.82, dye.r)
+    color = dye.mul(mix(value, vec3(seam.mul(0.23).add(0.88)), cap))
+  } else if (style === 'painterly') {
+    const wash = texture(detail, uv.mul(vec2(0.029, 0.23))).g
+    color = color.mul(mix(vec3(0.59, 0.69, 1.26), vec3(1.52, 0.98, 1.09), wash))
+  }
+  mat.colorNode = color
+  mat.emissiveNode = vec3(0.012, 0.32, 0.43)
+    .mul(turquoise)
+    .mul(air.diffuse)
+    .add(vec3(0.39, 0.056, 0.004).mul(signal))
+  mat.receivedShadowNode = air.shadowFade
+  return mat
+}
+
+// Indexed strips retain continuous normals around the rim. Only Poly
+// requests flat shading. Coordinates are x, elevation and downhill metres.
+export function outcrop(look: Relief) {
   const points: number[] = [],
-    colors: number[] = []
-  const palette = [
-    '#354060',
-    '#627394',
-    '#95b0d0',
-    '#e6f5ff',
-    '#31bdd5',
-    '#96f5ff',
-    '#ff6428',
-    '#172640',
-  ].map((hex) => new T.Color(hex))
-  if (style === 'miniature') palette[0].set('#666281')
-  if (style === 'painterly') palette[1].set('#6771ac')
-  if (style === 'pixel') palette[0].set('#343964')
-  const tri = (a: Point, b: Point, c: Point, index: number, light = 1) => {
-    const tint = palette[index]
-    const v = light * (0.78 + rand() * 0.4)
-    for (const p of [a, b, c]) {
-      points.push(p[0], p[1], -p[2])
-      colors.push(tint.r * v, tint.g * v, tint.b * v)
-    }
+    colors: number[] = [],
+    indices: number[] = []
+  function vertex([x, y, d]: Point, index: Surface, light = 1) {
+    const dye = palette[index]
+    const i = points.length / 3
+    points.push(x, y, -d)
+    colors.push(dye.r * light, dye.g * light, dye.b * light)
+    return i
   }
-  const quad = (a: Point, b: Point, c: Point, d: Point, index: number, light = 1) => {
-    tri(a, b, c, index, light)
-    tri(a, c, d, index, light)
-  }
-  function spire(x: number, y: number, d: number, r: number, h: number, lean: number, ice = false) {
-    const n = style === 'poly' ? 6 : 9
-    const off = rand()
-    const ring = Array.from({ length: n }, (_, i) => {
-      const a = off + (i * 2 * Math.PI) / n
-      return [Math.cos(a) * (0.78 + rand() * 0.27), Math.sin(a), rand() - 0.5]
-    })
-    let prev: Point[] = []
-    const toe = ice ? 1.08 : 1.38
-    for (const [t, w, k] of [
-      [0, toe, 0],
-      [0.42, 1.08, 0],
-      [0.68, 0.93, 0],
-      [0.91, 0.67, 1],
-      [0.958, 0.66, 2],
-      [0.973, 0.73, 3],
-      [1, 0.49, 3],
-    ]) {
-      const next = ring.map(([u, v, z], i): Point => {
-        const facet = t < 0.92 ? Math.sin(i * 23 + 13 * t) * 0.13 : 0
-        const rime = ice || style === 'miniature' ? 0.54 : 1
-        return [
-          x + lean * t + r * u * (w + facet),
-          y + h * t + Math.min(0.24 * h, 1.58 * r) * z * t * rime,
-          d + r * v * (w + facet),
-        ]
-      })
-      if (prev.length)
-        for (let i = 0; i < n; i++) {
-          const j = (i + 1) % n
-          quad(
-            prev[i],
-            next[i],
-            next[j],
-            prev[j],
-            k === 3 ? 3 : ice ? (i % 3 === 1 ? 5 : 4) : k === 2 ? 2 : i % 4 === 0 ? 1 : k,
-            0.7 + 0.46 * t,
-          )
-          if (t === 1) tri(next[i], [x + lean, y + h * 1.047, d], next[j], 3)
+  function strip(closed = false) {
+    let previous: number[] | undefined
+    return (row: number[]) => {
+      if (previous)
+        for (let j = closed ? 0 : 1; j < row.length; j++) {
+          const k = (j + row.length - 1) % row.length
+          indices.push(previous[k], previous[j], row[j], previous[k], row[j], row[k])
         }
-      prev = next
+      previous = row
     }
+  }
+  function tri(a: Point, b: Point, c: Point, i: Surface, v = 1) {
+    indices.push(vertex(a, i, v), vertex(b, i, v), vertex(c, i, v))
+  }
+  function quad(a: Point, b: Point, c: Point, d: Point, i: Surface, v = 1) {
+    const l = vertex(a, i, v),
+      r = vertex(c, i, v)
+    indices.push(l, vertex(b, i, v), r, l, r, vertex(d, i, v))
   }
   function mesh() {
     const geo = new T.BufferGeometry()
+    geo.setIndex(indices)
     geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    geo.setAttribute('tint', new T.Float32BufferAttribute(colors, 3))
     geo.computeVertexNormals()
-    const rock = new T.Mesh(
-      geo,
-      new T.MeshLambertNodeMaterial({ side: T.DoubleSide, vertexColors: true }),
-    )
-    const dye = attribute('color', 'vec3')
-    const blueIce = dye.g.sub(dye.r).max(0)
-    const signal = dye.r.sub(dye.b).max(0)
-    rock.material.emissiveNode = vec3(0.009, 0.145, 0.19)
-      .mul(blueIce)
-      .add(vec3(0.41, 0.047, 0.003).mul(signal))
-    if (style === 'original' || style === 'painterly') {
-      // Interrupted slate strata and vertical seams only on dark faces.
-      const p = positionWorld
-      const stratum = p.y
-        .add(p.x.mul(0.26))
-        .sub(p.z.mul(0.16))
-        .add(sin(p.x.mul(0.63)))
-      const joint = sin(p.x.add(p.z.mul(0.8)).mul(5.6).add(p.y.mul(0.76)))
-      const vein = sin(stratum.mul(3.6).add(joint.mul(0.62)))
-      const crystal = smoothstep(0.83, 0.99, vein).mul(0.29).add(joint.mul(0.072)).add(0.9)
-      rock.material.colorNode = mix(vec3(crystal), vec3(1), smoothstep(0.16, 0.56, dye.g))
-    }
-    rock.receiveShadow = true
-    return rock
+    const part = new T.Mesh(geo, material(look))
+    part.receiveShadow = true
+    return part
   }
-  return { tri, quad, spire, mesh, rand }
+  return { strip, vertex, tri, quad, mesh }
 }

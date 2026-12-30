@@ -1,7 +1,8 @@
+import { lipWidth } from '../terrain/takeoffs.ts'
 import { tick } from '../physics/physicsClock.ts'
 import type { Sled } from '../physics/sled.ts'
 import type { Impact, Rider } from '../types.ts'
-import { chute, finish, gates, lipWidth, ravine, startLine, type Gap } from './route.ts'
+import { chute, finish, gates, ravine, startLine, type Gap } from './route.ts'
 
 export type Category = Rider | 'mixed'
 export function raceTime(seconds: number) {

@@ -1,3 +1,6 @@
+import { landmarks } from './landmarks.ts'
+import { deck } from '../crown/layout.ts'
+import { nearby } from '../crown/basalt.ts'
 import { crossing, routeDistance, gates } from '../prism/route.ts'
 import { mountainLimit, trailGap } from './trails.ts'
 import { random, sq } from '../../shared/math.ts'
@@ -8,7 +11,7 @@ import { growForest } from './woodland.ts'
 
 // Heights measured from the buried origins of the three Blender variants.
 // Flatten large outcrops beside the trail and share the cap with collision.
-const rockTops = [1.13, 1.73, 0.93]
+export const rockTops = [1.13, 1.73, 0.93]
 export function rockShape(x: number, d: number, scale: number, bank: number) {
   const variant = Math.abs(Math.floor(x * 93 + d * 31)) % 3
   const width = scale * (bank < 14 ? [0.83, 0.81, 0.88][variant] : 1)
@@ -50,22 +53,30 @@ export function section(index: number) {
       if ((base + t > 990 && base + t < 1340) || gap < 16 || Math.abs(x) < 58) continue
       add(rand() < 0.32 ? 'Rock' : 'Spruce', x, t, 1 + rand() * 1.55, rand() * 6.28)
     }
+    // Islands of timber break up the bare benches. Reserve both floors,
+    // the middle-to-gully drop and the full approach to the spiral.
+    const grove = random(73443 + index * 23)
+    for (let i = 0; i < 81; i++) {
+      const t = grove() * length,
+        d = base + t
+      const x = (grove() - 0.5) * 126
+      if ((d > 977 && d < 1338) || Math.abs(x) < 12 || trailGap('crown', x, d) < 12.8) continue
+      if (d > 865 && d < 1035 && Math.abs(x) < 22) continue
+      if (x > 0 && x < 40 && d < 350 && d > 55) continue
+      if (deck(x, d) || deck(x - 4, d) || deck(x + 4, d)) continue
+      if (Math.abs(height(x + 1, d) - height(x - 1, d)) > 1.34) continue
+      if (nearby(d)?.some(([cx, , cd, r]) => sq(cx - x) + sq(cd - d) < sq(r + 2))) continue
+      const scale = 0.58 + grove() ** 1.4 * 1.18
+      if (props.some((p) => sq(p.x - x) + sq(p.d - d) < sq(2.7 + scale + solidRadius(p)))) continue
+      add('Spruce', x, t, scale, grove() * 6.28)
+    }
+    landmarks(true, base, length, add)
     return growForest(props, center, random(412 + index))
   }
   if (inPrism) {
     // Broken ribs of granite divide the packed trails. Clear all three
     // lines through the approaches and keep the lower chutes rideable.
     for (const side of [-1, 1]) {
-      // Tall rock teeth flank the cut, breaking up the ice walls.
-      const cut = crossing(base)
-      for (let n = 0; n < 5; n++) {
-        const d = cut.lip + 6 + ((cut.length - 11) * (n + (side + 1) * 0.21)) / 5
-        if (d < base || d >= base + length) continue
-        const x = cut.x + side * (15.6 + rand() * 1.6)
-        const rock = add('Rock', x, d - base, 1.4 + rand() * 1.4, rand() * 6)
-        rock.rock!.top *= 2.1
-        rock.rock!.rise *= 2.1
-      }
       for (let i = 0; i < 94; i++) {
         const t = rand() * (length - 4) + 2
         const d = base + t
@@ -87,6 +98,7 @@ export function section(index: number) {
         }
       }
     }
+    landmarks(false, base, length, add)
     return growForest(props, center, random(924 + index * 611))
   }
   if (inPark) {

@@ -15,17 +15,26 @@ function profile(angle: number, layer: number, range: Range) {
   const tooth = (center: number, rise: number, left: number, right: number) =>
     rise - Math.abs(a - center) * (a < center ? left : right)
   if (range === 'crown') {
-    const stacks = Math.max(
-      tooth(-0.25, 0.094, 2.35, 3.4),
-      tooth(-0.307, 0.063, 2.3, 3.1),
-      tooth(-0.17, 0.017, 3.6, 4.1),
-      tooth(0.17, -0.089, 6, 4.5),
-      tooth(0.32, 0.119, 1.94, 1.34),
-      tooth(0.39, 0.087, 1.83, 1.96),
-    )
-    const isles = -0.134 + 0.039 * Math.sin(24 * a + layer) + 0.021 * Math.cos(9 * a)
+    // Low islands behind a pierced headland, with detached stacks to port.
+    const isles = -0.105 + 0.033 * Math.sin(18 * a + layer) + 0.035 * Math.cos(8 * a)
+    if (layer) return isles - 0.061 * layer
+    const island = 0.052 - 1.47 * Math.max(0, Math.abs(a - 0.206) - 0.112)
     return (
-      (layer === 0 ? Math.max(stacks, isles) : isles - 0.052 * layer) + 0.005 * Math.cos(123 * a)
+      Math.max(
+        island,
+        isles,
+        tooth(-0.71, 0.104, 0.61, 0.84),
+        tooth(-0.51, 0.027, 0.77, 1.75),
+        tooth(-0.37, -0.047, 4, 4),
+        tooth(-0.294, -0.009, 2.64, 4.13),
+        tooth(-0.195, -0.089, 6, 4.5),
+        tooth(0.121, 0.095, 2.2, 2.4),
+        tooth(0.196, 0.135, 1.92, 1.3),
+        tooth(0.262, 0.148, 2.78, 1.37),
+        tooth(0.356, 0.078, 3.03, 1.35),
+        tooth(0.715, 0.043, 1.04, 1.4),
+      ) +
+      0.007 * Math.cos(123 * a)
     )
   }
   if (range === 'prism') {
@@ -36,13 +45,16 @@ function profile(angle: number, layer: number, range: Range) {
       const cut = 0.081 * (1 - unit(Math.abs(a + 0.015) * 5))
       return -0.021 - 0.076 * layer - cut + rib + 0.014 * Math.sin(83 * a)
     }
+    const terrace =
+      0.117 - 0.048 * Math.abs(a + 0.43) - 0.78 * Math.max(0, Math.abs(a + 0.452) - 0.12)
     const massif = Math.max(
-      tooth(-0.246, 0.207, 1.05, 1.32),
-      tooth(-0.35, 0.114, 1.36, 1.86),
-      tooth(-0.113, 0.013, 1.43, 2.05),
-      tooth(0.209, 0.158, 1.76, 0.81),
-      tooth(0.145, 0.051, 1.46, 2.24),
-      tooth(0.58, 0.118, 0.96, 1.24),
+      terrace,
+      tooth(-0.28, 0.067, 1.2, 0.74),
+      tooth(-0.126, -0.042, 1.4, 1.7),
+      tooth(0.237, -0.03, 1.1, 1.84),
+      tooth(0.454, 0.041, 0.89, 1.44),
+      tooth(0.568, 0.113, 1.12, 1.84),
+      tooth(0.725, 0.047, 0.89, 1.44),
     )
     return Math.max(massif, -0.13 + 0.048 * Math.cos(26 * a)) + 0.009 * Math.sin(185 * a)
   }
@@ -171,7 +183,21 @@ export function polyRange(air: Air, range: Range) {
     const tops = air.diffuse.mul(mix(vec3(0.51, 0.69, 0.81), vec3(2.09, 1.88, 1.024), band))
     ridges = mix(ridges, tops, sea.mul(air.storm.oneMinus()))
   }
-  if (range === 'crown') ridges = fjord(dir, ridges, air)
+  if (range === 'crown') {
+    // Cut the window through the nearest visible silhouette. At its foot
+    // retain the sea, which is drawn in this same non-depth-writing pass.
+    const u = dir.x.sub(0.192).div(0.068).abs()
+    const vault = dir.y.add(0.105).div(0.078).max(0)
+    const opening = u
+      .mul(u)
+      .add(vault.mul(vault))
+      .lessThan(1)
+      .and(dir.z.lessThan(0))
+      .and(dir.y.greaterThan(-0.18))
+      .and(layer.lessThan(0.5))
+    mat.maskNode = opening.not()
+    ridges = fjord(dir, ridges, air)
+  }
   ridges = mix(ridges, air.fog, air.storm.mul(0.51))
   const valley = smoothstep(-0.16, 0.154, dir.y).mul(-0.45).add(1.06)
   const haze = air.hazeAmount.mul(valley).add(air.cover.mul(0.18)).clamp()

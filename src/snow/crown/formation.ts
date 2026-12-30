@@ -1,4 +1,4 @@
-import { columns, portals } from './basalt.ts'
+import { columns } from './basalt.ts'
 import {
   attribute,
   positionWorld,
@@ -9,8 +9,10 @@ import {
 import type { forest } from '../scenery/forest.ts'
 import { start } from './clock.ts'
 import * as T from 'three/webgpu'
-import { outcrop, type Point } from '../scenery/crags.ts'
-import type { ArtStyle } from '../../shared/art.ts'
+import { outcrop, Surface, type Point, type Relief } from '../scenery/crags.ts'
+import { jumps } from './jumps.ts'
+import { lipWidth } from '../terrain/takeoffs.ts'
+import { iceFall } from './columns.ts'
 import {
   finish,
   spiral,
@@ -22,11 +24,12 @@ import {
   ceiling,
   ground,
   lanes,
+  traverse,
   type Arch,
 } from './layout.ts'
 
-function stoneBridge(a: Arch, snow: T.Material, style: ArtStyle) {
-  const rock = outcrop(style, a.cross)
+function stoneBridge(a: Arch, snow: T.Material, look: Relief) {
+  const rock = outcrop(look)
   const geometry = new T.BufferGeometry()
   const positions: number[] = [],
     lateral: number[] = [],
@@ -62,62 +65,51 @@ function stoneBridge(a: Arch, snow: T.Material, style: ArtStyle) {
   roof.receiveShadow = true
   roof.castShadow = true
   for (const side of [-1, 1]) {
-    let prev: Point[] = []
+    const row = rock.strip()
     for (let j = 0; j <= 168; j++) {
       const [x, d] = point(a, j / 168, side * a.width)
       const top = high(a, x, d)
-      const floor = ceiling(a, x, d)
-      const cap = 0.45 + 0.34 * Math.sin(0.63 * d) + 0.19 * Math.cos(1.26 * d)
-      const face = (v: number, y: number): Point =>
-        a === spiral ? [x, y, d - v * side] : [x + v * side, y, d]
-      const points = [
-        face(0, top + 0.096),
-        face(0.46, top - 0.14),
-        face(0.32, top - 0.54 - cap),
-        face(0, top - 0.74 - cap),
-        face(rock.rand() * 1.45 + 0.35, top - 1.65 - cap),
-        face(rock.rand() * 1.7 + 0.64, top * 0.38 + floor * 0.62),
-        face(0, floor),
-      ]
-      if (prev.length)
-        for (let i = 0; i < points.length - 1; i++) {
-          rock.quad(
-            prev[i],
-            points[i],
-            points[i + 1],
-            prev[i + 1],
-            i < 2
-              ? 3
-              : i === 2
-                ? 2
-                : i === 5
-                  ? a === windowArch || x > 11
-                    ? 4
-                    : 1
-                  : j % 8 < 2
-                    ? 1
-                    : 0,
-            i < 3 ? 1.12 : 1,
-          )
-        }
-      prev = points
+      const bottom = ceiling(a, x, d)
+      const h = top - bottom
+      const ripple = Math.sin(0.33 * j + Math.sin(0.135 * j) * 3)
+      const layer = 0.42 + 0.07 * Math.sin(j * 0.097)
+      const cap =
+        (look.style === 'miniature' ? 1.46 : 1) * (0.94 + 0.27 * ripple + 0.14 * Math.cos(j))
+      const r = 0.59 + 0.34 * ripple + 0.26 * Math.cos(1.49 * j)
+      const face = (v: number, y: number, tint: Surface, gain = 1) => {
+        const pt: Point = a === spiral ? [x, y, d - v * side] : [x + v * side, y, d]
+        return rock.vertex(pt, tint, gain)
+      }
+      const wet = a === windowArch || x > 11
+      row([
+        face(0, top + 0.096, Surface.Snow),
+        face(0.52, top + 0.048, Surface.Snow),
+        face(0.85, top - 0.28 * cap, Surface.Snow),
+        face(0.8, top - 0.88 * cap, Surface.Rime),
+        face(0.46, top - 1.12 * cap, Surface.Basalt, 0.52),
+        face(0.82 + r, top - 0.35 * h, Surface.Slate, 0.61 + r * 0.38),
+        face(0.25 + r, top - h * layer, Surface.Basalt, 0.87),
+        face(0.38 + r * 1.34, top - h * (layer + 0.1), Surface.Slate, 0.75),
+        face(0.46 + r, top - h * 0.73, wet ? Surface.Ice : Surface.Basalt, 0.6),
+        face(0.69 * r, top - h * 0.89, wet ? Surface.Ice : Surface.Slate, 0.85 + r * 0.47),
+        face(0, bottom, wet ? Surface.Frost : Surface.Rime, 0.73),
+      ])
     }
   }
-  for (let d = 0; d < 168; d++) {
-    const under = (d: number, u: number): Point => {
-      const [x, z] = point(a, d / 168, u)
-      return [x, ceiling(a, x, z), z]
-    }
-    for (let u = -a.width; u < a.width; u += 2) {
-      rock.quad(
-        under(d, u),
-        under(d, u + 2),
-        under(d + 1, u + 2),
-        under(d + 1, u),
-        u < -5 ? 4 : 1,
-        0.78,
+  const soffit = rock.strip()
+  for (let j = 0; j <= 168; j++) {
+    const row = []
+    for (let u = -a.width; u <= a.width; u++) {
+      const [x, z] = point(a, j / 168, u)
+      row.push(
+        rock.vertex(
+          [x, ceiling(a, x, z), z],
+          u < -5 || a === windowArch ? Surface.Ice : Surface.Slate,
+          0.87,
+        ),
       )
     }
+    soffit(row)
   }
   const body = rock.mesh()
   body.castShadow = true
@@ -127,7 +119,7 @@ function stoneBridge(a: Arch, snow: T.Material, style: ArtStyle) {
 export function crownGeometry(
   scene: T.Scene,
   { ground: snow, rider, eye }: ReturnType<typeof forest>,
-  style: ArtStyle,
+  look: Relief,
 ) {
   // Cut a soft aperture in rock only on the segment from rider to lens.
   // The other side of the arch and the snow below stay in the depth pass.
@@ -145,17 +137,18 @@ export function crownGeometry(
   snow.maskNode = (snow.maskNode as T.Node<'bool'>).and(mask.or(overpass.not()))
   const spans: { objects: T.Mesh[]; from: number; to: number }[] = []
   for (const a of arches) {
-    const { roof, body } = stoneBridge(a, snow, style)
+    const { roof, body } = stoneBridge(a, snow, look)
     body.material.maskNode = mask
     scene.add(roof, body)
     spans.push({ objects: [roof, body], from: a.cross - 85, to: a.cross + 85 })
   }
-  const { tri, quad, mesh, rand } = outcrop(style, 329)
+  const { tri, quad, mesh } = outcrop(look)
   const groups = new Map<number, ReturnType<typeof outcrop>>()
   for (const shape of columns) {
+    if (!shape[6]) continue
     const i = Math.floor(shape[2] / 220)
-    if (!groups.has(i)) groups.set(i, outcrop(style, i + 981))
-    groups.get(i)!.spire(...shape)
+    if (!groups.has(i)) groups.set(i, outcrop(look))
+    iceFall(groups.get(i)!, look.style, shape)
   }
   for (const [i, group] of groups) {
     const part = group.mesh()
@@ -171,47 +164,24 @@ export function crownGeometry(
   }
   for (let d = 30; d < 410; d += 21) {
     const [top, mid, low] = lanes(d)
-    flag(mid + 4, d, ground(mid + 4, d))
+    if (d < 259) flag(mid + 6, d, ground(mid + 6, d))
     if (d > 90 && d < 377) {
       flag(low + 7, d, ground(low + 7, d))
       const x = top + 12
       flag(x, d, d >= 136 && d <= 304 ? high(arches[0], x, d) : ground(x, d))
     }
   }
-  function portal(x: number, d: number, width: number, h: number) {
-    const y = ground(x, d)
-    // A pierced tor with a thick, snow-capped crown.
-    let prev: Point[] = []
-    for (let i = -20; i <= 20; i++) {
-      const u = i / 20
-      const b = x + width * u
-      const roof =
-        y + h - 11 + rand() * 1.15 - 5 * u * u + 3.4 * Math.cos(5 * u) + 2.6 * Math.sin(7 * u)
-      const hole = y + (h - 25) * Math.sqrt(1 - u * u) + Math.sin(i * 0.9)
-      const next: Point[] = [
-        [b, hole, d - 5],
-        [b, roof - 2, d - 7],
-        [b, roof, d - 7],
-        [b, roof, d + 7],
-        [b, roof - 3, d + 7],
-        [b, hole, d + 5],
-      ]
-      if (prev.length)
-        for (let j = 0; j < 6; j++) {
-          const k = (j + 1) % 6
-          quad(prev[j], next[j], next[k], prev[k], j === 0 ? 0 : j === 5 ? 1 : 3)
-        }
-      prev = next
-    }
-  }
-  for (const [x, d, width, h] of portals) portal(x, d, width, h)
   for (let d = 464; d < 980; d += 17) {
     const [top, mid, low] = lanes(d)
     const x = top - 10
     if (Math.abs(mid - top) > 15)
       flag(x, d, d >= 728 && d <= 896 ? high(windowArch, x, d) : ground(x, d))
-    if (d < 735 || d > 900) flag(mid + 7, d, ground(mid + 7, d))
-    if (d < 915) flag(low - 8, d, ground(low - 8, d))
+    if (d < 735) flag(mid + 7, d, ground(mid + 7, d))
+    if (d < 915 && (d < 504 || d > 650)) flag(low - 8, d, ground(low - 8, d))
+  }
+  for (let d = 620; d <= 727; d += 19) {
+    const x = traverse(d) - 6
+    flag(x, d, ground(x, d))
   }
   for (let i = 0; i < 9; i++) {
     const d = 1010 + i * 12
@@ -225,8 +195,25 @@ export function crownGeometry(
     flag(x, d, ground(x, d))
   }
   for (let d = 1230; d < finish; d += 28) {
-    flag(-12, d, ground(-12, d))
+    for (const side of [-1, 1]) {
+      const x = side * (lanes(d)[2] + 7)
+      flag(x, d, ground(x, d))
+    }
   }
+  for (const { lip, x, length } of jumps)
+    for (const side of [-1, 1]) {
+      for (const d of [lip - 24, lip - 11, lip, lip + length + 13]) {
+        const u = x + side * (lipWidth + (d === lip ? 0 : 1))
+        const h = ground(u, d)
+        const p = (dx: number, dy: number): Point => [u + dx * side, h + dy, d + dx * 0.24]
+        const y = d === lip ? 3.9 : 2.45
+        quad(p(-0.06, -0.3), p(0.06, -0.3), p(0.06, y), p(-0.06, y), Surface.Post)
+        for (let i = 0; i < 2; i++) {
+          const v = y - 0.67 * i
+          tri(p(0, v), p(1.64, v - 0.27), p(0, v - 0.57), Surface.Gold, 1.6)
+        }
+      }
+    }
   for (const d of [start, finish]) {
     const y = ground(0, d)
     for (const x of [-11, 11]) {

@@ -1,3 +1,4 @@
+import { jumps, jumpAt } from '../src/snow/crown/jumps.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Rider } from '../src/snow/types.ts'
@@ -6,6 +7,7 @@ import { start } from '../src/snow/crown/clock.ts'
 import {
   arches,
   point,
+  traverse,
   lanes,
   arc,
   sweep,
@@ -24,12 +26,25 @@ import { section } from '../src/snow/terrain/course.ts'
 import { selectLevel } from '../src/snow/terrain/park.ts'
 
 selectLevel('crown')
-const props = Array.from({ length: 24 }, (_, i) => section(i))
-const tiles = props.map((_, i) => props.slice(Math.max(0, i - 1), i + 2).flat())
+function scenery() {
+  const props = Array.from({ length: 24 }, (_, i) => section(i))
+  return props.map((_, i) => props.slice(Math.max(0, i - 1), i + 2).flat())
+}
 
 // Stick only. The driver looks down the next half second of trail. In
 // the switchback, aim around the tower until the return chute is visible.
-function replay(rider: Rider, enter: number, exit = enter, drop = false) {
+function replay(
+  rider: Rider,
+  enter: number,
+  exit = enter,
+  route: 'marked' | 'drop' | 'link' | 'bypass' = 'marked',
+  tuck = false,
+) {
+  const tiles = scenery(),
+    untimed = scenery()
+  const drop = route === 'drop'
+  const airs: number[] = []
+  let launch: (typeof jumps)[number] | undefined
   const s = new Sled(),
     plain = new Sled(false)
   assert.equal(plain.crown, undefined)
@@ -47,7 +62,16 @@ function replay(rider: Rider, enter: number, exit = enter, drop = false) {
   for (let i = 0; i < 16000 && !s.crown!.complete; i++) {
     const line = s.d < 593 ? (drop && s.d < 119 ? 1 : enter) : exit
     const ahead = s.d + s.v * 0.67
-    const target = loop === 3 ? 0 : lanes(ahead)[line]
+    let target = loop === 3 ? 0 : lanes(ahead)[line]
+    if (route === 'link') {
+      if (ahead >= 421 && ahead < 598) target = lanes(ahead)[2]
+      if (ahead >= 598 && ahead < 733) target = traverse(ahead)
+    } else if (route === 'bypass') {
+      if (ahead >= 421) target = lanes(ahead)[1]
+      if (ahead > 850 && ahead < 1050)
+        target = 12 * Math.min(1, (ahead - 850) / 60, (1050 - ahead) / 45)
+      if (ahead > 1250) target = lanes(ahead)[2]
+    }
     let turn = (target - s.x - s.vx * 0.61) / 6
     if (line === 0 && s.d >= 1118 && !loop) loop = 1
     if (loop === 1 && s.x >= 60) loop = 2
@@ -66,10 +90,30 @@ function replay(rider: Rider, enter: number, exit = enter, drop = false) {
       turn = (Math.sin(targetT) * s.v - Math.cos(targetT) * s.vx + offset * 1.3) / 6
     }
 
-    const input = { turn: s.ground ? Math.max(-1, Math.min(1, turn)) : 0, throttle: 0.72 }
-    const objects = tiles[Math.floor(s.d / 72)]
-    s.step(input, objects, () => {})
-    plain.step(input, objects, () => {})
+    const input = {
+      turn: s.ground ? Math.max(-1, Math.min(1, turn)) : 0,
+      throttle: tuck ? 1 : 0.72,
+      tuck: tuck ? 1 : 0,
+    }
+    const tile = Math.floor(s.d / 72)
+    const prev = s.d
+    s.step(input, tiles[tile], () => {})
+    const ramp = jumpAt(s.d)
+    if (ramp && prev < ramp.lip && s.d >= ramp.lip && Math.abs(s.x - ramp.x) < 6) {
+      assert.ok(!s.ground)
+      launch = ramp
+    }
+    if (launch && s.ground) {
+      const carry = s.d - launch.lip
+      assert.ok(
+        carry >= launch.length - 1 && carry < launch.length + 46,
+        rider + ' flew ' + carry + ' at ' + launch.lip,
+      )
+      assert.ok(Math.abs(s.x - launch.x) < 8)
+      airs.push(launch.lip)
+      launch = undefined
+    }
+    plain.step(input, untimed[tile], () => {})
     for (const k of [
       'x',
       'd',
@@ -85,7 +129,7 @@ function replay(rider: Rider, enter: number, exit = enter, drop = false) {
       'crashReason',
       'canRise',
     ] as const)
-      assert.equal(s[k], plain[k], k)
+      assert.equal(s[k], plain[k], k + ' at ' + s.d + ' ' + route + ' ' + s.crashReason)
     assert.ok(!s.fallen, rider + ' ' + s.crashReason + ' at ' + s.d)
     if (!s.ground) flew = true
     if (s.d > 160 && s.d < 300 && s.x > 17 && s.ground) low = true
@@ -107,13 +151,18 @@ function replay(rider: Rider, enter: number, exit = enter, drop = false) {
   assert.equal(crossings.has(windowArch), exit === 0)
   if (exit === 0) assert.ok(over && back && under)
   if (drop) assert.ok(flew && low)
-  return flew
+  return airs
 }
 for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
   test(rider + ' takes each Crown line with exact untimed parity', () => {
-    for (const i of [0, 1, 2]) {
-      const air = replay(rider, i)
-      if (i === 1 && rider === 'skier') assert.ok(!air)
+    for (const tuck of [false, true]) {
+      for (const i of [0, 1, 2]) replay(rider, i, i, 'marked', tuck)
+    }
+  })
+  test(rider + ' can link all four jumps or bypass each one', () => {
+    for (const tuck of [false, true]) {
+      assert.deepEqual(replay(rider, 1, 1, 'link', tuck), [298, 541, 945, 1375])
+      assert.deepEqual(replay(rider, 2, 1, 'bypass', tuck), [])
     }
   })
 }
@@ -122,7 +171,7 @@ test('both X entrances allow either exit', () => {
   replay('skier', 1, 0)
 })
 test('a skier can drop from the middle shelf into the ice', () => {
-  replay('skier', 2, 2, true)
+  replay('skier', 2, 2, 'drop')
 })
 test('clock ignores other floors and reverse crossings, includes crashes and stops once', () => {
   const s = new Sled(),
@@ -151,6 +200,7 @@ test('clock ignores other floors and reverse crossings, includes crashes and sto
   assert.equal(new Sled().crown!.elapsed, 0)
 })
 test('crash and recovery leave both simulations aligned', () => {
+  const tiles = scenery()
   const a = new Sled(),
     b = new Sled(false)
   for (let i = 0; i < 1400; i++) {
@@ -193,4 +243,14 @@ test('both banks join every arch flush across its entire width', () => {
         const [x, d] = point(a, t, offset)
         assert.ok(Math.abs(high(a, x, d) - ground(x, d)) < 1e-8, `${a.cross} at ${x}, ${d}`)
       }
+})
+
+test('the opening roll and long plunge keep dropping under the flight path', () => {
+  for (const j of jumps) {
+    if (j.shape !== 'drift' && j.shape !== 'plunge') continue
+    for (let t = 1; t < j.length; t++) {
+      const d = j.lip + t
+      assert.ok(ground(j.x, d) < ground(j.x, d - 1), j.shape + ' at ' + d)
+    }
+  }
 })
