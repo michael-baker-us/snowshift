@@ -150,6 +150,32 @@ test('rebuilding graphics preserves impacted objects without keeping the old sce
   assert.ok(!second.live.get(0)!.items.some((p) => p.broken))
 })
 
+test('a style switch reuses placement without borrowing live impacts or retaining old tiles', () => {
+  const build = (borrow?: Parameters<typeof streamCourse>[3]) =>
+    streamCourse(
+      function* (_, objects) {
+        return objects
+      },
+      () => {},
+      () => {},
+      borrow,
+    )
+  const active = build()
+  active.follow(0)
+  const source = active.live.get(0)!
+  source[0].broken = true
+  const next = build((i) => active.templates.get(i))
+  next.follow(0)
+  assert.equal(next.templates.get(0), active.templates.get(0))
+  const objects = next.live.get(0)!
+  assert.notEqual(objects[0], source[0])
+  assert.ok(!objects[0].broken)
+  active.clear()
+  assert.equal(objects.length, source.length)
+  next.follow(30 * length)
+  assert.ok(!next.templates.has(0))
+})
+
 test('standby waits for reusable distant terrain but never leaves a visible hole', () => {
   const started = new Set<number>()
   const stream = streamCourse(

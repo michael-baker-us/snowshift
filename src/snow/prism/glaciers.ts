@@ -1,4 +1,4 @@
-import type * as T from 'three/webgpu'
+import * as T from 'three/webgpu'
 import {
   cameraPosition,
   interleavedGradientNoise,
@@ -6,7 +6,7 @@ import {
   screenCoordinate,
   smoothstep,
 } from 'three/tsl'
-import { outcrop, Surface, type Relief } from '../scenery/crags.ts'
+import { cragMaterial, outcrop, Surface, type Relief } from '../scenery/crags.ts'
 import { raceHeight } from './route.ts'
 import { smooth } from '../../shared/math.ts'
 
@@ -23,11 +23,11 @@ const shelves = [
   [115, 1680, 163, 48],
   [-135, 1894, 120, 37],
 ]
-export function glaciers(scene: T.Scene, look: Relief) {
+
+function buildShelves(poly: boolean) {
   const { sin, cos, abs, sign } = Math
-  const poly = look.style === 'poly'
-  const faces = shelves.map(([bank, centre, half, h]) => {
-    const body = outcrop(look)
+  return shelves.map(([bank, centre, half, h]) => {
+    const body = outcrop()
     const section = body.strip()
     const side = sign(bank)
     const n = poly ? 55 : 154
@@ -82,12 +82,27 @@ export function glaciers(scene: T.Scene, look: Relief) {
         front(52, -35, Surface.Basalt),
       ])
     }
-    const mesh = body.mesh()
-    mesh.material.maskNode = smoothstep(
-      239,
-      326,
-      positionWorld.sub(cameraPosition).length(),
-    ).lessThanEqual(interleavedGradientNoise(screenCoordinate))
+    return { geometry: body.geometry(), centre, half }
+  })
+}
+
+// Only Poly changes the topology. Keep the shared buffers independent of
+// the scene's textures, weather, shadow masks and per-frame visibility.
+const shelvesByDetail = new Map<boolean, ReturnType<typeof buildShelves>>()
+
+export function glaciers(scene: T.Scene, look: Relief) {
+  const poly = look.style === 'poly'
+  const shapes = shelvesByDetail.get(poly) ?? buildShelves(poly)
+  shelvesByDetail.set(poly, shapes)
+  const material = cragMaterial(look)
+  material.maskNode = smoothstep(
+    239,
+    326,
+    positionWorld.sub(cameraPosition).length(),
+  ).lessThanEqual(interleavedGradientNoise(screenCoordinate))
+  const faces = shapes.map(({ geometry, centre, half }) => {
+    const mesh = new T.Mesh(geometry, material)
+    mesh.receiveShadow = true
     scene.add(mesh)
     return { mesh, centre, half }
   })

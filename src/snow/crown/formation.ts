@@ -8,7 +8,7 @@ import {
 import type { forest } from '../scenery/forest.ts'
 import { start } from './clock.ts'
 import * as T from 'three/webgpu'
-import { outcrop, Surface, type Point, type Relief } from '../scenery/crags.ts'
+import { cragMaterial, outcrop, Surface, type Point, type Relief } from '../scenery/crags.ts'
 import { jumps } from './jumps.ts'
 import { lipWidth } from '../terrain/takeoffs.ts'
 import {
@@ -26,15 +26,17 @@ import {
   type Arch,
 } from './layout.ts'
 
-function stoneBridge(a: Arch, snow: T.Material, look: Relief) {
-  const rock = outcrop(look)
+type Shape = 'standard' | 'poly' | 'miniature'
+
+function stoneBridge(a: Arch, shape: Shape) {
+  const rock = outcrop()
   const geometry = new T.BufferGeometry()
   const positions: number[] = [],
     lateral: number[] = [],
     depth: number[] = [],
     light: number[] = [],
     indices: number[] = []
-  const segments = look.style === 'poly' ? 100 : 180
+  const segments = shape === 'poly' ? 100 : 180
   const steps = 36
   const n = steps + 1
   for (let j = 0; j <= segments; j++) {
@@ -60,9 +62,6 @@ function stoneBridge(a: Arch, snow: T.Material, look: Relief) {
   }))
     geometry.setAttribute(key, new T.Float32BufferAttribute(values, 1))
   geometry.computeVertexNormals()
-  const roof = new T.Mesh(geometry, snow)
-  roof.receiveShadow = true
-  roof.castShadow = true
   // Share the rim samples with both the playable roof and the underside.
   // The snow overhang is shallow on exposed ribs and deep in the recesses.
   const { sin, cos, min } = Math
@@ -83,7 +82,7 @@ function stoneBridge(a: Arch, snow: T.Material, look: Relief) {
       const ledge = 0.49 + 0.095 * sin(j * 0.097 + side) + 0.038 * ripple
       const cap = min(
         0.24 * h,
-        (look.style === 'miniature' ? 1.46 : 1) * (0.94 + 0.37 * ripple + 0.14 * cos(j)),
+        (shape === 'miniature' ? 1.46 : 1) * (0.94 + 0.37 * ripple + 0.14 * cos(j)),
       )
       const r = 0.6 + 0.34 * ripple + 0.23 * cos(1.49 * j)
       const rib = (1 + sin(j * 0.19 + 0.86 * sin(j * 0.48))) * min(2.3, h * 0.087)
@@ -94,7 +93,7 @@ function stoneBridge(a: Arch, snow: T.Material, look: Relief) {
       const wet =
         a !== spiral && sin(x * 0.38 + d * 0.23) + 0.38 * ripple > (a === windowArch ? 0.1 : 0.84)
       const snowPocket = rib > 0.96 && ripple > -0.43
-      const roll = look.style === 'miniature' ? 1.7 : 1
+      const roll = shape === 'miniature' ? 1.7 : 1
       const shelf = min(1.9, h * 0.051) * roll
       row([
         face(0, top + 0.096, Surface.Snow),
@@ -135,14 +134,17 @@ function stoneBridge(a: Arch, snow: T.Material, look: Relief) {
     }
     soffit(row)
   }
-  const body = rock.mesh()
-  body.castShadow = true
-  return { roof, body }
+  return { roof: geometry, body: rock.geometry(), from: a.cross - 85, to: a.cross + 85 }
 }
+
+// Poly changes subdivision and Miniature rolls over the snow lip. Other
+// looks can use exactly the same buffers, including the playable roof.
+const bridges = new Map<Shape, ReturnType<typeof stoneBridge>[]>()
+let markers: T.BufferGeometry | undefined
 
 export function crownGeometry(
   scene: T.Scene,
-  { ground: snow, rider, eye }: ReturnType<typeof forest>,
+  { ground: snow, rider, eye }: Pick<ReturnType<typeof forest>, 'ground' | 'rider' | 'eye'>,
   look: Relief,
 ) {
   // Cut a soft aperture in rock only on the segment from rider to lens.
@@ -159,14 +161,30 @@ export function crownGeometry(
   const mask = coverage.greaterThanEqual(grain)
   const overpass = attribute('ao', 'float').lessThan(0).and(delta.y.greaterThan(0.76))
   snow.maskNode = (snow.maskNode as T.Node<'bool'>).and(mask.or(overpass.not()))
-  const spans: { objects: T.Mesh[]; from: number; to: number }[] = []
-  for (const a of arches) {
-    const { roof, body } = stoneBridge(a, snow, look)
-    body.material.maskNode = mask
-    scene.add(roof, body)
-    spans.push({ objects: [roof, body], from: a.cross - 85, to: a.cross + 85 })
+  const { style } = look
+  const shape = style === 'poly' || style === 'miniature' ? style : 'standard'
+  const shapes = bridges.get(shape) ?? arches.map((a) => stoneBridge(a, shape))
+  bridges.set(shape, shapes)
+  const material = cragMaterial(look)
+  material.maskNode = mask
+  const spans = shapes.map(({ roof, body, from, to }) => {
+    const objects = [new T.Mesh(roof, snow), new T.Mesh(body, material)]
+    for (const part of objects) part.receiveShadow = part.castShadow = true
+    scene.add(...objects)
+    return { objects, from, to }
+  })
+  const land = new T.Mesh((markers ??= buildMarkers()), cragMaterial(look))
+  land.receiveShadow = true
+  land.material.maskNode = mask.and(smoothstep(216, 288, delta.length()).lessThanEqual(grain))
+  scene.add(land)
+  return (d: number) => {
+    for (const span of spans)
+      for (const part of span.objects) part.visible = d >= span.from - 310 && d <= span.to + 205
   }
-  const { tri, quad, mesh } = outcrop(look)
+}
+
+function buildMarkers() {
+  const { tri, quad, geometry } = outcrop()
   function flag(x: number, d: number, y: number) {
     const pt = (dx: number, dy: number): Point => [x + dx, y + dy, -0.2 * dx + d]
     quad(pt(-0.05, 0), pt(0.05, 0), pt(0.05, 2.55), pt(-0.05, 2.55), 7)
@@ -260,11 +278,5 @@ export function crownGeometry(
         }
       }
   }
-  const land = mesh()
-  land.material.maskNode = mask.and(smoothstep(216, 288, delta.length()).lessThanEqual(grain))
-  scene.add(land)
-  return (d: number) => {
-    for (const span of spans)
-      for (const part of span.objects) part.visible = d >= span.from - 310 && d <= span.to + 205
-  }
+  return geometry()
 }

@@ -30,22 +30,21 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
   const haze = smoothstep(0.81, 1, facing).pow(3)
   const styled = style !== 'original'
   const key = new T.Vector3()
-  const fogTint = styled
-    ? blend(air.fog, air.haze, haze.mul(air.warmth).mul(0.18))
-    : blend(air.fog, air.haze, haze.mul(air.warmth))
+  // Fog runs in every opaque pass. Share the shader across styles and
+  // vary the sun halo, density and quadratic falloff through scene data.
+  const profile = uniform(
+    new T.Vector3(styled ? 0.18 : 1, style === 'poly' ? 1.38 : 1, style === 'miniature' ? 0.53 : 0),
+  ).setGroup(renderGroup)
+  const fogTint = blend(air.fog, air.haze, haze.mul(air.warmth).mul(profile.x))
   const overhead = uniform(0).setGroup(renderGroup)
   // In the isometric view the camera can be 60 m above the skier. The
   // valley fog lies along the trail, not between the lens and the rider.
   const rider = uniform(new T.Vector2()).setGroup(renderGroup)
   const alongTrail = positionWorld.xz.sub(rider).mul(air.fogDensity)
   const valley = alongTrail.dot(alongTrail).mul(-1.35).exp().oneMinus()
-  const depth = blend(
-    densityFogFactor(air.fogDensity.mul(style === 'poly' ? 1.38 : 1)),
-    valley,
-    overhead,
-  )
+  const depth = blend(densityFogFactor(air.fogDensity.mul(profile.y)), valley, overhead)
   // Keep the gold edge of the nearest trees visible through valley mist.
-  scene.fogNode = fog(fogTint, style === 'miniature' ? depth.mul(depth.mul(0.53).add(0.47)) : depth)
+  scene.fogNode = fog(fogTint, depth.mul(depth.sub(1).mul(profile.z).add(1)))
   const light = new T.DirectionalLight(0xffd096, 3.35)
   Object.assign(light, { colorNode: air.light })
   light.castShadow = true
@@ -162,9 +161,7 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
     // At night the sky palette already accounts for the loss of daylight.
     // Keep enough bounced blue light to read the trail between strikes.
     const stormShade = 0.41 * air.conditions.storm * (1 - air.night.value)
-    fill.color
-      .multiplyScalar(1 - stormShade)
-      .addScalar(air.conditions.flash * 0.92)
+    fill.color.multiplyScalar(1 - stormShade).addScalar(air.conditions.flash * 0.92)
     fill.groundColor.copy(fill.color).multiplyScalar(0.46)
     fill.intensity = 1.12 - 0.13 * air.warmth.value
     return light

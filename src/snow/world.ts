@@ -17,6 +17,7 @@ import { Sled } from './physics/sled.ts'
 import { clamp } from '../shared/math.ts'
 import { mountain, inPark, selectLevel } from './terrain/park.ts'
 import { createScene, yieldToBrowser } from './scene.ts'
+import { createTrail } from './scenery/trailStream.ts'
 import { Conditions, weatherBank } from './atmosphere/conditions.ts'
 import { createRenderer, pixelRatio, initialStyle, showStyle } from './rendering/renderer.ts'
 import { styleSlot } from './rendering/styleSlot.ts'
@@ -40,14 +41,17 @@ export async function createWorld(
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
   const clouds = loadClouds(compact, initial)
   const models = mountainAssets(includePark, initial)
+  const trail = createTrail(initialStyle, mobile)
   const [display, assets, fields] = await Promise.all([
     createRenderer(canvas, 1.04, initialStyle),
     models(initialStyle),
     clouds,
+    trail.stream.prime(0, yieldToBrowser),
   ])
   const state = { camera, chase, conditions }
   let graphics = await createScene(display, assets, fields, {
     ...state,
+    trail,
     wake: SnowWake.forStyle(initialStyle),
   })
   type Graphics = typeof graphics
@@ -334,7 +338,6 @@ export async function createWorld(
     else display.renderer.render(scene, camera)
   }
   async function prepare() {
-    if (graphics.display.compact || rideHost) await graphics.course.prime(player.d, yieldToBrowser)
     update(0, false)
     await compile(graphics)
   }
@@ -361,11 +364,13 @@ export async function createWorld(
         else await display.renderer.compileAsync(scene, camera)
       } else if (warmMachine) await display.renderer.compileAsync(machine, camera, scene)
       await fx.compile()
-      if (pause && display.gpu) {
-        await pause()
-        await warmShadows(display.renderer, scene, pause, mobile)
-      } else if (pause || warmMachine) {
-        await compileDepth(display.renderer, scene, pause ? scene : machine)
+      // WebGL also needs the actual caster variants. A generic depth pass
+      // leaves the first draw waiting on synchronous shader links.
+      if (pause || (mobile && !display.gpu)) {
+        await pause?.()
+        await warmShadows(display.renderer, scene, pause ?? yieldToBrowser, mobile || !display.gpu)
+      } else if (warmMachine) {
+        await compileDepth(display.renderer, scene, machine)
       }
     } finally {
       for (const part of hidden) part.visible = false

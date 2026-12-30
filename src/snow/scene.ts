@@ -21,6 +21,7 @@ import { atmosphere } from './atmosphere/sky.ts'
 import { effects } from './particles/effects.ts'
 import { detailMap } from './scenery/materials.ts'
 import { forest } from './scenery/forest.ts'
+import type { createTrail } from './scenery/trailStream.ts'
 import type { Display } from './rendering/renderer.ts'
 import type { Sled } from './physics/sled.ts'
 import type { Conditions } from './atmosphere/conditions.ts'
@@ -37,6 +38,7 @@ interface SceneState {
   chase: ReturnType<typeof chaseCamera>
   conditions: Conditions
   wake: SnowWake
+  trail?: ReturnType<typeof createTrail>
 }
 
 // All objects tied to one WebGL context or WebGPU device live in this view.
@@ -44,7 +46,7 @@ export async function createScene(
   display: Display,
   assets: Assets,
   [cloudData, highData]: Awaited<ReturnType<typeof loadClouds>>,
-  { camera, chase, conditions, wake }: SceneState,
+  { camera, chase, conditions, wake, trail }: SceneState,
   pause = rideHost ? yieldToBrowser : undefined,
 ) {
   const { style, gpu, compact } = display
@@ -112,6 +114,7 @@ export async function createScene(
     compact,
     display.limited,
     display.mobile ? display.renderer : undefined,
+    trail,
   )
   if (pause) await pause()
   const relief = { style, detail, maps, air }

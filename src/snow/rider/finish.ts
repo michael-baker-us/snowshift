@@ -90,7 +90,8 @@ export function finish(
       material.positionNode = p.add(vec3(0, dz.mul(weight), 0))
     }
     const color = id === 'Tangerine' ? new T.Color(0xec4409) : base.color
-    const original = vec3(color.r, color.g, color.b)
+    // A different paint or alloy should not compile another physical shader.
+    const original = uniform(new T.Vector3(color.r, color.g, color.b))
     const surface = id === 'Tangerine' ? teamColor(original) : original
     material.colorNode = mix(surface.mul(grain.sub(0.82).mul(0.53).add(1)), frost, buildup)
     const wear =
@@ -102,18 +103,18 @@ export function finish(
       grain
         .sub(0.8)
         .mul(0.43)
-        .add(paint ? 0.274 : base.roughness)
+        .add(uniform(paint ? 0.274 : base.roughness))
         .add(wear)
         .clamp(0.08, 0.94),
       0.91,
       buildup,
     )
-    material.metalnessNode = float(paint ? 0.23 : base.metalness).mul(buildup.oneMinus())
+    material.metalnessNode = uniform(paint ? 0.23 : base.metalness).mul(buildup.oneMinus())
     material.emissiveNode = material.colorNode.mul(floodLight(air))
     if (style === 'poly') {
       material.normalNode = normalFlat
       material.colorNode = mix(surface, frost, smoothstep(0.25, 0.42, buildup))
-      material.roughnessNode = float(paint ? 0.31 : base.roughness)
+      material.roughnessNode = uniform(paint ? 0.31 : base.roughness)
       material.emissiveNode = material.colorNode.mul(floodLight(air).add(paint ? 0.16 : 0.035))
     } else if (style !== 'original') {
       // Retain the live powder load and suspension on every finish.
@@ -126,7 +127,7 @@ export function finish(
         material.envMapIntensity = felt ? 0.46 : 0.12
         material.clearcoatNode = float(felt && paint ? 0.53 : 0)
         material.roughnessNode = float(felt && paint ? 0.36 : 0.76)
-        material.metalnessNode = float(base.metalness * 0.24)
+        material.metalnessNode = uniform(base.metalness * 0.24)
       }
       material.emissiveNode = material.colorNode.mul(floodLight(air).add(paint ? 0.14 : 0.046))
     }

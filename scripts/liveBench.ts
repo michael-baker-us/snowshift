@@ -1,12 +1,13 @@
+import type { SnowLevel } from '../src/snow/terrain/levels.ts'
 import type { Page } from 'playwright'
 import { styleOrder } from '../src/shared/art.ts'
 import { trackDraws } from './snowBench.ts'
 
 // Exercise the same hosted preview, drop and live buttons as a player.
 // Keep the timing loop inside the frame so automation latency is excluded.
-export async function measureLive(page: Page, address: URL) {
+export async function measureLive(page: Page, address: URL, level: SnowLevel) {
   await page.addInitScript(trackDraws)
-  address.searchParams.set('home', process.argv.includes('--park') ? 'park' : 'pass')
+  address.searchParams.set('home', level)
   address.searchParams.set('style', 'original')
   address.searchParams.set('rider', 'skier')
   await page.goto(address.href)

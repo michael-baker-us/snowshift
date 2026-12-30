@@ -34,7 +34,7 @@ const palette = [
 
 // The shared rock shader follows the same material choices as the scattered
 // boulders. World coordinates carry strata across joints and around corners.
-function material({ style, detail, maps, air }: Relief) {
+export function cragMaterial({ style, detail, maps, air }: Relief) {
   const mat = new T.MeshLambertNodeMaterial({ side: T.DoubleSide, flatShading: style === 'poly' })
   const dye = attribute('tint', 'vec3')
   const turquoise = dye.g.sub(dye.r).max(0)
@@ -65,7 +65,7 @@ function material({ style, detail, maps, air }: Relief) {
 
 // Indexed strips retain continuous normals around the rim. Only Poly
 // requests flat shading. Coordinates are x, elevation and downhill metres.
-export function outcrop(look: Relief) {
+export function outcrop() {
   const points: number[] = [],
     colors: number[] = [],
     indices: number[] = []
@@ -95,15 +95,13 @@ export function outcrop(look: Relief) {
       r = vertex(c, i, v)
     indices.push(l, vertex(b, i, v), r, l, r, vertex(d, i, v))
   }
-  function mesh() {
+  function geometry() {
     const geo = new T.BufferGeometry()
     geo.setIndex(indices)
     geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
     geo.setAttribute('tint', new T.Float32BufferAttribute(colors, 3))
     geo.computeVertexNormals()
-    const part = new T.Mesh(geo, material(look))
-    part.receiveShadow = true
-    return part
+    return geo
   }
-  return { strip, vertex, tri, quad, mesh }
+  return { strip, vertex, tri, quad, geometry }
 }

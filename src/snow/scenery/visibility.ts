@@ -38,12 +38,15 @@ export function streamCourse<Part>(
   prepare: (i: number, items: Prop[], nearby: Prop[]) => Generator<void, Part>,
   attach: (part: Part) => void,
   release: (part: Part) => void,
+  borrow?: (i: number) => Prop[] | undefined,
 ) {
   const live = new Map<number, Part>()
   const props = new Map<number, Prop[]>()
   let pending: { i: number; builder: Generator<void, Part> } | null = null
   function items(i: number) {
-    if (!props.has(i)) props.set(i, section(i))
+    // Borrow only deterministic placement. Each view still gets its own
+    // working copy for wind and collisions until it takes over the ride.
+    if (!props.has(i)) props.set(i, borrow?.(i) ?? section(i))
     return props.get(i)!
   }
   function follow(
@@ -92,6 +95,7 @@ export function streamCourse<Part>(
   }
   return {
     live,
+    templates: props,
     clear() {
       for (const part of live.values()) release(part)
       pending = null

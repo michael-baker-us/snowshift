@@ -68,7 +68,7 @@ export async function compileDepth(
 
 // Three r188 queues material references in compileAsync, then restores the
 // shared depth override *before* compiling them. Snapshot each caster's
-// actual mask and deformation so WebGPU can compile those pipelines async.
+// actual mask and deformation so Three can compile those pipelines async.
 // This optional renderer hook is version-specific. The regular zero-draw
 // shadow pass below still covers every caster if the hook is unavailable.
 function shadowVariant(renderer: T.WebGPURenderer, base: NodeMaterial, source: NodeMaterial) {
@@ -141,11 +141,11 @@ export async function warmShadows(
   renderer: T.WebGPURenderer,
   scene: T.Scene,
   pause: () => Promise<void>,
-  mobile = false,
+  precompileVariants: boolean,
 ) {
   const variants = new Map<NodeMaterial, NodeMaterial>()
   try {
-    if (mobile) {
+    if (precompileVariants) {
       await compileDepth(renderer, scene, scene, variants)
       await pause()
     }

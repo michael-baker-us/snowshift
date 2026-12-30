@@ -1,4 +1,4 @@
-import { snowLevels } from '../src/snow/terrain/levels.ts'
+import { snowCourse, snowLevels } from '../src/snow/terrain/levels.ts'
 import { measureRides } from './rideBench.ts'
 import { measureStyles } from './styleBench.ts'
 import { measureLive } from './liveBench.ts'
@@ -6,6 +6,12 @@ import { measureSnow } from './snowBench.ts'
 import { measureLoads } from './loading.ts'
 import { browserTarget } from './browserTarget.ts'
 import { chromium, webkit, type Page } from 'playwright'
+
+// Compare specific mountains through the carousel (--live --jumps) or
+// standalone (--styles). Reject typos rather than timing the default level.
+const target = process.argv.find((arg) => arg.startsWith('--level='))
+const level = target ? target.slice('--level='.length) : process.argv.includes('--park') ? 'park' : 'pass'
+if (!snowCourse(level)) throw new Error('Expected --level=' + snowLevels.join('|'))
 const { url, published, server } = await browserTarget(4389)
 console.log('Benchmarking', url)
 const menu = process.argv.includes('--menu')
@@ -152,7 +158,7 @@ const configs = rate > 1
       ] as const)
 try {
   for (const [name, engine, mobile, path] of configs) {
-    if (live && process.argv.includes('--mobile') && (!mobile || path)) continue
+    if ((live || styles) && process.argv.includes('--mobile') && (!mobile || path)) continue
     if (matrix && (path || (!retina && mobile === process.argv.includes('--desktop')))) continue
     if ((loads || snow) && (!mobile || path)) continue
     if ((garage || menu) && path) continue
@@ -182,12 +188,12 @@ try {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
       if (styles || live || matrix) {
-        console.log(name)
+        console.log(name, matrix ? 'matrix' : level)
         const address = new URL(url + path)
         for (const [name, value] of profile) address.searchParams.set(name, value)
         if (matrix) await measureRides(page, address)
-        else if (live) await measureLive(page, address)
-        else await measureStyles(page, address)
+        else if (live) await measureLive(page, address, level)
+        else await measureStyles(page, address, level)
         continue
       }
       if (snow) {
@@ -211,7 +217,7 @@ try {
         await page.addInitScript(() => localStorage.setItem('downhill.weather', 'blizzard'))
       }
       const course = new URL(url + path)
-      course.searchParams.set('level', process.argv.includes('--park') ? 'park' : 'pass')
+      course.searchParams.set('level', level)
       await page.goto(course.href)
       await page.click('#start')
       const result = await page.evaluate(async (carve) => {
