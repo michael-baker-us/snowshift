@@ -18,7 +18,7 @@ import {
   startLine,
 } from '../src/snow/prism/route.ts'
 import { section, length } from '../src/snow/terrain/course.ts'
-import type { Prop, Rider } from '../src/snow/types.ts'
+import type { DriveCommand, Prop, Rider } from '../src/snow/types.ts'
 
 test('the start, splits and finish use fractional simulation ticks', () => {
   const t = new Trial()
@@ -70,18 +70,23 @@ function race(rider: Rider, line: Line, drive = 1) {
         : line === 'west'
           ? -1
           : 1
-    let target = bypass(s.d + s.v * 0.38, side)
+    // Look through the turn and allow for the momentum of the current carve.
+    const ahead = s.d + s.v * 0.76
+    let target = bypass(ahead, side)
     if (lower && s.d > gap.lip - 143 && s.d < gap.lip + gap.length + 95)
-      target = chute(gap, s.d + s.v * 0.16)
-    if (line === 'jumps' && s.d > gap.lip - 148 && s.d < gap.lip + gap.length + 70) target = gap.x
-    const turn = s.ground ? Math.max(-1, Math.min(1, (target - s.x - s.vx * 0.09) / 6)) : 0
+      target = chute(gap, s.d + s.v * 0.62)
+    if (line === 'jumps' && s.d > gap.lip - 180) {
+      const merge = Math.max(0, Math.min(1, (ahead - gap.lip - gap.length - 43) / 68))
+      target = gap.x + (target - gap.x) * merge
+    }
+    const turn = s.ground ? Math.max(-1, Math.min(1, (target - s.x - s.vx * 0.62) / 7)) : 0
     const { ground, d } = s
     s.step({ turn, throttle: drive, tuck: drive }, nearby, () => {})
     assert.ok(
       !s.fallen && Number.isFinite(s.y),
       rider + ' ' + line + ' at ' + s.d + ' ' + s.crashReason,
     )
-    if (ground && !s.ground) jumps++
+    if (ground && !s.ground && Math.abs(s.d - gap.lip) < 1) jumps++
     if (lower && d < gap.lip + 30 && s.d >= gap.lip + 30) {
       assert.ok(s.ground && ravine(s.x, s.d) > 0.8)
       crossings++
@@ -145,37 +150,73 @@ test('the trial starts at rest and accelerates like a mountain descent', () => {
   }
 })
 
-test('takeoffs and gap credit never add forward speed', () => {
+test('a lip preserves approach speed and gap credit never adds speed', () => {
   selectLevel('prism')
   try {
     for (const gap of gaps) {
-      const s = approach(gap.lip + tick * 10, gap.x)
+      const s = approach(gap.lip - 0.1, gap.x)
       const speed = s.v
-      s.trial!.cross(s, gap)
+      s.step({}, [], () => {})
       assert.equal(s.ground, false)
-      assert.equal(s.v, speed)
+      assert.ok(s.v <= speed && s.v > speed - 9.81 * tick)
+      const beforeCredit = s.v
       s.ground = true
       s.d = gap.lip + gap.length + 14
       s.trial!.checkLanding(s, gap, () => {})
       assert.equal(s.trial!.cleared, 1)
-      assert.equal(s.v, speed)
+      assert.equal(s.v, beforeCredit)
     }
   } finally {
     selectLevel('pass')
   }
 })
 
-test('neutral steering holds any line across route bends and far beyond the old rails', () => {
-  selectLevel('prism')
+test('timing a run leaves the shared free-roam controls and physics unchanged', () => {
+  const sequence: [number, DriveCommand][] = [
+    [42, { turn: 0.75, tuck: 1, throttle: 1 }],
+    [52, {}],
+    [90, { turn: -1, slash: 0.3 }],
+    [60, { straighten: true }],
+    [47, { brake: 0.7, brakeTurn: 1 }],
+    [1, { jump: true }],
+    [150, {}],
+  ]
   try {
-    for (const id of ['skier', 'snowboarder', 'snowmobile'] as const) {
-      for (const x of [-92, -34, -8, 0, 17, 60, 101]) {
-        const s = approach(39, x, id)
-        for (let i = 0; i < 300; i++) s.step({ tuck: 1, throttle: 1 }, [], () => {})
-        assert.ok(s.d > 65)
-        assert.equal(s.x, x)
-        assert.equal(s.vx, 0)
+    for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
+      // Construct with and without the timer, then sample identical terrain.
+      selectLevel('pass')
+      const free = new Sled()
+      selectLevel('prism')
+      const timed = new Sled()
+      assert.ok(timed.trial && !free.trial)
+      for (const s of [free, timed]) {
+        s.setRider(rider)
+        s.d = 40
+        s.y = height(0, s.d)
+        s.pitch = timed.pitch
+        s.v = 23
+        s.wind = 6
       }
+      for (const [steps, input] of sequence) {
+        for (let i = 0; i < steps; i++) {
+          free.step(input, [], () => {})
+          timed.step(input, [], () => {})
+          for (const field of [
+            'v',
+            'vx',
+            'vy',
+            'x',
+            'y',
+            'd',
+            'yaw',
+            'edge',
+            'brake',
+            'ground',
+          ] as const)
+            assert.equal(timed[field], free[field], rider + ' ' + field)
+        }
+      }
+      assert.ok(timed.trial.elapsed > 0)
     }
   } finally {
     selectLevel('pass')
@@ -236,12 +277,15 @@ test('keys and swipes point the skier the requested way at racing speed', () => 
           controls.keyDown(key)
           keys.add(key)
         }
-        for (let i = 0; i < 48; i++) {
+        for (let i = 0; i < 95; i++) {
           controls.read(input, keys, 1, tick, s.v, s.vx)
           swipeRide(swipes, input, keys, s.v, false, tick)
           s.step(input, [], () => {})
         }
-        assert.ok(direction * (s.x - start) > 2.8)
+        // A flick runs out of pressure before a held key. Both leave
+        // the skier travelling in the requested direction.
+        assert.ok(direction * (s.x - start) > (swipe ? 1 : 2.5))
+        assert.ok(direction * s.vx > 1)
       }
     }
   } finally {
@@ -249,20 +293,21 @@ test('keys and swipes point the skier the requested way at racing speed', () => 
   }
 })
 
-test('light pressure, reversing and releasing a carve control the lane for every rider', () => {
+test('a released carve carries momentum until the rider counters or points downhill', () => {
   selectLevel('prism')
   try {
     for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
       const s = approach(70, 0, rider)
-      const move = (turn: number, steps: number) => {
-        for (let i = 0; i < steps; i++) s.step({ turn }, [], () => {})
+      const move = (turn: number, steps: number, straighten = false) => {
+        for (let i = 0; i < steps; i++) s.step({ turn, straighten }, [], () => {})
         return s.vx
       }
-      assert.ok(move(0.1, 30) > 1)
-      assert.ok(move(1, 30) > 14)
-      assert.ok(move(-1, 20) < 0)
-      assert.ok(move(-1, 20) < -14)
-      assert.ok(Math.abs(move(0, 28)) < 2)
+      assert.ok(move(0.1, 30) > 0)
+      assert.ok(move(1, 45) > 4)
+      assert.ok(move(0, 35) > 4)
+      assert.ok(move(-1, 90) < -5)
+      assert.ok(move(0, 35) < -5)
+      assert.ok(Math.abs(move(0, 75, true)) < 1)
     }
   } finally {
     selectLevel('pass')
@@ -274,7 +319,7 @@ test('a sustained traverse can leave all three routes and turn back from the rid
   try {
     for (const side of [-1, 1]) {
       const s = approach(40, 0)
-      for (let i = 0; i < 6000; i++) s.step({ turn: side }, [], () => {})
+      for (let i = 0; i < 7200 && side * s.x < 125; i++) s.step({ turn: side }, [], () => {})
       assert.ok(side * s.x > 120 && side * s.x < 190)
       const extent = s.x
       for (let i = 0; i < 500; i++) s.step({ turn: -side }, [], () => {})

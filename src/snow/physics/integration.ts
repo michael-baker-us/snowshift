@@ -1,7 +1,7 @@
 import { mountainLimit } from '../terrain/trails.ts'
 import { approach, clamp, mix, smooth, sq } from '../../shared/math.ts'
 import type { DriveCommand } from '../types.ts'
-import { mountain, inPark } from '../terrain/park.ts'
+import { inPark } from '../terrain/park.ts'
 import { center } from '../terrain/heightfield.ts'
 import { tick } from './physicsClock.ts'
 import type { Contact } from './contact.ts'
@@ -15,20 +15,6 @@ export function airCoast(speed: number, h: number) {
     : 1 - (0.017 * sq(Math.max(0, speed - 19)) * h) / Math.max(1, speed)
 }
 
-// The trial uses direct steering. Turn the available momentum instead
-// of adding lateral speed on top of the full downhill speed.
-function steerTrial(s: Sled, gx: number, speed: number, turn: number, straighten: boolean) {
-  const carve = s.fallen || straighten ? 0 : mix(s.steer, turn, 0.22) * (1 + s.slash * 0.28)
-  const uphill =
-    s.x * carve > 0 && Math.abs(s.x) > 128
-      ? Math.max(smooth((Math.abs(s.x) - 128) / 43), smooth((gx * Math.sign(carve) - 0.3) / 0.8))
-      : 0
-  const angle = carve * 0.66 * (1 - uphill)
-  const lateral = approach(s.vx, speed * Math.sin(angle), straighten ? 24 : turn ? 14 : 19, tick)
-  s.vx = clamp(lateral, -speed, speed)
-  s.v = Math.sqrt(Math.max(0, speed * speed - s.vx * s.vx))
-}
-
 export function integrate(sled: Sled, [gx, gd]: number[], contact: Contact, input: DriveCommand) {
   const ride = sled.ride
   const { speed, engaged, pressure, bearing, highSpeedDrag, sideSlip } = contact
@@ -38,8 +24,8 @@ export function integrate(sled: Sled, [gx, gd]: number[], contact: Contact, inpu
     const gravity = gravityAcceleration / (1 + gx * gx + gd * gd)
     const load = 1 - 0.25 * Math.min(1.45, sled.unload) + 0.12 * sled.compression
     // Loose snow on a steep cross-slope cannot hold a full edge.
-    const margin = (mountain ? mountainLimit : 119) - Math.abs(sled.x - center(sled.d))
-    const support = inPark ? 1 : 1 - 0.91 * clamp(((mountain ? 31 : 21) - margin) / 10, 0, 1)
+    const margin = mountainLimit - Math.abs(sled.x - center(sled.d))
+    const support = inPark ? 1 : 1 - 0.91 * clamp((31 - margin) / 10, 0, 1)
     // On polished ice a flat base drifts. Rolling up on the steel
     // edge restores some bite without redirecting momentum instantly.
     const weight = Math.abs(sled.steer)
@@ -148,29 +134,18 @@ export function integrate(sled: Sled, [gx, gd]: number[], contact: Contact, inpu
         (1 - 0.41 * sled.powder - 0.25 * sled.skid) *
         (1 - sled.ice * 0.42)
     const along = Math.max(0, speed + (push + drive - drag) * tick)
-    if (sled.trial) {
-      // Use the slope along the actual line. A traverse across a steep
-      // face gains less speed than pointing straight down the fall line.
-      const grade = speed > 0 ? (gx * sled.vx + gd * sled.v) / speed : gd
-      const glide = along - grade * gravity * tick
-      const minimum = pressure || sled.fallen || speed >= 2 ? 0 : speed + tick * (2 - speed)
-      steerTrial(sled, gx, Math.max(minimum, glide), turn, !!straighten)
-    } else {
-      // A runner entering loose snow slows first. Turn towards it without
-      // adding energy or pulling a stationary rider downhill. Edging
-      // deliberately across a drift resists the yaw.
-      const split = contact.right - contact.left
-      const pull = split * Math.min(4.5, 0.012 * speed * speed) * (1 - 0.7 * weight)
-      const heading = bearing + ((grip + (sled.fallen ? 0 : pull)) * tick) / Math.max(speed, 1)
-      const glide = along * Math.cos(heading) - gd * gravity * tick
-      sled.v = Math.max(
-        inPark ? 0 : -speed,
-        pressure || sled.fallen || speed >= 2
-          ? glide
-          : Math.max(glide, sled.v + tick * (2 - sled.v)),
-      )
-      sled.vx = along * Math.sin(heading) - gx * gravity * tick * engaged
-    }
+    // A runner entering loose snow slows first. Turn towards it without
+    // adding energy or pulling a stationary rider downhill. Edging
+    // deliberately across a drift resists the yaw.
+    const split = contact.right - contact.left
+    const pull = split * Math.min(4.5, 0.012 * speed * speed) * (1 - 0.7 * weight)
+    const heading = bearing + ((grip + (sled.fallen ? 0 : pull)) * tick) / Math.max(speed, 1)
+    const glide = along * Math.cos(heading) - gd * gravity * tick
+    sled.v = Math.max(
+      inPark ? 0 : -speed,
+      pressure || sled.fallen || speed >= 2 ? glide : Math.max(glide, sled.v + tick * (2 - sled.v)),
+    )
+    sled.vx = along * Math.sin(heading) - gx * gravity * tick * engaged
     if ((sled.fallen || (pressure > 0 && pressure * braking > -gd * gravity)) && speed < 0.12)
       sled.v = sled.vx = 0
     sled.vy = gx * sled.vx + gd * sled.v
@@ -188,16 +163,14 @@ export function integrate(sled: Sled, [gx, gd]: number[], contact: Contact, inpu
   // Airflow is sheltered by the banks of the park. Over a long jump
   // a strong crosswind can still drift the rider out of the landing.
   const windDrag = sled.ground ? 0.0021 * exposure : 0.009
-  if (!sled.trial)
-    sled.vx += tick * engaged * cross * Math.abs(cross) * windDrag * (inPark ? 0.34 : 1)
+  sled.vx += tick * engaged * cross * Math.abs(cross) * windDrag * (inPark ? 0.34 : 1)
   sled.d += tick * sled.v
   sled.x += tick * sled.vx
   sled.y += tick * sled.vy
-  if (!inPark && !sled.trial) {
+  if (!inPark) {
     const u = sled.x - center(sled.d)
-    const limit = mountain ? mountainLimit : 119
-    if (Math.abs(u) > limit) {
-      sled.x = center(sled.d) + limit * Math.sign(u)
+    if (Math.abs(u) > mountainLimit) {
+      sled.x = center(sled.d) + mountainLimit * Math.sign(u)
       sled.vx = -sled.vx * 0.15
     }
   }

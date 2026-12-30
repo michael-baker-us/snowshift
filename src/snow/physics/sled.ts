@@ -193,13 +193,14 @@ export class Sled {
     const from = this.d
     integrate(this, slope, contact, input)
     this.passBy = 0
-    if (this.trial)
+    if (this.trial) {
+      this.trial.cross(this, crossing(this.d))
       this.trial.advance(
         from,
         this.d,
         this.motor ? 'snowmobile' : this.board ? 'snowboarder' : 'skier',
       )
-    else checkFence(this, impact)
+    } else checkFence(this, impact)
     if (inPark && !this.motor && this.rail.contact(this, input, impact)) {
       this.stopSide = this.slide = this.slideRate = this.brakeEdge = this.wedgePressure = 0
       this.turnRate = this.pivotRate = this.yaw = this.contactYaw = 0

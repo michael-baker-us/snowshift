@@ -5,7 +5,7 @@ import { finish, gaps, sectors, startLine } from './route.ts'
 import { raceTime, type Trial, type Category } from './trial.ts'
 import './score.css'
 
-const key = (category: Category) => 'snowshift.prism.v3.' + category
+const key = (category: Category) => 'snowshift.prism.v4.' + category
 function record(category: Category): number[] {
   try {
     const times = JSON.parse(localStorage.getItem(key(category)) ?? '[]')

@@ -1,7 +1,7 @@
 import { tick } from '../physics/physicsClock.ts'
 import type { Sled } from '../physics/sled.ts'
 import type { Impact, Rider } from '../types.ts'
-import { chute, finish, gates, lipWidth, raceHeight, ravine, startLine, type Gap } from './route.ts'
+import { chute, finish, gates, lipWidth, ravine, startLine, type Gap } from './route.ts'
 
 export type Category = Rider | 'mixed'
 export function raceTime(seconds: number) {
@@ -54,13 +54,6 @@ export class Trial {
     const x = s.x - (past * s.vx) / s.v
     if (Math.abs(x - gap.x) > lipWidth) return
     this.attempt = gap
-    if (!s.ground || s.v < 8) return
-    const slope = (raceHeight(x, gap.lip) - raceHeight(x - (2 * s.vx) / s.v, gap.lip - 2)) / 2
-    s.ground = false
-    s.unload = 0
-    s.vy = slope * s.v
-    if (s.air.pop > 0 || s.air.preload > 0) s.air.push(s, 0, slope, true)
-    s.y = raceHeight(x, gap.lip) + 0.01 + past * slope
   }
 
   checkLanding(s: Sled, gap: Gap, impact: Impact) {

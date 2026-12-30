@@ -1,6 +1,6 @@
 import { mountainHeight, mountainLine, shoulderRise, trailGap } from './trails.ts'
 import { clamp, mix, smooth, sq } from '../../shared/math.ts'
-import { crossing, raceHeight, routeDistance, ravine } from '../prism/route.ts'
+import { crossing, lipWidth, raceHeight, routeDistance, ravine } from '../prism/route.ts'
 import { mountain, inPrism, inPark, parkHeight, pastLip } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
@@ -103,10 +103,16 @@ export function height(x: number, d: number, u = x - center(d), gap?: number) {
   )
 }
 // At a kicker the part of a ski past the lip no longer carries load.
-// Slide the sampled footprint back onto the ramp for the pose only.
-// Physics still sees the full change of grade at the lip.
+// At ravines keep the full footprint on the ramp until takeoff so the
+// cliff face cannot pitch the rider down. In the park only the pose needs it.
 export function grade(x: number, d: number, plantedGear = false) {
-  const past = plantedGear && inPark ? pastLip(d) : Infinity
+  const gap = inPrism && crossing(d)
+  const past =
+    gap && Math.abs(x - gap.x) <= lipWidth
+      ? d - gap.lip
+      : plantedGear && inPark
+        ? pastLip(d)
+        : Infinity
   const mid = past > -0.94 && past <= 0 ? d - past - 0.94 : d
   return [
     (height(x + 0.62, d) - height(x - 0.62, d)) / 1.24,
