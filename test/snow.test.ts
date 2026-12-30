@@ -229,7 +229,12 @@ test('a prebuilt style takes the newest tracks and marks both GPU maps dirty', (
   assert.equal(next.d, wake.d)
   assert.deepEqual(next.data, wake.data)
   assert.notEqual(next.data, wake.data)
-  miniature.copyTracks(wake)
+  wake.history.changed = false
+  miniature.copyTracks(wake, true)
+  assert.equal(miniature.history.changed, false)
+  wake.history.changed = true
+  next.copyTracks(wake, true)
+  assert.equal(next.history.changed, true)
   assert.equal(miniature.history, wake.history)
   assert.deepEqual(miniature.data, SnowWake.forStyle('miniature', wake).data)
 })

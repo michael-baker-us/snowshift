@@ -146,6 +146,7 @@ const configs = retina
     ] as const)
 try {
   for (const [name, engine, mobile, path] of configs) {
+    if (live && process.argv.includes('--mobile') && (!mobile || path)) continue
     if (matrix && (path || (!retina && mobile === process.argv.includes('--desktop')))) continue
     if ((loads || snow) && (!mobile || path)) continue
     if ((garage || menu) && path) continue
@@ -154,7 +155,7 @@ try {
     )
     try {
       const page = await browser.newPage({
-        viewport: loads || (mobile && matrix)
+        viewport: loads || (mobile && (matrix || process.argv.includes('--jumps')))
           ? { width: 440, height: 956 }
           : mobile
             ? { width: 402, height: 780 }

@@ -52,8 +52,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
     await renderer.dispose()
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
   }
-  canvas.dataset.style = style
-  if (style === 'pixel') canvas.style.imageRendering = 'pixelated'
+  showStyle(canvas, style)
   canvas.dataset.renderer = gpu ? 'WebGPU' : 'WebGL2'
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = exposure
@@ -65,10 +64,8 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
     },
     style,
     dispose,
-    artQuality: artResolution(
-      style !== 'original' && mobile && gpu && devicePixelRatio > 1.25 && !limited,
-      limited && !recovery,
-    ),
+    // A live switch on mobile reuses this display and its measured scale.
+    artQuality: artResolution(mobile, limited && !recovery),
     gpu,
     mobile,
     compact,
@@ -79,8 +76,13 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
 
 export type Display = Awaited<ReturnType<typeof createRenderer>>
 
+export function showStyle(canvas: HTMLCanvasElement, style: ArtStyle) {
+  canvas.dataset.style = style
+  canvas.style.imageRendering = style === 'pixel' ? 'pixelated' : ''
+}
+
 export function pixelRatio(style: ArtStyle, scale = 1) {
-  if (style === 'pixel') return Math.min(0.31, 380 / Math.max(innerWidth, innerHeight))
+  if (!mobile && style === 'pixel') return Math.min(0.31, 380 / Math.max(innerWidth, innerHeight))
   // Leave room for the extra color and depth surfaces on phones.
   const ratio = renderRatio(
     innerWidth,
@@ -91,11 +93,5 @@ export function pixelRatio(style: ArtStyle, scale = 1) {
     compact,
     limited || recovery,
   )
-  if (compact && style !== 'original') {
-    return Math.min(
-      devicePixelRatio,
-      scale * Math.min(ratio, Math.sqrt(520000 / Math.max(1, innerWidth * innerHeight))),
-    )
-  }
   return ratio * scale
 }

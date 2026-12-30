@@ -32,10 +32,10 @@ function queueUpload(
   } else target.addUpdateRange(start, count)
 }
 
-export function surface(material?: T.Material, refine = false, limited = false) {
+export function surface(material?: T.Material, refine = false, limited = false, mobile = false) {
   // Spend the extra vertices on the track, not the entire 430 m face.
   // Miniature needs a denser grid for the individually displaced fibres.
-  const along = limited ? (refine ? 4 : 2) : refine ? 6 : 4
+  const along = refine ? (limited || mobile ? 4 : 6) : limited ? 2 : mobile ? 3 : 4
   let pisteOffsets = snowColumns()
   let coarse = pisteOffsets.length
   const columns = refine ? (pisteColumns - 1) * 3 + 1 : pisteColumns + 136
@@ -185,6 +185,7 @@ export function surface(material?: T.Material, refine = false, limited = false) 
     return bedSample(x, d).g
   }
   let origin = NaN
+  let attached: ReadonlyMap<number, { mesh: T.Mesh }> | undefined
   function regrid(next: number) {
     focus = next
     layout(focus)
@@ -196,6 +197,16 @@ export function surface(material?: T.Material, refine = false, limited = false) 
     // Centre the next band a little ahead of a traverse. Four metre cells
     // overlap by 1.2 m, preventing repeated rebuilds at a cell boundary.
     if (!inPark && Math.abs(lateral - focus) > 2.6) regrid(Math.round(lateral / 4) * 4)
+    // A second look may have just attached its own tiles to this patch.
+    if (origin !== start || attached !== sections) {
+      attached = sections
+      const end = start + span
+      for (const [id, { mesh }] of sections) {
+        const skip = Math.max(0, end - id * length)
+        mesh.visible = skip < length
+        if (mesh.visible) drawPiste(mesh.geometry, skip, id * length - end >= 108)
+      }
+    }
     if (origin === start) {
       if (Math.abs(x - bounds.value.x - halfSpan) > 12) updateBed(start, x)
       return false
@@ -214,12 +225,6 @@ export function surface(material?: T.Material, refine = false, limited = false) 
       queueUpload(buffer, 0, data.length)
     }
     origin = start
-    const end = start + span
-    for (const [id, { mesh }] of sections) {
-      const skip = Math.max(0, end - id * length)
-      mesh.visible = skip < length
-      if (mesh.visible) drawPiste(mesh.geometry, skip, id * length - end >= 108)
-    }
     for (let j = first; j < rows; j++) {
       if (j % along) continue
       const distance = start + j / (along * 2)
@@ -271,6 +276,9 @@ export function surface(material?: T.Material, refine = false, limited = false) 
     follow,
     bedHeight,
     bedIce,
+    detach(sections: ReadonlyMap<number, { mesh: T.Mesh }>) {
+      if (attached === sections) attached = undefined
+    },
     reset() {
       pisteOffsets = snowColumns()
       coarse = pisteOffsets.length

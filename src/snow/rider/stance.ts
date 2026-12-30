@@ -5,8 +5,8 @@ import { FallPose } from './fallPose.ts'
 import type { IdleMode } from './idleMotion.ts'
 import { RiderMotion } from './riderMotion.ts'
 
-// One per rig. All joints read the same filtered motion, even when the
-// renderer draws between fixed steps or switches to a stationary preview.
+// Rider motion belongs to the run. Keep the same filtered pose across
+// style changes and a separate pose for each offscreen rig.
 export class RiderStance {
   private previous?: Sled
   private previousRide?: Sled['ride']

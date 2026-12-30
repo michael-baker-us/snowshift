@@ -58,9 +58,10 @@ export class SnowWake {
   }
   // Copy only when the next style takes over. The rider may have travelled
   // hundreds of metres since the shaders were prepared.
-  copyTracks(previous: SnowWake) {
+  copyTracks(previous: SnowWake, sharedArchive = false) {
     const next = this
-    next.changed = next.history.changed = true
+    next.changed = true
+    if (!sharedArchive) next.history.changed = true
     next.x = previous.x
     next.d = previous.d
     next.elapsed = previous.elapsed

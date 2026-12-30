@@ -22,7 +22,7 @@ export function createRider(
   style: ArtStyle = 'original',
 ) {
   const rig = buildRig(scene, kit, powder, environment, detail, air, style)
-  const stance = new RiderStance()
+  const previewStance = new RiderStance()
 
   function pose(
     s: Sled,
@@ -31,6 +31,7 @@ export function createRider(
     dt: number,
     vehicle?: T.Object3D,
     mode: IdleMode = 'riding',
+    stance = previewStance,
   ) {
     const [gx, gd] = s.grind ? railSlope : grade(s.x, s.d, s.ground && !s.motor)
     stance.update(s, motion, dt, gx, gd, style, mode)

@@ -49,7 +49,7 @@ export async function createScene(
   // allocations, including the first build of the tree and rider geometry.
   if (pause) await pause()
   const scene = new T.Scene()
-  const detail = detailMap()
+  const detail = detailMap(display.mobile)
   const air = weather(conditions)
   const sky = atmosphere(peaks, air, cloudData, highData, detail, {
     gpu,
@@ -60,9 +60,11 @@ export async function createScene(
   scene.add(sky)
   const updateLighting = createLighting(scene, display, sky, air)
   const environment = assets.reflectionMap ?? peaks.clone()
-  environment.mapping = T.EquirectangularReflectionMapping
-  environment.wrapS = T.RepeatWrapping
-  environment.needsUpdate = true
+  if (environment.mapping !== T.EquirectangularReflectionMapping) {
+    environment.mapping = T.EquirectangularReflectionMapping
+    environment.wrapS = T.RepeatWrapping
+    environment.needsUpdate = true
+  }
   const { body: machine, update: drive } = snowmobile(
     gltf,
     environment,
@@ -85,7 +87,7 @@ export async function createScene(
     air,
     lens.flow,
   )
-  if (parkModels) air.dye = courseDye()
+  if (parkModels) air.dye = courseDye(display.mobile)
   const stadium = new T.Group()
   scene.add(stadium)
   let arrange: ReturnType<typeof venue> | undefined
@@ -104,6 +106,7 @@ export async function createScene(
     style,
     compact,
     display.limited,
+    display.mobile ? display.renderer : undefined,
   )
   if (pause) await pause()
   const signs = wayfinding(scene, air, mountain ?? 'pass', style, detail)

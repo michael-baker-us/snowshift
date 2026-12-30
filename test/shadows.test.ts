@@ -1,6 +1,7 @@
 import { shadowBatch } from '../src/snow/scenery/shadowBatch.ts'
 import {
   BoxGeometry,
+  RenderTarget,
   Frustum,
   Matrix4,
   InstancedBufferAttribute,
@@ -226,4 +227,32 @@ test('standby output binds geometry without drawing it and restores state after 
   assert.equal(hook, previous)
   assert.equal(sun.shadow.autoUpdate, true)
   assert.deepEqual(mesh.geometry.drawRange, { start: 12, count: 18 })
+})
+
+test('preparing a phone style restores the live render target even on failure', () => {
+  const visible = new RenderTarget()
+  const incoming = new RenderTarget()
+  let current = visible
+  const renderer = {
+    getRenderTarget: () => current,
+    setRenderTarget: (target: RenderTarget) => {
+      current = target
+    },
+    getRenderObjectFunction: () => null,
+    setRenderObjectFunction: () => {},
+  } as unknown as WebGPURenderer
+  assert.throws(
+    () =>
+      warmOutput(
+        renderer,
+        new Scene(),
+        () => {
+          assert.equal(current, incoming)
+          throw new Error('cancelled')
+        },
+        incoming,
+      ),
+    /cancelled/,
+  )
+  assert.equal(current, visible)
 })

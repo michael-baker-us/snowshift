@@ -36,12 +36,16 @@ import {
   fwidth,
 } from 'three/tsl'
 
+// The wide track archive is shared by all looks in the same context.
+const archives = new WeakMap<SnowWake['history'], T.DataTexture>()
+
 export function snow(
   map: T.Texture,
   wake: SnowWake,
   air: Air,
   detail: T.Texture,
   style: ArtStyle = 'original',
+  shared = false,
 ) {
   map.wrapS = map.wrapT = T.MirroredRepeatWrapping
   map.anisotropy = 4
@@ -63,7 +67,10 @@ export function snow(
   const field = new T.DataTexture(wake.data, width, rows, T.RGFormat)
   field.minFilter = field.magFilter = T.LinearFilter
   const history = wake.history
-  const older = new T.DataTexture(history.data, history.width, history.rows, T.RGFormat)
+  const older =
+    archives.get(history) ??
+    new T.DataTexture(history.data, history.width, history.rows, T.RGFormat)
+  if (shared) archives.set(history, older)
   older.minFilter = older.magFilter = T.LinearFilter
   const oldOrigin = uniform(new T.Vector2()).setGroup(renderGroup)
   const origin = uniform(new T.Vector2()).setGroup(renderGroup)
@@ -100,8 +107,10 @@ export function snow(
       sled.board ? 0 : sled.spacing,
       sled.ride.axle,
     )
+    // A shared archive can be current on the GPU while this scene's
+    // origin uniform is still pointing to its previous ride position.
+    oldOrigin.value.set(history.x, history.d)
     if (history.changed || !older.version) {
-      oldOrigin.value.set(history.x, history.d)
       older.needsUpdate = true
       history.changed = false
     }

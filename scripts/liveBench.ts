@@ -24,16 +24,27 @@ export async function measureLive(page: Page, address: URL) {
   const options = {
     looks: [...styleOrder.slice(1), styleOrder[0]],
     sustained: process.argv.includes('--sustained'),
+    jumps: process.argv.includes('--jumps'),
   }
-  const results = await ride.evaluate(async ({ looks, sustained }) => {
-    if (sustained) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))
+  const results = await ride.evaluate(async ({ looks, sustained, jumps }) => {
+    function key(code: string, down: boolean) {
+      window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }))
+    }
+    const slope = document.getElementById('slope')!
+    if (sustained || jumps) key('KeyW', true)
     const stats =
       document.getElementById('game')!.dataset.renderer === 'WebGPU' ? window.snowDraws : undefined
     const style = document.getElementById('live-style')!
     const controls = ['live-rider', 'camera', 'live-weather', 'live-lighting']
     const results = []
     let last = performance.now()
-    async function sample(phase: string, ids: string[], count: number, interval: number) {
+    async function sample(
+      phase: string,
+      ids: string[],
+      count: number,
+      interval: number,
+      jump = false,
+    ) {
       const buttons = ids.map((id) => document.getElementById(id)!)
       const gaps: number[] = []
       const vertices = stats?.vertices ?? 0
@@ -44,16 +55,37 @@ export async function measureLive(page: Page, address: URL) {
         taps = 0,
         longestResponse = 0,
         longestSwap = 0
+      let airborneSwaps = 0
+      let release = start + 260
+      let retry = start + 1000
+      if (jump) key('KeyJ', true)
       const requested: number[] = []
       const changesStyles = buttons.includes(style)
       const observer = new MutationObserver(() => {
-        if (requested.length)
-          longestSwap = Math.max(longestSwap, performance.now() - requested.shift()!)
+        if (!requested.length) return
+        if (slope.dataset.airborne === 'true') airborneSwaps++
+        longestSwap = Math.max(longestSwap, performance.now() - requested.shift()!)
       })
-      if (changesStyles) observer.observe(document.getElementById('slope')!, { childList: true })
+      if (changesStyles)
+        observer.observe(slope, { childList: true, subtree: true, attributeFilter: ['data-style'] })
       do {
         const now = performance.now()
-        const tap = taps < count && now >= due
+        // Gate the first tap on the actual physics state. A fixed delay
+        // can miss a jump, particularly near a ramp or on slow devices.
+        if (jump && !taps) {
+          if (now >= release) {
+            key('KeyJ', false)
+            release = Infinity
+          }
+          if (now >= retry && slope.dataset.airborne !== 'true') {
+            key('KeyJ', true)
+            release = now + 260
+            retry = now + 1000
+          }
+        }
+        const ready =
+          !jump || taps > 0 || (release === Infinity && slope.dataset.airborne === 'true')
+        const tap = ready && taps < count && now >= due
         if (tap) {
           if (changesStyles) requested.push(now)
           for (const button of buttons) button.click()
@@ -72,6 +104,7 @@ export async function measureLive(page: Page, address: URL) {
       gaps.sort((a, b) => a - b)
       return {
         phase,
+        airborneSwaps: jump ? airborneSwaps : undefined,
         fps: Math.round((1000 * gaps.length) / (last - start)),
         p95Ms: Math.round(gaps[Math.floor(gaps.length * 0.95)]),
         p99Ms: Math.round(gaps[Math.floor(gaps.length * 0.99)]),
@@ -87,7 +120,12 @@ export async function measureLive(page: Page, address: URL) {
     }
     results.push(await sample('drop', [], 1, 1500))
     results.push(await sample('cruise', [], 1, sustained ? 8500 : 2100))
-    if (sustained) {
+    if (jumps) {
+      for (const cycle of ['first', 'repeat']) {
+        for (const look of looks)
+          results.push(await sample(cycle + ' ' + look, ['live-style'], 1, 1800, true))
+      }
+    } else if (sustained) {
       for (const label of looks) results.push(await sample(label, ['live-style'], 1, 3300))
     } else {
       for (const id of controls) {
@@ -97,7 +135,7 @@ export async function measureLive(page: Page, address: URL) {
       results.push(await sample('mixed', controls, 8, 180))
       results.push(await sample('styles', ['live-style'], looks.length, 1050))
     }
-    results.push(await sample('burst', [...controls, 'live-style'], looks.length, 135))
+    results.push(await sample('burst', [...controls, 'live-style'], looks.length, 135, jumps))
     results.push(await sample('recovery', [], 1, 2000))
     return results
   }, options)

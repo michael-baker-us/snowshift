@@ -6,10 +6,12 @@ import {
   luminance,
   mix,
   pass,
+  positionGeometry,
   renderOutput,
   screenCoordinate,
   screenSize,
   screenUV,
+  textureSize,
   smoothstep,
   uniform,
   vec2,
@@ -37,12 +39,12 @@ function poly(input: RGB) {
 
 // Work on the actual low-resolution pixel grid. Ordered dithering is stable
 // while the camera moves and leaves text and controls at native resolution.
-function pixel(input: RGB) {
+function pixel(input: RGB, gridSize?: T.Node<'vec2'>) {
   const rgb = displayColor(input)
   const l = luminance(rgb)
   const ramp = mix(vec3(0.082, 0.037, 0.26), vec3(1.02, 0.97, 0.89), l)
   const ink = mix(rgb, ramp, 0.31).add(rgb.sub(l).mul(0.54))
-  const grid = screenCoordinate.floor().mod(2)
+  const grid = (gridSize ? screenUV.mul(gridSize) : screenCoordinate).floor().mod(2)
   const threshold = grid.x.add(grid.y).mod(2).mul(2).add(grid.y).sub(1.5).mul(0.135)
   const steps = vec3(12, 13, 14)
   return ink.mul(steps).add(threshold).add(0.5).floor().div(steps)
@@ -92,7 +94,7 @@ function painterly(map: T.TextureNode) {
 
 // Keep snow, fabric and the athlete in focus. A restrained, depth-only
 // falloff separates distant scenery without washing out the entire frame.
-function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar) {
+function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar, mobile: boolean) {
   const relative = viewZ.negate().div(focus.max(1))
   const far = smoothstep(1.18, 4.2, relative)
   const near = smoothstep(0.24, 0.49, relative).oneMinus()
@@ -131,7 +133,7 @@ function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar) {
       const scale = extent.div(screenSize)
       const sum = centre.toVar()
       const weights = float(1).toVar()
-      const count = 12
+      const count = mobile ? 6 : 12
       for (let i = 0; i < count; i++) {
         const radius = Math.sqrt((i + 0.5) / count)
         const angle = i * 2.39996323
@@ -157,22 +159,82 @@ function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar) {
     .add(0.36)
 }
 
+// A phone renders only the current style. Share the HDR colour and depth
+// targets across looks, including during async pipeline compilation.
+const sharedBeauty = new WeakMap<T.WebGPURenderer, T.PassNode>()
+
 // Build just this look's output transform. Precompile with the same target
 // format, samples and color space that the beauty pass draws into.
-export function artPass({ renderer, style }: Display, scene: T.Scene, camera: T.PerspectiveCamera) {
-  if (style === 'original') return
-  const beauty = pass(scene, camera)
+export function artPass(
+  { renderer, style, mobile }: Display,
+  scene: T.Scene,
+  camera: T.PerspectiveCamera,
+) {
+  if (style === 'original' && !mobile) return
+  // Keep the phone's drawable at a stable size, even in Pixel art. Only
+  // the little nearest-sampled scene pass runs on the coarse pixel grid.
+  const low = mobile && style === 'pixel'
+  const beauty = (!low && sharedBeauty.get(renderer)) || pass(scene, camera)
+  if (mobile && !low) sharedBeauty.set(renderer, beauty)
+  if (low) {
+    const target = beauty.getTexture('output')
+    target.magFilter = target.minFilter = T.NearestFilter
+  }
+  function activate() {
+    beauty.scene = scene
+    if (low) {
+      const ratio = Math.min(0.31, 380 / Math.max(innerWidth, innerHeight))
+      beauty.setResolutionScale(ratio / renderer.getPixelRatio())
+    }
+  }
   const image = beauty.getTextureNode('output')
   const focus = uniform(7)
   const color =
-    style === 'pixel'
-      ? pixel(image.rgb)
-      : style === 'painterly'
-        ? painterly(image)
-        : style === 'poly'
-          ? poly(image.rgb)
-          : miniature(image, beauty.getViewZNode(), focus)
-  const pipeline = new T.RenderPipeline(renderer, vec4(color.clamp(), 1))
+    style === 'original'
+      ? displayColor(image.rgb)
+      : style === 'pixel'
+        ? pixel(image.rgb, low ? vec2(textureSize(image)) : undefined)
+        : style === 'painterly'
+          ? painterly(image)
+          : style === 'poly'
+            ? poly(image.rgb)
+            : miniature(image, beauty.getViewZNode(), focus, mobile)
+  const output = vec4(color.clamp(), 1)
+  if (mobile) {
+    // Precompile the final display transform too. RenderPipeline normally
+    // creates this shader synchronously on the first visible frame.
+    const material = new T.NodeMaterial()
+    material.vertexNode = vec4(positionGeometry, 1)
+    material.fragmentNode = output
+    const quad = new T.QuadMesh(material)
+    function present(compile: boolean) {
+      const mapping = renderer.toneMapping
+      const space = renderer.outputColorSpace
+      try {
+        renderer.toneMapping = T.NoToneMapping
+        renderer.outputColorSpace = T.ColorManagement.workingColorSpace
+        if (compile) return renderer.compileAsync(quad, quad.camera)
+        renderer.render(quad, quad.camera)
+      } finally {
+        renderer.toneMapping = mapping
+        renderer.outputColorSpace = space
+      }
+    }
+    return {
+      target: beauty.renderTarget,
+      async compile() {
+        activate()
+        await beauty.compileAsync(renderer)
+        await present(true)
+      },
+      render(distance: number) {
+        activate()
+        focus.value = distance
+        present(false)
+      },
+    }
+  }
+  const pipeline = new T.RenderPipeline(renderer, output)
   pipeline.outputColorTransform = false
   return {
     compile: () => beauty.compileAsync(renderer),

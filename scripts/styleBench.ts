@@ -1,7 +1,7 @@
 import type { Page } from 'playwright'
 import { defaultStyle, nextStyle } from '../src/shared/art.ts'
 
-// Measure the actual canvas handoff in the page. A Playwright round trip
+// Measure the visible style change in the page. A Playwright round trip
 // can add several frames, especially when the GPU is busy.
 export async function measureStyles(page: Page, address: URL) {
   address.searchParams.set('level', 'pass')
@@ -32,7 +32,11 @@ export async function measureStyles(page: Page, address: URL) {
         if (document.querySelector('#game')?.getAttribute('data-style') === expected)
           visible = performance.now()
       })
-      swap.observe(document.querySelector('#slope')!, { childList: true })
+      swap.observe(document.querySelector('#slope')!, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ['data-style'],
+      })
       const tap = performance.now()
       button.click()
       do {

@@ -53,7 +53,7 @@ At 120 Hz the simulation compares the old and new slopes along the current veloc
 
 The near snow mesh changes once per three metres. Its 3.91 MB vertex buffer now uploads only on those changes. Scenery and snowfall update only active entries in pooled instance buffers. Wind above the trees and sheltered wind near the ground share a sampled grid. In dense fog, scenery fades after light transmission falls below 0.1%. Terrain streaming continues to the normal horizon.
 
-Every 1.2 seconds the renderer checks throughput and the fraction of frames over 25 ms. Repeated misses reduce pixel density. Four steady windows near 60 fps allow extra resolution on eligible displays. A stable 30 Hz cadence is treated as a possible display cap. Pixel uses a fixed grid. The contact simulation and touch coordinates stay independent of render resolution.
+Every 1.2 seconds the renderer checks throughput and the fraction of frames over 25 ms. Repeated misses reduce pixel density. Three smooth samples allow a step back toward the initial pixel budget. A stable 30 Hz cadence is treated as a possible display cap unless a phone has already sustained 60 FPS. Phones defer resize work during tricks and keep the current scale across style changes. Pixel uses a fixed grid. The contact simulation and touch coordinates stay independent of render resolution.
 
 ## Edges, ice and grabs
 

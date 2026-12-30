@@ -25,6 +25,7 @@ export async function compileDepth(
   const target = renderer.getRenderTarget()
   const override = scene.overrideMaterial
   const hidden: T.Object3D[] = []
+  let compiling: Promise<void>
   try {
     casters.traverseVisible((part) => {
       if ((part instanceof Mesh || part instanceof Sprite) && !part.castShadow) {
@@ -34,12 +35,13 @@ export async function compileDepth(
     })
     scene.overrideMaterial = new ShadowNode(sun).getShadowMaterial()
     renderer.setRenderTarget(sun.shadow.map)
-    await renderer.compileAsync(casters, sun.shadow.camera, scene)
+    compiling = renderer.compileAsync(casters, sun.shadow.camera, scene)
   } finally {
     for (const part of hidden) part.visible = true
     renderer.setRenderTarget(target)
     scene.overrideMaterial = override
   }
+  await compiling
 }
 
 export function shadowRig(light: T.DirectionalLight, size: number) {
@@ -83,7 +85,7 @@ export function shadowRig(light: T.DirectionalLight, size: number) {
 }
 
 // A colour compile doesn't exercise the per-material shadow overrides for
-// animated trees, cloth, skis and clothing. On a detached display warm the
+// animated trees, cloth, skis and clothing. Before switching views, warm the
 // actual depth pipelines in small batches without rasterizing a full map.
 export async function warmShadows(
   renderer: T.WebGPURenderer,
@@ -96,16 +98,17 @@ export async function warmShadows(
   const target = renderer.getRenderTarget()
   const override = scene.overrideMaterial
   const renderObject = renderer.getRenderObjectFunction()
+  const depth = new ShadowNode(sun).getShadowMaterial()
   let done = 0
-  try {
-    scene.overrideMaterial = new ShadowNode(sun).getShadowMaterial()
-    renderer.setRenderTarget(map)
-    // The detached scene is frozen until preparation finishes. Each pass
-    // skips the prefix that already has pipelines and bindings.
-    for (;;) {
-      const start = done
-      let seen = 0
-      const deadline = performance.now() + 3
+  // The visible scene can use the same renderer between batches. Never
+  // leave a shadow override or a custom draw function installed at a yield.
+  for (;;) {
+    const start = done
+    let seen = 0
+    const deadline = performance.now() + 3
+    try {
+      scene.overrideMaterial = depth
+      renderer.setRenderTarget(map)
       renderer.setRenderObjectFunction((...args) => {
         if (!args[0].castShadow || ++seen <= start) return
         if (done > start && performance.now() >= deadline) return
@@ -113,13 +116,13 @@ export async function warmShadows(
         done++
       })
       renderer.render(scene, camera)
-      if (done >= seen) break
-      await pause()
+    } finally {
+      renderer.setRenderObjectFunction(renderObject)
+      renderer.setRenderTarget(target)
+      scene.overrideMaterial = override
     }
-  } finally {
-    renderer.setRenderObjectFunction(renderObject)
-    renderer.setRenderTarget(target)
-    scene.overrideMaterial = override
+    if (done >= seen) break
+    await pause()
   }
 }
 
@@ -139,17 +142,25 @@ function warmObject(
   }
 }
 
-export function warmOutput(renderer: T.WebGPURenderer, scene: T.Scene, draw: () => void) {
+export function warmOutput(
+  renderer: T.WebGPURenderer,
+  scene: T.Scene,
+  draw: () => void,
+  offscreen?: T.RenderTarget,
+) {
   const sun = scene.children.find((part) => part instanceof DirectionalLight)
   const shadow = sun?.shadow
   const auto = shadow?.autoUpdate ?? false
   const previous = renderer.getRenderObjectFunction()
+  const target = offscreen ? renderer.getRenderTarget() : null
   try {
     if (shadow) shadow.autoUpdate = false
+    if (offscreen) renderer.setRenderTarget(offscreen)
     renderer.setRenderObjectFunction((...args) => warmObject(renderer, args))
     draw()
   } finally {
     renderer.setRenderObjectFunction(previous)
+    if (offscreen) renderer.setRenderTarget(target)
     if (shadow) shadow.autoUpdate = auto
   }
 }

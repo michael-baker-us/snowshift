@@ -33,9 +33,14 @@ import { forestBatches } from './forestBatches.ts'
 import { forestMargins, hasCanopy, type Canopy } from './margins.ts'
 import { forestMaterials } from './forestMaterials.ts'
 
+const standardPatches = new WeakMap<T.WebGPURenderer, ReturnType<typeof surface>>()
+// Disposing a geometry also deletes its vertex buffers from the renderer.
+// A mobile tile stays alive until both active and incoming views release it.
+const tileUsers = new WeakMap<T.BufferGeometry, number>()
+
 interface PisteSource {
   miniature: boolean
-  tiles: ReadonlyMap<number, { mesh: T.Mesh }>
+  tiles: ReadonlyMap<number, { mesh: T.Mesh; rear: T.Mesh }>
   rebuilt: boolean
 }
 
@@ -53,6 +58,7 @@ export function forest(
   style: ArtStyle = 'original',
   phone = false,
   limited = false,
+  shared?: T.WebGPURenderer,
 ) {
   const miniature = style === 'miniature'
   const lodgeHeight = miniature ? 0.807 : 1
@@ -62,7 +68,7 @@ export function forest(
     syncWake,
     displacement,
     flockLayer,
-  } = snow(powder, wake, air, detail, style)
+  } = snow(powder, wake, air, detail, style, !!shared)
   const winterForms = new WeakMap<Prop, Canopy>()
   let source: PisteSource | undefined
   const stream = streamCourse(
@@ -75,12 +81,18 @@ export function forest(
         start + length,
         nearby,
         miniature,
-        source && tile ? { geometry: tile.mesh.geometry, miniature: source.miniature } : undefined,
+        source && tile
+          ? { geometry: tile.mesh.geometry, miniature: source.miniature, shared: !!shared }
+          : undefined,
       )
       const crossing = mountain === 'pass' && i % 3 === 0 ? liftProfile(i, miniature) : null
       // Looking down exposes the ground behind the start, even in the park.
       // Share the terrain buffers and keep only the draw range independent.
-      const rear = sharePiste(mesh.geometry, ground)
+      const rear =
+        tile?.mesh.geometry === mesh.geometry
+          ? new T.Mesh(tile.rear.geometry, ground)
+          : sharePiste(mesh.geometry, ground)
+      rear.receiveShadow = true
       rear.visible = false
       if (style !== 'original') {
         const forms = random(i * 169 + 719)
@@ -94,10 +106,16 @@ export function forest(
       return { mesh, rear, items, margins: forestMargins(i, items), crossing }
     },
     ({ mesh, rear }) => {
+      if (shared) tileUsers.set(mesh.geometry, (tileUsers.get(mesh.geometry) ?? 0) + 1)
       scene.add(mesh, rear)
     },
     ({ mesh, rear }) => {
       scene.remove(mesh, rear)
+      if (shared) {
+        const users = tileUsers.get(mesh.geometry)! - 1
+        tileUsers.set(mesh.geometry, users)
+        if (users) return
+      }
       // The shared topology lives for the whole renderer. Three otherwise
       // destroys its GPU buffer whenever an individual tile is retired.
       rear.geometry.setIndex(null)
@@ -107,8 +125,21 @@ export function forest(
     },
   )
   const lists = stream.live
-  const layer = surface(ground, miniature, limited)
-  scene.add(layer.mesh, layer.wrap)
+  // Four looks use the same moving snow grid. Keep one copy of its
+  // vertex/index buffers, and let each scene bind its own snow material.
+  const pooled = shared && !miniature
+  const layer =
+    (pooled && standardPatches.get(shared)) || surface(ground, miniature, limited, !!shared)
+  if (pooled) standardPatches.set(shared, layer)
+  function patch(original: T.Mesh) {
+    if (!pooled) return original
+    const mesh = original.clone()
+    mesh.material = ground
+    return mesh
+  }
+  const patchFront = patch(layer.mesh)
+  const patchWrap = patch(layer.wrap)
+  scene.add(patchFront, patchWrap)
   if (miniature) scene.add(flockLayer(layer.bedHeight, layer.bedIce, phone))
 
   const materials = forestMaterials(ground, atlas, air, detail, peaks, maps, style)
@@ -166,12 +197,27 @@ export function forest(
     },
     // Only stream the standby terrain. Do not run the wind, collision,
     // particle or draw loops for a mountain that isn't on screen.
-    advance(sled: Sled) {
+    advance(sled: Sled, headroom: boolean) {
       // A wide traverse can move both fine grids sideways at once.
       if (source?.rebuilt) return
       // Stagger the three-metre surface updates between the two views.
-      if (stream.follow(sled.d, undefined, performance.now() + 1, source?.tiles))
-        layer.follow(sled.d - 1.5, lists, sled.x)
+      // Always follow the visible tiles. Falling behind would force a
+      // synchronous rebuild on the next tap, even after a long jump.
+      if (
+        stream.follow(sled.d, undefined, performance.now() + 1, source?.tiles) &&
+        !pooled &&
+        (!shared || headroom)
+      )
+        layer.follow(shared ? sled.d : sled.d - 1.5, lists, sled.x)
+    },
+    park() {
+      source = undefined
+      stream.clear()
+      if (pooled) layer.detach(lists)
+      else layer.reset()
+      active.length = trees.length = 0
+      smoke.reset()
+      lastShed = -1
     },
     adopt(props: ReadonlyMap<number, Prop[]>) {
       // Drop the previous stream before it is retired. Only immutable
@@ -266,6 +312,8 @@ export function forest(
       const limit = Math.min(sceneryEnd, fogEnd)
       const uphill = camera ? uphillLimit(camera) : -Infinity
       layer.show(uphill)
+      patchFront.visible = layer.mesh.visible
+      patchWrap.visible = layer.wrap.visible
       for (const [i, l] of lists) {
         l.rear.visible = drawRear(l.rear.geometry, i * length, layer.back, uphill)
         const start = i * length - sled.d
@@ -277,7 +325,9 @@ export function forest(
         // already has a row cut and must keep every vertex at the seam.
         if (i * length > layer.front)
           l.mesh.visible =
-            !camera || !sun || drawVisiblePiste(l.mesh.geometry, view, i * length - layer.front >= 108)
+            !camera ||
+            !sun ||
+            drawVisiblePiste(l.mesh.geometry, view, i * length - layer.front >= 108)
         if (start > limit + 12) continue
         for (const p of l.margins) {
           const dist = p.d - sled.d

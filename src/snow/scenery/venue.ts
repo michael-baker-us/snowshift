@@ -2,7 +2,7 @@ import { venueBatch, type ParkView } from './venueBatch.ts'
 import { staticTexture } from '../rendering/staticTexture.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { pigment } from './pigment.ts'
-import { compact } from '../../game/launch.ts'
+import { compact, mobile } from '../../game/launch.ts'
 import type { Sled } from '../physics/sled.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import * as T from 'three/webgpu'
@@ -476,7 +476,7 @@ export function venue(
   const wind = uniform(0)
   const arrangeStands = stands(scene, air, origin, models, environment, style, detail)
   const mat = venueMaterial(air, origin, { side: T.DoubleSide, alphaTest: 0.25, roughness: 0.82 })
-  const banners = graphics()
+  const banners = graphics(mobile && style !== 'pixel')
   if (style === 'pixel') banners.magFilter = T.NearestFilter
   const print = texture(banners, uv())
   const thread = texture(detail, uv().mul(vec2(4, 11))).r

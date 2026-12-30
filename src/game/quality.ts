@@ -36,30 +36,31 @@ export function renderRatio(
   compact: boolean,
   limited: boolean,
 ) {
-  const budget = limited ? 400_000 : compact ? 680_000 : pixelBudget
+  const budget = limited ? 400_000 : compact ? 520_000 : pixelBudget
   const limit = limited ? 1 : compact ? 1.25 : maxRatio
   return Math.min(dpr, limit, Math.sqrt(budget / Math.max(1, width * height)))
 }
 
-// Look at sustained throughput before spending more of a phone's memory on
-// the colour and depth pass. A stable 30 Hz cadence may be the display cap.
-export function artResolution(canGrow: boolean, lite = false) {
-  const ceiling = canGrow ? 1.4 : 1
+// Never exceed the initial budget. Large reallocations cost several frames
+// on a phone, especially if they coincide with a change of art style.
+export function artResolution(mobile: boolean, lite = false) {
   const normalFloor = 0.86
   let deepFloor = 0.64
   let trial: { scale: number; fps: number } | undefined
   let scale = 1
   let steady = 0,
-    slow = 0,
-    retry = 0
+    slow = 0
+  let reached60 = false
   // Count long intervals as well as throughput. On a 120 Hz panel the
   // average can exceed 60 despite repeated missed 60 Hz deadlines.
   return (fps: number, lateFraction = 0) => {
-    const capped = fps >= 27 && fps <= 31
     const smooth = fps >= 58.5 && lateFraction < 0.02
+    if (mobile && smooth) reached60 = true
+    // Respect devices capped at 30 Hz. A drop from 60 to a sustained 30
+    // on the same phone should still trigger a reduction in fill rate.
+    const capped = !reached60 && fps >= 27 && fps <= 31
     // Lite already starts at 400k pixels or less. Keep a deeper cut only
-    // if it buys at least 2 FPS over the next sampling window. When the CPU
-    // is the bottleneck, avoid repeating the same resize until we recover.
+    // if it buys at least 2 FPS over the next sampling window.
     if (trial) {
       if (fps < trial.fps + 2) {
         scale = trial.scale
@@ -68,11 +69,7 @@ export function artResolution(canGrow: boolean, lite = false) {
       trial = undefined
     }
     if (scale >= 1) deepFloor = 0.64
-    // If oversampling proves too expensive, avoid repeated reallocations
-    // as the frame rate rebounds at native resolution.
-    if (retry > 0) retry--
     if (fps < 27) {
-      if (scale > 1) retry = 15
       steady = slow = 0
       const floor = fps < 21 ? deepFloor : normalFloor
       if (scale > floor) {
@@ -80,25 +77,17 @@ export function artResolution(canGrow: boolean, lite = false) {
         if (lite && next < normalFloor) trial = { scale, fps }
         scale = next
       }
-    } else if ((fps < 55 || lateFraction > 0.05) && (scale > 1 || !capped)) {
-      // Give expensive vistas a second sample. Drop supersampling first,
-      // then make a modest cut if we're repeatedly missing 60 Hz.
+    } else if (!capped && (fps < 55 || lateFraction > 0.05)) {
       steady = 0
       if (++slow >= 2) {
-        if (scale > 1) {
-          scale = Math.max(1, scale - 0.2)
-          retry = 15
-        } else if (scale > normalFloor) scale = Math.max(normalFloor, scale - 0.07)
+        if (scale > normalFloor) scale = Math.max(normalFloor, scale - 0.07)
         slow = 0
       }
     } else {
       slow = 0
-      // Recover after a temporary slowdown even on a 30 Hz display.
-      const recovering = scale < 1
-      const ready = recovering ? smooth || (capped && fps >= 29) : !retry && smooth
-      steady = ready ? steady + 1 : 0
-      if (steady >= (recovering ? 3 : 4)) {
-        scale = recovering ? Math.min(1, scale + 0.12) : Math.min(ceiling, scale + 0.2)
+      steady = scale < 1 && (smooth || (capped && fps >= 29)) ? steady + 1 : 0
+      if (steady >= 3) {
+        scale = Math.min(1, scale + 0.12)
         steady = 0
       }
     }

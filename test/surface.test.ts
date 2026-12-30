@@ -31,6 +31,42 @@ test('switching looks shares immutable snow but keeps draw ranges and chalet dri
   assert.equal(shared.geometry.attributes.position, clear.attributes.position)
 })
 
+test('phone looks reuse GPU geometry except where the snow surface differs', () => {
+  const lodge = { type: 'Lodge' as const, x: center(10), d: 10, y: 0, yaw: 0, scale: 1 }
+  const mesh = piste(undefined, 0, 8, [lodge])
+  const source = { geometry: mesh.geometry, miniature: false, shared: true }
+  const shared = piste(undefined, 0, 8, [lodge], false, source)
+  assert.notEqual(shared, mesh)
+  assert.equal(shared.geometry, mesh.geometry)
+  assert.notEqual(piste(undefined, 0, 8, [lodge], true, source).geometry, mesh.geometry)
+})
+
+test('switching phone styles within one strip attaches fresh tiles without rebuilding snow', () => {
+  const layer = surface(undefined, false, false, true)
+  const tile = () => ({ mesh: piste(undefined, 0, length, []) })
+  const uphill = { mesh: piste(undefined, -length, 0, []) }
+  const source = new Map([
+    [-1, uphill],
+    [0, tile()],
+  ])
+  const next = new Map([
+    [-1, uphill],
+    [0, tile()],
+  ])
+  layer.follow(0, source)
+  const initial = source.get(0)!.mesh.geometry.drawRange
+  assert.ok(initial.start > 0)
+  const buffer = layer.mesh.geometry.attributes.position as InterleavedBufferAttribute
+  const version = buffer.data.version
+  layer.follow(1, next)
+  assert.deepEqual(next.get(0)!.mesh.geometry.drawRange, initial)
+  layer.detach(next)
+  next.set(0, tile())
+  layer.follow(2, next)
+  assert.deepEqual(next.get(0)!.mesh.geometry.drawRange, initial)
+  assert.equal(buffer.data.version, version)
+})
+
 test('the moving snow mesh meets the piste across section changes and restart', () => {
   const layer = surface()
   const sections = new Map<number, { mesh: ReturnType<typeof piste> }>()

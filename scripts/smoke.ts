@@ -915,7 +915,11 @@ try {
         const watch = new MutationObserver(() => {
           seen.push(document.querySelector<HTMLCanvasElement>('#game')!.dataset.style!)
         })
-        watch.observe(document.querySelector('#slope')!, { childList: true })
+        watch.observe(document.querySelector('#slope')!, {
+          childList: true,
+          subtree: true,
+          attributeFilter: ['data-style'],
+        })
         const start = performance.now()
         for (let i = 0; i < count; i++) {
           style.click()
@@ -929,6 +933,7 @@ try {
         return { seen, icons: icons.size, stops: stops.size }
       }, styles.length)
       assert.deepEqual(lap.seen, styles.map((_, i) => styles[(current + 2 + i) % styles.length]))
+      if (mobile) assert.ok(await surface.evaluate(c => c === document.querySelector('#game')))
       assert.equal(lap.icons, styles.length)
       assert.equal(lap.stops, styles.length)
       assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), next)

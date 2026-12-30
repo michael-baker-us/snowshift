@@ -4,7 +4,7 @@ import { snowKits, rideKits, takeKit } from './kits.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { pineReflection } from '../scenery/polyPine.ts'
 import { loadCloudDeck, loadTexture, textureURL } from './textures.ts'
-import { compact } from '../../game/launch.ts'
+import { compact, mobile } from '../../game/launch.ts'
 import reflection from '../../assets/mobile/reflection.jpg'
 import * as T from 'three/webgpu'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
@@ -63,6 +63,15 @@ export function mountainAssets(includePark: boolean, level: SnowLevel) {
     })
     return scene
   }
+  // The mobile views share a renderer and identical samplers.
+  let environment: Promise<T.Texture> | undefined
+  function reflections() {
+    if (!mobile) return loadTexture(reflection)
+    return (environment ??= loadTexture(reflection).catch((error) => {
+      environment = undefined
+      throw error
+    }))
+  }
   const powder = loadTexture(grain)
   const spindrift = loadTexture(densityAtlas)
   return async function load(style: ArtStyle) {
@@ -91,7 +100,7 @@ export function mountainAssets(includePark: boolean, level: SnowLevel) {
       model(rider),
       style === 'original' ? loadSurfaces() : null,
       includePark ? model(snowKits.summit.href) : null,
-      !poly && (compact || miniature) ? loadTexture(reflection) : null,
+      !poly && (compact || miniature) ? reflections() : null,
       loadCloudDeck(terrain.clouds),
       miniature ? model(snowKits.miniature.href) : null,
       powder,
@@ -106,9 +115,9 @@ export function mountainAssets(includePark: boolean, level: SnowLevel) {
       terrain,
       gltf,
       peaks,
-      powder: grainMap.clone(),
+      powder: mobile ? grainMap : grainMap.clone(),
       atlas,
-      spindrift: driftMap.clone(),
+      spindrift: mobile ? driftMap : driftMap.clone(),
       lump,
       kit,
       maps,

@@ -28,7 +28,7 @@ export function* buildPiste(
   end: number,
   items: Prop[],
   miniature = false,
-  source?: { geometry: T.BufferGeometry; miniature: boolean },
+  source?: { geometry: T.BufferGeometry; miniature: boolean; shared?: boolean },
 ) {
   // Only the apron around Miniature chalets changes the underlying snow.
   // Include chalets just beyond either end so adjacent tiles still meet.
@@ -36,7 +36,12 @@ export function* buildPiste(
     const rebuild =
       source.miniature !== miniature &&
       items.some((p) => p.type === 'Lodge' && p.d > start - driftRadius && p.d < end + driftRadius)
-    if (!rebuild) return sharePiste(source.geometry, material)
+    if (!rebuild) {
+      if (!source.shared) return sharePiste(source.geometry, material)
+      const mesh = new T.Mesh(source.geometry, material)
+      mesh.receiveShadow = true
+      return mesh
+    }
   }
   const pisteOffsets = snowColumns()
   const w = pisteOffsets.length
