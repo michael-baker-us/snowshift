@@ -7,7 +7,7 @@ import type { Air } from '../atmosphere/weather.ts'
 import type { Sled } from '../physics/sled.ts'
 import type { Prop, Release } from '../types.ts'
 import { mountain, inPark } from '../terrain/park.ts'
-import { uploadActive } from '../rendering/uploads.ts'
+import { uploadActive, uploadSnowSlice } from '../rendering/uploads.ts'
 import * as T from 'three/webgpu'
 import { createTrail, type PisteSource } from './trailStream.ts'
 import { sway, resetTree } from '../atmosphere/wind.ts'
@@ -130,6 +130,13 @@ export function forest(
       trail.source = active
       return stream.prime(d, pause, undefined, shared && active ? 2 : 7)
     },
+    // The dense grid is independent of the four standard styles. Stage
+    // it before the tap can also trigger a draw and a track resample.
+    stageSnow(sled: Sled) {
+      if (!shared || !trail.source || trail.source.miniature === miniature) return
+      layer.follow(sled.d, lists, sled.x, sled.roof)
+      uploadSnowSlice(shared, layer.buffer)
+    },
     // Only stream the standby terrain. Do not run the wind, collision,
     // particle or draw loops for a mountain that isn't on screen.
     advance(sled: Sled, headroom: boolean) {
@@ -140,15 +147,16 @@ export function forest(
       // synchronous rebuild on the next tap, even after a long jump.
       if (
         stream.follow(sled.d, undefined, performance.now() + 1, trail.source?.tiles) &&
-        !pooled &&
         (!shared || headroom)
-      )
-        layer.follow(shared ? sled.d : sled.d - 1.5, lists, sled.x, sled.roof)
+      ) {
+        if (shared) this.stageSnow(sled)
+        else layer.follow(sled.d - 1.5, lists, sled.x, sled.roof)
+      }
     },
     park() {
       trail.source = undefined
       stream.clear()
-      if (pooled) layer.detach(lists)
+      if (shared) layer.detach(lists)
       else layer.reset()
       active.length = trees.length = 0
       smoke.reset()

@@ -10,9 +10,23 @@ import { liftProfile } from './lift.ts'
 import { forestMargins, type Canopy } from './margins.ts'
 import { streamCourse } from './visibility.ts'
 
-// Disposing a geometry also deletes its vertex buffers from the renderer.
-// A mobile tile stays alive until both active and incoming views release it.
-const tileUsers = new WeakMap<T.BufferGeometry, number>()
+// A chalet has two snow profiles. Hold the alternate only for the lifetime
+// of this visible tile, so a round trip never rebuilds its normals or frees
+// and re-uploads its buffers. The rear and front have separate draw ranges.
+type Profile = { front: T.BufferGeometry; back: T.BufferGeometry }
+interface Tile {
+  users: number
+  profiles: Map<boolean, Profile>
+}
+const tiles = new WeakMap<T.BufferGeometry, Tile>()
+
+function releaseProfile({ front, back }: Profile) {
+  // The shared topology lives for the whole renderer.
+  back.setIndex(null)
+  front.setIndex(null)
+  back.dispose()
+  front.dispose()
+}
 
 export interface PisteSource {
   miniature: boolean
@@ -30,6 +44,9 @@ export function createTrail(style: ArtStyle, shared: boolean) {
   const miniature = style === 'miniature'
   let scene: T.Object3D | undefined
   let ground: T.Material | undefined
+  // Reuse per-look mesh identity as well as its geometry. This lets
+  // Three retain bindings when the dial comes back to a visible tile.
+  const mounted = new WeakMap<T.BufferGeometry, { mesh: T.Mesh; rear: T.Mesh }>()
   const winterForms = new WeakMap<Prop, Canopy>()
   let source: PisteSource | undefined
   // The tile just beyond the horizon may have started generating
@@ -43,23 +60,40 @@ export function createTrail(style: ArtStyle, shared: boolean) {
     function* (i, items, nearby) {
       const start = i * length
       const tile = source?.tiles.get(i)
-      const mesh = yield* buildPiste(
-        ground,
-        start,
-        start + length,
-        nearby,
-        miniature,
-        source && tile
-          ? { geometry: tile.mesh.geometry, miniature: source.miniature, shared }
-          : undefined,
-      )
+      const owner = shared && tile ? tiles.get(tile.mesh.geometry) : undefined
+      const cached = owner?.profiles.get(miniature)
+      const reusable = cached && mounted.get(cached.front)
+      const mesh =
+        reusable?.mesh ??
+        (cached
+          ? new T.Mesh(cached.front, ground)
+          : yield* buildPiste(
+              ground,
+              start,
+              start + length,
+              nearby,
+              miniature,
+              source && tile
+                ? { geometry: tile.mesh.geometry, miniature: source.miniature, shared }
+                : undefined,
+            ))
       const crossing = mountain === 'pass' && i % 3 === 0 ? liftProfile(i, miniature) : null
       // Looking down exposes the ground behind the start, even in the park.
       // Share the terrain buffers and keep only the draw range independent.
+      mesh.receiveShadow = true
+      const existing =
+        cached ??
+        (tile?.mesh.geometry === mesh.geometry ? owner?.profiles.get(!miniature) : undefined)
       const rear =
-        tile?.mesh.geometry === mesh.geometry
-          ? new T.Mesh(tile.rear.geometry, ground)
-          : sharePiste(mesh.geometry, ground)
+        reusable?.rear ??
+        (existing ? new T.Mesh(existing.back, ground) : sharePiste(mesh.geometry, ground))
+      if (shared) {
+        // An incremental build may have outlived the source tile.
+        const group = owner?.users ? owner : { users: 0, profiles: new Map<boolean, Profile>() }
+        group.profiles.set(miniature, existing ?? { front: mesh.geometry, back: rear.geometry })
+        tiles.set(mesh.geometry, group)
+        mounted.set(mesh.geometry, { mesh, rear })
+      }
       rear.receiveShadow = true
       rear.visible = false
       if (style !== 'original') {
@@ -74,22 +108,18 @@ export function createTrail(style: ArtStyle, shared: boolean) {
       return { mesh, rear, items, margins: tile?.margins ?? forestMargins(i, items), crossing }
     },
     ({ mesh, rear }) => {
-      if (shared) tileUsers.set(mesh.geometry, (tileUsers.get(mesh.geometry) ?? 0) + 1)
+      if (shared) tiles.get(mesh.geometry)!.users++
       attach(mesh, rear)
     },
     ({ mesh, rear }) => {
       scene?.remove(mesh, rear)
-      if (shared) {
-        const users = tileUsers.get(mesh.geometry)! - 1
-        tileUsers.set(mesh.geometry, users)
-        if (users) return
+      if (!shared) return releaseProfile({ front: mesh.geometry, back: rear.geometry })
+      const group = tiles.get(mesh.geometry)!
+      if (--group.users) return
+      for (const profile of new Set(group.profiles.values())) {
+        tiles.delete(profile.front)
+        releaseProfile(profile)
       }
-      // The shared topology lives for the whole renderer. Three otherwise
-      // destroys its GPU buffer whenever an individual tile is retired.
-      rear.geometry.setIndex(null)
-      mesh.geometry.setIndex(null)
-      rear.geometry.dispose()
-      mesh.geometry.dispose()
     },
     (i) => source?.templates.get(i),
   )

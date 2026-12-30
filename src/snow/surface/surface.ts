@@ -283,6 +283,7 @@ export function surface(material?: T.Material, refine = false, limited = false, 
   }
   return {
     mesh,
+    buffer,
     wrap,
     show,
     get front() {

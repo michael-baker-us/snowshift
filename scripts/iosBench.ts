@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { cpus } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
+import { installWebView } from './iosWebView.ts'
 import { preview } from 'vite'
 import { snowCourse, snowLevels } from '../src/snow/terrain/levels.ts'
 import { styleOrder } from '../src/shared/art.ts'
@@ -247,8 +248,12 @@ const id =
     'com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro-Max',
   )
 let timer: ReturnType<typeof setTimeout> | undefined
+let browser: ReturnType<typeof installWebView> | undefined
 function cleanup() {
-  if (supplied) return
+  if (supplied) {
+    browser?.remove()
+    return
+  }
   try {
     sim('shutdown', id)
   } finally {
@@ -263,6 +268,7 @@ try {
     sim('bootstatus', id, '-b')
     if (!process.argv.includes('--cold-boot')) await settleHost()
   }
+  if (process.argv.includes('--webview')) browser = installWebView(sim, id)
   const base = server.resolvedUrls!.local[0]
   for (const mountain of process.argv.includes('--all') ? snowLevels : [level]) {
     const url =
@@ -271,13 +277,14 @@ try {
       mountain +
       '&rider=skier&style=original&weather=clear&lighting=day' +
       (process.argv.includes('--webgl') ? '&webgl' : '')
-    console.log('Safari', url)
+    console.log(browser ? 'WKWebView' : 'Safari', url)
     const finished = new Promise<boolean>((resolve) => {
       finish = resolve
     })
     timer = setTimeout(() => finish(false), 180000)
-    sim('openurl', id, url)
-    if (!(await finished)) throw Error('Safari measurement failed on ' + mountain)
+    if (browser) browser.open(url)
+    else sim('openurl', id, url)
+    if (!(await finished)) throw Error('iOS measurement failed on ' + mountain)
     clearTimeout(timer)
   }
   if (hitches) throw Error(hitches + ' switches exceeded a 250 ms frame gap or 1 s handoff')

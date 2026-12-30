@@ -5,7 +5,7 @@ export function mobileDisplay(coarse: boolean, agent: string, touches: number) {
 }
 
 export function appleTouch(agent: string, touches: number) {
-  return /iPhone|iPod|iPad/.test(agent) || (touches > 1 && agent.includes('Macintosh'))
+  return /iPhone|iPod|iPad|CriOS\//.test(agent) || (touches > 1 && agent.includes('Macintosh'))
 }
 
 // Browser hints are coarse and optional. Without a hint keep the normal

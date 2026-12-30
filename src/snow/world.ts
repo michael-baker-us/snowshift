@@ -53,10 +53,24 @@ export async function createWorld(
   const queue = backend.device?.queue
   const budget = ios && queue?.onSubmittedWorkDone ? frameBudget(queue) : undefined
   const state = { camera, chase, conditions }
+  const summitDial = ios && !!rideHost
+  // The four standard styles read the exact same tracks. Only the active
+  // scene stamps them. Miniature has a second grid at a higher resolution.
+  const tracks = new Map<boolean, SnowWake>()
+  function tracksFor(style: ArtStyle) {
+    if (!mobile) return SnowWake.forStyle(style)
+    const fine = style === 'miniature'
+    let wake = tracks.get(fine)
+    if (!wake) {
+      wake = SnowWake.forStyle(style, undefined, tracks.get(!fine)?.history)
+      tracks.set(fine, wake)
+    }
+    return wake
+  }
   let graphics = await createScene(display, assets, fields, {
     ...state,
     trail,
-    wake: SnowWake.forStyle(initialStyle),
+    wake: tracksFor(initialStyle),
   })
   type Graphics = typeof graphics
   // A phone keeps one canvas and device for the life of the mountain.
@@ -361,7 +375,7 @@ export async function createWorld(
     const distance = art
       ? Math.hypot(camera.position.x - s.x, camera.position.z + s.d, camera.position.y - s.y)
       : 5
-    if (target === graphics) course.syncWake(s, distance, machine.rotation.y)
+    if (target === graphics || mobile) course.syncWake(s, distance, machine.rotation.y)
     course.sightLine(s, camera, isometric)
     signs(s.d)
     const sun = updateLighting(time, s, machine, camera, dt, isometric)
@@ -451,8 +465,10 @@ export async function createWorld(
     frame(dt, false, angle)
     // A summit preview is capped at 12 fps. Use its idle time after the
     // carousel settles, even if the phone never has spare frames downhill.
-    if (mobile && !preview && !document.hidden && canPredict() && ++warmFrames >= (ios ? 9 : 6))
-      predict()
+    if (
+      !summitDial && mobile && !preview && !document.hidden &&
+      canPredict() && ++warmFrames >= (ios ? 9 : 6)
+    ) predict()
   }
   function frame(elapsed: number, playing: boolean, riderAngle?: number | 'uphill') {
     // Commit a live switch in place of the next normal render. Drawing
@@ -466,18 +482,24 @@ export async function createWorld(
     return renderFrame(elapsed, playing, riderAngle)
   }
   function canPredict() {
-    // Hosted iOS builds prepare the dial at the summit. Never compete with
-    // a live ride for shader compilation if an optional look timed out.
-    return (
-      !(ios && rideHost) && !predicted && !limited && !recovery &&
-      graphics.display.gpu && !standby.requested
-    )
+    if (predicted || standby.requested || recovery) return false
+    if (summitDial) {
+      // Only follow the two changes of snow density. Never start a download
+      // or a shader compile while riding if summit preparation timed out.
+      const style = nextStyle(graphics.display.style)
+      const next = views.get(style)
+      return (
+        !!next && !unfinished.has(next) &&
+        graphics.course.piste.miniature !== next.course.piste.miniature
+      )
+    }
+    return !limited && graphics.display.gpu
   }
   function predict() {
     predicted = true
     const style = nextStyle(graphics.display.style)
     const cached = views.get(style)
-    if (!cached || unfinished.has(cached)) standby.warm(style)
+    if (summitDial || !cached || unfinished.has(cached)) standby.warm(style)
   }
   let frameStart = 0
   let recoverUntil = 0
@@ -503,14 +525,19 @@ export async function createWorld(
     // Summit Park can go from one jump straight into the next. Let a
     // smooth stretch in the air count, but defer work on a late frame.
     const cruising = mobile && riding && runTime > 1 && !player.fallen
-    if (!canPrepare && !cruising && playing) warmFrames = 0
-    const measure = (canPrepare || cruising) && canPredict()
+    if (!summitDial && !canPrepare && !cruising && playing) warmFrames = 0
+    const measure = !summitDial && (canPrepare || cruising) && canPredict()
     const start = measure ? performance.now() : 0
     draw(graphics, update(dt, playing, riderAngle))
     spareFrame = cruising && styleHeadroom(0, elapsed, performance.now() - frameStart) > 0
+    // A few hundred KiB of already prepared snow needs much less room
+    // than a shader compile. A 30 Hz WebView can also make progress.
+    const snowBudget = ios && elapsed < 0.04 && performance.now() - frameStart < 8
     if (riding && standby.ready)
-      standby.ready.course.advance(player, canPrepare && elapsed <= 1 / 48)
-    else if (measure) {
+      standby.ready.course.advance(player, ios ? snowBudget : canPrepare && elapsed <= 1 / 48)
+    else if (summitDial && riding && canPredict()) {
+      if (snowBudget && ++warmFrames >= 6) predict()
+    } else if (measure) {
       warmFrames = styleHeadroom(warmFrames, elapsed, performance.now() - start)
       // Don't overlap the drop, a handoff or a quick series of taps
       // with another full scene build.
@@ -570,6 +597,7 @@ export async function createWorld(
         cached.setMountain()
         await cached.course.prime(player.d, yieldToBrowser, graphics.course.piste)
         signal.throwIfAborted()
+        if (summitDial) cached.course.stageSnow(player)
         return cached
       } catch (error) {
         await retire(cached)
@@ -619,7 +647,7 @@ export async function createWorld(
         fields,
         {
           ...state,
-          wake: SnowWake.forStyle(style, undefined, graphics.wake.history),
+          wake: mobile ? tracksFor(style) : SnowWake.forStyle(style, undefined, graphics.wake.history),
         },
         pause,
       )
@@ -745,7 +773,7 @@ export async function createWorld(
       // Reconcile at handoff, never at request time. Only the display changes.
       size(next, mobile ? density : 1)
       next.course.adopt(previous.course.snapshot())
-      next.wake.copyTracks(previous.wake, mobile)
+      if (next.wake !== previous.wake) next.wake.copyTracks(previous.wake, mobile)
       next.air.cloudMotion = previous.air.cloudMotion
       graphics = next
       // Mobile keeps a single adaptive resolution controller across looks.

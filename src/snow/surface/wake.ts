@@ -71,15 +71,17 @@ export class SnowWake {
       next.data.set(previous.data)
       return
     }
+    // Resample packed cut/bank pairs. The column lookup is identical on
+    // every row, including when returning to the coarser grid.
     const scale = previous.density / next.density
+    const columns = new Uint16Array(next.width)
+    for (let x = 0; x < next.width; x++) columns[x] = Math.round(x * scale)
+    const source = new Uint16Array(previous.data.buffer)
+    const target = new Uint16Array(next.data.buffer)
     for (let y = 0; y < next.rows; y++) {
-      const row = Math.round(y * scale) * previous.stride
-      for (let x = 0; x < next.width; x++) {
-        const from = row + Math.round(x * scale) * 2
-        const to = y * next.stride + x * 2
-        next.data[to] = previous.data[from]
-        next.data[to + 1] = previous.data[from + 1]
-      }
+      const row = Math.round(y * scale) * previous.width
+      const to = y * next.width
+      for (let x = 0; x < next.width; x++) target[to + x] = source[row + columns[x]]
     }
   }
   clear() {

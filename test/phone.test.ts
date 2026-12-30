@@ -18,6 +18,9 @@ function deferred() {
 test('iOS pacing includes desktop-mode iPads and excludes desktop Macs', () => {
   assert.ok(appleTouch('iPhone', 0))
   assert.ok(appleTouch('Macintosh', 5))
+  // Chrome can request a desktop site with neither an iPhone token nor touch hints.
+  assert.ok(appleTouch('Macintosh; Intel Mac OS X CriOS/161', 0))
+  assert.ok(!appleTouch('Macintosh; Intel Mac OS X Chrome/161', 0))
   assert.ok(!appleTouch('Macintosh', 0))
   assert.ok(!appleTouch('Android', 5))
 })

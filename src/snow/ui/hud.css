@@ -422,6 +422,12 @@ body:is([data-state='ready'], [data-state='loading']) :is(#again, #hold, #reset)
   }
 }
 @media (pointer: coarse) {
+  /* Avoid sampling the moving canvas behind every control at native DPR. */
+  body[data-state='running'] .round {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: #071f39d1;
+  }
   .keys {
     display: none;
   }

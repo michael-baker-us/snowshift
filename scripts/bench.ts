@@ -4,6 +4,7 @@ import { measureStyles } from './styleBench.ts'
 import { measureLive } from './liveBench.ts'
 import { measureSnow } from './snowBench.ts'
 import { measureLoads } from './loading.ts'
+import { chromeIOSAgent } from './iosWebView.ts'
 import { browserTarget } from './browserTarget.ts'
 import { chromium, webkit, devices, type Page } from 'playwright'
 
@@ -146,16 +147,19 @@ const retina = process.argv.includes('--retina')
 // Run --live --park --jumps --throttle=4 to stress cold shader builds
 // under a tight CPU budget. CDP throttling is available only in Chromium.
 const throttle = process.argv.find((arg) => arg.startsWith('--throttle='))
-const rate = live && throttle ? Number(throttle.split('=')[1]) : 1
-const configs = rate > 1
-  ? ([[`Chrome mobile (${rate}x CPU slowdown)`, chromium, true, '']] as const)
-  : retina
-    ? ([['WebKit Retina', webkit, false, '']] as const)
-    : ([
-        ['Chrome', chromium, false, ''],
-        ['WebKit', webkit, true, ''],
-        ['WebKit fallback', webkit, true, '?webgl'],
-      ] as const)
+const iosChrome = process.argv.includes('--chrome-ios')
+const rate = live && throttle && !iosChrome ? Number(throttle.split('=')[1]) : 1
+const configs = iosChrome
+  ? ([['WebKit (Chrome iOS profile)', webkit, true, '']] as const)
+  : rate > 1
+    ? ([[`Chrome mobile (${rate}x CPU slowdown)`, chromium, true, '']] as const)
+    : retina
+      ? ([['WebKit Retina', webkit, false, '']] as const)
+      : ([
+          ['Chrome', chromium, false, ''],
+          ['WebKit', webkit, true, ''],
+          ['WebKit fallback', webkit, true, '?webgl'],
+        ] as const)
 try {
   for (const [name, engine, mobile, path] of configs) {
     if ((live || styles) && process.argv.includes('--mobile') && (!mobile || path)) continue
@@ -177,7 +181,9 @@ try {
         deviceScaleFactor: mobile ? 3 : retina ? 2 : 1,
         // WebKit keeps the Mac user agent and can report zero touch points
         // even with touch events enabled. Exercise the iOS renderer as well.
-        userAgent: mobile && engine === webkit ? devices['iPhone 16 Pro Max'].userAgent : undefined,
+        userAgent: iosChrome
+          ? chromeIOSAgent
+          : mobile && engine === webkit ? devices['iPhone 16 Pro Max'].userAgent : undefined,
         isMobile: mobile,
         hasTouch: mobile,
       })

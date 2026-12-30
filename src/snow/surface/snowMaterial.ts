@@ -41,6 +41,7 @@ import {
 } from 'three/tsl'
 
 // The wide track archive is shared by all looks in the same context.
+const tracks = new WeakMap<SnowWake, T.DataTexture>()
 const archives = new WeakMap<SnowWake['history'], T.DataTexture>()
 
 export function snow(
@@ -69,7 +70,8 @@ export function snow(
   const lateral = attribute('lateral', 'float').add(crust.mul(0.11))
   const { density, width, rows } = wake
   const wadding = style === 'miniature' ? batting() : detail
-  const field = new T.DataTexture(wake.data, width, rows, T.RGFormat)
+  const field = tracks.get(wake) ?? new T.DataTexture(wake.data, width, rows, T.RGFormat)
+  if (shared) tracks.set(wake, field)
   field.minFilter = field.magFilter = T.LinearFilter
   const history = wake.history
   const older =
@@ -125,8 +127,8 @@ export function snow(
       older.needsUpdate = true
       history.changed = false
     }
-    if (!wake.changed) return
     origin.value.set(wake.x, wake.d)
+    if (!wake.changed && field.version) return
     field.needsUpdate = true
     wake.changed = false
   }
