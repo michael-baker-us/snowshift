@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import { pass } from 'three/tsl'
+import { artPass, colorPass } from './artPass.ts'
 import { optics } from '../camera/optics.ts'
 import type { Display } from './renderer.ts'
 import type { Air } from '../atmosphere/weather.ts'
@@ -15,8 +16,11 @@ export function createPasses(
 ) {
   const { renderer, style, mobile: phone, gpu, compact } = display
   if (!gpu || compact || style !== 'original')
-    return { mistScene: scene, depth: undefined, pipeline: undefined }
-  const beauty = pass(scene, camera)
+    return { mistScene: scene, depth: undefined, screen: artPass(display, scene, camera) }
+
+  // Full Original keeps its dedicated spray, bloom and camera optics.
+  // Only one scene uses the full-size colour and depth surfaces at a time.
+  const beauty = colorPass(renderer, scene, camera)
   const mistScene = new T.Scene()
   renderer.setClearColor(0, 0)
   const hazePass = pass(mistScene, camera)
@@ -31,10 +35,17 @@ export function createPasses(
   return {
     mistScene,
     depth: beauty.getTexture('depth'),
-    pipeline,
-    async compilePasses() {
-      await beauty.compileAsync(renderer)
-      await hazePass.compileAsync(renderer)
+    screen: {
+      target: beauty.renderTarget,
+      async compile() {
+        beauty.scene = scene
+        await beauty.compileAsync(renderer)
+        await hazePass.compileAsync(renderer)
+      },
+      render() {
+        beauty.scene = scene
+        pipeline.render()
+      },
     },
   }
 }

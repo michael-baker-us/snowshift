@@ -26,12 +26,14 @@ export async function measureLive(page: Page, address: URL, level: SnowLevel) {
     looks: [...styleOrder.slice(1), styleOrder[0]],
     sustained: process.argv.includes('--sustained'),
     jumps: process.argv.includes('--jumps'),
+    cold: process.argv.includes('--cold'),
   }
-  const results = await ride.evaluate(async ({ looks, sustained, jumps }) => {
+  const results = await ride.evaluate(async ({ looks, sustained, jumps, cold }) => {
     function key(code: string, down: boolean) {
       window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }))
     }
     const slope = document.getElementById('slope')!
+    const surface = document.getElementById('game')!
     if (sustained || jumps) key('KeyW', true)
     const stats =
       document.getElementById('game')!.dataset.renderer === 'WebGPU' ? window.snowDraws : undefined
@@ -107,6 +109,8 @@ export async function measureLive(page: Page, address: URL, level: SnowLevel) {
         if (t - start > 60000) throw new Error('Timed out during ' + phase)
       } while (taps < count || last < due || style.ariaBusy === 'true')
       observer.disconnect()
+      if (surface !== document.getElementById('game'))
+        throw new Error('Replaced the visible canvas during ' + phase)
       if (changesStyles && (current() !== expected || (!coalesce && requested.length)))
         throw new Error('Missing style handoff during ' + phase)
       gaps.sort((a, b) => a - b)
@@ -125,6 +129,16 @@ export async function measureLive(page: Page, address: URL, level: SnowLevel) {
         syncPipelines: stats && stats.pipelines - pipelines,
         elapsedMs: Math.round(last - start),
       }
+    }
+    if (cold) {
+      // No settling interval. A first-time visitor can press the dial as
+      // soon as the run appears, before the next style has been prepared.
+      for (const cycle of ['first', 'repeat']) {
+        for (const look of looks) {
+          results.push(await sample(cycle + ' ' + look, ['live-style'], 1, 350, jumps))
+        }
+      }
+      return results
     }
     results.push(await sample('drop', [], 1, 1500))
     results.push(await sample('cruise', [], 1, sustained ? 8500 : 2100))

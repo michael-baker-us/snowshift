@@ -17,10 +17,9 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
   const params = new URLSearchParams(location.search)
   const renderer = new T.WebGPURenderer({
     canvas,
-    antialias:
-      !compact &&
-      style !== 'pixel' &&
-      desktopSampling(innerWidth, innerHeight, devicePixelRatio).antialias,
+    // Pixel scales its own scene pass. The display must also support
+    // switching from Pixel into a full-resolution, antialiased style.
+    antialias: !compact && desktopSampling(innerWidth, innerHeight, devicePixelRatio).antialias,
     alpha: false,
     powerPreference: 'high-performance',
     forceWebGL: recovery || params.has('webgl') || !navigator.gpu,
@@ -31,7 +30,6 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
   renderer.onDeviceLost = (info) => {
     if (retired) return
     deviceLost = true
-    // A lost standby context must not interrupt the working ride.
     if (canvas.isConnected) {
       lost(info)
       loadFailed()
@@ -63,7 +61,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
     await renderer.dispose()
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
   }
-  showStyle(canvas, style)
+  canvas.dataset.style = style
   canvas.dataset.renderer = gpu ? 'WebGPU' : 'WebGL2'
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = exposure
@@ -74,8 +72,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
       return deviceLost
     },
     style,
-    dispose,
-    // A live switch on mobile reuses this display and its measured scale.
+    // Keep the measured resolution across the whole ride.
     artQuality: artResolution(mobile, (ios || limited) && !recovery),
     gpu,
     mobile,
@@ -87,13 +84,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
 
 export type Display = Awaited<ReturnType<typeof createRenderer>>
 
-export function showStyle(canvas: HTMLCanvasElement, style: ArtStyle) {
-  canvas.dataset.style = style
-  canvas.style.imageRendering = style === 'pixel' ? 'pixelated' : ''
-}
-
-export function pixelRatio(style: ArtStyle, scale = 1) {
-  if (!mobile && style === 'pixel') return Math.min(0.31, 380 / Math.max(innerWidth, innerHeight))
+export function pixelRatio(scale = 1) {
   // Leave room for the extra color and depth surfaces on phones.
   const ratio = renderRatio(
     innerWidth,

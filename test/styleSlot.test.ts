@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultStyle, nextStyle, styleOrder, type ArtStyle } from '../src/shared/art.ts'
-import { styleSlot } from '../src/snow/rendering/styleSlot.ts'
+import { styleAssets, styleSlot } from '../src/snow/rendering/styleSlot.ts'
 
 test('the live style button walks the same five looks as the picker and wraps', () => {
   let style: ArtStyle = defaultStyle
@@ -84,4 +84,36 @@ test('a failed style can be retried and a warm view is released on reset', async
   assert.equal(slot.ready, undefined)
   assert.equal(await slot.take('poly'), 'poly')
   assert.deepEqual(retired, ['painterly'])
+})
+
+test('a cold tap takes the predicted assets once without sharing mutable meshes', async () => {
+  const loads: ArtStyle[] = []
+  const assets = styleAssets(async (style) => {
+    loads.push(style)
+    return { style }
+  })
+  const style = nextStyle('original')
+  assets.warm(style)
+  assets.warm(style)
+  const first = await assets.take(style)
+  assert.deepEqual(loads, ['miniature'])
+  assert.notEqual(first, await assets.take(style))
+  assert.equal(loads.length, 2)
+})
+
+test('a failed prefetch can retry and cannot evict the next successful prediction', async () => {
+  const loads: ArtStyle[] = []
+  const assets = styleAssets(async (style) => {
+    loads.push(style)
+    if (loads.length === 1 || loads.length === 3) throw new Error('offline')
+    return style
+  })
+  assets.warm('miniature')
+  await Promise.resolve()
+  assert.equal(await assets.take('miniature'), 'miniature')
+  assets.warm('painterly')
+  assets.warm('poly')
+  await Promise.resolve()
+  assert.equal(await assets.take('poly'), 'poly')
+  assert.deepEqual(loads, ['miniature', 'miniature', 'painterly', 'poly'])
 })

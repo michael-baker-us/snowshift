@@ -6,7 +6,6 @@ import { rideHost } from '../game/rideHost.ts'
 import { parkRails } from './scenery/rails.ts'
 import { wayfinding } from './scenery/wayfinding.ts'
 import type { Assets } from './rendering/assets.ts'
-import { artPass } from './rendering/artPass.ts'
 import type { loadClouds } from './atmosphere/clouds.ts'
 import type { chaseCamera } from './camera/chase.ts'
 import { modelMesh } from './rendering/models.ts'
@@ -57,7 +56,7 @@ export async function createScene(
   // allocations, including the first build of the tree and rider geometry.
   if (pause) await pause()
   const scene = new T.Scene()
-  const detail = detailMap(display.mobile)
+  const detail = detailMap(true)
   const air = weather(conditions)
   const sky = atmosphere(peaks, air, cloudData, highData, detail, {
     gpu,
@@ -85,17 +84,10 @@ export async function createScene(
   )
   scene.add(machine)
   if (pause) await pause()
-  if (pause && display.mobile && style === 'miniature') await prepareFleece(kit, pause)
+  if (pause && style === 'miniature') await prepareFleece(kit, pause)
   const pose = createRider(scene, kit, powder, environment, detail, air, style)
   const { lens } = chase
-  const art = artPass(display, scene, camera)
-  const { mistScene, depth, pipeline, compilePasses } = createPasses(
-    scene,
-    camera,
-    display,
-    air,
-    lens.flow,
-  )
+  const { mistScene, depth, screen } = createPasses(scene, camera, display, air, lens.flow)
   if (parkModels) air.dye = courseDye(display.mobile)
   const stadium = new T.Group()
   scene.add(stadium)
@@ -115,7 +107,7 @@ export async function createScene(
     style,
     compact,
     display.limited,
-    display.mobile ? display.renderer : undefined,
+    display.renderer,
     trail,
   )
   if (pause) await pause()
@@ -162,10 +154,8 @@ export async function createScene(
     fx,
     signs,
     updateLighting,
-    art,
+    screen,
     mistScene,
-    pipeline,
-    compilePasses,
     setMountain,
     // Run the environment convolution as its own task. PMREMNode uses
     // the same cache later when building the first reflective material.

@@ -60,7 +60,7 @@ export function forest(
   // vertex/index buffers, and let each scene bind its own snow material.
   const pooled = shared && !miniature
   const layer =
-    (pooled && standardPatches.get(shared)) || surface(ground, miniature, limited, !!shared)
+    (pooled && standardPatches.get(shared)) || surface(ground, miniature, limited, phone)
   if (pooled) standardPatches.set(shared, layer)
   function patch(original: T.Mesh) {
     if (!pooled) return original

@@ -206,6 +206,8 @@ test('standby output binds geometry without drawing it and restores state after 
   let hook: ReturnType<WebGPURenderer['getRenderObjectFunction']> = previous
   let calls = 0
   const renderer = {
+    getRenderTarget: () => null,
+    setRenderTarget: () => {},
     getRenderObjectFunction: () => hook,
     setRenderObjectFunction: (next: typeof hook) => {
       hook = next
@@ -219,9 +221,14 @@ test('standby output binds geometry without drawing it and restores state after 
   } as unknown as WebGPURenderer
   assert.throws(
     () =>
-      warmOutput(renderer, scene, () => {
-        Reflect.apply(hook!, renderer, [mesh, scene, sun.shadow.camera, mesh.geometry])
-      }),
+      warmOutput(
+        renderer,
+        scene,
+        () => {
+          Reflect.apply(hook!, renderer, [mesh, scene, sun.shadow.camera, mesh.geometry])
+        },
+        new RenderTarget(),
+      ),
     /interrupted handoff/,
   )
   assert.equal(calls, 1)
@@ -230,7 +237,7 @@ test('standby output binds geometry without drawing it and restores state after 
   assert.deepEqual(mesh.geometry.drawRange, { start: 12, count: 18 })
 })
 
-test('preparing a phone style restores the live render target even on failure', () => {
+test('preparing a style restores the live render target even on failure', () => {
   const visible = new RenderTarget()
   const incoming = new RenderTarget()
   let current = visible
@@ -258,7 +265,7 @@ test('preparing a phone style restores the live render target even on failure', 
   assert.equal(current, visible)
 })
 
-test('phone shadow compilation keeps caster variants until binding and restores a cancelled view', async () => {
+test('standby shadow compilation keeps caster variants until binding and restores a cancelled view', async () => {
   const scene = new Scene()
   const sun = new DirectionalLight()
   const original = new NodeMaterial()
@@ -294,15 +301,10 @@ test('phone shadow compilation keeps caster variants until binding and restores 
     },
   } as unknown as WebGPURenderer
   await assert.rejects(
-    warmShadows(
-      renderer,
-      scene,
-      async () => {
-        assert.equal(disposed, 0)
-        throw new Error('cancelled')
-      },
-      true,
-    ),
+    warmShadows(renderer, scene, async () => {
+      assert.equal(disposed, 0)
+      throw new Error('cancelled')
+    }),
     /cancelled/,
   )
   assert.equal(disposed, 1)

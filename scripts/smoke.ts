@@ -993,6 +993,7 @@ try {
       assert.equal(await page.getAttribute('body', 'data-state'), 'running')
       assert.equal(await page.locator('dialog[open]').count(), 0)
       assert.equal(await page.locator('#slope canvas').count(), 1)
+      assert.ok(await surface.evaluate(c => c === document.querySelector('#game')), 'Style switch replaced the visible canvas')
       await page.waitForFunction(before => document.querySelector('#meters')?.textContent !== before, distance)
       // A burst moves the dial through every stop. Phones coalesce a
       // complete lap to no work. Desktop still presents every look.
@@ -1022,7 +1023,7 @@ try {
         return { seen, icons: icons.size, stops: stops.size }
       }, styles.length)
       assert.deepEqual(lap.seen, mobile ? [] : styles.map((_, i) => styles[(current + 2 + i) % styles.length]))
-      if (mobile) assert.ok(await surface.evaluate(c => c === document.querySelector('#game')))
+      assert.ok(await surface.evaluate(c => c === document.querySelector('#game')), 'Style cycle replaced the visible canvas')
       if (!mobile) assert.equal(lap.icons, styles.length)
       assert.equal(lap.stops, styles.length)
       assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), next)

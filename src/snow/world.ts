@@ -20,8 +20,8 @@ import { mountain, inPark, selectLevel } from './terrain/park.ts'
 import { createScene, yieldToBrowser } from './scene.ts'
 import { createTrail } from './scenery/trailStream.ts'
 import { Conditions, weatherBank } from './atmosphere/conditions.ts'
-import { createRenderer, pixelRatio, initialStyle, showStyle } from './rendering/renderer.ts'
-import { styleSlot } from './rendering/styleSlot.ts'
+import { createRenderer, pixelRatio, initialStyle } from './rendering/renderer.ts'
+import { styleSlot, styleAssets } from './rendering/styleSlot.ts'
 import { compileDepth, warmShadows, warmOutput } from './rendering/shadows.ts'
 import { nextStyle, type ArtStyle } from '../shared/art.ts'
 
@@ -42,7 +42,7 @@ export async function createWorld(
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
   const clouds = loadClouds(compact, initial)
   const models = mountainAssets(includePark, initial)
-  const trail = createTrail(initialStyle, mobile)
+  const trail = createTrail(initialStyle, true)
   const [display, assets, fields] = await Promise.all([
     createRenderer(canvas, 1.04, initialStyle),
     models(initialStyle),
@@ -53,12 +53,17 @@ export async function createWorld(
   const queue = backend.device?.queue
   const budget = ios && queue?.onSubmittedWorkDone ? frameBudget(queue) : undefined
   const state = { camera, chase, conditions }
+  const upcoming = styleAssets((style) => models(style, display.gpu))
+  function prefetchNext() {
+    if (preview || !rideHost || recovery || (limited && !warmOnSummit)) return
+    const style = nextStyle(graphics.display.style)
+    if (!views.has(style)) upcoming.warm(style)
+  }
   const summitDial = ios && !!rideHost
   // The four standard styles read the exact same tracks. Only the active
   // scene stamps them. Miniature has a second grid at a higher resolution.
   const tracks = new Map<boolean, SnowWake>()
   function tracksFor(style: ArtStyle) {
-    if (!mobile) return SnowWake.forStyle(style)
     const fine = style === 'miniature'
     let wake = tracks.get(fine)
     if (!wake) {
@@ -73,17 +78,14 @@ export async function createWorld(
     wake: tracksFor(initialStyle),
   })
   type Graphics = typeof graphics
-  // A phone keeps one canvas and device for the life of the mountain.
-  // Only the visible and incoming looks have live terrain streams.
-  const views = new Map<ArtStyle, Graphics>()
-  if (mobile) views.set(initialStyle, graphics)
-  async function retire(view: Graphics) {
-    if (!mobile) return view.display.dispose()
+  // Cache compiled views on one device. Only the current view and its
+  // immediate successor keep terrain tiles attached as the rider moves.
+  const views = new Map<ArtStyle, Graphics>([[initialStyle, graphics]])
+  function retire(view: Graphics) {
     view.course.park()
     view.fx.reset()
   }
   const standby = styleSlot(stage, retire)
-  let retiring = Promise.resolve()
   let pending:
     | {
         next: Graphics
@@ -130,11 +132,8 @@ export async function createWorld(
     camera.aspect = w / h
     portrait = clamp((1.2 - camera.aspect) * 1.33, 0, 1)
     camera.updateProjectionMatrix()
-    size(graphics, density)
-  }
-  function size({ display, sky }: Graphics, scale = 1) {
-    sky.resize(portrait)
-    const ratio = pixelRatio(display.style, scale)
+    graphics.sky.resize(portrait)
+    const ratio = pixelRatio(density)
     const renderer = display.renderer
     if (
       renderer.getPixelRatio() !== ratio ||
@@ -210,15 +209,14 @@ export async function createWorld(
   // and suspension shaders. A ski run shouldn't compile them five times.
   // Keep rendering the previous rider while the first motor request warms.
   const deferred = new WeakMap<T.Object3D, 'cold' | Promise<void>>()
-  async function prepareMachine({ scene, display, art, machine }: Graphics) {
-    if (!art?.target) return
+  async function prepareMachine({ scene, display, screen, machine }: Graphics) {
     const { renderer } = display
     const previous = renderer.getRenderTarget()
     let compiling: Promise<void>
     try {
       machine.position.set(player.x, player.y, -player.d)
       machine.visible = true
-      renderer.setRenderTarget(art.target)
+      renderer.setRenderTarget(screen.target)
       compiling = renderer.compileAsync(machine, camera, scene)
     } finally {
       renderer.setRenderTarget(previous)
@@ -371,37 +369,39 @@ export async function createWorld(
     )
   }
   function populate(target: Graphics, s: Sled, dt: number, playing: boolean, isometric: boolean) {
-    const { course, machine, signs, updateLighting, art, pipeline, fx } = target
-    const distance = art
+    const { course, machine, signs, updateLighting, mistScene, scene, fx } = target
+    const optics = mistScene !== scene
+    const distance = !optics
       ? Math.hypot(camera.position.x - s.x, camera.position.z + s.d, camera.position.y - s.y)
       : 5
-    if (target === graphics || mobile) course.syncWake(s, distance, machine.rotation.y)
+    course.syncWake(s, distance, machine.rotation.y)
     course.sightLine(s, camera, isometric)
     signs(s.d)
     const sun = updateLighting(time, s, machine, camera, dt, isometric)
     course.update(player, time, dt, fx.release, camera, sun)
     target.arrangePark(s)
     if (target === graphics) {
-      if (pipeline && playing) lens.project(camera, s)
+      if (optics && playing) lens.project(camera, s)
       else lens.flow.setScalar(0)
     }
     fx.update(s, dt, time, playing, camera, lens.rush)
     return distance
   }
-  function draw({ art, pipeline, display, scene }: Graphics, distance: number) {
-    if (art) art.render(distance)
-    else if (pipeline) pipeline.render()
-    else display.renderer.render(scene, camera)
+  function draw({ screen }: Graphics, distance: number) {
+    screen.render(distance)
     budget?.submitted()
   }
   async function prepare() {
     update(0, false)
     rideHost?.loading()
+    // The selected style has all of its assets. Overlap the next look's
+    // transfer and decoding with shader compilation, without gating entry.
+    prefetchNext()
     await compile(graphics)
     rideHost?.loading()
   }
   async function compile(
-    { scene, display, machine, pose, mistScene, art, compilePasses, fx }: Graphics,
+    { scene, display, machine, pose, mistScene, screen, fx }: Graphics,
     pause?: () => Promise<void>,
     summit = false,
   ) {
@@ -421,24 +421,22 @@ export async function createWorld(
         if (part instanceof T.Sprite && !part.visible) hidden.push(part)
     for (const part of hidden) part.visible = true
     try {
-      if (display.compact || rideHost || display !== graphics.display) {
-        if (art) {
-          const batch = ios && display.gpu && pause
+      if (display.compact || rideHost || pause) {
+        const batch =
+          ios && display.gpu && pause
             ? (run: () => Promise<void>) => compileBatches(scene, 7, run, pause)
             : undefined
-          await art.compile(batch)
-        } else if (compilePasses) await compilePasses()
-        else await display.renderer.compileAsync(scene, camera)
+        await screen.compile(batch)
       } else if (warmMachine) await display.renderer.compileAsync(machine, camera, scene)
       await fx.compile()
       // A summit dry run below draws the real shadow pass once. Avoid
       // compiling an extra stand-in shadow scene before that draw.
       if (summit) return
-      // WebGL also needs the actual caster variants. A generic depth pass
-      // leaves the first draw waiting on synchronous shader links.
+      // Precompile actual caster variants on both backends. Leaving
+      // them until first use can stall the active queue on a cold device.
       if (pause || ios || (mobile && !display.gpu)) {
         await pause?.()
-        await warmShadows(display.renderer, scene, pause ?? yieldToBrowser, mobile || !display.gpu)
+        await warmShadows(display.renderer, scene, pause ?? yieldToBrowser)
       } else if (warmMachine) {
         await compileDepth(display.renderer, scene, machine)
       }
@@ -466,9 +464,14 @@ export async function createWorld(
     // A summit preview is capped at 12 fps. Use its idle time after the
     // carousel settles, even if the phone never has spare frames downhill.
     if (
-      !summitDial && mobile && !preview && !document.hidden &&
-      canPredict() && ++warmFrames >= (ios ? 9 : 6)
-    ) predict()
+      !summitDial &&
+      !preview &&
+      !document.hidden &&
+      dt > 0 &&
+      canPredict() &&
+      ++warmFrames >= (mobile ? 6 : 2)
+    )
+      predict()
   }
   function frame(elapsed: number, playing: boolean, riderAngle?: number | 'uphill') {
     // Commit a live switch in place of the next normal render. Drawing
@@ -483,23 +486,16 @@ export async function createWorld(
   }
   function canPredict() {
     if (predicted || standby.requested || recovery) return false
-    if (summitDial) {
-      // Only follow the two changes of snow density. Never start a download
-      // or a shader compile while riding if summit preparation timed out.
-      const style = nextStyle(graphics.display.style)
-      const next = views.get(style)
-      return (
-        !!next && !unfinished.has(next) &&
-        graphics.course.piste.miniature !== next.course.piste.miniature
-      )
-    }
-    return !limited && graphics.display.gpu
+    const next = views.get(nextStyle(graphics.display.style))
+    if (next && !unfinished.has(next))
+      return graphics.course.piste.miniature !== next.course.piste.miniature
+    // A phone whose summit preparation timed out must not automatically
+    // restart a heavy download or shader build during the ride.
+    return !summitDial && !limited && graphics.display.gpu
   }
   function predict() {
     predicted = true
-    const style = nextStyle(graphics.display.style)
-    const cached = views.get(style)
-    if (summitDial || !cached || unfinished.has(cached)) standby.warm(style)
+    standby.warm(nextStyle(graphics.display.style))
   }
   let frameStart = 0
   let recoverUntil = 0
@@ -539,15 +535,14 @@ export async function createWorld(
       if (snowBudget && ++warmFrames >= 6) predict()
     } else if (measure) {
       warmFrames = styleHeadroom(warmFrames, elapsed, performance.now() - start)
-      // Don't overlap the drop, a handoff or a quick series of taps
-      // with another full scene build.
-      if (warmFrames >= (cruising ? 9 : 18)) predict()
+      // Require a short stretch of headroom before preparing another style.
+      if (warmFrames >= (mobile ? (cruising ? 9 : 18) : 6)) predict()
     }
     return player
   }
   function cancelStyle() {
     if (pending) {
-      retiring = retire(pending.next).catch(console.warn)
+      retire(pending.next)
       pending.resolve(false)
       pending = undefined
     }
@@ -556,34 +551,16 @@ export async function createWorld(
     warmFrames = 0
   }
 
-  async function styleDisplay(style: ArtStyle) {
-    if (mobile)
-      return {
-        ...display,
-        style,
-        get deviceLost() {
-          return display.deviceLost
-        },
-      }
-    const target = document.createElement('canvas')
-    target.id = canvas.id
-    target.setAttribute('aria-label', canvas.getAttribute('aria-label')!)
-    return createRenderer(target, 1.04, style)
-  }
-
   function download(style: ArtStyle, signal: AbortSignal, timeoutMs = 20000) {
     let timeout = 0
     const deadline = new Promise<never>((_, reject) => {
       timeout = window.setTimeout(() => reject(new Error('Style download timed out')), timeoutMs)
       signal.addEventListener('abort', () => reject(signal.reason), { once: true })
     })
-    return Promise.race([models(style, mobile && display.gpu), deadline]).finally(() =>
-      clearTimeout(timeout),
-    )
+    return Promise.race([upcoming.take(style), deadline]).finally(() => clearTimeout(timeout))
   }
 
-  // Let the phone finish queued uploads before another large batch. Only
-  // the background build waits for the queue. The ride keeps rendering.
+  // Only the background build waits for uploads. The ride keeps rendering.
   async function flushUploads() {
     await queue?.onSubmittedWorkDone?.()
   }
@@ -597,17 +574,16 @@ export async function createWorld(
         cached.setMountain()
         await cached.course.prime(player.d, yieldToBrowser, graphics.course.piste)
         signal.throwIfAborted()
-        if (summitDial) cached.course.stageSnow(player)
+        cached.course.stageSnow(player)
         return cached
       } catch (error) {
-        await retire(cached)
+        retire(cached)
         throw error
       }
     }
     const assets = prepared ?? (cached && unfinished.get(cached)) ?? (await download(style, signal))
-    await retiring
     signal.throwIfAborted()
-    const display = cached?.display ?? (await styleDisplay(style))
+
     let slice = performance.now()
     async function pause() {
       signal.throwIfAborted()
@@ -642,22 +618,19 @@ export async function createWorld(
     let next = cached
     try {
       next ??= await createScene(
-        display,
+        { ...display, style },
         assets,
         fields,
         {
           ...state,
-          wake: mobile ? tracksFor(style) : SnowWake.forStyle(style, undefined, graphics.wake.history),
+          wake: tracksFor(style),
         },
         pause,
       )
-      if (!mobile) size(next)
-      else {
-        views.set(style, next)
-        unfinished.set(next, assets)
-        next.setMountain()
-        next.sky.resize(portrait)
-      }
+      views.set(style, next)
+      unfinished.set(next, assets)
+      next.setMountain()
+      next.sky.resize(portrait)
       await pause()
       await next.course.prime(player.d, pause, graphics.course.piste)
       await pause()
@@ -667,7 +640,7 @@ export async function createWorld(
       next.course.prepare(sample, time)
       await pause()
       place(next, sample, 1, false, 0)
-      const distance = populate(next, sample, 0, false, input.isometric)
+      populate(next, sample, 0, false, input.isometric)
       await pause()
       // Upload the large, already-configured images outside the first
       // shader work item. Limit each batch to a few milliseconds.
@@ -692,40 +665,38 @@ export async function createWorld(
       }
       await compile(next, summit ? undefined : pause, summit)
       await pause()
-      // Warm bindings without touching the visible canvas. On phones the
-      // colour pass writes to the offscreen target, never the final quad.
+      // A standby build may finish in any frame, including just after
+      // presentation. Never clear or draw to the visible framebuffer here.
       const { renderer } = display
       const staged = next
-      if (summit && staged.art?.target) {
-        // A zero-vertex bind doesn't force Safari to finish the first draw.
-        // Render to the look's real offscreen target without presenting it.
+      if (summit) {
         const target = renderer.getRenderTarget()
         try {
-          renderer.setRenderTarget(staged.art.target)
+          renderer.setRenderTarget(staged.screen.target)
           renderer.render(staged.scene, camera)
         } finally {
           renderer.setRenderTarget(target)
         }
-      } else if (mobile && staged.art)
+      } else {
         warmOutput(
           renderer,
           staged.scene,
           () => renderer.render(staged.scene, camera),
-          staged.art.target,
+          staged.screen.target,
         )
-      else warmOutput(renderer, staged.scene, () => draw(staged, distance))
-      if (mobile && display.gpu) await flushUploads()
+      }
+      if (display.gpu) await flushUploads()
       await pause()
       signal.throwIfAborted()
-      if (display.deviceLost) throw new Error('Standby graphics device lost')
+      if (display.deviceLost) throw new Error('Graphics device lost')
       // During a cold compile the active stream can move several tiles.
-      if (mobile) await next.course.prime(player.d, pause, graphics.course.piste)
+      await next.course.prime(player.d, pause, graphics.course.piste)
+      next.course.stageSnow(player)
       signal.throwIfAborted()
       unfinished.delete(next)
       return next
     } catch (error) {
-      if (next) await retire(next)
-      else if (!mobile) await display.dispose()
+      if (next) retire(next)
       throw error
     }
   }
@@ -769,50 +740,31 @@ export async function createWorld(
   async function install(next: Graphics, playing: boolean, elapsed: number) {
     const previous = graphics
     try {
-      if (next.display.deviceLost) throw new Error('Standby graphics device lost')
+      if (display.deviceLost) throw new Error('Graphics device lost')
       // Reconcile at handoff, never at request time. Only the display changes.
-      size(next, mobile ? density : 1)
+      next.sky.resize(portrait)
       next.course.adopt(previous.course.snapshot())
-      if (next.wake !== previous.wake) next.wake.copyTracks(previous.wake, mobile)
+      if (next.wake !== previous.wake) next.wake.copyTracks(previous.wake, true)
       next.air.cloudMotion = previous.air.cloudMotion
       graphics = next
-      // Mobile keeps a single adaptive resolution controller across looks.
-      // Resetting its history on each tap traps a slow phone at full cost.
-      if (!mobile) lateFrames = sampleTimeSec = sampleCount = 0
       predicted = true
       renderFrame(elapsed, playing)
-      if (mobile) showStyle(canvas, next.display.style)
-      else {
-        canvas.replaceWith(next.display.canvas)
-        canvas = next.display.canvas
-      }
+      canvas.dataset.style = next.display.style
     } catch (error) {
       graphics = previous
       predicted = false
       previous.wake.changed = previous.wake.history.changed = true
-      await retire(next)
-      if (mobile) size(previous, density)
+      retire(next)
       throw error
-    }
-    if (!mobile) {
-      density = 1
-      lateFrames = sampleTimeSec = sampleCount = 0
     }
     warmFrames = 0
     predicted = false
-    // Mobile parks the old look immediately. Desktop presents the new
-    // canvas before releasing the old device and starting another build.
-    retiring = mobile
-      ? retire(previous)
-      : new Promise<void>((resolve) => setTimeout(resolve, 32))
-          .then(previous.display.dispose)
-          .catch(console.warn)
+    retire(previous)
+    if (!summitDial) prefetchNext()
     return true
   }
   return {
-    get canvas() {
-      return canvas
-    },
+    canvas,
     get style() {
       return graphics.display.style
     },
@@ -825,7 +777,8 @@ export async function createWorld(
       menuFrame(0)
       rideHost?.presenting()
       if (graphics.display.gpu) await flushUploads()
-      if (graphics.display.deviceLost) throw new Error('Could not present the mountain')
+      if (display.deviceLost) throw new Error('Could not present the mountain')
+      if (!mobile && !preview && canPredict()) predict()
     },
     menuFrame,
     frame,

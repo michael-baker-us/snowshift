@@ -8,7 +8,6 @@ import {
   pass,
   positionGeometry,
   renderOutput,
-  screenCoordinate,
   screenSize,
   screenUV,
   textureSize,
@@ -41,12 +40,12 @@ function poly(input: RGB) {
 
 // Work on the actual low-resolution pixel grid. Ordered dithering is stable
 // while the camera moves and leaves text and controls at native resolution.
-function pixel(input: RGB, gridSize?: T.Node<'vec2'>) {
+function pixel(input: RGB, gridSize: T.Node<'vec2'>) {
   const rgb = displayColor(input)
   const l = luminance(rgb)
   const ramp = mix(vec3(0.082, 0.037, 0.26), vec3(1.02, 0.97, 0.89), l)
   const ink = mix(rgb, ramp, 0.31).add(rgb.sub(l).mul(0.54))
-  const grid = (gridSize ? screenUV.mul(gridSize) : screenCoordinate).floor().mod(2)
+  const grid = screenUV.mul(gridSize).floor().mod(2)
   const threshold = grid.x.add(grid.y).mod(2).mul(2).add(grid.y).sub(1.5).mul(0.135)
   const steps = vec3(12, 13, 14)
   return ink.mul(steps).add(threshold).add(0.5).floor().div(steps)
@@ -161,9 +160,18 @@ function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar, mobile: boo
     .add(0.36)
 }
 
-// A phone renders only the current style. Share the HDR colour and depth
-// targets across looks, including during async pipeline compilation.
+// All looks on a mountain present to the same canvas. Reuse the full-size
+// HDR and depth attachments. Pixel alone renders to a smaller grid.
 const sharedBeauty = new WeakMap<T.WebGPURenderer, T.PassNode>()
+
+export function colorPass(renderer: T.WebGPURenderer, scene: T.Scene, camera: T.PerspectiveCamera) {
+  let beauty = sharedBeauty.get(renderer)
+  if (!beauty) {
+    beauty = pass(scene, camera)
+    sharedBeauty.set(renderer, beauty)
+  }
+  return beauty
+}
 
 function screenPass(
   { renderer, mobile }: Display,
@@ -171,11 +179,10 @@ function screenPass(
   scene: T.Scene,
   camera: T.PerspectiveCamera,
 ) {
-  // Keep the phone's drawable at a stable size, even in Pixel. Only
-  // the little nearest-sampled scene pass runs on the coarse pixel grid.
-  const low = mobile && style === 'pixel'
-  const beauty = (!low && sharedBeauty.get(renderer)) || pass(scene, camera)
-  if (mobile && !low) sharedBeauty.set(renderer, beauty)
+  const low = style === 'pixel'
+  const beauty = low
+    ? pass(scene, camera, { samples: 0 })
+    : colorPass(renderer, scene, camera)
   if (low) {
     const target = beauty.getTexture('output')
     target.magFilter = target.minFilter = T.NearestFilter
@@ -186,21 +193,17 @@ function screenPass(
     style === 'original'
       ? displayColor(image.rgb)
       : style === 'pixel'
-        ? pixel(image.rgb, low ? vec2(textureSize(image)) : undefined)
+        ? pixel(image.rgb, vec2(textureSize(image)))
         : style === 'painterly'
           ? painterly(image)
           : style === 'poly'
             ? poly(image.rgb)
             : miniature(image, beauty.getViewZNode(), focus, mobile)
   const output = vec4(color.clamp(), 1)
-  return { beauty, low, focus, output }
-}
-
-function phoneScreen(screen: ReturnType<typeof screenPass>) {
   const material = new T.NodeMaterial()
   material.vertexNode = vec4(positionGeometry, 1)
-  material.fragmentNode = screen.output
-  return { ...screen, quad: new T.QuadMesh(material) }
+  material.fragmentNode = output
+  return { beauty, low, focus, quad: new T.QuadMesh(material) }
 }
 
 // WebKit can block even on KHR_parallel_shader_compile's completion
@@ -208,25 +211,23 @@ function phoneScreen(screen: ReturnType<typeof screenPass>) {
 // They reuse the same two render targets and need no extra mountain assets.
 const fallbackScreens = new WeakMap<
   T.WebGPURenderer,
-  Map<ArtStyle, ReturnType<typeof phoneScreen>>
+  Map<ArtStyle, ReturnType<typeof screenPass>>
 >()
 
 export function artPass(display: Display, scene: T.Scene, camera: T.PerspectiveCamera) {
-  const { renderer, style, mobile, gpu } = display
-  if (style === 'original' && !mobile) return
+  const { renderer, style, gpu } = display
   const warm: T.QuadMesh[] = []
   if (ios && !gpu && !fallbackScreens.has(renderer)) {
-    const screens = new Map<ArtStyle, ReturnType<typeof phoneScreen>>()
+    const screens = new Map<ArtStyle, ReturnType<typeof screenPass>>()
     for (const look of styleOrder) {
-      const screen = phoneScreen(screenPass(display, look, scene, camera))
+      const screen = screenPass(display, look, scene, camera)
       screens.set(look, screen)
       if (look !== style) warm.push(screen.quad)
     }
     fallbackScreens.set(renderer, screens)
   }
   const prepared = fallbackScreens.get(renderer)?.get(style)
-  const screen = prepared ?? screenPass(display, style, scene, camera)
-  const { beauty, low, focus, output } = screen
+  const { beauty, low, focus, quad } = prepared ?? screenPass(display, style, scene, camera)
   function activate() {
     beauty.scene = scene
     if (low) {
@@ -234,49 +235,37 @@ export function artPass(display: Display, scene: T.Scene, camera: T.PerspectiveC
       beauty.setResolutionScale(ratio / renderer.getPixelRatio())
     }
   }
-  if (mobile) {
-    const { quad } = prepared ?? phoneScreen(screen)
-    function present(compile: boolean, mesh = quad) {
-      const mapping = renderer.toneMapping
-      const space = renderer.outputColorSpace
-      try {
-        renderer.toneMapping = T.NoToneMapping
-        renderer.outputColorSpace = T.ColorManagement.workingColorSpace
-        if (compile) return renderer.compileAsync(mesh, mesh.camera)
-        renderer.render(quad, quad.camera)
-      } finally {
-        renderer.toneMapping = mapping
-        renderer.outputColorSpace = space
-      }
-    }
-    return {
-      target: beauty.renderTarget,
-      async compile(batch?: (run: () => Promise<void>) => Promise<void>) {
-        const compileScene = () => {
-          // The active view owns the pass between batches.
-          activate()
-          return beauty.compileAsync(renderer)
-        }
-        if (batch) await batch(compileScene)
-        else await compileScene()
-        for (const mesh of warm) await present(true, mesh)
-        warm.length = 0
-        await present(true)
-      },
-      render(distance: number) {
-        activate()
-        focus.value = distance
-        present(false)
-      },
+  function present(compile: boolean, mesh = quad) {
+    const mapping = renderer.toneMapping
+    const space = renderer.outputColorSpace
+    try {
+      renderer.toneMapping = T.NoToneMapping
+      renderer.outputColorSpace = T.ColorManagement.workingColorSpace
+      if (compile) return renderer.compileAsync(mesh, mesh.camera)
+      renderer.render(quad, quad.camera)
+    } finally {
+      renderer.toneMapping = mapping
+      renderer.outputColorSpace = space
     }
   }
-  const pipeline = new T.RenderPipeline(renderer, output)
-  pipeline.outputColorTransform = false
   return {
-    compile: () => beauty.compileAsync(renderer),
+    target: beauty.renderTarget,
+    async compile(batch?: (run: () => Promise<void>) => Promise<void>) {
+      const compileScene = () => {
+        // The active view owns the pass between batches.
+        activate()
+        return beauty.compileAsync(renderer)
+      }
+      if (batch) await batch(compileScene)
+      else await compileScene()
+      for (const mesh of warm) await present(true, mesh)
+      warm.length = 0
+      await present(true)
+    },
     render(distance: number) {
+      activate()
       focus.value = distance
-      pipeline.render()
+      present(false)
     },
   }
 }

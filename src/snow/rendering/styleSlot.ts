@@ -2,10 +2,10 @@ import type { ArtStyle } from '../../shared/art.ts'
 
 // One slot for both speculative work and explicit requests. A tap on the
 // predicted style joins its build. Skipping ahead retires the unwanted
-// scene before another GPU context can be allocated.
+// terrain stream before attaching the next one.
 export function styleSlot<T>(
   build: (style: ArtStyle, signal: AbortSignal) => Promise<T>,
-  dispose: (scene: T) => Promise<void>,
+  dispose: (scene: T) => void | Promise<void>,
 ) {
   function prepare(style: ArtStyle) {
     if (slot?.style === style) return slot
@@ -27,12 +27,14 @@ export function styleSlot<T>(
     )
     return entry
   }
-  let slot: {
-    style: ArtStyle
-    controller: AbortController
-    pending: Promise<T>
-    requested: boolean
-  } | undefined
+  let slot:
+    | {
+        style: ArtStyle
+        controller: AbortController
+        pending: Promise<T>
+        requested: boolean
+      }
+    | undefined
   let ready: T | undefined
   let retired = Promise.resolve()
 
@@ -70,6 +72,28 @@ export function styleSlot<T>(
       } catch (error) {
         if (!entry.controller.signal.aborted) throw error
       }
+    },
+  }
+}
+
+// One speculative download. Its decoded meshes are mutable, so transfer
+// ownership once. An unused or failed prediction must never block a tap.
+export function styleAssets<T>(load: (style: ArtStyle) => Promise<T>) {
+  let next: { style: ArtStyle; request: Promise<T> } | undefined
+  return {
+    warm(style: ArtStyle) {
+      if (next?.style === style) return
+      const request = load(style)
+      next = { style, request }
+      request.catch(() => {
+        if (next?.request === request) next = undefined
+      })
+    },
+    take(style: ArtStyle) {
+      if (next?.style !== style) return load(style)
+      const { request } = next
+      next = undefined
+      return request
     },
   }
 }

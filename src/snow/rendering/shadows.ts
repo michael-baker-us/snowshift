@@ -23,9 +23,8 @@ export const shadowRange = {
   casterEnd: 134,
 }
 
-// The regular compile only sees the colour pass. On WebGL prepare the
-// detached view's depth programs with parallel shader compilation. On a
-// fresh scene only the hidden snowmobile needs extra depth programs.
+// The regular compile only sees the colour pass. Prepare the incoming
+// view's depth programs asynchronously before binding the shadow map.
 export async function compileDepth(
   renderer: T.WebGPURenderer,
   scene: T.Scene,
@@ -141,14 +140,11 @@ export async function warmShadows(
   renderer: T.WebGPURenderer,
   scene: T.Scene,
   pause: () => Promise<void>,
-  precompileVariants: boolean,
 ) {
   const variants = new Map<NodeMaterial, NodeMaterial>()
   try {
-    if (precompileVariants) {
-      await compileDepth(renderer, scene, scene, variants)
-      await pause()
-    }
+    await compileDepth(renderer, scene, scene, variants)
+    await pause()
     await bindShadows(renderer, scene, pause)
   } finally {
     // Retain the compiled pipelines until the real materials own them.
@@ -211,21 +207,21 @@ export function warmOutput(
   renderer: T.WebGPURenderer,
   scene: T.Scene,
   draw: () => void,
-  offscreen?: T.RenderTarget,
+  offscreen: T.RenderTarget,
 ) {
   const sun = scene.children.find((part) => part instanceof DirectionalLight)
   const shadow = sun?.shadow
   const auto = shadow?.autoUpdate ?? false
   const previous = renderer.getRenderObjectFunction()
-  const target = offscreen ? renderer.getRenderTarget() : null
+  const target = renderer.getRenderTarget()
   try {
     if (shadow) shadow.autoUpdate = false
-    if (offscreen) renderer.setRenderTarget(offscreen)
+    renderer.setRenderTarget(offscreen)
     renderer.setRenderObjectFunction((...args) => warmObject(renderer, args))
     draw()
   } finally {
     renderer.setRenderObjectFunction(previous)
-    if (offscreen) renderer.setRenderTarget(target)
+    renderer.setRenderTarget(target)
     if (shadow) shadow.autoUpdate = auto
   }
 }
