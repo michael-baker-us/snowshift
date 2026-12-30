@@ -136,8 +136,8 @@ try {
       assert.equal(await page.locator('footer').count(), 0)
       {
         // Hold the new world offscreen so even fast machines exercise
-        // cancelling, retrying and handing off a pending Drop in.
-        const delayed = /[?]level=cloudbreak(&|$)/
+        // cancelling, retrying and handing off a pending race.
+        const delayed = /[?]level=crown(&|$)/
         let release!: () => void
         const gate = new Promise<void>((resolve) => { release = resolve })
         await page.route(delayed, async (route) => {
@@ -145,11 +145,11 @@ try {
           await route.continue()
         })
         await dragPreview(80)
-        assert.equal(await page.getAttribute('#hero', 'data-course'), 'cloudbreak')
-        await waitForPoster('cloudbreak')
+        assert.equal(await page.getAttribute('#hero', 'data-course'), 'crown')
+        await waitForPoster('crown')
         await press('play')
         await page.waitForSelector('#launch-wait[open]')
-        assert.equal(await page.textContent('#launch-status'), 'Cloudbreak')
+        assert.equal(await page.textContent('#launch-status'), 'Hollow Crown')
         await press('cancel-launch')
         assert.equal(await page.getAttribute('#play', 'aria-busy'), 'false')
         assert.equal(await page.isVisible('#launch-wait'), false)
@@ -157,7 +157,7 @@ try {
         await page.waitForSelector('#launch-wait[open]')
         release()
         const firstRide = await drop()
-        assert.equal(new URL(firstRide.url()).searchParams.get('level'), 'cloudbreak')
+        assert.equal(new URL(firstRide.url()).searchParams.get('level'), 'crown')
         assert.equal(await page.isVisible('#launch-wait'), false)
         await page.unroute(delayed)
         await page.goBack()
@@ -397,9 +397,15 @@ try {
           assert.equal(await page.locator(`#style-list img[src$="/${id}-tile.webp"]`).count(), 5)
         }
       }
-      await cycle(['park', 'aurora', 'cinder', 'prism', 'crown', 'cloudbreak', 'pass'])
+      const mountains = ['pass', 'aurora', 'cinder', 'cloudbreak', 'park', 'prism', 'crown']
+      await cycle([...mountains.slice(1), mountains[0]])
       await press('course-list')
-      assert.equal(await page.locator('#grid button').count(), 7)
+      assert.deepEqual(
+        await page.locator('#grid button').evaluateAll((items) =>
+          items.map((item) => item.getAttribute('data-course')),
+        ),
+        mountains,
+      )
       await press('dismiss')
       {
         await press('course-list')
@@ -740,7 +746,12 @@ try {
       await page.click('[data-level="pass"]')
       assert.equal(await page.textContent('#levelName'), 'Frostline Pass')
       assert.equal(await chosen(), 'snowboarder')
-      assert.equal(await page.locator('#levels button').count(), 7)
+      assert.deepEqual(
+        await page.locator('#levels button').evaluateAll((items) =>
+          items.map((item) => item.getAttribute('data-level')),
+        ),
+        mountains,
+      )
       assert.equal(await page.locator('[data-level=glacier]').count(), 0)
       assert.equal(await page.locator('#rides button:enabled').count(), 3)
       await page.click('[data-level=park]')

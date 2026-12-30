@@ -5,10 +5,6 @@ export const courses = {
     name: 'Frostline Pass',
     sport: 'Backcountry',
   },
-  park: {
-    name: 'Summit Park',
-    sport: 'Terrain park',
-  },
   aurora: {
     name: 'Aurora Vale',
     sport: 'Night skiing',
@@ -17,15 +13,19 @@ export const courses = {
     name: 'Cinder Chute',
     sport: 'Couloir',
   },
+  cloudbreak: {
+    name: 'Cloudbreak',
+    sport: 'High alpine',
+  },
+  park: {
+    name: 'Summit Park',
+    sport: 'Terrain park',
+  },
   prism: {
     name: 'Prism Plunge',
     sport: '♦♦  Time trial',
   },
   crown: { name: 'Hollow Crown', sport: '♦♦  Time trial' },
-  cloudbreak: {
-    name: 'Cloudbreak',
-    sport: 'High alpine',
-  },
 }
 export type SnowLevel = keyof typeof courses
 export const snowLevels = Object.keys(courses) as SnowLevel[]
