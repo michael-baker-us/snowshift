@@ -13,6 +13,9 @@ const hints = navigator as Navigator & {
   deviceMemory?: number
   connection?: { saveData?: boolean }
 }
+// Some versions of Safari report four cores even on a recent phone.
+// Explicit data saving, Lite and crash recovery still opt out of preloading.
+export const warmOnSummit = ios && !hints.connection?.saveData && !launchParams.has('lite')
 export const limited =
   launchParams.has('lite') ||
   limitedHardware(hints.hardwareConcurrency, hints.deviceMemory, hints.connection?.saveData)
@@ -23,6 +26,29 @@ export let recovery = launchParams.has('lite') && launchParams.has('webgl')
 // the same level before it drew its first frames, try the small WebGL path once.
 const key = 'wildline.loading'
 let pending = ''
+let preparing = false
+
+function markLoad() {
+  pending = JSON.stringify({ level: launchParams.get('level'), time: Date.now(), recovery })
+  try {
+    sessionStorage.setItem(key, pending)
+  } catch {
+    /* Storage is optional. */
+  }
+}
+
+// Keep the crash guard armed while the summit creates GPU resources, even
+// when preparation starts after the first frames have already been shown.
+export async function guardPreparation(prepare: () => Promise<void>) {
+  preparing = true
+  markLoad()
+  try {
+    await prepare()
+  } finally {
+    preparing = false
+    clearLoad()
+  }
+}
 
 function clearLoad() {
   if (!pending) return
@@ -56,16 +82,19 @@ export async function launch(start: () => Promise<unknown>) {
         }
         recovery = true
       }
-      pending = JSON.stringify({ level, time: Date.now(), recovery })
-      sessionStorage.setItem(key, pending)
+      markLoad()
       addEventListener('pagehide', clearLoad, { once: true })
+      rideHost?.signal.addEventListener('abort', clearLoad, { once: true })
     } catch {
       /* Private browsing can restrict tab storage. */
     }
   }
   try {
     await start()
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(clearLoad)))
+    const presented = () => {
+      if (!preparing) clearLoad()
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(presented)))
   } catch (error) {
     if (rideHost) {
       // During navigation WebKit rejects pending asset requests before

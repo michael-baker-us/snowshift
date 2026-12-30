@@ -26,6 +26,17 @@ test('switching looks shares immutable snow but keeps draw ranges and chalet dri
   // Just outside the tile still affects the last rows in Miniature.
   const village = piste(undefined, 0, 8, [lodge], true, source).geometry
   assert.notDeepEqual(village.attributes.position.array, geometry.attributes.position.array)
+  // A fast switch must agree with a fresh build in both directions.
+  const fresh = piste(undefined, 0, 8, [lodge], true).geometry
+  const restored = piste(undefined, 0, 8, [lodge], false, {
+    geometry: village, miniature: true, shared: true,
+  }).geometry
+  for (const name of Object.keys(geometry.attributes)) {
+    assert.deepEqual(village.attributes[name].array, fresh.attributes[name].array)
+    assert.deepEqual(restored.attributes[name].array, geometry.attributes[name].array)
+    assert.notEqual(restored.attributes[name], village.attributes[name])
+  }
+  assert.deepEqual(village.boundingBox, fresh.boundingBox)
   const clear = piste(undefined, 0, 8, []).geometry
   const shared = piste(undefined, 0, 8, [], true, { geometry: clear, miniature: false })
   assert.equal(shared.geometry.attributes.position, clear.attributes.position)

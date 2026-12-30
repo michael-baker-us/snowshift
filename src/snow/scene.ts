@@ -32,6 +32,7 @@ export async function yieldToBrowser() {
   const scheduler = (window as Window & { scheduler?: { yield?(): Promise<void> } }).scheduler
   await (scheduler?.yield?.() ?? new Promise<void>((resolve) => window.setTimeout(resolve, 0)))
   rideHost?.signal.throwIfAborted()
+  rideHost?.loading()
 }
 
 interface SceneState {

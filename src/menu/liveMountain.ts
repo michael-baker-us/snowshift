@@ -31,6 +31,10 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   let timeout = 0
   let heartbeat = 0
   let presenting = false
+  let warmTimer = 0
+  let prepared = false
+  let warming: { controller: AbortController; done: Promise<void> } | undefined
+  const preparing = el('#launch-wait .kicker')
   let lifetime: AbortController | undefined
   let fallback = recovery
   let failed = ''
@@ -43,6 +47,11 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   function release() {
     clearTimeout(timer)
     clearTimeout(timeout)
+    clearTimeout(warmTimer)
+    warming?.controller.abort()
+    warming = undefined
+    prepared = false
+    preparing.textContent = 'Preparing run'
     const previous = frame
     frame = stage = undefined
     switching = undefined
@@ -89,8 +98,49 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
       stage?.preview(playLink(level()), readCamera(query), angle)
   }
 
+  // Prepare expensive first draws while the summit is live, once the user
+  // has stopped swiping. A launch joins that job and stays cancellable.
+  function warm(scene: RideStage) {
+    if (
+      stage !== scene ||
+      !scene.prepareStyles ||
+      prepared ||
+      warming ||
+      switching ||
+      document.hidden
+    )
+      return
+    clearTimeout(warmTimer)
+    const controller = new AbortController()
+    const { signal } = controller
+    const done = scene
+      .prepareStyles(signal, (ready, total) => {
+        heartbeat = performance.now()
+        preparing.textContent = 'Preparing styles · ' + ready + ' / ' + total
+      })
+      .catch((error) => {
+        if (!signal.aborted) console.warn('Style preparation interrupted', error)
+      })
+      .finally(() => {
+        if (warming?.controller !== controller) return
+        warming = undefined
+        preparing.textContent = 'Preparing run'
+        prepared = !switching
+        enter()
+      })
+    warming = { controller, done }
+  }
+
   function enter(search = pending) {
     if (!search || !frame || !stage || switching || document.hidden) return
+    warm(stage)
+    if (warming) {
+      if (!pending) {
+        sound.start()
+        setPending(search)
+      }
+      return
+    }
     if (pending) setPending('')
     history.pushState({ riding: true }, '', search)
     document.title = 'Snowshift · ' + courses[level()].name
@@ -149,7 +199,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
 
   const selection = () => level() + '/' + readStyle(query)
   const canRestyle = () =>
-    !limited && !fallback && !!stage && key.startsWith(level() + '/')
+    (!limited || !!stage?.prepareStyles) && !fallback && !!stage && key.startsWith(level() + '/')
 
   // Keep recovery in the same carousel. Never navigate the parent to a
   // bare renderer or repeatedly restart a device that has already failed.
@@ -181,7 +231,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   function watch(pane: MountainFrame) {
     if (frame !== pane) return
     const now = performance.now()
-    const starting = !stage || !!switching
+    const starting = !stage || !!switching || !!warming
     if (document.hidden || (!starting && !riding() && !pane.rideHost?.visible)) heartbeat = now
     const deadline = presenting ? 4500 : starting ? 16000 : 6000
     if (now - heartbeat > deadline) return interrupt(pane)
@@ -197,6 +247,11 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     switching = job
     heartbeat = performance.now()
     try {
+      if (warming) {
+        warming.controller.abort()
+        await warming.done
+        if (switching !== job) return
+      }
       await scene.restyle(readStyle(query))
     } catch {
       if (switching !== job) return
@@ -211,7 +266,16 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     if (key !== selection()) return
     frame?.removeAttribute('data-browsing')
     sync()
+    scheduleWarmup(scene)
     enter()
+  }
+
+  function scheduleWarmup(scene: RideStage) {
+    clearTimeout(warmTimer)
+    if (scene.prepareStyles && !prepared && !pending)
+      warmTimer = window.setTimeout(() => {
+        if (frame?.rideHost?.visible && !riding()) warm(scene)
+      }, 850)
   }
 
   function prepare() {
@@ -249,8 +313,13 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
         presenting = true
         heartbeat = performance.now()
       },
+      // Frame callbacks do not prove that a pending compile is progressing.
+      // During loading only actual work and presentation count.
+      loading() {
+        if (frame === pane && !presenting) heartbeat = performance.now()
+      },
       heartbeat() {
-        if (frame === pane && stage && !switching) heartbeat = performance.now()
+        if (frame === pane && stage && !warming && !switching) heartbeat = performance.now()
       },
       ready(scene) {
         if (frame !== pane) return
@@ -260,6 +329,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
         stage = scene
         sync()
         pane.dataset.live = ''
+        scheduleWarmup(scene)
         enter()
       },
       failed(error) {

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Mesh, Scene, Sprite } from 'three/webgpu'
 import { appleTouch } from '../src/game/quality.ts'
-import { compileBatches, frameBudget } from '../src/snow/rendering/phone.ts'
+import { compileBatches, frameBudget, warmDial } from '../src/snow/rendering/phone.ts'
 import { styleSlot } from '../src/snow/rendering/styleSlot.ts'
 
 function deferred() {
@@ -99,4 +99,50 @@ test('a rider warming in an old view cannot overwrite a newer request', async ()
   done.resolve()
   assert.equal(await pending, undefined)
   assert.equal(await latest, 'pixel')
+})
+
+test('summit warms in dial order, skips cached views and only fetches one ahead', async () => {
+  const calls: string[] = []
+  await warmDial(
+    'miniature',
+    new AbortController().signal,
+    (style) => style === 'original',
+    async (style) => {
+      calls.push('load ' + style)
+      return style
+    },
+    async (style, resource) => {
+      assert.equal(style, resource)
+      calls.push('draw ' + style)
+    },
+    () => {},
+  )
+  assert.deepEqual(calls, [
+    'load poly',
+    'load painterly',
+    'draw poly',
+    'load pixel',
+    'draw painterly',
+    'draw pixel',
+  ])
+})
+
+test('swiping away cancels in-flight summit draws before submitting to a stale renderer', async () => {
+  const controller = new AbortController()
+  const files = deferred()
+  let draws = 0
+  const warming = warmDial(
+    'pixel',
+    controller.signal,
+    () => false,
+    () => files.promise,
+    async () => {
+      draws++
+    },
+    () => {},
+  )
+  controller.abort()
+  files.resolve()
+  await assert.rejects(warming, { name: 'AbortError' })
+  assert.equal(draws, 0)
 })

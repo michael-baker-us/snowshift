@@ -11,6 +11,7 @@
     "bake:summits": "node --experimental-strip-types scripts/summits.ts",
     "bake:styles": "node --experimental-strip-types scripts/styles.ts",
     "bench": "node --experimental-strip-types scripts/bench.ts",
+    "bench:ios": "node --experimental-strip-types scripts/iosBench.ts",
     "bench:audio": "node --experimental-strip-types scripts/benchAudio.ts",
     "typecheck": "tsc --noEmit",
     "pack:kits": "node --experimental-strip-types scripts/packKits.ts"

@@ -1,5 +1,5 @@
 import { scoreboard } from './prism/score.ts'
-import { ios } from '../game/launch.ts'
+import { guardPreparation, ios } from '../game/launch.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { changeMountain } from '../game/rideSetup.ts'
 import { guide } from './ui/trailMap.ts'
@@ -270,7 +270,6 @@ change('ready')
 dirty = true
 if (rideHost) {
   document.body.dataset.mounted = document.body.dataset.summit = ''
-  rideHost.presenting()
   await world.firstFrame()
 }
 last = performance.now()
@@ -294,8 +293,11 @@ if (rideHost) {
     dirty = true
     interactiveUntil = performance.now() + 250
   }
+  const prepareStyles = world.prepareStyles
   requestAnimationFrame(() =>
     home.ready({
+      prepareStyles: prepareStyles && ((signal, progress) =>
+        guardPreparation(() => prepareStyles(signal, progress))),
       preview(search, camera, angle) {
         configure(search)
         cameras.set(camera)

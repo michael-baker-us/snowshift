@@ -6,16 +6,54 @@ import { mountain, inPrism } from '../terrain/park.ts'
 import { blanket, center, height, powderDepth, surfaceIce } from '../terrain/heightfield.ts'
 import * as T from 'three/webgpu'
 
+// Only a small ring of vertices around each chalet changes with Miniature.
+// Store both rounded heights while the terrain samples are already hot.
+const aprons = new WeakMap<T.BufferGeometry, Float32Array>()
+
 // Piste attributes are immutable. Each renderer needs its own draw ranges
 // and disposal events, but can read the same snow heights and normals.
 export function sharePiste(source: T.BufferGeometry, ground?: T.Material) {
   const geometry = new T.BufferGeometry()
   for (const [key, value] of Object.entries(source.attributes)) geometry.setAttribute(key, value)
+  const changes = aprons.get(source)
+  if (changes) aprons.set(geometry, changes)
   geometry.setIndex(source.index)
   geometry.boundingSphere = source.boundingSphere
   geometry.boundingBox = source.boundingBox
   geometry.setDrawRange(source.drawRange.start, source.drawRange.count)
   const mesh = new T.Mesh(geometry, ground)
+  mesh.receiveShadow = true
+  return mesh
+}
+
+// A phone can retire the source while the destination is still rendering.
+// Give this variant independent GPU buffers. Only the index is permanent.
+function* chaletVariant(
+  source: T.BufferGeometry,
+  changes: Float32Array,
+  miniature: boolean,
+  material?: T.Material,
+) {
+  const geometry = new T.BufferGeometry()
+  for (const [name, attr] of Object.entries(source.attributes)) {
+    if (name !== 'normal') geometry.setAttribute(name, attr.clone())
+  }
+  const p = geometry.attributes.position.array as Float32Array
+  for (let i = 0; i < changes.length; i += 3) {
+    p[changes[i]] = changes[i + (miniature ? 2 : 1)]
+  }
+  const rows = p.length / (snowColumns().length * 3)
+  const normals = new Float32Array(p.length)
+  for (let j = 1; j < rows; j++) {
+    if (j % 32 === 0) yield
+    normalRow(p, normals, j, j === rows - 1)
+  }
+  geometry.setAttribute('normal', new T.BufferAttribute(normals, 3))
+  geometry.computeBoundingBox()
+  geometry.boundingSphere = geometry.boundingBox!.getBoundingSphere(new T.Sphere())
+  finishPiste(geometry, rows)
+  aprons.set(geometry, changes)
+  const mesh = new T.Mesh(geometry, material)
   mesh.receiveShadow = true
   return mesh
 }
@@ -37,6 +75,8 @@ export function* buildPiste(
     const rebuild =
       source.miniature !== miniature &&
       items.some((p) => p.type === 'Lodge' && p.d > start - driftRadius && p.d < end + driftRadius)
+    const changes = rebuild && aprons.get(source.geometry)
+    if (changes) return yield* chaletVariant(source.geometry, changes, miniature, material)
     if (!rebuild) {
       if (!source.shared) return sharePiste(source.geometry, material)
       const mesh = new T.Mesh(source.geometry, material)
@@ -57,6 +97,8 @@ export function* buildPiste(
   const occlusion = new Float32Array(count)
   // Scatter contact shade and drifts only under nearby props. Each row
   // gets the same seven metre neighbourhood on both sides of a tile seam.
+  const changes: number[] = []
+  const skirts = new Float32Array(w)
   const pillows = new Float32Array(w),
     contacts = new Float32Array(w),
     banks = new Float32Array(w)
@@ -65,6 +107,7 @@ export function* buildPiste(
     if (j && j % 10 === 0) yield
     const d = start + j / 2
     const mid = center(d)
+    skirts.fill(0)
     pillows.fill(0)
     contacts.fill(0)
     banks.fill(0)
@@ -93,7 +136,7 @@ export function* buildPiste(
         if (t < 3.6) {
           contact = Math.max(contact, Math.exp(-t * 1.39))
           drifts = Math.max(drifts, 0.26 * p.scale * Math.exp(-t * 0.68))
-          if (miniature && p.type === 'Lodge') {
+          if (p.type === 'Lodge') {
             // Measure distance from the walls in chalet space. Keep the
             // apron inside the same margin used to stream adjacent sections.
             const dx = x - p.x,
@@ -104,7 +147,7 @@ export function* buildPiste(
             if (skirt > 1.5 && skirt < 6) {
               const roll = 0.139 * Math.sin(9 * x + 7 * d) + 0.098 * Math.cos(5 * d - 3 * x)
               const bank = Math.max(0, 1 - ((skirt - 3.68) / 2.18) ** 2)
-              pillow = Math.max(pillow, (0.536 + roll) * p.scale * bank ** 3)
+              skirts[i] = Math.max(skirts[i], (0.536 + roll) * p.scale * bank ** 3)
             }
           }
           if (p.type !== 'Lodge') {
@@ -130,12 +173,16 @@ export function* buildPiste(
       const depth = powderDepth(x, d, u, lane)
       const frozen = surfaceIce(x, d, depth)
       points[3 * k] = x
-      points[3 * k + 1] =
-        height(x, d, u, lane) +
-        banks[i] * edge +
-        pillows[i] +
-        roughness * edge * edge * 0.54 * (1 - frozen) +
-        blanket(depth)
+      const bed = height(x, d, u, lane) + banks[i] * edge
+      const relief = roughness * edge * edge * 0.54 * (1 - frozen)
+      const cover = blanket(depth)
+      const base = bed + pillows[i] + relief + cover
+      points[3 * k + 1] = base
+      if (skirts[i] > pillows[i]) {
+        const drift = bed + skirts[i] + relief + cover
+        changes.push(3 * k + 1, base, drift)
+        if (miniature) points[3 * k + 1] = drift
+      }
       points[3 * k + 2] = -d
       ice[k] = frozen
       loose[k] = depth
@@ -150,6 +197,7 @@ export function* buildPiste(
     if (j) normalRow(points, normals, j, j === rows - 1)
   }
   const geo = new T.BufferGeometry()
+  if (changes.length) aprons.set(geo, new Float32Array(changes))
   bounds.min.z = -end
   bounds.max.z = -start
   geo.boundingBox = bounds
