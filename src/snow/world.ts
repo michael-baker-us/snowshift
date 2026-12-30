@@ -136,8 +136,7 @@ export async function createWorld(
   let sampleTime = 0,
     frames = 0,
     perfStart = performance.now()
-  // Keep opportunistic work and surface reallocations out of takeoff,
-  // spins, rail slides and the first moments of landing.
+  // Keep surface reallocations out of takeoff, spins and landing.
   function settled() {
     return (
       player.ground &&
@@ -362,7 +361,7 @@ export async function createWorld(
       await fx.compile()
       if (pause && display.gpu) {
         await pause()
-        await warmShadows(display.renderer, scene, pause)
+        await warmShadows(display.renderer, scene, pause, mobile)
       } else if (pause || warmMachine) {
         await compileDepth(display.renderer, scene, pause ? scene : machine)
       }
@@ -387,6 +386,9 @@ export async function createWorld(
         : target + (menuLift - target) * Math.exp(-18 * dt)
     liftView(menuLift)
     frame(dt, false, angle)
+    // A summit preview is capped at 12 fps. Use its idle time after the
+    // carousel settles, even if the phone never has spare frames downhill.
+    if (mobile && !preview && !document.hidden && canPredict() && ++warmFrames >= 6) predict()
   }
   function frame(elapsed: number, playing: boolean, riderAngle?: number | 'uphill') {
     // Commit a live switch in place of the next normal render. Drawing
@@ -399,7 +401,17 @@ export async function createWorld(
     }
     return renderFrame(elapsed, playing, riderAngle)
   }
+  function canPredict() {
+    return !predicted && !limited && !recovery && graphics.display.gpu && !standby.requested
+  }
+  function predict() {
+    predicted = true
+    const style = nextStyle(graphics.display.style)
+    const cached = views.get(style)
+    if (!cached || unfinished.has(cached)) standby.warm(style)
+  }
   let frameStart = 0
+  let spareFrame = false
   function renderFrame(elapsed: number, playing: boolean, riderAngle?: number | 'uphill') {
     if (mobile) frameStart = performance.now()
     // The simulation cap would make every frame slower than 75 ms look equally fast.
@@ -417,27 +429,21 @@ export async function createWorld(
     // Only pay that cost when explicitly changing styles.
     const riding = playing && !preview && elapsed > 0 && !document.hidden
     const canPrepare = riding && (!mobile || settled())
-    if (!canPrepare) warmFrames = 0
-    const measure =
-      canPrepare &&
-      !predicted &&
-      !limited &&
-      !recovery &&
-      graphics.display.gpu &&
-      !standby.requested
+    // Summit Park can go from one jump straight into the next. Let a
+    // smooth stretch in the air count, but defer work on a late frame.
+    const cruising = mobile && riding && runTime > 1 && !player.fallen
+    if (!canPrepare && !cruising && playing) warmFrames = 0
+    const measure = (canPrepare || cruising) && canPredict()
     const start = measure ? performance.now() : 0
     draw(graphics, update(dt, playing, riderAngle))
+    spareFrame = cruising && styleHeadroom(0, elapsed, performance.now() - frameStart) > 0
     if (riding && standby.ready)
       standby.ready.course.advance(player, canPrepare && elapsed <= 1 / 48)
     else if (measure) {
       warmFrames = styleHeadroom(warmFrames, elapsed, performance.now() - start)
       // Don't overlap the drop, a handoff or a quick series of taps
       // with another full scene build.
-      if (warmFrames >= 18) {
-        predicted = true
-        const style = nextStyle(graphics.display.style)
-        if (!views.has(style)) standby.warm(style)
-      }
+      if (warmFrames >= (cruising ? 9 : 18)) predict()
     }
     return player
   }
@@ -473,9 +479,17 @@ export async function createWorld(
       timeout = window.setTimeout(() => reject(new Error('Style download timed out')), 20000)
       signal.addEventListener('abort', () => reject(signal.reason), { once: true })
     })
-    return Promise.race([models(style), deadline]).finally(() => clearTimeout(timeout))
+    return Promise.race([models(style, mobile && display.gpu), deadline]).finally(() =>
+      clearTimeout(timeout),
+    )
   }
 
+  // Let the phone finish queued uploads before another large batch. Only
+  // the background build waits for the queue. The ride keeps rendering.
+  async function flushUploads() {
+    const backend = display.renderer.backend as T.WebGPURenderer['backend'] & { device?: GPUDevice }
+    await backend.device?.queue.onSubmittedWorkDone?.()
+  }
   // A cancelled compile can resume with the same scene and its own maps.
   const unfinished = new WeakMap<Graphics, Assets>()
   async function stage(style: ArtStyle, signal: AbortSignal) {
@@ -506,7 +520,7 @@ export async function createWorld(
         do {
           await new Promise(requestAnimationFrame)
           signal.throwIfAborted()
-        } while (mobile && !standby.requested && !settled())
+        } while (mobile && !standby.requested && !spareFrame && !settled())
       }
       await yieldToBrowser()
       signal.throwIfAborted()
@@ -560,6 +574,7 @@ export async function createWorld(
       await pause()
       if (display.gpu) {
         next.prepareReflections()
+        if (mobile) await flushUploads()
         await pause()
       }
       await compile(next, pause)
@@ -576,6 +591,7 @@ export async function createWorld(
           staged.art.target,
         )
       else warmOutput(renderer, staged.scene, () => draw(staged, distance))
+      if (mobile && display.gpu) await flushUploads()
       await pause()
       signal.throwIfAborted()
       if (display.deviceLost) throw new Error('Standby graphics device lost')

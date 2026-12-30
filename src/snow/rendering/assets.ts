@@ -1,3 +1,4 @@
+import { prepareFibres } from '../surface/batting.ts'
 import { landscape } from '../atmosphere/landscape.ts'
 import type { SnowLevel } from '../terrain/levels.ts'
 import { snowKits, rideKits, takeKit } from './kits.ts'
@@ -20,9 +21,9 @@ import furrowURL from '../../assets/surfaces/bark-normal.jpg'
 
 // Scanned rock UVs use glTF orientation. Repeating bark and wood grain are
 // projected in object coordinates, so the grain follows each moving branch.
-async function loadSurfaces() {
+async function loadSurfaces(bitmap: boolean) {
   const [rock, rockNormal, timber, bark, barkNormal] = await Promise.all(
-    [rockURL, normalURL, timberURL, barkURL, furrowURL].map(loadTexture),
+    [rockURL, normalURL, timberURL, barkURL, furrowURL].map((url) => loadTexture(url, bitmap)),
   )
   for (const map of [rock, rockNormal, timber, bark, barkNormal]) {
     map.wrapS = map.wrapT = T.RepeatWrapping
@@ -74,7 +75,7 @@ export function mountainAssets(includePark: boolean, level: SnowLevel) {
   }
   const powder = loadTexture(grain)
   const spindrift = loadTexture(densityAtlas)
-  return async function load(style: ArtStyle) {
+  return async function load(style: ArtStyle, bitmap = false) {
     const terrain = landscape(level, style)
     const miniature = style === 'miniature'
     const poly = style === 'poly'
@@ -94,17 +95,18 @@ export function mountainAssets(includePark: boolean, level: SnowLevel) {
       driftMap,
     ] = await Promise.all([
       model(alpine),
-      loadTexture(terrain.backdrop ? textureURL(terrain.backdrop) : reflection),
-      terrain.trees ? loadTexture(textureURL(terrain.trees)) : pineReflection(),
+      loadTexture(terrain.backdrop ? textureURL(terrain.backdrop) : reflection, bitmap),
+      terrain.trees ? loadTexture(textureURL(terrain.trees), bitmap) : pineReflection(),
       model(aggregate),
       model(rider),
-      style === 'original' ? loadSurfaces() : null,
+      style === 'original' ? loadSurfaces(bitmap) : null,
       includePark ? model(snowKits.summit.href) : null,
       !poly && (compact || miniature) ? reflections() : null,
-      loadCloudDeck(terrain.clouds),
+      loadCloudDeck(terrain.clouds, bitmap),
       miniature ? model(snowKits.miniature.href) : null,
       powder,
       spindrift,
+      mobile && miniature ? prepareFibres() : null,
     ])
     if (village) {
       gltf.add(village)

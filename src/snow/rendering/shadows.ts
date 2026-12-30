@@ -1,6 +1,16 @@
 import type { Position } from '../types.ts'
 import type * as T from 'three/webgpu'
-import { DirectionalLight, Mesh, ShadowNode, Sprite, Vector3 } from 'three/webgpu'
+import {
+  BackSide,
+  DoubleSide,
+  FrontSide,
+  NodeMaterial,
+  DirectionalLight,
+  Mesh,
+  ShadowNode,
+  Sprite,
+  Vector3,
+} from 'three/webgpu'
 import { center, height } from '../terrain/heightfield.ts'
 
 // At golden hour the light runs almost parallel to the course. A tree
@@ -19,29 +29,67 @@ export async function compileDepth(
   renderer: T.WebGPURenderer,
   scene: T.Scene,
   casters: T.Object3D,
+  variants?: Map<NodeMaterial, NodeMaterial>,
 ) {
   const sun = scene.children.find((part) => part instanceof DirectionalLight)
   if (!sun?.shadow.map) return
   const target = renderer.getRenderTarget()
   const override = scene.overrideMaterial
   const hidden: T.Object3D[] = []
+  const originals = new Map<Mesh, NodeMaterial>()
+  const base = new ShadowNode(sun).getShadowMaterial()
   let compiling: Promise<void>
   try {
     casters.traverseVisible((part) => {
       if ((part instanceof Mesh || part instanceof Sprite) && !part.castShadow) {
         hidden.push(part)
         part.visible = false
+      } else if (variants && part instanceof Mesh && part.material instanceof NodeMaterial) {
+        const source = part.material
+        const depth = variants.get(source) ?? shadowVariant(renderer, base, source)
+        if (!depth) return
+        variants.set(source, depth)
+        originals.set(part, source)
+        part.material = depth
       }
     })
-    scene.overrideMaterial = new ShadowNode(sun).getShadowMaterial()
+    scene.overrideMaterial = base
     renderer.setRenderTarget(sun.shadow.map)
     compiling = renderer.compileAsync(casters, sun.shadow.camera, scene)
   } finally {
+    for (const [part, material] of originals) part.material = material
     for (const part of hidden) part.visible = true
     renderer.setRenderTarget(target)
     scene.overrideMaterial = override
   }
   await compiling
+}
+
+// Three r188 queues material references in compileAsync, then restores the
+// shared depth override *before* compiling them. Snapshot each caster's
+// actual mask and deformation so WebGPU can compile those pipelines async.
+// This optional renderer hook is version-specific. The regular zero-draw
+// shadow pass below still covers every caster if the hook is unavailable.
+function shadowVariant(renderer: T.WebGPURenderer, base: NodeMaterial, source: NodeMaterial) {
+  const nodes = (
+    renderer as T.WebGPURenderer & {
+      _getShadowNodes?(material: NodeMaterial): Partial<NodeMaterial>
+    }
+  )._getShadowNodes?.(source)
+  if (!nodes) return
+  const depth = base.clone()
+  depth.allowOverride = false
+  // Match the override's cache key. Three resolves opaque node materials
+  // to a null backdrop here, which has a distinct pipeline key from false.
+  Object.assign(depth, { isShadowPassMaterial: true, transparent: source.transparent || null })
+  depth.positionNode = nodes.positionNode ?? base.positionNode
+  depth.colorNode = nodes.colorNode ?? base.colorNode
+  depth.depthNode = nodes.depthNode ?? base.depthNode
+  depth.alphaTest = source.alphaTest
+  depth.side =
+    source.shadowSide ??
+    (source.side === DoubleSide ? DoubleSide : source.side === FrontSide ? BackSide : FrontSide)
+  return depth
 }
 
 export function shadowRig(light: T.DirectionalLight, size: number) {
@@ -91,7 +139,22 @@ export async function warmShadows(
   renderer: T.WebGPURenderer,
   scene: T.Scene,
   pause: () => Promise<void>,
+  mobile = false,
 ) {
+  const variants = new Map<NodeMaterial, NodeMaterial>()
+  try {
+    if (mobile) {
+      await compileDepth(renderer, scene, scene, variants)
+      await pause()
+    }
+    await bindShadows(renderer, scene, pause)
+  } finally {
+    // Retain the compiled pipelines until the real materials own them.
+    for (const depth of variants.values()) depth.dispose()
+  }
+}
+
+async function bindShadows(renderer: T.WebGPURenderer, scene: T.Scene, pause: () => Promise<void>) {
   const sun = scene.children.find((part) => part instanceof DirectionalLight)
   if (!sun?.shadow.map) return
   const { map, camera } = sun.shadow

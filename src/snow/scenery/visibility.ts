@@ -103,8 +103,9 @@ export function streamCourse<Part>(
       d: number,
       yieldToBrowser: () => Promise<void>,
       resume?: ReadonlyMap<number, Prop[]>,
+      budget = 7,
     ) {
-      while (!follow(d, resume, performance.now() + 7)) await yieldToBrowser()
+      while (!follow(d, resume, performance.now() + budget)) await yieldToBrowser()
     },
   }
 }

@@ -1,6 +1,7 @@
 import { shadowBatch } from '../src/snow/scenery/shadowBatch.ts'
 import {
   BoxGeometry,
+  NodeMaterial,
   RenderTarget,
   Frustum,
   Matrix4,
@@ -19,7 +20,7 @@ import { float, vec3 } from 'three/tsl'
 import { forest } from '../src/snow/scenery/forest.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
 import { SnowWake } from '../src/snow/surface/wake.ts'
-import { shadowRange, shadowRig, warmOutput } from '../src/snow/rendering/shadows.ts'
+import { shadowRange, shadowRig, warmShadows, warmOutput } from '../src/snow/rendering/shadows.ts'
 import { cableY, liftProfile } from '../src/snow/scenery/lift.ts'
 import { center, height } from '../src/snow/terrain/heightfield.ts'
 import { length, section } from '../src/snow/terrain/course.ts'
@@ -255,4 +256,54 @@ test('preparing a phone style restores the live render target even on failure', 
     /cancelled/,
   )
   assert.equal(current, visible)
+})
+
+test('phone shadow compilation keeps caster variants until binding and restores a cancelled view', async () => {
+  const scene = new Scene()
+  const sun = new DirectionalLight()
+  const original = new NodeMaterial()
+  const caster = new Mesh(new BoxGeometry(), original)
+  const sibling = new Mesh(caster.geometry, original)
+  const hidden = new Mesh()
+  caster.castShadow = sibling.castShadow = true
+  scene.add(sun, caster, sibling, hidden)
+  const screen = new RenderTarget()
+  sun.shadow.map = new RenderTarget()
+  let target = screen
+  let disposed = 0
+  const mask = vec3(1, 0, 0)
+  const renderer = {
+    getRenderTarget: () => target,
+    setRenderTarget: (value: RenderTarget) => {
+      target = value
+    },
+    _getShadowNodes: () => ({ positionNode: mask }),
+    async compileAsync() {
+      assert.equal(target, sun.shadow.map)
+      assert.equal(hidden.visible, false)
+      assert.notEqual(caster.material, original)
+      assert.equal(caster.material, sibling.material)
+      assert.equal(caster.material.positionNode, mask)
+      caster.material.addEventListener('dispose', () => disposed++)
+      await Promise.resolve()
+      assert.equal(target, screen)
+      assert.equal(hidden.visible, true)
+      assert.equal(caster.material, original)
+      assert.equal(sibling.material, original)
+      assert.equal(scene.overrideMaterial, null)
+    },
+  } as unknown as WebGPURenderer
+  await assert.rejects(
+    warmShadows(
+      renderer,
+      scene,
+      async () => {
+        assert.equal(disposed, 0)
+        throw new Error('cancelled')
+      },
+      true,
+    ),
+    /cancelled/,
+  )
+  assert.equal(disposed, 1)
 })

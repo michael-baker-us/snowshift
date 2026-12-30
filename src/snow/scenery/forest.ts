@@ -193,7 +193,7 @@ export function forest(
     piste,
     prime(d: number, pause: () => Promise<void>, active?: PisteSource) {
       source = active
-      return stream.prime(d, pause)
+      return stream.prime(d, pause, undefined, shared && active ? 2 : 7)
     },
     // Only stream the standby terrain. Do not run the wind, collision,
     // particle or draw loops for a mountain that isn't on screen.

@@ -137,13 +137,19 @@ async function measureMenu(page: Page, mobile: boolean) {
 }
 
 const retina = process.argv.includes('--retina')
-const configs = retina
-  ? ([['WebKit Retina', webkit, false, '']] as const)
-  : ([
-      ['Chrome', chromium, false, ''],
-      ['WebKit', webkit, true, ''],
-      ['WebKit fallback', webkit, true, '?webgl'],
-    ] as const)
+// Run --live --park --jumps --throttle=4 to stress cold shader builds
+// under a tight CPU budget. CDP throttling is available only in Chromium.
+const throttle = process.argv.find((arg) => arg.startsWith('--throttle='))
+const rate = live && throttle ? Number(throttle.split('=')[1]) : 1
+const configs = rate > 1
+  ? ([[`Chrome mobile (${rate}x CPU slowdown)`, chromium, true, '']] as const)
+  : retina
+    ? ([['WebKit Retina', webkit, false, '']] as const)
+    : ([
+        ['Chrome', chromium, false, ''],
+        ['WebKit', webkit, true, ''],
+        ['WebKit fallback', webkit, true, '?webgl'],
+      ] as const)
 try {
   for (const [name, engine, mobile, path] of configs) {
     if (live && process.argv.includes('--mobile') && (!mobile || path)) continue
@@ -166,6 +172,10 @@ try {
         isMobile: mobile,
         hasTouch: mobile,
       })
+      if (rate > 1) {
+        const session = await page.context().newCDPSession(page)
+        await session.send('Emulation.setCPUThrottlingRate', { rate })
+      }
       if (published) page.setDefaultTimeout(45000)
       page.on('pageerror', (e) => console.error(e))
       page.on('console', (m) => {

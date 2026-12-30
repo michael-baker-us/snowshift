@@ -4,7 +4,8 @@ import { random } from '../../shared/math.ts'
 
 // Grow very short wisps on the bind mesh. They inherit the same dye and
 // skin weights as the coat, even when an elbow twists through the light.
-function fleece(g: T.BufferGeometry, count: number) {
+function* fleece(source: T.BufferGeometry, count: number) {
+  const g = source.clone()
   const rand = random(9674)
   // MeshSurfaceSampler.setRandomGenerator is missing from @types/three.
   const sampler = new MeshSurfaceSampler(new T.Mesh(g, [])) as MeshSurfaceSampler & {
@@ -31,6 +32,7 @@ function fleece(g: T.BufferGeometry, count: number) {
   colors.array.set(g.attributes.color.array)
   indices.set(original.array)
   for (let i = 0; i < count; i++) {
+    if (i && i % 512 === 0) yield
     sampler.sample(point, normal, color)
     strand
       .set(rand() - 0.5, rand() - 0.53, rand() - 0.5)
@@ -57,16 +59,44 @@ function fleece(g: T.BufferGeometry, count: number) {
   g.setAttribute('normal', new T.BufferAttribute(normals, 3))
   g.setAttribute('color', colors)
   g.setIndex(new T.BufferAttribute(indices, 1))
+  g.boundingBox = g.boundingSphere = null
+  return g
 }
 
-// Only the felt garments grow a nap. Keep the hard surfaces and their
-// split edge normals as authored in Blender.
+const garments = new Map([
+  ['Jacket', 6200],
+  ['Anorak', 6200],
+  ['SkiArm', 1620],
+  ['BoardArm', 1620],
+])
+const prepared = new WeakMap<T.BufferGeometry, T.BufferGeometry>()
+
+// Prepare the nap in small chunks before the synchronous rig builder runs.
+export async function prepareFleece(kit: T.Object3D, pause: () => Promise<void>) {
+  for (const [name, count] of garments) {
+    const mesh = kit.getObjectByName(name)
+    if (!(mesh instanceof T.Mesh) || prepared.has(mesh.geometry)) continue
+    const steps = fleece(mesh.geometry, count)
+    let step = steps.next()
+    while (!step.done) {
+      await pause()
+      step = steps.next()
+    }
+    prepared.set(mesh.geometry, step.value)
+    await pause()
+  }
+}
+
 export function miniatureKit(name: string, source: T.BufferGeometry) {
-  const count =
-    name === 'Jacket' || name === 'Anorak' ? 6200 : name === 'SkiArm' || name === 'BoardArm' ? 1620 : 0
+  const count = garments.get(name)
   if (!count) return source
-  const geometry = source.clone()
-  fleece(geometry, count)
-  geometry.boundingBox = geometry.boundingSphere = null
-  return geometry
+  const ready = prepared.get(source)
+  if (ready) {
+    prepared.delete(source)
+    return ready
+  }
+  const steps = fleece(source, count)
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  return step.value
 }

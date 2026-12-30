@@ -1,4 +1,10 @@
-import { LoadingManager, TextureLoader, MirroredRepeatWrapping, SRGBColorSpace } from 'three/webgpu'
+import {
+  LoadingManager,
+  Texture,
+  TextureLoader,
+  MirroredRepeatWrapping,
+  SRGBColorSpace,
+} from 'three/webgpu'
 import { compact } from '../../game/launch.ts'
 
 // Resolve Vite's hashed URLs before ImageLoader starts a request. Resizing a
@@ -25,7 +31,22 @@ const loader = new TextureLoader(manager)
 
 // onload only guarantees that the bytes arrived. Wait for decode away
 // from the render task, before copyExternalImageToTexture can force it.
-export async function loadTexture(url: string) {
+export async function loadTexture(url: string, bitmap = false) {
+  // On WebGPU, decode directly from the compressed bytes. Uploading an
+  // HTMLImageElement may synchronously unpack the whole panorama again.
+  if (bitmap && typeof createImageBitmap === 'function') {
+    try {
+      const response = await fetch(manager.resolveURL(url))
+      if (response.ok) {
+        const image = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' })
+        const texture = new Texture(image)
+        texture.needsUpdate = true
+        return texture
+      }
+    } catch {
+      // Fall through for image formats unsupported by the bitmap decoder.
+    }
+  }
   const map = await loader.loadAsync(url)
   const image = map.image as HTMLImageElement
   if (image.decode) {
@@ -44,9 +65,9 @@ export function textureURL(path: string) {
   return url
 }
 
-export async function loadCloudDeck(path: string | null) {
+export async function loadCloudDeck(path: string | null, bitmap = false) {
   if (!path) return null
-  const map = await loadTexture(textureURL(path))
+  const map = await loadTexture(textureURL(path), bitmap)
   map.colorSpace = SRGBColorSpace
   map.wrapS = MirroredRepeatWrapping
   return map

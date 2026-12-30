@@ -1,3 +1,4 @@
+import { prepareFleece } from './rider/miniatureKit.ts'
 import { raceTrack } from './prism/track.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { parkRails } from './scenery/rails.ts'
@@ -78,6 +79,7 @@ export async function createScene(
   )
   scene.add(machine)
   if (pause) await pause()
+  if (pause && display.mobile && style === 'miniature') await prepareFleece(kit, pause)
   const pose = createRider(scene, kit, powder, environment, detail, air, style)
   const { lens } = chase
   const art = artPass(display, scene, camera)

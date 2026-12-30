@@ -1,3 +1,4 @@
+import { miniatureKit, prepareFleece } from '../src/snow/rider/miniatureKit.ts'
 import { snowKits } from '../src/snow/rendering/kits.ts'
 import { snowmobile } from '../src/snow/rider/snowmobile.ts'
 import { test } from 'node:test'
@@ -175,6 +176,26 @@ test('the exported snowmobile steers both skis and advances the tread while keep
   s.setRider('skier')
   update(s, 1, 0)
   assert.equal(body.visible, false)
+})
+
+test('staging the miniature kit yields between batches and preserves every fibre', async () => {
+  const kit = await readModel(snowKits.figurine)
+  let turns = 0
+  await prepareFleece(kit, async () => {
+    turns++
+  })
+  assert.ok(turns > 4)
+  for (const name of ['Jacket', 'Anorak', 'SkiArm', 'BoardArm']) {
+    const mesh = kit.getObjectByName(name)
+    assert.ok(mesh instanceof T.Mesh)
+    const staged = miniatureKit(name, mesh.geometry)
+    const regular = miniatureKit(name, mesh.geometry)
+    assert.notEqual(staged, regular)
+    assert.deepEqual(staged.index!.array, regular.index!.array)
+    for (const key of ['position', 'color', 'normal']) {
+      assert.deepEqual(staged.attributes[key].array, regular.attributes[key].array)
+    }
+  }
 })
 
 test('miniature fleece follows the garment without changing the source model', async () => {
