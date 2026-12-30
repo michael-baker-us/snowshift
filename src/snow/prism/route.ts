@@ -1,3 +1,4 @@
+import { weathered } from '../terrain/erosion.ts'
 import { cornice, knuckle, roundOver } from '../terrain/takeoffs.ts'
 import { mix, smooth, sq } from '../../shared/math.ts'
 
@@ -170,12 +171,19 @@ export function ravine(x: number, d: number) {
   const end = t - gap.length
   const u = x - gap.x
   if (t <= -80 || end >= 80 || Math.abs(u) > 24) return 0
-  const lower = gap.crossing
-    ? smooth((9.6 - Math.abs(x - chute(gap, d))) / 5.1) *
+  let lower = 0
+  if (gap.crossing) {
+    const offset = x - chute(gap, d)
+    // The creek meanders between unequal banks. Hold the bottom 9 m
+    // and the entries fixed so the lower route stays clear at speed.
+    const bend = Math.sin(d * 0.22 + Math.sign(offset) * 1.7) + 0.41 * Math.sin(d * 0.61)
+    const edge = smooth((t - 3) / 12) * smooth((-end - 12) / 15) * 1.7 * bend
+    lower =
+      smooth((9.6 + edge - Math.abs(offset)) / (5.1 + edge)) *
       smooth((21 - Math.abs(u)) / 5) *
       smooth((t + 80) / 78) *
       smooth((80 - end) / 65)
-    : 0
+  }
   if (t <= 0 || end >= 32) return lower
   // Surface and ice follow the actual drainage. Leave the flanking
   // pistes continuous even where the gully crosses the fall line.
@@ -236,7 +244,14 @@ export function raceHeight(x: number, d: number, lane = routeDistance(x, d)) {
   const wall = Math.max(0, Math.abs(x) - 138 - 8 * Math.sin(d * 0.033))
   const ridgeTop = (1.98 * sq(wall)) / (wall + 17) - 0.023 * sq(Math.max(0, wall - 24))
   const ridge = 4.5 + 2.15 * Math.sin(x * 0.16 + d * 0.048) + 1.3 * Math.cos(x * 0.21 - d * 0.063)
-  const cut = ravine(x, d)
+  const channel = ravine(x, d)
+  // Only fracture the banks alongside a lower chute. Keep the approach,
+  // floor and exit smooth, including the long glide into the next fork.
+  const edge =
+    gap.crossing && channel > 0 && channel < 1
+      ? smooth(t / 12) * smooth((gap.length - t) / 14) * smooth((lane - 4) / 3)
+      : 0
+  const cut = edge ? mix(channel, weathered(channel, x, d), edge) : channel
   const crags =
     cut > 0 && !gap.crossing && gap.shape !== 'spine'
       ? (1 - cut) *

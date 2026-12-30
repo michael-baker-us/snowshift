@@ -1,8 +1,7 @@
-import { raceGrade } from '../src/snow/prism/route.ts'
 import type { WindMode } from '../src/snow/types.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Conditions, weatherBank, mountainGrade } from '../src/snow/atmosphere/conditions.ts'
+import { Conditions, weatherBank, descentGrade } from '../src/snow/atmosphere/conditions.ts'
 import { snowLevels } from '../src/snow/terrain/levels.ts'
 import { selectLevel } from '../src/snow/terrain/park.ts'
 import { center, height } from '../src/snow/terrain/heightfield.ts'
@@ -20,7 +19,7 @@ test('weather follows the terrain on long descents and traverses', () => {
         const x = center(d)
         const y = height(x, d)
         assert.ok(
-          Math.abs(y + (level === 'prism' ? raceGrade : mountainGrade) * d) < 50,
+          Math.abs(y + descentGrade(level) * d) < 50,
           level + ' left its cloud layer',
         )
         for (const side of [-1, 0, 1]) {

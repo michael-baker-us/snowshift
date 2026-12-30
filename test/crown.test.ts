@@ -27,7 +27,7 @@ import { selectLevel } from '../src/snow/terrain/park.ts'
 
 selectLevel('crown')
 function scenery() {
-  const props = Array.from({ length: 24 }, (_, i) => section(i))
+  const props = Array.from({ length: Math.ceil(finish / 72) + 1 }, (_, i) => section(i))
   return props.map((_, i) => props.slice(Math.max(0, i - 1), i + 2).flat())
 }
 
@@ -37,7 +37,7 @@ function replay(
   rider: Rider,
   enter: number,
   exit = enter,
-  route: 'marked' | 'drop' | 'link' | 'bypass' = 'marked',
+  route: 'marked' | 'drop' | 'traverse' = 'marked',
   tuck = false,
 ) {
   const tiles = scenery(),
@@ -60,18 +60,10 @@ function replay(
     low = false
   const crossings = new Set()
   for (let i = 0; i < 16000 && !s.crown!.complete; i++) {
-    const line = s.d < 593 ? (drop && s.d < 119 ? 1 : enter) : exit
+    const line = s.d < 604 ? (drop && s.d < 80 ? 1 : enter) : exit
     const ahead = s.d + s.v * 0.67
-    let target = loop === 3 ? 0 : lanes(ahead)[line]
-    if (route === 'link') {
-      if (ahead >= 421 && ahead < 598) target = lanes(ahead)[2]
-      if (ahead >= 598 && ahead < 733) target = traverse(ahead)
-    } else if (route === 'bypass') {
-      if (ahead >= 421) target = lanes(ahead)[1]
-      if (ahead > 850 && ahead < 1050)
-        target = 12 * Math.min(1, (ahead - 850) / 60, (1050 - ahead) / 45)
-      if (ahead > 1250) target = lanes(ahead)[2]
-    }
+    let target = loop === 3 && ahead < 1238 ? 0 : lanes(ahead)[line]
+    if (route === 'traverse' && ahead > 550 && ahead < 658) target = traverse(ahead)
     let turn = (target - s.x - s.vx * 0.61) / 6
     if (line === 0 && s.d >= 1118 && !loop) loop = 1
     if (loop === 1 && s.x >= 60) loop = 2
@@ -147,6 +139,8 @@ function replay(
   }
   assert.ok(s.crown!.complete)
   assert.equal(s.crown!.category, rider)
+  if (enter === 1 && exit === 1 && route === 'marked')
+    assert.ok((finish - start) / s.crown!.elapsed > 26.6, rider + ' lost the fast descent')
   assert.equal(crossings.has(gate), enter === 0)
   assert.equal(crossings.has(windowArch), exit === 0)
   if (exit === 0) assert.ok(over && back && under)
@@ -154,18 +148,23 @@ function replay(
   return airs
 }
 for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
-  test(rider + ' takes each Crown line with exact untimed parity', () => {
+  test(rider + ' can link all eight jumps or bypass each one with exact untimed parity', () => {
     for (const tuck of [false, true]) {
-      for (const i of [0, 1, 2]) replay(rider, i, i, 'marked', tuck)
-    }
-  })
-  test(rider + ' can link all four jumps or bypass each one', () => {
-    for (const tuck of [false, true]) {
-      assert.deepEqual(replay(rider, 1, 1, 'link', tuck), [298, 541, 945, 1375])
-      assert.deepEqual(replay(rider, 2, 1, 'bypass', tuck), [])
+      assert.deepEqual(
+        replay(rider, 1, 1, 'marked', tuck),
+        jumps.map((j) => j.lip),
+      )
+      assert.deepEqual(replay(rider, 2, 2, 'marked', tuck), [])
+      replay(rider, 0, 0, 'marked', tuck)
     }
   })
 }
+test('the eastern traverse returns to the fast line before the notch', () => {
+  assert.deepEqual(
+    replay('skier', 2, 1, 'traverse'),
+    jumps.slice(3).map((j) => j.lip),
+  )
+})
 test('both X entrances allow either exit', () => {
   replay('skier', 0, 1)
   replay('skier', 1, 0)
@@ -225,7 +224,7 @@ test('a falling rider meets the roof first, and a jump below it hits the soffit'
   s.d = d
   s.x = x
   s.y = h - 0.03
-  resolve(s, x, d - 0.13, h + 0.03)
+  resolve(s, x, d - 0.13, high(gate, x, d - 0.13) + 0.03)
   assert.ok(s.roof)
   s.roof = false
   const top = ceiling(gate, x, d)
@@ -245,7 +244,17 @@ test('both banks join every arch flush across its entire width', () => {
       }
 })
 
-test('the opening roll and long plunge keep dropping under the flight path', () => {
+test('the first lip comes early and every landing leaves time to carve to the next one', () => {
+  assert.equal(jumps.length, 8)
+  assert.ok(jumps[0].lip - start < 120)
+  for (const [i, jump] of jumps.slice(1).entries()) {
+    const previous = jumps[i]
+    const runout = jump.lip - previous.lip - previous.length
+    assert.ok(runout >= 110 && runout < 190, jump.shape)
+  }
+})
+
+test('the wind drift and long plunge keep dropping under the flight path', () => {
   for (const j of jumps) {
     if (j.shape !== 'drift' && j.shape !== 'plunge') continue
     for (let t = 1; t < j.length; t++) {

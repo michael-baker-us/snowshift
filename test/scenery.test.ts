@@ -1,3 +1,4 @@
+import { trialStone } from '../src/snow/scenery/trialStone.ts'
 import { snowKits, mobileAlpine } from '../src/snow/rendering/kits.ts'
 import { modelMesh } from '../src/snow/rendering/models.ts'
 import { test } from 'node:test'
@@ -8,7 +9,7 @@ import { flagMotion } from '../src/snow/scenery/gates.ts'
 import { detailMap } from '../src/snow/scenery/materials.ts'
 import { piste } from '../src/snow/surface/piste.ts'
 import { center, height } from '../src/snow/terrain/heightfield.ts'
-import { length, liftOffset, section } from '../src/snow/terrain/course.ts'
+import { length, liftOffset, section, rockTops } from '../src/snow/terrain/course.ts'
 
 test('the Blender export carries the surface tags and baked colours used by the scenery shaders', async () => {
   const scene = await readModel(snowKits.alpine)
@@ -52,6 +53,32 @@ test('the Blender export carries the surface tags and baked colours used by the 
     const actual = new Set()
     for (let i = 0; i < uv.count; i++) actual.add(uv.getX(i))
     assert.deepEqual(actual, new Set(expected), name)
+  }
+})
+
+test('Poly and Miniature rocks keep the contact height and form a closed snow cap', () => {
+  for (const [variant, height] of rockTops.entries()) {
+    for (const felt of [false, true]) {
+      const geometry = trialStone(variant, felt)
+      geometry.computeBoundingBox()
+      assert.ok(Math.abs(geometry.boundingBox!.max.y - height) < 0.001)
+      assert.ok(geometry.boundingBox!.min.y < -0.5)
+      const { color, position } = geometry.attributes
+      assert.equal(color.count, position.count)
+      assert.equal(color.getX(position.count - 1), 1)
+      const edges = new Set<number>()
+      const indices = geometry.index!.array
+      for (let i = 0; i < indices.length; i++) {
+        const a = indices[i], b = indices[i % 3 === 2 ? i - 2 : i + 1]
+        assert.notEqual(a, b)
+        assert.ok(!edges.has(a * position.count + b))
+        edges.add(a * position.count + b)
+      }
+      for (const key of edges) {
+        const a = Math.floor(key / position.count), b = key % position.count
+        assert.ok(edges.has(b * position.count + a))
+      }
+    }
   }
 })
 

@@ -1,8 +1,11 @@
+import { strata } from './strata.ts'
+import { inPrism, mountain } from '../terrain/park.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { pigment } from './pigment.ts'
 import * as T from 'three/webgpu'
 import {
   attribute,
+  cameraWorldMatrix,
   float,
   mix,
   normalFlat,
@@ -71,8 +74,22 @@ export function stylizedMaterials(air: Air, detail: T.Texture, style: ArtStyle) 
   const slate = mix(vec3(0.036, 0.028, 0.072), vec3(0.18, 0.213, 0.294), tint.g).mul(
     seam.mul(-0.48).add(1),
   )
-  const rock = poly ? vec3(0.063, 0.054, 0.119) : slate
+  const trial = inPrism || mountain === 'crown'
+  const rock =
+    trial && !poly
+      ? strata(style, detail).stone.mul(tint.g.mul(0.48).add(0.53)).mul(seam.mul(-0.42).add(1))
+      : poly
+        ? vec3(0.063, 0.054, 0.119)
+        : slate
   stone.colorNode = pigment(style, detail, mix(rock, felt ? frost : vec3(0.74, 0.9, 1.08), cap))
   stone.emissiveNode = air.diffuse.mul(cap.mul(0.47).add(0.057))
+  if (trial && poly) {
+    stone.normalNode = normalFlat
+    const facing = normalFlat.transformDirection(cameraWorldMatrix)
+    const cut = mix(vec3(0.043, 0.07, 0.19), vec3(0.22, 0.29, 0.47), facing.x.mul(0.5).add(0.5))
+    const snowFace = smoothstep(0.41, 0.47, facing.y)
+    stone.colorNode = mix(cut, vec3(0.79, 0.94, 1), snowFace)
+    stone.emissiveNode = air.diffuse.mul(snowFace.mul(0.23).add(0.028))
+  }
   return { prop, coach, glazing, stone, bark, winterWood }
 }

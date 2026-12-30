@@ -45,7 +45,7 @@ type Line = 'jumps' | 'east' | 'west' | 'chutes'
 
 // A driver using ordinary stick inputs, including the same rocks and
 // trees as a streamed run. No steering correction once in flight.
-function race(rider: Rider, line: Line, drive = 1) {
+function race(rider: Rider, line: Line, drive = 1, offset = 0) {
   const s = new Sled()
   s.setRider(rider)
   const t = s.trial!
@@ -77,7 +77,7 @@ function race(rider: Rider, line: Line, drive = 1) {
     let target = bypass(ahead, side)
     if (lower && s.d > gap.lip - 143 && s.d < gap.lip + gap.length + 95)
       target = chute(gap, s.d + s.v * 0.62)
-    if (line === 'jumps') target = directLine(ahead)
+    if (line === 'jumps') target = directLine(ahead) + offset
     const turn = s.ground ? Math.max(-1, Math.min(1, (target - s.x - s.vx * 0.62) / 7)) : 0
     const { ground, d } = s
     s.step({ turn, throttle: drive, tuck: drive }, nearby, () => {})
@@ -100,6 +100,15 @@ function race(rider: Rider, line: Line, drive = 1) {
   assert.ok(t.splits[0] > 0 && t.splits[1] > t.splits[0] && t.elapsed > t.splits[1])
   return t.elapsed
 }
+
+test('the creek banks leave the left side of the landing clear at partial tuck', () => {
+  selectLevel('prism')
+  try {
+    race('skier', 'jumps', 0.25, -2)
+  } finally {
+    selectLevel('pass')
+  }
+})
 
 test('every rider can race both bypasses, cross below the jumps or save time by clearing the gaps', () => {
   selectLevel('prism')

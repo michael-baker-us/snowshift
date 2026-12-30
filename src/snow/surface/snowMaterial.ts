@@ -1,4 +1,5 @@
-import { mountain } from '../terrain/park.ts'
+import { strata } from '../scenery/strata.ts'
+import { mountain, inPrism } from '../terrain/park.ts'
 import { roofHeight } from '../crown/contact.ts'
 import { batting, pileScale, pileBase, pileMip } from './batting.ts'
 import { bladeMargin } from './miniatureSnow.ts'
@@ -49,6 +50,7 @@ export function snow(
   detail: T.Texture,
   style: ArtStyle = 'original',
   shared = false,
+  rock?: T.Texture,
 ) {
   map.wrapS = map.wrapT = T.MirroredRepeatWrapping
   map.anisotropy = 4
@@ -339,7 +341,10 @@ export function snow(
       .add(drift.mul(0.55))
       .clamp(0.46, 1),
     // A broad overcast reflection replaces the narrow solar highlight.
-    frostLine.mul(0.22).add(0.23).add(air.cover.mul(0.45)),
+    frostLine
+      .mul(0.22)
+      .add(inPrism ? 0.4 : 0.23)
+      .add(air.cover.mul(0.45)),
     ice,
   )
   // A sparse glint appears only at a matching view angle. Minification
@@ -401,29 +406,40 @@ export function snow(
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))
     .add(floodLight(air).mul(material.colorNode as T.Node<'vec3'>))
-  if (mountain === 'crown') {
-    // Expose the same bedrock on steep cuts as in the rock windows.
-    const bare = smoothstep(0.62, 0.79, normalWorldGeometry.y.add(grain.g.mul(0.052))).oneMinus()
-    const basalt = mix(vec3(0.036, 0.041, 0.104), vec3(0.135, 0.21, 0.34), grain.g)
-    const frost = vec3(0.032, 0.165, 0.245).mul(ice).mul(air.diffuse)
-    // Hard-packed lanes meet on one continuous snowfield at the Switchyard.
-    const distance = positionWorld.z.negate()
-    const glaze = smoothstep(0.04, 0.31, frozen)
-      .mul(smoothstep(504, 540, distance))
-      .mul(smoothstep(667, 705, distance).oneMinus())
-    material.colorNode = mix(material.colorNode as T.Node<'vec3'>, basalt, bare).mul(
-      mix(vec3(1), vec3(0.32, 0.6, 0.86), glaze),
-    )
-    material.emissiveNode = (material.emissiveNode as T.Node<'vec3'>)
-      .mul(bare.mul(-0.89).add(1))
-      .add(frost)
+  let exposed = ice
+  if (mountain === 'crown' || inPrism) {
+    const { band, stone } = strata(style, detail, rock)
+    // Break the snow line on each ledge. Even in shadow the folds and
+    // narrow remnants of wind-packed snow should describe the rock face.
+    const slope = normalWorldGeometry.y.add(band.sub(0.5).mul(0.51))
+    const bare = smoothstep(0.51, 0.78, slope)
+      .oneMinus()
+      .mul(smoothstep(0.72, 0.84, normalWorldGeometry.y).oneMinus())
+    if (mountain === 'crown') {
+      const distance = positionWorld.z.negate()
+      const glaze = smoothstep(0.04, 0.31, frozen)
+        .mul(smoothstep(504, 540, distance))
+        .mul(smoothstep(667, 705, distance).oneMinus())
+      material.colorNode = material.colorNode.mul(mix(vec3(1), vec3(0.32, 0.6, 0.86), glaze))
+      material.emissiveNode = (material.emissiveNode as T.Node<'vec3'>).add(
+        vec3(0.032, 0.165, 0.245).mul(ice).mul(air.diffuse),
+      )
+    }
+    material.colorNode = mix(material.colorNode as T.Node<'vec3'>, stone, bare)
+    material.emissiveNode = (material.emissiveNode as T.Node<'vec3'>).mul(bare.mul(-0.95).add(1))
+    material.roughnessNode = mix(material.roughnessNode as T.Node<'float'>, float(0.91), bare)
+    if (style !== 'original')
+      material.emissiveNode = (material.emissiveNode as T.Node<'vec3'>).add(
+        stone.mul(air.diffuse).mul(bare).mul(0.11),
+      )
+    exposed = ice.max(bare)
   }
   const pile = { contact, equipment, wadding, motion, shear, wedge }
   if (style !== 'original') {
     material.outputNode = snowArt(style, air, {
       depth,
       lip,
-      ice,
+      ice: exposed,
       dye: ink.max(old),
       ...pile,
       slope: relief,

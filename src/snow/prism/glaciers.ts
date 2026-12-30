@@ -39,6 +39,10 @@ export function glaciers(scene: T.Scene, look: Relief) {
       const y = raceHeight(wall, d)
       const fold = sin(d * 0.36 + sin(0.068 * d) * 4)
       const joint = fold * fold
+      const sheet = sin(d * 0.12 + 1.4 * cos(d * 0.034)) + 0.34 * fold
+      const ledge = 0.37 + 0.12 * sheet
+      const spread = 4 + 2 * sheet + 1.6 * fold
+      const frozen = sheet > -0.45
       const width = 3.2 * fold + sin(d * 0.97)
       const rise = lobe * (h + 5 * sin(0.071 * d) + 2.1 * fold) - 6
       const crest = rise - lobe * (1.4 + 4 * joint)
@@ -47,17 +51,32 @@ export function glaciers(scene: T.Scene, look: Relief) {
       const shoulder = lobe * (1 - joint * 0.65)
       section([
         front(-9, -32, Surface.Basalt),
-        front(-7 + width, crest * 0.24 - 7, Surface.Slate),
-        front(width - 3, crest * 0.39 - 3, Surface.Basalt),
-        front(width - 4, crest * 0.41 - 1, Surface.Rime),
-        front(width - 2, crest * 0.43, Surface.Snow),
-        front(width + 4, crest * 0.46, Surface.Snow),
-        front(width + 5, crest * 0.47, Surface.Ice, 0.46 + shoulder),
-        front(width + 6, crest * 0.72, Surface.Ice, 0.48 + shoulder),
-        front(width + 7, crest * 0.9, Surface.Frost, 0.56 + shoulder),
-        front(width + 7, crest - 1, Surface.Rime),
-        front(width + 7, crest + 0.4, Surface.Snow),
-        front(width + 10, crest + 1.6, Surface.Snow),
+        front(-7 + width, crest * (ledge - 0.1) - 7, Surface.Slate),
+        front(width - 3, crest * ledge - 3, Surface.Basalt),
+        front(width - 4, crest * ledge - 1, Surface.Rime),
+        front(width - 2, crest * ledge, Surface.Snow),
+        front(width + spread - 1, crest * ledge, Surface.Snow),
+        front(
+          width + spread,
+          crest * ledge,
+          frozen ? Surface.Ice : Surface.Basalt,
+          0.46 + shoulder,
+        ),
+        front(
+          width + spread + 0.8 * fold,
+          crest * (ledge + 0.19),
+          frozen ? Surface.Ice : Surface.Slate,
+          0.48 + shoulder,
+        ),
+        front(
+          width + spread + 2,
+          crest * 0.9,
+          frozen ? Surface.Frost : Surface.Slate,
+          0.56 + shoulder,
+        ),
+        front(width + spread + 2, crest - 1, Surface.Rime),
+        front(width + spread + 2, crest + 0.4, Surface.Snow),
+        front(width + spread + 5, crest + 1.6, Surface.Snow),
         front(21, rise + 2, Surface.Snow),
         front(34, rise - 4, Surface.Snow),
         front(52, -35, Surface.Basalt),

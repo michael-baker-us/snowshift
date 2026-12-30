@@ -12,7 +12,7 @@ export function cornice(lift: number, t: number, offset: number, wind: number) {
     16,
     12.1 + wind * offset * 0.31 + 0.07 * Math.abs(t) + Math.sin(0.17 * t + wind),
   )
-  const drift = t - flank * (3 + 2.6 * wind * Math.sign(offset))
+  const drift = t - smooth((u - lipWidth) / 6) * (3 + 2.6 * wind * Math.sign(offset))
   const profile = 1 + Math.max(0, Math.min(1, -t / 32)) * flank * (0.64 + wind * Math.sin(t * 0.24))
   const crest = 1 - smooth((u - 0.85) / 9.8) * (0.36 - 0.17 * wind * Math.sign(offset))
   const top = lift * 16 * sq(Math.max(0, 1 + drift / (drift > 0 ? -tail : 32)))

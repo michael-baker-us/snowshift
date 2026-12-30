@@ -1,17 +1,9 @@
 import { random } from '../../shared/math.ts'
-import { base, ground } from './layout.ts'
+import { base, ground, finish } from './layout.ts'
 
 // Place once independently of the visual tessellation and art style.
 // Store just the nearby column cores per 32 m strip for collision.
-export type Column = [
-  x: number,
-  y: number,
-  d: number,
-  radius: number,
-  height: number,
-  lean: number,
-  ice?: boolean,
-]
+export type Column = [x: number, y: number, d: number, radius: number, height: number, lean: number]
 const cells = new Map<number, Column[]>()
 export const columns: Column[] = []
 function spire(...shape: Column) {
@@ -33,41 +25,33 @@ function arrange() {
     spire(68 + rand() * 15, base(d) - 30, d, 13, 33 + rand() * 33, rand() * 10)
   }
 
-  function cascade(x: number, d: number, h: number) {
-    const y = ground(x, d)
-    for (let i = 0; i < 10; i++) {
-      spire(
-        x + (i - 5) * 0.91,
-        y - 12,
-        d - 2 * rand(),
-        0.7 + rand() * 0.74,
-        h + 12 - rand() * h * 0.4,
-        rand() - 0.5,
-        true,
-      )
+  // Glacial debris gathers at the mouths of the rock windows. Sink the
+  // cores locally into both the steep banks and the lower ice channel.
+  for (const [x, d, size] of [
+    [-17, 145, 3.6],
+    [11, 228, 2.2],
+    [65, 284, 5],
+    [-18, 808, 3.2],
+    [27, 804, 4],
+    [33, 1180, 3.3],
+    [-34, 1130, 3.8],
+    [-36, 641, 2.8],
+    [73, 459, 4.8],
+  ]) {
+    for (const offset of [0, -1, 1, 1.5]) {
+      const u = x + size * offset * 0.71
+      const v = d + offset * size * (0.38 + rand())
+      const r = size * (offset ? 0.37 + rand() * 0.35 : 1)
+      spire(u, ground(u, v) - r * 0.64, v, r, r * (1.27 + rand() * 0.85), r * 0.19)
     }
   }
-  for (const [x, d, h] of [
-    [-16, 145, 19],
-    [11, 228, 13],
-    [65, 284, 22],
-    [-18, 808, 18],
-    [27, 804, 16],
-    [33, 1180, 11],
-    [-34, 1130, 9],
-    [-36, 641, 12],
-    [73, 459, 14],
-  ])
-    cascade(x, d, h)
 
   for (let i = 0; i < 14; i++) {
     const d = 482 + i * 8
-    if (d >= 512 && d < 548)
-      spire(0, ground(0, d) - 14, d, 5 + rand() * 4, 23 + rand() * 15, rand() * 4)
     spire(-57 - rand() * 9, base(d) - 26, d, 13, 41 + rand() * 48, -rand() * 7)
     spire(
       54 + rand() * 21,
-      base(1200) - 49,
+      base(1160) - 33,
       1147 + rand() * 26,
       12,
       89 + rand() * 54,
@@ -88,7 +72,7 @@ function arrange() {
       d = 1160 + radius * Math.cos(t)
     spire(x, ground(x, d) - 15, d, 8 + rand() * 9, 23 + rand() * 16, rand() * 5)
   }
-  for (let d = 1320; d < 1550; d += 28) {
+  for (let d = 1320; d < finish; d += 28) {
     for (const sign of [-1, 1]) {
       const x = sign * (66 + rand() * 50)
       spire(x, ground(x, d) - 50, d, 22, 60 + rand() * 42, sign * 10)

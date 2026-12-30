@@ -13,7 +13,7 @@ export function scoreboard(restart: () => void, crown = false) {
   const from = crown ? start : startLine,
     to = crown ? end : finish
   const key = (category: Category) =>
-    (crown ? 'snowshift.crown.v2.' : 'snowshift.prism.v5.') + category
+    (crown ? 'snowshift.crown.v3.' : 'snowshift.prism.v5.') + category
   function record(category: Category): number[] {
     try {
       const times = JSON.parse(localStorage.getItem(key(category)) ?? '[]')

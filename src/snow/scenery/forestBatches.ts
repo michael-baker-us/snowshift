@@ -1,3 +1,5 @@
+import { trialStone } from './trialStone.ts'
+import { inPrism, mountain } from '../terrain/park.ts'
 import * as T from 'three/webgpu'
 import type { ArtStyle } from '../../shared/art.ts'
 import { modelMesh } from '../rendering/models.ts'
@@ -52,7 +54,9 @@ export function forestBatches(
     attribute(geometry, 'weatherMotion', 4)
     add(name, name === 'Birch' || name === 'Snag' ? winterWood : trunk, geometry)
   }
-  for (let i = 0; i < 3; i++) add('Rock' + i, stone)
+  const customStone = (inPrism || mountain === 'crown') && (miniature || style === 'poly')
+  for (let i = 0; i < 3; i++)
+    add('Rock' + i, stone, customStone ? trialStone(i, miniature) : undefined)
 
   const flag = model('Flag')
   attribute(flag, 'hoist', 1)

@@ -26,7 +26,7 @@ export const highCloud = {
   speed: 0.83,
 } as const
 export const shadowSize = 96
-const skyDepth = (sun: T.Vector3) => Math.max(0.14, sun.y - mountainGrade * sun.z)
+const skyDepth = (sun: T.Vector3, grade: number) => Math.max(0.14, sun.y - grade * sun.z)
 // Clearer weather under the high midday sun.
 export const clearing = (sun: T.Vector3) => smooth(0.048, 0.094, sun.y) * 0.13
 export const smooth = (a: number, b: number, x: number) => {
@@ -133,8 +133,8 @@ const slices = Array.from({ length: sampleCount }, (_, i) => {
 
 // Integrate the column through a point on the mid-plane. The column is
 // periodic, including the erosion octave, so one small tile covers the pass.
-function transmission(bytes: Uint8Array<ArrayBuffer>, sun: T.Vector3, u: number, v: number) {
-  const depth = skyDepth(sun)
+function transmission(bytes: Uint8Array<ArrayBuffer>, sun: T.Vector3, u: number, v: number, grade: number) {
+  const depth = skyDepth(sun, grade)
   const bias = clearing(sun)
   let mass = 0
   for (const { height, w, edge } of slices) {
@@ -168,8 +168,9 @@ export function bakeShadow(
   tile = new Uint8Array(shadowSize ** 2),
   start = 0,
   end = shadowSize,
+  grade = mountainGrade,
 ) {
-  const depth = skyDepth(sun)
+  const depth = skyDepth(sun, grade)
   const bias = clearing(sun)
   const size = cloudSize(bytes)
   mass.fill(0, start * shadowSize, end * shadowSize)
@@ -202,7 +203,7 @@ export function bakeShadow(
 // Blend adjacent half-hour shadow maps while the actual projection and
 // lighting move every frame. Prefetch the next map several rows at a time.
 // Only the current aspect's maps survive a rotation (432 KiB maximum).
-export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
+export function shadowCache(bytes: Uint8Array<ArrayBuffer>, grade = mountainGrade) {
   const maps = new Map<number, Uint8Array<ArrayBuffer>>()
   let aspect: number,
     bearing: number,
@@ -223,7 +224,7 @@ export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
     }
     const { tile, sun, row } = filling
     filling.row = Math.min(row + rows, shadowSize)
-    bakeShadow(bytes, sun, tile, row, filling.row)
+    bakeShadow(bytes, sun, tile, row, filling.row, grade)
     if (filling.row === shadowSize) {
       maps.set(index, tile)
       filling = null
@@ -268,9 +269,10 @@ export function sunlight(
   tile?: Uint8Array<ArrayBuffer>,
   next = tile,
   weight = 0,
+  grade = mountainGrade,
 ) {
-  const depth = skyDepth(sun)
-  const height = camera.y - mountainGrade * camera.z
+  const depth = skyDepth(sun, grade)
+  const height = camera.y - grade * camera.z
   const t = (lowCloud.base + lowCloud.thickness / 2 - height / lowCloud.scale) / depth
   const x =
     (camera.x / lowCloud.scale + sun.x * t - wind * lowCloud.speed) / lowCloud.period + lowCloud.x
@@ -283,7 +285,7 @@ export function sunlight(
         cloudSample(next ?? tile, x, z, 0, shadowSize),
         weight,
       )
-    : transmission(bytes, sun, x, z)
+    : transmission(bytes, sun, x, z, grade)
   const far = (highCloud.height - height / highCloud.scale) / depth
   const u =
     (camera.x / highCloud.scale + sun.x * far - wind * highCloud.speed) / highCloud.width +

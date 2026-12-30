@@ -70,7 +70,7 @@ export function forest(
     syncWake,
     displacement,
     flockLayer,
-  } = snow(powder, wake, air, detail, style, !!shared)
+  } = snow(powder, wake, air, detail, style, !!shared, maps?.rock)
   const winterForms = new WeakMap<Prop, Canopy>()
   let source: PisteSource | undefined
   const stream = streamCourse(

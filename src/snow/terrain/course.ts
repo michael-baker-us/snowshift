@@ -1,5 +1,5 @@
-import { landmarks } from './landmarks.ts'
-import { deck } from '../crown/layout.ts'
+import { landmarks, trailIslands, scree } from './landmarks.ts'
+import { deck, crownIce } from '../crown/layout.ts'
 import { nearby } from '../crown/basalt.ts'
 import { crossing, routeDistance, gates } from '../prism/route.ts'
 import { mountainLimit, trailGap } from './trails.ts'
@@ -62,7 +62,7 @@ export function section(index: number) {
       const x = (grove() - 0.5) * 126
       if ((d > 977 && d < 1338) || Math.abs(x) < 12 || trailGap('crown', x, d) < 12.8) continue
       if (d > 865 && d < 1035 && Math.abs(x) < 22) continue
-      if (x > 0 && x < 40 && d < 350 && d > 55) continue
+      if ((x > 0 && x < 40 && d < 350 && d > 55) || crownIce(x, d) > 0.36) continue
       if (deck(x, d) || deck(x - 4, d) || deck(x + 4, d)) continue
       if (Math.abs(height(x + 1, d) - height(x - 1, d)) > 1.34) continue
       if (nearby(d)?.some(([cx, , cd, r]) => sq(cx - x) + sq(cd - d) < sq(r + 2))) continue
@@ -71,6 +71,8 @@ export function section(index: number) {
       add('Spruce', x, t, scale, grove() * 6.28)
     }
     landmarks(true, base, length, add)
+    trailIslands(true, base, length, props, add)
+    scree(true, base, length, add)
     return growForest(props, center, random(412 + index))
   }
   if (inPrism) {
@@ -99,6 +101,8 @@ export function section(index: number) {
       }
     }
     landmarks(false, base, length, add)
+    trailIslands(false, base, length, props, add)
+    scree(false, base, length, add)
     return growForest(props, center, random(924 + index * 611))
   }
   if (inPark) {

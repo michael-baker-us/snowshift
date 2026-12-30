@@ -33,7 +33,7 @@ export function draw(
   // Each path has its own parameter. A single d scanline intersects
   // the spiral up to four times and cannot describe its topology.
   if (crown) {
-    for (let v = 598; v <= 733; v += 3) lines[6].lineTo(screenX(traverse(v)), screenY(v))
+    for (let v = 550; v <= 658; v += 3) lines[6].lineTo(screenX(traverse(v)), screenY(v))
     for (const [index, branch] of [1, 2, 0].entries()) {
       const line = lines[index]
       const add = (u: number, v: number) => line.lineTo(screenX(u), screenY(v))

@@ -6,7 +6,7 @@ import { skyline } from './skyline.ts'
 import { cloudTextures, cloudSize } from './clouds.ts'
 import type { Sky } from '../rendering/renderTypes.ts'
 import type { Air } from './weather.ts'
-import { cloudOrigin, mountainGrade } from './conditions.ts'
+import { cloudOrigin, descentGrade } from './conditions.ts'
 import * as T from 'three/webgpu'
 import {
   Fn,
@@ -111,8 +111,9 @@ export function atmosphere(
   const drift = travel.mul(lowCloud.speed)
   const lowTravel = vec2(drift, drift.mul(0.23))
   const highTravel = vec2(travel.mul(highCloud.speed), travel.mul(-highCloud.speed * 0.15))
-  const altitude = (p: T.Node<'vec3'>) => p.y.sub(p.z.mul(mountainGrade))
-  const depth = (dir: T.Node<'vec3'>) => dir.y.sub(dir.z.mul(mountainGrade)).max(0.14)
+  const grade = descentGrade(range ?? 'pass')
+  const altitude = (p: T.Node<'vec3'>) => p.y.sub(p.z.mul(grade))
+  const depth = (dir: T.Node<'vec3'>) => dir.y.sub(dir.z.mul(grade)).max(0.14)
   const intersect = (
     p: T.Node<'vec3'>,
     direction: T.Node<'vec3'>,
@@ -132,7 +133,7 @@ export function atmosphere(
     .sub(lowTravel)
     .div(lowCloud.period)
     .add(lowOffset)
-  const lookup = shadowCache(bytes)
+  const lookup = shadowCache(bytes, grade)
   const pair = new Uint8Array(shadowSize ** 2 * 2)
   const weight = uniform(0).setGroup(renderGroup)
   const shadow = new T.DataTexture(pair, shadowSize, shadowSize, T.RGFormat)
@@ -652,6 +653,7 @@ export function atmosphere(
       tile,
       next,
       weight.value,
+      grade,
     )
     return lerp(direct, 1, air.clear.value) * (1 - air.cover.value) ** 2
   }

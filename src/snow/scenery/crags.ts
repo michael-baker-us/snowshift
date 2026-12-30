@@ -1,5 +1,6 @@
+import { strata } from './strata.ts'
 import * as T from 'three/webgpu'
-import { attribute, mix, positionWorld, smoothstep, texture, vec2, vec3 } from 'three/tsl'
+import { attribute, mix, smoothstep, vec3 } from 'three/tsl'
 import type { ArtStyle } from '../../shared/art.ts'
 import type { Maps } from '../rendering/renderTypes.ts'
 import type { Air } from '../atmosphere/weather.ts'
@@ -24,8 +25,8 @@ const palette = [
   '#737788',
   '#a3bdcf',
   '#eff9ff',
-  '#29aec6',
-  '#a1edf4',
+  '#6196aa',
+  '#b3d7e0',
   '#ff6822',
   '#1d2740',
   '#ffbf00',
@@ -38,27 +39,26 @@ function material({ style, detail, maps, air }: Relief) {
   const dye = attribute('tint', 'vec3')
   const turquoise = dye.g.sub(dye.r).max(0)
   const signal = dye.r.sub(dye.b).max(0)
-  const p = positionWorld
-  const uv = vec2(p.x.add(p.z.mul(0.79)), p.y.add(p.x.mul(0.21)).sub(p.z.mul(0.12)))
-  let color = pigment(style, detail, dye)
-  if (maps) {
-    // Broken strata and much finer grains use oblique projections with
-    // different axes so no one view sees continuous tiled stone.
-    const seam = texture(detail, uv.mul(vec2(0.026, 0.091))).r
-    const rock = texture(maps.rock, uv.mul(vec2(0.066, 0.12)).add(seam.mul(0.062))).rgb
-    const grit = texture(maps.rock, vec2(p.z.sub(p.x), p.y).mul(0.34)).g
-    const value = rock.mul(3.7).add(grit.mul(1.4)).add(0.31)
-    const cap = smoothstep(0.23, 0.82, dye.r)
-    color = dye.mul(mix(value, vec3(seam.mul(0.23).add(0.88)), cap))
-  } else if (style === 'painterly') {
-    const wash = texture(detail, uv.mul(vec2(0.029, 0.23))).g
-    color = color.mul(mix(vec3(0.59, 0.69, 1.26), vec3(1.52, 0.98, 1.09), wash))
-  }
-  mat.colorNode = color
-  mat.emissiveNode = vec3(0.012, 0.32, 0.43)
+  const { band, value, stone } = strata(style, detail, maps?.rock)
+  const cap = smoothstep(0.24, 0.81, dye.r)
+  // Preserve ice, snow and flag colors. Tint only the exposed stone.
+  const relief = smoothstep(0.043, 0.21, turquoise).max(signal.mul(3).clamp()).max(cap).oneMinus()
+  const color = pigment(style, detail, dye).mul(mix(value, vec3(band.mul(0.23).add(0.88)), cap))
+  mat.colorNode =
+    style === 'original' ? color : mix(color, stone.mul(dye.r.mul(3.1).add(0.61)), relief)
+  mat.emissiveNode = vec3(0.02, 0.11, 0.16)
     .mul(turquoise)
     .mul(air.diffuse)
     .add(vec3(0.39, 0.056, 0.004).mul(signal))
+  if (style !== 'original')
+    mat.emissiveNode = (mat.emissiveNode as T.Node<'vec3'>).add(
+      stone.mul(air.diffuse).mul(relief).mul(dye.r.add(0.055)),
+    )
+  // Diffuse skylight catches snow trapped between the dark courses of stone.
+  const rim = cap.mul(signal.mul(4).clamp().oneMinus())
+  mat.emissiveNode = (mat.emissiveNode as T.Node<'vec3'>).add(
+    dye.mul(rim).mul(air.diffuse).mul(0.12),
+  )
   mat.receivedShadowNode = air.shadowFade
   return mat
 }
@@ -76,12 +76,12 @@ export function outcrop(look: Relief) {
     colors.push(dye.r * light, dye.g * light, dye.b * light)
     return i
   }
-  function strip(closed = false) {
+  function strip() {
     let previous: number[] | undefined
     return (row: number[]) => {
       if (previous)
-        for (let j = closed ? 0 : 1; j < row.length; j++) {
-          const k = (j + row.length - 1) % row.length
+        for (let j = 1; j < row.length; j++) {
+          const k = j - 1
           indices.push(previous[k], previous[j], row[j], previous[k], row[j], row[k])
         }
       previous = row

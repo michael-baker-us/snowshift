@@ -39,7 +39,7 @@ Your best time and splits are saved on this device for each rider. Change riders
 
 ## ♦♦ Hollow Crown
 
-Start on the left to cross Crown Gate, stay in the middle to ride under it, or drop right into the ice gully. To link all four jumps, follow the double gold flags down the middle, cut right after landing, then bank left under the ice bridge. For the longer route, take the right exit at the X. Stay high on the left, cross the last bridge and carve right around the spire to pass beneath the same bridge. Only the start and finish count.
+Follow the double gold flags down the middle to link eight jumps through the rock arches. Take the right-hand ice gully to skip the jumps, or start left to ride over Crown Gate. At the X, the high exit leads to a banked spiral that passes back under its own bridge. Only the start and finish count.
 
 ## Run locally
 

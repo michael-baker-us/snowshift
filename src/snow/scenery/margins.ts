@@ -44,14 +44,16 @@ export function forestMargins(i: number, items: Prop[]) {
       )
     }
   }
+  const saplingLimit = inPrism || mountain === 'crown' ? 7 : 14
   for (const p of items) {
-    if (!['Rock', 'Spruce', 'Birch'].includes(p.type) || Math.abs(p.x - center(p.d)) < 14) continue
+    if (!['Rock', 'Spruce', 'Birch'].includes(p.type) || Math.abs(p.x - center(p.d)) < saplingLimit)
+      continue
     const count = Math.floor(3.6 * rand() ** 2)
     for (let k = 0; k < count; k++) {
       const a = 2.4 * k + p.yaw
       const x = p.x + Math.sin(a) * (1.4 + rand() * 1.36)
       const d = p.d + Math.cos(a) * 1.94
-      if (Math.abs(x - center(d)) > 13.3) extra(x, d, 0.085 + rand() * 0.28, false)
+      if (Math.abs(x - center(d)) > saplingLimit - 0.7) extra(x, d, 0.085 + rand() * 0.28, false)
     }
   }
   // A changing treeline on the glacial shoulders, beyond the three
