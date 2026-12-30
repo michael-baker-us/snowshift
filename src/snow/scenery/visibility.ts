@@ -46,7 +46,12 @@ export function streamCourse<Part>(
     if (!props.has(i)) props.set(i, section(i))
     return props.get(i)!
   }
-  function follow(d: number, resume?: ReadonlyMap<number, Prop[]>, deadline?: number) {
+  function follow(
+    d: number,
+    resume?: ReadonlyMap<number, Prop[]>,
+    deadline?: number,
+    ready?: ReadonlyMap<number, unknown>,
+  ) {
     const first = Math.floor((d - (inPark ? retain : 72)) / length)
     const last = Math.floor((d + preload) / length)
     for (const [i, part] of live) {
@@ -58,14 +63,17 @@ export function streamCourse<Part>(
     if (pending && (pending.i < first || pending.i > last)) pending = null
     for (let i = first; i <= last; i++) {
       if (live.has(i)) continue
+      const urgent = i * length < d + horizon + 12
       if (pending?.i !== i) {
+        // A standby view can wait for the active stream to finish distant
+        // snow. Never wait inside the visible range or on a teleport.
+        if (ready && !ready.has(i) && !urgent) break
         // Don't keep impacts, felled gates or wind state in the cache
         // used for the snow drifts of a neighbouring section.
         const objects = resume?.get(i) ?? items(i).map((p) => ({ ...p }))
         const nearby = [...items(i - 1), ...objects, ...items(i + 1)]
         pending = { i, builder: prepare(i, objects, nearby) }
       }
-      const urgent = i * length < d + horizon + 12
       let step
       do {
         step = pending.builder.next()

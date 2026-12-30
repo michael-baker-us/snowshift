@@ -1,7 +1,7 @@
 import { cloudSize, cirrusSize } from './clouds.ts'
 import { mountainGrade } from './conditions.ts'
 import * as T from 'three/webgpu'
-import { startHours } from './day.ts'
+import { nextPeriod, startHours } from './day.ts'
 import { mix as lerp, smooth as smoothUnit } from '../../shared/math.ts'
 
 // Distances are in cloud-space metres. The layers move at different
@@ -52,6 +52,29 @@ function bilinear(
   )
 }
 
+function axis() {
+  return { a: 0, b: 0, t: 0 }
+}
+type Axis = ReturnType<typeof axis>
+
+function locate(out: Axis, uv: number, size: number, stride: number) {
+  const p = (uv - Math.floor(uv)) * size + size - 0.5
+  const i = Math.floor(p)
+  out.a = (i % size) * stride
+  out.b = ((i + 1) % size) * stride
+  out.t = p - i
+}
+
+function sample(bytes: Uint8Array<ArrayBuffer>, x: Axis, y: Axis, z: Axis) {
+  const low = bilinear(bytes, z.a, x.a, x.b, y.a, y.b, x.t, y.t)
+  const high = bilinear(bytes, z.b, x.a, x.b, y.a, y.b, x.t, y.t)
+  return lerp(low, high, z.t) / 255
+}
+
+const probeX = axis(),
+  probeY = axis(),
+  probeZ = axis()
+
 export function cloudSample(
   bytes: Uint8Array<ArrayBuffer>,
   x: number,
@@ -59,37 +82,14 @@ export function cloudSample(
   z: number,
   n: number = cloudSize(bytes),
 ) {
-  const u = (x - Math.floor(x)) * n + n - 0.5
-  const v = (y - Math.floor(y)) * n + n - 0.5
-  const i = Math.floor(u) % n,
-    j = (i + 1) % n
-  const a = Math.floor(v) % n,
-    b = (a + 1) % n
-  const w = (z - Math.floor(z)) * n + n - 0.5
-  const k = bytes.length === n * n ? 0 : Math.floor(w) % n
-  const bottom = bilinear(
-    bytes,
-    k * n * n,
-    i,
-    j,
-    a * n,
-    b * n,
-    u - Math.floor(u),
-    v - Math.floor(v),
-  )
-  if (bytes.length === n * n) return bottom / 255
-  const top = bilinear(
-    bytes,
-    ((k + 1) % n) * n * n,
-    i,
-    j,
-    a * n,
-    b * n,
-    u - Math.floor(u),
-    v - Math.floor(v),
-  )
-  return lerp(bottom, top, w - Math.floor(w)) / 255
+  locate(probeX, x, n, 1)
+  locate(probeY, y, n, n)
+  if (bytes.length === n * n)
+    return bilinear(bytes, 0, probeX.a, probeX.b, probeY.a, probeY.b, probeX.t, probeY.t) / 255
+  locate(probeZ, z, n, n * n)
+  return sample(bytes, probeX, probeY, probeZ)
 }
+
 // A low winter arc framed by the pass. Both lights travel left to right.
 // Hand off the one shadow camera while both disks are behind the peaks.
 export function sunDirection(
@@ -121,27 +121,46 @@ export function sunDirection(
   return result
 }
 
+const sampleCount = 12
+const slices = Array.from({ length: sampleCount }, (_, i) => {
+  const h = (i + 0.5) / sampleCount
+  return {
+    height: (h - 0.5) * lowCloud.thickness,
+    w: h * 0.148 + 0.29,
+    edge: (h - 0.5) ** 2 * 0.98,
+  }
+})
+
 // Integrate the column through a point on the mid-plane. The column is
 // periodic, including the erosion octave, so one small tile covers the pass.
 function transmission(bytes: Uint8Array<ArrayBuffer>, sun: T.Vector3, u: number, v: number) {
   const depth = skyDepth(sun)
   const bias = clearing(sun)
   let mass = 0
-  const n = 12
-  for (let i = 0; i < n; i++) {
-    const h = (i + 0.5) / n
-    const offset = ((h - 0.5) * lowCloud.thickness) / (depth * lowCloud.period)
-    const x = u + sun.x * offset,
-      z = v + sun.z * offset,
-      w = h * 0.148 + 0.29
-    const field = cloudSample(bytes, x, z, w) - bias - (h - 0.5) ** 2 * 0.98
+  for (const { height, w, edge } of slices) {
+    const offset = height / (depth * lowCloud.period)
+    const x = u + sun.x * offset
+    const z = v + sun.z * offset
+    const field = cloudSample(bytes, x, z, w) - bias - edge
     // Even the densest erosion sample can only add 0.09.
     if (field <= 0.4) continue
     const fine = cloudSample(bytes, x * 4 + 0.07, z * 4, w * 4)
     mass += smooth(0.49, 0.82, field + 0.18 * (fine - 0.5))
   }
-  return Math.exp((-mass * lowCloud.extinction) / (depth * n))
+  return Math.exp((-mass * lowCloud.extinction) / (depth * slices.length))
 }
+
+// In a horizontal slice every pixel in a column has the same X samples,
+// and every pixel in a row shares its Y samples. Resolve repeat wrapping
+// and interpolation once per axis instead of for every ray through the sky.
+// Synchronous scratch storage, shared across partial bakes and displays.
+const columns = Array.from({ length: shadowSize }, axis)
+const erosion = Array.from({ length: shadowSize }, axis)
+const row = axis(),
+  fineRow = axis(),
+  layer = axis(),
+  fineLayer = axis()
+const mass = new Float64Array(shadowSize ** 2)
 
 export function bakeShadow(
   bytes: Uint8Array<ArrayBuffer>,
@@ -150,11 +169,33 @@ export function bakeShadow(
   start = 0,
   end = shadowSize,
 ) {
-  for (let i = start * shadowSize; i < end * shadowSize; i++) {
-    const u = ((i % shadowSize) + 0.5) / shadowSize
-    const v = (Math.floor(i / shadowSize) + 0.5) / shadowSize
-    tile[i] = Math.round(255 * transmission(bytes, sun, u, v))
+  const depth = skyDepth(sun)
+  const bias = clearing(sun)
+  const size = cloudSize(bytes)
+  mass.fill(0, start * shadowSize, end * shadowSize)
+  for (const { height, w, edge } of slices) {
+    const offset = height / (depth * lowCloud.period)
+    locate(layer, w, size, size * size)
+    locate(fineLayer, w * 4, size, size * size)
+    for (let j = 0; j < shadowSize; j++) {
+      const u = (j + 0.5) / shadowSize + sun.x * offset
+      locate(columns[j], u, size, 1)
+      locate(erosion[j], u * 4 + 0.07, size, 1)
+    }
+    for (let y = start; y < end; y++) {
+      const v = (y + 0.5) / shadowSize + sun.z * offset
+      locate(row, v, size, size)
+      locate(fineRow, v * 4, size, size)
+      for (let x = 0; x < shadowSize; x++) {
+        const field = sample(bytes, columns[x], row, layer) - bias - edge
+        if (field <= 0.4) continue
+        const fine = sample(bytes, erosion[x], fineRow, fineLayer)
+        mass[y * shadowSize + x] += smooth(0.49, 0.82, field + 0.18 * (fine - 0.5))
+      }
+    }
   }
+  for (let i = start * shadowSize; i < end * shadowSize; i++)
+    tile[i] = Math.round(255 * Math.exp((-mass[i] * lowCloud.extinction) / (depth * slices.length)))
   return tile
 }
 
@@ -204,7 +245,14 @@ export function shadowCache(bytes: Uint8Array<ArrayBuffer>) {
     // A 30-second day on a phone can have fewer than 20 frames per
     // half hour. Spread the next tile over those frames, including midnight.
     const step = (hour - lastHour + 24) % 24
-    get(slot + 2, Math.max(4, Math.min(14, Math.ceil(2 * shadowSize * step) + 1)))
+    const rows = Math.max(4, Math.min(14, Math.ceil(2 * shadowSize * step) + 1))
+    if (!maps.has((slot + 2) % 48)) get(slot + 2, rows)
+    else {
+      // When the clock is covered, spend the same row budget on the
+      // time button's next preset. Never expose a partial texture.
+      const preset = Math.floor(startHours[nextPeriod(hour)] * 2)
+      get(maps.has(preset) ? preset + 1 : preset, rows)
+    }
     lastHour = hour
     return { a, b, mix: hour * 2 - slot }
   }

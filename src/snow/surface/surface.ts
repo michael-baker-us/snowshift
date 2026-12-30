@@ -174,7 +174,7 @@ export function surface(material?: T.Material, refine = false, limited = false) 
     if (Math.abs(lateral - focus) > 2.6) regrid(Math.round(lateral / 4) * 4)
     if (origin === start) {
       if (Math.abs(x - bounds.value.x - halfSpan) > 12) updateBed(start, x)
-      return
+      return false
     }
     const shift = (start - origin) * 2 * along
     const rolling = shift > 0 && shift < rows - 1
@@ -231,6 +231,8 @@ export function surface(material?: T.Material, refine = false, limited = false) 
     }
     updateBed(start, x)
     buffer.needsUpdate = true
+    // Let the standby view defer its own full rebuild on this frame.
+    return !rolling
   }
   return {
     mesh,

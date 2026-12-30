@@ -36,6 +36,7 @@ import { forestMaterials } from './forestMaterials.ts'
 interface PisteSource {
   miniature: boolean
   tiles: ReadonlyMap<number, { mesh: T.Mesh }>
+  rebuilt: boolean
 }
 
 export function forest(
@@ -147,27 +148,29 @@ export function forest(
   const active: Prop[] = []
   let lastShed = -1
   const trees: Prop[] = []
+  const piste = { miniature, tiles: lists, rebuilt: false }
   return {
     syncWake,
     // Keep impacts and tree movement, never the old style's meshes.
     snapshot: () => new Map(Array.from(lists, ([id, part]) => [id, part.items])),
-    piste: { miniature, tiles: lists },
-    async prime(d: number, pause: () => Promise<void>, active?: PisteSource) {
+    piste,
+    prime(d: number, pause: () => Promise<void>, active?: PisteSource) {
       source = active
-      try {
-        await stream.prime(d, pause)
-      } finally {
-        source = undefined
-      }
+      return stream.prime(d, pause)
     },
     // Only stream the standby terrain. Do not run the wind, collision,
     // particle or draw loops for a mountain that isn't on screen.
     advance(sled: Sled) {
+      // A wide traverse can move both fine grids sideways at once.
+      if (source?.rebuilt) return
       // Stagger the three-metre surface updates between the two views.
-      if (stream.follow(sled.d, undefined, performance.now() + 1))
+      if (stream.follow(sled.d, undefined, performance.now() + 1, source?.tiles))
         layer.follow(sled.d - 1.5, lists, sled.x)
     },
     adopt(props: ReadonlyMap<number, Prop[]>) {
+      // Drop the previous stream before it is retired. Only immutable
+      // attributes already shared with this view should outlive it.
+      source = undefined
       for (const [id, part] of lists) {
         const items = props.get(id)
         if (!items) continue
@@ -211,7 +214,7 @@ export function forest(
     },
     prepare(sled: Sled, time: number) {
       stream.follow(sled.d)
-      layer.follow(sled.d, lists, sled.x)
+      piste.rebuilt = layer.follow(sled.d, lists, sled.x)
       active.length = trees.length = 0
       for (const l of lists.values())
         for (const p of l.items) {

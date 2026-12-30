@@ -11,8 +11,9 @@ import {
   sunlight,
   sunDirection,
   shadowCache,
+  shadowSize,
 } from '../src/snow/atmosphere/cloudShadows.ts'
-import { advanceHour, clockLabel, dayLengths, lightPeriod, startHours } from '../src/snow/atmosphere/day.ts'
+import { advanceHour, clockLabel, dayLengths, lightPeriod, nextPeriod, startHours } from '../src/snow/atmosphere/day.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
 import { lightAt, skyColors } from '../src/snow/atmosphere/skyLight.ts'
 import { mountainGrade } from '../src/snow/atmosphere/conditions.ts'
@@ -192,6 +193,10 @@ test('projected cloud shadows track direct volume samples at every starting time
 
 test('live time presets follow the moving sky through sunset and midnight', () => {
   for (const [name, hour] of Object.entries(startHours)) assert.equal(lightPeriod(hour), name)
+  assert.deepEqual(Object.values(startHours).map(nextPeriod), [
+    'golden', 'day', 'sunset', 'alpine', 'night', 'midnight', 'dawn',
+  ])
+  assert.equal(nextPeriod(23.8), 'dawn')
   assert.equal(lightPeriod(advanceHour(12, 2.5, 8)), 'day')
   assert.equal(lightPeriod(advanceHour(12, 6.75, 8)), 'sunset')
   assert.equal(lightPeriod(advanceHour(23.5, 1.25, 8)), 'midnight')
@@ -223,6 +228,23 @@ test('the sun crosses the visible pass and the night arc wraps smoothly', () => 
       previous = dir
     }
   }
+})
+
+test('incremental shadow slices match a full bake across jumps and different projections', () => {
+  const sun = sunDirection(1.23, 6.4, undefined, -0.31, 0.033)
+  const tile = new Uint8Array(shadowSize ** 2)
+  const other = sunDirection(0, 17.6)
+  for (let y = 0; y < shadowSize; y += 7) {
+    const end = Math.min(shadowSize, y + 7)
+    bakeShadow(volume, sun, tile, y, end)
+    bakeShadow(volume, other, undefined, y, end)
+  }
+  assert.deepEqual(tile, bakeShadow(volume, sun))
+  const cache = shadowCache(volume)
+  for (let i = 0; i < 55; i++) cache(8 + i / 200, 0)
+  const afternoon = cache(startHours.sunset, 0)
+  assert.deepEqual(afternoon.a, bakeShadow(volume, sunDirection(0, 17.5)))
+  assert.deepEqual(afternoon.b, bakeShadow(volume, sunDirection(0, 18)))
 })
 
 test('cloud lighting interpolates across midnight, fills in stages and resets on rotation', () => {

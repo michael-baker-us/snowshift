@@ -21,6 +21,11 @@ export function lightPeriod(hour: number): keyof typeof startHours {
   return 'night'
 }
 
+const periods = Object.keys(startHours) as (keyof typeof startHours)[]
+export function nextPeriod(hour: number) {
+  return periods[(periods.indexOf(lightPeriod(hour)) + 1) % periods.length]
+}
+
 export function rateLabel(index: number) {
   const seconds = dayLengths[index]
   if (!seconds) return 'Frozen'

@@ -24,7 +24,7 @@ export function createRider(
   const rig = buildRig(scene, kit, powder, environment, detail, air, style)
   const stance = new RiderStance()
 
-  return function pose(
+  function pose(
     s: Sled,
     time: number,
     motion: number,
@@ -44,4 +44,5 @@ export function createRider(
     poseLegs(rig, s, stance)
     poseArms(rig, s, stance, time, heldGear, clearance)
   }
+  return Object.assign(pose, { root: rig.root })
 }

@@ -1,7 +1,7 @@
 import { riders } from '../../game/riders.ts'
 import { el } from '../../shared/dom.ts'
 import { equipment, lightIcons, weatherIcons } from '../../shared/rideIcons.ts'
-import { lightPeriod } from '../atmosphere/day.ts'
+import { lightPeriod, nextPeriod } from '../atmosphere/day.ts'
 import { lightNames, weatherNames } from '../atmosphere/climate.ts'
 import type { GameInput } from '../types.ts'
 
@@ -15,8 +15,8 @@ export function bindLiveSettings(input: GameInput) {
     control.addEventListener('change', sync)
     button.onclick = () => {
       // The sky can have moved on since the last manual selection.
-      if (name === 'lighting') control.value = lightPeriod(input.hour)
-      control.selectedIndex = (control.selectedIndex + 1) % control.length
+      if (name === 'lighting') control.value = nextPeriod(input.hour)
+      else control.selectedIndex = (control.selectedIndex + 1) % control.length
       control.dispatchEvent(new Event('change'))
       button.blur()
     }

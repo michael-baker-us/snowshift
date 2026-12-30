@@ -24,6 +24,7 @@ import {
   smoothstep,
   texture,
   texture3D,
+  renderGroup,
   uniform,
   vec2,
   vec3,
@@ -101,11 +102,11 @@ export function atmosphere(
   map.colorSpace = T.SRGBColorSpace
   map.wrapS = T.MirroredRepeatWrapping
   const material = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
-  const narrow = uniform(0)
-  const sun = uniform(sunDirection(0))
+  const narrow = uniform(0).setGroup(renderGroup)
+  const sun = uniform(sunDirection(0)).setGroup(renderGroup)
   // Each range starts under a different part of the same seamless field.
   // The shadow probe, reflections and both layers use the same origin.
-  const origin = uniform(cloudOrigin(range ?? 'pass'))
+  const origin = uniform(cloudOrigin(range ?? 'pass')).setGroup(renderGroup)
   const travel = air.wind.add(origin)
   const drift = travel.mul(lowCloud.speed)
   const lowTravel = vec2(drift, drift.mul(0.23))
@@ -133,21 +134,21 @@ export function atmosphere(
     .add(lowOffset)
   const lookup = shadowCache(bytes)
   const pair = new Uint8Array(shadowSize ** 2 * 2)
-  const weight = uniform(0)
+  const weight = uniform(0).setGroup(renderGroup)
   const shadow = new T.DataTexture(pair, shadowSize, shadowSize, T.RGFormat)
   shadow.wrapS = shadow.wrapT = T.RepeatWrapping
   shadow.minFilter = shadow.magFilter = T.LinearFilter
   shadow.needsUpdate = true
-  const bias = uniform(0)
+  const bias = uniform(0).setGroup(renderGroup)
   const upperCover = (sheet: T.Node<'float'>) => smoothstep(0.38, 0.74, sheet.sub(bias))
   const upperShadow = upperCover(texture(high, highPoint(positionWorld, sun)).r)
   const columns = texture(shadow, mid)
   const darkness = air.night
-  const diskVisibility = uniform(1)
+  const diskVisibility = uniform(1).setGroup(renderGroup)
   const directSky = air.cover.oneMinus().pow(2)
   const cloudLightAtGround = mix(columns.r, columns.g, weight).mul(upperShadow.mul(-0.77).add(1))
   air.sun = mix(cloudLightAtGround, 1, air.clear).mul(directSky).mul(diskVisibility)
-  const starShift = uniform(0)
+  const starShift = uniform(0).setGroup(renderGroup)
   air.powderTint = mix(vec3(1), vec3(0.085, 0.139, 0.252), darkness)
   const colors = skyColors()
   const { horizon, zenith } = colors

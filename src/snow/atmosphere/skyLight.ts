@@ -1,5 +1,6 @@
+import { staticTexture } from '../rendering/staticTexture.ts'
 import * as T from 'three/webgpu'
-import { uniform } from 'three/tsl'
+import { renderGroup, uniform } from 'three/tsl'
 import { mix as lerp, random, smooth as smoothUnit } from '../../shared/math.ts'
 import { startHours } from './day.ts'
 
@@ -133,11 +134,11 @@ export function lightAt(hour: number, colors: SkyColors) {
 export function skyColors() {
   const colors = {} as SkyColors
   for (const [key, value] of Object.entries(lighting.golden))
-    colors[key as keyof SkyColors] = uniform(new T.Vector3(...value))
+    colors[key as keyof SkyColors] = uniform(new T.Vector3(...value)).setGroup(renderGroup)
   return colors
 }
 
-export function starField() {
+export const starField = staticTexture(() => {
   // Sparse, sky-anchored stars. Place them behind both cloud layers.
   const rng = random(86751)
   const stars = new Uint8Array(512 ** 2)
@@ -148,4 +149,4 @@ export function starField() {
   starMap.minFilter = starMap.magFilter = T.LinearFilter
   starMap.needsUpdate = true
   return starMap
-}
+})

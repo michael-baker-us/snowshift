@@ -3,19 +3,25 @@ import { snowLevels } from '../src/snow/terrain/levels.ts'
 
 declare global {
   interface Window {
-    snowDraws?: { vertices: number; calls: number; upload: number }
+    snowDraws?: { vertices: number; calls: number; upload: number; writes: number; pipelines: number }
   }
 }
 
 // Include shadows and instanced scenery. Renderer.info can reset between
 // passes. Count actual draw submissions at the API boundary in this tab only.
-function trackDraws() {
+export function trackDraws() {
   if (typeof GPURenderPassEncoder === 'undefined') return
   const pass = GPURenderPassEncoder.prototype
-  const stats = { vertices: 0, calls: 0, upload: 0 }
+  const stats = { vertices: 0, calls: 0, upload: 0, writes: 0, pipelines: 0 }
   window.snowDraws = stats
+  const create = GPUDevice.prototype.createRenderPipeline
+  GPUDevice.prototype.createRenderPipeline = function (descriptor) {
+    stats.pipelines++
+    return create.call(this, descriptor)
+  }
   const write = GPUQueue.prototype.writeBuffer
   GPUQueue.prototype.writeBuffer = function (buffer, offset, data, start, size) {
+    stats.writes++
     const stride = 'BYTES_PER_ELEMENT' in data ? Number(data.BYTES_PER_ELEMENT) : 1
     stats.upload += size === undefined ? data.byteLength - (start ?? 0) * stride : size * stride
     write.call(this, buffer, offset, data, start, size)

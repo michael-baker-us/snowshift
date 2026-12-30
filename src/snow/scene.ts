@@ -138,6 +138,7 @@ export async function createScene(
     signs,
     updateLighting,
     art,
+    mistScene,
     pipeline,
     compilePasses,
     setMountain,

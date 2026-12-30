@@ -145,6 +145,28 @@ test('rebuilding graphics preserves impacted objects without keeping the old sce
   assert.ok(!second.live.get(0)!.items.some((p) => p.broken))
 })
 
+test('standby waits for reusable distant terrain but never leaves a visible hole', () => {
+  const started = new Set<number>()
+  const stream = streamCourse(
+    function* (i) {
+      started.add(i)
+      return i
+    },
+    () => {},
+    () => {},
+  )
+  const ready = new Map<number, boolean>()
+  const d = 6 * length - horizon - 32
+  stream.follow(d, undefined, undefined, ready)
+  assert.ok(!started.has(6))
+  assert.ok(stream.live.has(5))
+  ready.set(6, true)
+  stream.follow(d, undefined, undefined, ready)
+  assert.ok(stream.live.has(6))
+  stream.follow(d + length + 32, undefined, undefined, ready)
+  assert.ok(stream.live.has(7))
+})
+
 test('loading can yield inside one tile without rebuilding it or skipping the visible horizon', async () => {
   const starts = new Set<number>()
   const stream = streamCourse(

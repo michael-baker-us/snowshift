@@ -10,6 +10,12 @@ export function limitedHardware(cores?: number, memoryGB?: number, saveData = fa
   return saveData || (!!cores && cores <= 4) || (!!memoryGB && memoryGB <= 4)
 }
 
+// A 30 Hz phone can still have plenty of time between frames. Check the
+// main thread too, leaving room for an 8 ms compiler slice at 60 Hz.
+export function styleHeadroom(previous: number, elapsed: number, cpuMs: number) {
+  return elapsed <= 1 / 27 && cpuMs <= 7 ? previous + 1 : 0
+}
+
 export function renderRatio(
   width: number,
   height: number,

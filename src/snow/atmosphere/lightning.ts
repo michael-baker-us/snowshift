@@ -1,9 +1,10 @@
+import { staticTexture } from '../rendering/staticTexture.ts'
 import * as T from 'three/webgpu'
 import { clamp, random } from '../../shared/math.ts'
 
 // A small atlas of branching discharge channels in angular sky coordinates.
 // Midpoint displacement keeps the large bends connected at every detail scale.
-export function lightningAtlas() {
+export const lightningAtlas = staticTexture(() => {
   const size = 256,
     width = size * 2
   const pixels = new Uint8Array(width * width)
@@ -41,4 +42,4 @@ export function lightningAtlas() {
   atlas.magFilter = atlas.minFilter = T.LinearFilter
   atlas.needsUpdate = true
   return atlas
-}
+})

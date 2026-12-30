@@ -1,6 +1,6 @@
 import type { Position } from '../types.ts'
 import type * as T from 'three/webgpu'
-import { Vector3 } from 'three/webgpu'
+import { DirectionalLight, ShadowNode, Vector3 } from 'three/webgpu'
 import { center, height } from '../terrain/heightfield.ts'
 
 // At golden hour the light runs almost parallel to the course. A tree
@@ -10,6 +10,28 @@ export const shadowRange = {
   end: 78,
   casterFull: 100,
   casterEnd: 134,
+}
+
+// The regular compile only sees the colour pass. The snowmobile's instanced
+// tread and two-sided panels also need distinct depth pipelines. Reuse the
+// light's shadow material and target without drawing into the live map.
+export async function compileMachineShadows(
+  renderer: T.WebGPURenderer,
+  scene: T.Scene,
+  machine: T.Object3D,
+) {
+  const sun = scene.children.find((part) => part instanceof DirectionalLight)
+  if (!sun?.shadow.map) return
+  const target = renderer.getRenderTarget()
+  const override = scene.overrideMaterial
+  try {
+    scene.overrideMaterial = new ShadowNode(sun).getShadowMaterial()
+    renderer.setRenderTarget(sun.shadow.map)
+    await renderer.compileAsync(machine, sun.shadow.camera, scene)
+  } finally {
+    renderer.setRenderTarget(target)
+    scene.overrideMaterial = override
+  }
 }
 
 export function shadowRig(light: T.DirectionalLight, size: number) {

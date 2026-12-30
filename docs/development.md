@@ -86,6 +86,7 @@ npm run bench -- --snow --webgl --lite
 npm run bench -- --load
 npm run bench -- --load --lite
 npm run bench -- --menu
+npm run bench -- --live
 npm run bench -- --garage
 npm run bench -- --carve --blizzard
 npm run bench -- --park
@@ -113,6 +114,7 @@ To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. WebKit emulatio
 | --- | --- |
 | `--load` | Startup on every mountain at 440 × 956 CSS pixels and 3× density. Includes asset sizes, time through four frames and estimated WebGPU allocations, excluding browser and driver overhead. |
 | `--menu` | Frame gaps, network requests and 3D loads while changing mountains, opening Gear and changing colors. Also checks the handoff from preview to ride. |
+| `--live` | Frame gaps, WebGPU writes and synchronous pipeline requests during drop-in, cruising, individual controls, mixed taps and two full style cycles. Reports the next frame and actual canvas replacement separately. Add `--park` for the jump course. |
 | `--garage` | Time to first model draw, paint changes and reopening Gear. |
 
 ## Art styles and mountain scenery
@@ -123,9 +125,11 @@ Use `?level=pass&style=painterly` to try a look without changing the saved prefe
 
 The [style dial](../src/snow/ui/settings.ts) and **3** follow the [picker order](../src/shared/art.ts). Each tap queues one step, including a full lap back to the starting look. Only a successful swap changes the saved choice. Pausing clears pending steps. The home picker previews the latest selection and can reuse the loaded mountain when changing styles.
 
-[One standby slot](../src/snow/rendering/styleSlot.ts) prepares the next look after three frames averaging at least 27 FPS. Tapping prioritizes that work. The menu, Lite and recovery profiles skip speculative work. The new scene can share immutable snow buffers with the active scene. Tiles around cabins are rebuilt when entering or leaving Miniature because its snowdrifts differ.
+[One standby slot](../src/snow/rendering/styleSlot.ts) prepares the next look on WebGPU after three consecutive frames at 27 FPS or faster with at most 7 ms of main-thread work each. Tapping prioritizes that work. The menu, Lite, recovery and WebGL 2 load styles on demand. WebGL drivers can block on first draw even after asynchronous compilation. The new scene can share immutable snow buffers with the active scene. Tiles around cabins are rebuilt when entering or leaving Miniature because its snowdrifts differ.
 
-The [mountain loader](../src/snow/rendering/assets.ts) reuses decoded model buffers. Each style owns its instance attributes, materials and display. Preparation [yields between tasks](https://web.dev/articles/optimize-long-tasks), [compiles shaders asynchronously](https://threejs.org/docs/pages/Renderer.html#compileAsync) and draws once offscreen to warm the remaining passes. Only terrain streams while the spare view waits. At handoff the new view takes the current tracks, cloud motion and obstacle state. The old renderer releases its resources in line with [MDN’s WebGL memory guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices).
+The [mountain loader](../src/snow/rendering/assets.ts) reuses decoded model buffers. Each style owns its instance attributes, materials and display. Preparation [yields between tasks](https://web.dev/articles/optimize-long-tasks), [compiles shaders asynchronously](https://threejs.org/docs/pages/Renderer.html#compileAsync) and draws once offscreen if the view will wait on standby. A pending tap goes straight to the handoff draw. Only terrain streams while the spare view waits. It waits for distant snow buffers from the active view and skips frames when a wide turn rebuilds the active snow grid. At handoff the new view takes the current tracks, cloud motion and obstacle state. The old renderer releases its resources in line with [MDN’s WebGL memory guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices).
+
+The renderer groups scene-wide weather and light values by render pass so meshes can share GPU updates. Procedural snow and sky textures reuse immutable pixels across styles while keeping independent sampler settings. The initial shader pass includes hidden rider equipment, snowmobile shadows and weather sprites.
 
 After building, run `npm run bench -- --styles` for Chrome and touch WebKit. It allows 2.6 seconds of riding between presses and reports the time to replace the canvas, the next animation frame, requests and frame gaps during preparation. The frame measurement excludes display scanout. Add `--quick` to shorten the interval to 175 ms after each switch or `--lite` to measure on-demand switches.
 

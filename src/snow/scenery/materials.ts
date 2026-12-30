@@ -1,3 +1,4 @@
+import { staticTexture } from '../rendering/staticTexture.ts'
 import type { Maps } from '../rendering/renderTypes.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import * as T from 'three/webgpu'
@@ -28,7 +29,7 @@ import { random, mix as lerp, clamp } from '../../shared/math.ts'
 
 // One mipmapped tile for the whole pass. R holds layered noise, GB are
 // slopes in the two axes, A is an independent grain for grit and facets.
-export function detailMap() {
+export const detailMap = staticTexture(() => {
   const n = 256,
     pixels = new Uint8Array(n * n * 4),
     field = new Float32Array(n * n)
@@ -75,7 +76,7 @@ export function detailMap() {
   map.magFilter = T.LinearFilter
   map.needsUpdate = true
   return map
-}
+})
 
 // Visible sky and the dark treeline below it, with a bright slope reflected
 // underneath. Unlike an environment cube the horizon moves past the glass.

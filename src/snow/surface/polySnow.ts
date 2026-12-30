@@ -1,3 +1,4 @@
+import { staticTexture } from '../rendering/staticTexture.ts'
 import * as T from 'three/webgpu'
 import { mix, output, positionWorld, smoothstep, texture, vec2, vec3 } from 'three/tsl'
 import { random } from '../../shared/math.ts'
@@ -5,7 +6,7 @@ import type { Air } from '../atmosphere/weather.ts'
 
 // Bake the slopes of a small, irregular triangulation. This keeps the
 // facets independent of piste tessellation, streaming seams and ski ruts.
-export function snowFacets() {
+export const snowFacets = staticTexture(() => {
   const size = 256,
     side = 12
   const rand = random(1797)
@@ -52,7 +53,7 @@ export function snowFacets() {
   tile.anisotropy = 4
   tile.needsUpdate = true
   return tile
-}
+})
 
 export function polySnow(air: Air, shade: T.Node<'float'>, bank: T.Node<'float'>) {
   const point = positionWorld.xz

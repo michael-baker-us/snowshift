@@ -25,6 +25,7 @@ import {
   normalWorldGeometry,
   cameraPosition,
   sin,
+  renderGroup,
   uniform,
   smoothstep,
   mix,
@@ -64,15 +65,15 @@ export function snow(
   const history = wake.history
   const older = new T.DataTexture(history.data, history.width, history.rows, T.RGFormat)
   older.minFilter = older.magFilter = T.LinearFilter
-  const oldOrigin = uniform(new T.Vector2())
-  const origin = uniform(new T.Vector2())
-  const contact = uniform(new T.Vector4())
-  const equipment = uniform(new T.Vector4())
-  const motion = uniform(0)
-  const shear = uniform(0)
-  const wedge = uniform(0)
-  const focus = uniform(5)
-  const lamps = uniform(new T.Vector3())
+  const oldOrigin = uniform(new T.Vector2()).setGroup(renderGroup)
+  const origin = uniform(new T.Vector2()).setGroup(renderGroup)
+  const contact = uniform(new T.Vector4()).setGroup(renderGroup)
+  const equipment = uniform(new T.Vector4()).setGroup(renderGroup)
+  const motion = uniform(0).setGroup(renderGroup)
+  const shear = uniform(0).setGroup(renderGroup)
+  const wedge = uniform(0).setGroup(renderGroup)
+  const focus = uniform(5).setGroup(renderGroup)
+  const lamps = uniform(new T.Vector3()).setGroup(renderGroup)
   const syncWake = (sled: Sled, distance = 5, heading = sled.yaw) => {
     // Match the actual nose in both riding and turntable poses.
     const aim = heading + sled.steering * 0.32

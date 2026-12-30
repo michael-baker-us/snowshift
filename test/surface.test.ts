@@ -235,8 +235,12 @@ test('a traverse keeps the rider in the fine band without rebuilding at each two
   const layer = surface(undefined, true)
   const pos = layer.mesh.geometry.attributes.position as InterleavedBufferAttribute
   const x = center(0)
-  for (const offset of [0, 2.7, 3, 1.6, 2.9, 4.7, 6.4]) layer.follow(0, sections, x + offset)
+  const rebuilds = [0, 2.7, 3, 1.6, 2.9, 4.7, 6.4].map((offset) =>
+    layer.follow(0, sections, x + offset),
+  )
+  assert.deepEqual(rebuilds, [true, true, false, false, false, false, false])
   assert.equal(pos.data.version, 2)
-  layer.follow(0, sections, x + 6.7)
+  assert.equal(layer.follow(0, sections, x + 6.7), true)
   assert.equal(pos.data.version, 3)
+  assert.equal(layer.follow(3, sections, center(3) + 6.7), false)
 })

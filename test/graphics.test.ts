@@ -1,6 +1,20 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { artResolution, limitedHardware, mobileDisplay, renderRatio } from '../src/game/quality.ts'
+import {
+  artResolution,
+  limitedHardware,
+  mobileDisplay,
+  renderRatio,
+  styleHeadroom,
+} from '../src/game/quality.ts'
+
+test('style preparation needs consecutive frames with time to spare on both CPU and display', () => {
+  const first = styleHeadroom(0, 1 / 30, 5)
+  const second = styleHeadroom(first, 1 / 60, 6)
+  assert.equal(styleHeadroom(second, 1 / 30, 7), 3)
+  assert.equal(styleHeadroom(second, 1 / 60, 12), 0)
+  assert.equal(styleHeadroom(second, 1 / 24, 4), 0)
+})
 
 test('a steady 30 fps holds the starting resolution and recovers after a slowdown', () => {
   const scale = artResolution(true)

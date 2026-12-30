@@ -1,4 +1,5 @@
 import { compact, limited, recovery } from '../game/launch.ts'
+import { styleHeadroom } from '../game/quality.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { PhysicsClock, maxFrameTime, tick } from './physics/physicsClock.ts'
 import { center, height } from './terrain/heightfield.ts'
@@ -18,6 +19,7 @@ import { createScene, yieldToBrowser } from './scene.ts'
 import { Conditions, weatherBank } from './atmosphere/conditions.ts'
 import { createRenderer, pixelRatio, initialStyle } from './rendering/renderer.ts'
 import { styleSlot } from './rendering/styleSlot.ts'
+import { compileMachineShadows } from './rendering/shadows.ts'
 import { nextStyle, type ArtStyle } from '../shared/art.ts'
 
 export async function createWorld(
@@ -49,8 +51,7 @@ export async function createWorld(
   })
   type Graphics = typeof graphics
   const standby = styleSlot(stage, (scene) => scene.display.dispose())
-  let warmTime = 0,
-    warmFrames = 0,
+  let warmFrames = 0,
     predicted = false
   const physics = new PhysicsClock(tick)
   let player: Sled,
@@ -303,22 +304,28 @@ export async function createWorld(
     update(0, false)
     await compile(graphics)
   }
-  async function compile({ scene, display, machine, art, compilePasses }: Graphics) {
-    // The first switch to the snowmobile otherwise compiles all its materials
-    // on a riding frame. Include it in the existing preflight, without drawing it.
-    const active = machine.visible
-    if (!active) {
-      machine.visible = true
+  async function compile({ scene, display, machine, pose, mistScene, art, compilePasses }: Graphics) {
+    // Hidden outfits, equipment and weather sprites need pipelines too.
+    // Include them in the async compile only, never in the visible draw.
+    const hidden = pose.root.children.filter((part) => !part.visible)
+    const warmMachine = !machine.visible
+    if (warmMachine) {
+      hidden.push(machine)
       machine.position.set(player.x, player.y, -player.d)
     }
+    for (const layer of new Set([scene, mistScene]))
+      for (const part of layer.children)
+        if (part instanceof T.Sprite && !part.visible) hidden.push(part)
+    for (const part of hidden) part.visible = true
     try {
       if (display.compact || rideHost || display !== graphics.display) {
         if (art) await art.compile()
         else if (compilePasses) await compilePasses()
         else await display.renderer.compileAsync(scene, camera)
-      } else if (!active) await display.renderer.compileAsync(machine, camera, scene)
+      } else if (warmMachine) await display.renderer.compileAsync(machine, camera, scene)
+      if (warmMachine) await compileMachineShadows(display.renderer, scene, machine)
     } finally {
-      machine.visible = active
+      for (const part of hidden) part.visible = false
     }
   }
   // Leave room for the picker without translating the canvas and exposing
@@ -346,33 +353,27 @@ export async function createWorld(
         menuLift = 0
       }
     }
+    // WebGL can synchronously compile a whole program on first draw.
+    // Only pay that cost when explicitly changing styles.
+    const riding = playing && !preview && elapsed > 0 && !document.hidden
+    const measure =
+      riding && !predicted && !limited && !recovery && graphics.display.gpu && !standby.requested
+    const start = measure ? performance.now() : 0
     draw(graphics, update(dt, playing, riderAngle))
-    if (playing && !preview && elapsed > 0) anticipate(elapsed)
+    if (riding && standby.ready) standby.ready.course.advance(player)
+    else if (measure) {
+      warmFrames = styleHeadroom(warmFrames, elapsed, performance.now() - start)
+      if (warmFrames >= 3) {
+        predicted = true
+        standby.warm(nextStyle(graphics.display.style))
+      }
+    }
     return player
-  }
-
-  // Do not add work to launch, the carousel, Lite or a struggling device.
-  // One likely next style, once per selection. The hidden scene never loops.
-  function anticipate(dt: number) {
-    if (standby.ready) {
-      standby.ready.course.advance(player)
-      return
-    }
-    if (predicted || limited || recovery || document.hidden) return
-    warmTime += dt
-    warmFrames++
-    // Two presented frames before speculating. Include phones paced at 30 Hz.
-    if (warmFrames < 3) return
-    if (warmFrames / warmTime >= 27) {
-      predicted = true
-      standby.warm(nextStyle(graphics.display.style))
-    }
-    warmFrames = warmTime = 0
   }
   function cancelStyle() {
     standby.clear()
     predicted = false
-    warmFrames = warmTime = 0
+    warmFrames = 0
   }
 
   // Build and compile against a detached canvas. The simulation, chase rig
@@ -445,8 +446,9 @@ export async function createWorld(
       await pause()
       await compile(next)
       await pause()
-      // A real draw also warms shadow, compute and post-processing passes.
-      draw(next, distance)
+      // A waiting tap already draws the latest state at handoff. Only warm
+      // the extra passes here if this scene will stay on standby.
+      if (!standby.requested) draw(next, distance)
       signal.throwIfAborted()
       if (display.deviceLost) throw new Error('Standby graphics device lost')
       return next
@@ -482,7 +484,7 @@ export async function createWorld(
       throw error
     }
     density = 1
-    sampleTimeSec = sampleCount = warmFrames = warmTime = 0
+    sampleTimeSec = sampleCount = warmFrames = 0
     predicted = false
     void previous.display.dispose().catch(console.warn)
     return true

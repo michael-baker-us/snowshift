@@ -79,8 +79,12 @@ export function saveCamera(mode: CameraChoice, params: URLSearchParams) {
 export function saveChoice(params: URLSearchParams, field: string, key: string, value: string) {
   try {
     localStorage.setItem(key, value)
+    // Most live taps only change a preference. Avoid a history transaction
+    // for each one when there's no URL override to remove.
+    if (!params.has(field)) return
     params.delete(field)
   } catch {
+    if (params.get(field) === value) return
     params.set(field, value)
   }
   const search = params.toString()

@@ -140,7 +140,10 @@ test('swaying cabins clear the snow mesh on both lanes and tower bases stay buri
 test('the shared detail tile repeats deterministically with mipmaps and two independent slopes', () => {
   const a = detailMap(),
     b = detailMap()
-  assert.deepEqual(a.image.data, b.image.data)
+  assert.notEqual(a, b)
+  assert.equal(a.image.data, b.image.data)
+  a.anisotropy = 8
+  assert.notEqual(a.anisotropy, b.anisotropy)
   assert.ok(a.generateMipmaps)
   const values = a.image.data
   assert.ok(values)

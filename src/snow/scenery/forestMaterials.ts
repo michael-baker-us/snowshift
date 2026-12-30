@@ -24,6 +24,7 @@ import {
   sin,
   interleavedGradientNoise,
   screenCoordinate,
+  renderGroup,
   uniform,
 } from 'three/tsl'
 import { gateFabric } from './gates.ts'
@@ -125,10 +126,10 @@ export function forestMaterials(
   const snowLoss = response.z.oneMinus().mul(coverage).mul(level.oneMinus()).mul(0.58)
   // Trace the sightline in the ground plane for a high camera. A bough
   // directly above the skier can be in front of them along world Z.
-  const overhead = uniform(0)
-  const rider = uniform(new T.Vector3())
-  const eye = uniform(new T.Vector3())
-  const sightSlope = uniform(new T.Vector2())
+  const overhead = uniform(0).setGroup(renderGroup)
+  const rider = uniform(new T.Vector3()).setGroup(renderGroup)
+  const eye = uniform(new T.Vector3()).setGroup(renderGroup)
+  const sightSlope = uniform(new T.Vector2()).setGroup(renderGroup)
   const offset = positionWorld.sub(rider)
   const behind = offset.z
   const along = mix(behind, offset.y, overhead)

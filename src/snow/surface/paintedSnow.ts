@@ -1,10 +1,11 @@
+import { staticTexture } from '../rendering/staticTexture.ts'
 import * as T from 'three/webgpu'
 import { mix as blend, sin, smoothstep, texture, vec2, vec3 } from 'three/tsl'
 import { mix, random, unit } from '../../shared/math.ts'
 
 // Lay down overlapping, tapered strokes on a seamless tile. The first
 // channel holds the body of the paint, the second the dry bristle marks.
-export function brushTile() {
+export const brushTile = staticTexture(() => {
   const size = 256
   const rand = random(5891)
   const pixels = new Uint8Array(size * size * 2).fill(128)
@@ -40,7 +41,7 @@ export function brushTile() {
   tile.anisotropy = 4
   tile.needsUpdate = true
   return tile
-}
+})
 
 export function paintedSnow(
   point: T.Node<'vec2'>,

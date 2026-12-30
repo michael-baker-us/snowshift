@@ -1,4 +1,5 @@
 import { measureStyles } from './styleBench.ts'
+import { measureLive } from './liveBench.ts'
 import { measureSnow } from './snowBench.ts'
 import { measureLoads } from './loading.ts'
 import { preview } from 'vite'
@@ -8,6 +9,7 @@ const url = server.resolvedUrls!.local[0]
 const menu = process.argv.includes('--menu')
 const loads = process.argv.includes('--load')
 const styles = process.argv.includes('--styles')
+const live = process.argv.includes('--live')
 const snow = process.argv.includes('--snow')
 const garage = process.argv.includes('--garage')
 const profile = new URLSearchParams()
@@ -133,11 +135,12 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
-      if (styles) {
+      if (styles || live) {
         console.log(name)
         const address = new URL(url + path)
         for (const [name, value] of profile) address.searchParams.set(name, value)
-        await measureStyles(page, address)
+        if (live) await measureLive(page, address)
+        else await measureStyles(page, address)
         continue
       }
       if (snow) {

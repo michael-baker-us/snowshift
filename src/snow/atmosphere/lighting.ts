@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {
   texture,
+  renderGroup,
   uniform,
   float,
   Fn,
@@ -32,10 +33,10 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
   const fogTint = styled
     ? blend(air.fog, air.haze, haze.mul(air.warmth).mul(0.18))
     : blend(air.fog, air.haze, haze.mul(air.warmth))
-  const overhead = uniform(0)
+  const overhead = uniform(0).setGroup(renderGroup)
   // In the isometric view the camera can be 60 m above the skier. The
   // valley fog lies along the trail, not between the lens and the rider.
-  const rider = uniform(new T.Vector2())
+  const rider = uniform(new T.Vector2()).setGroup(renderGroup)
   const alongTrail = positionWorld.xz.sub(rider).mul(air.fogDensity)
   const valley = alongTrail.dot(alongTrail).mul(-1.35).exp().oneMinus()
   const depth = blend(

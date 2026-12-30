@@ -1,3 +1,4 @@
+import { staticTexture } from '../rendering/staticTexture.ts'
 import * as T from 'three/webgpu'
 import { random } from '../../shared/math.ts'
 
@@ -18,7 +19,7 @@ function filtered(map: T.DataTexture, repeat = true) {
 // A repeatable pile of soft wisps. Start with small pillows pressed up
 // against one another, then grow the loose fibre ends on top. Retain the
 // height, gentle gradients and bright tips for sampling at different scales.
-export function batting() {
+export const batting = staticTexture(() => {
   const n = 256
   const rand = random(50817),
     heights = new Float32Array(n * n),
@@ -64,10 +65,10 @@ export function batting() {
       bytes[k * 4 + 3] = tips[k] * 255
     }
   return filtered(new T.DataTexture(new Uint8Array(bytes.buffer), n, n))
-}
+})
 
 // Store just the glint of the topmost crystal at each point.
-export function crystalMap() {
+export const crystalMap = staticTexture(() => {
   const size = 256
   const rand = random(53577)
   const bed = new Float32Array(size * size)
@@ -92,12 +93,12 @@ export function crystalMap() {
     }
   }
   return filtered(new T.DataTexture(glints, size, size, T.RedFormat))
-}
+})
 
 // Pack a 4 x 4 set of loose clusters. Build from the large, translucent core
 // out to the dust caught at the ends of individual strands. Tint, glitter,
 // and coverage get filtered together down the mip chain.
-export function flockAtlas() {
+export const flockAtlas = staticTexture(() => {
   const size = 256,
     cell = size / 4
   const rand = random(30921)
@@ -172,4 +173,4 @@ export function flockAtlas() {
     }
   }
   return filtered(new T.DataTexture(new Uint8Array(pixels.buffer), size, size), false)
-}
+})

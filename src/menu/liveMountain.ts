@@ -170,7 +170,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
       styleChanged(style, search) {
         if (frame !== pane || !riding()) return
         key = level() + '/' + style
-        history.replaceState(history.state, '', '?' + search)
+        if (location.search !== '?' + search) history.replaceState(history.state, '', '?' + search)
       },
       ready(scene) {
         if (frame !== pane) return
