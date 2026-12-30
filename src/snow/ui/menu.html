@@ -23,7 +23,7 @@
 <div class="shade"></div>
 <header>
   <div class="brand">
-    <a href="?" class="logo"><img src="./snowshift.svg" alt="" />SNOWSHIFT</a>
+    <a href="?" class="logo"><img src="./snowshift.svg" alt="" /><span><span class="snow-initial">S</span>NOWSHIFT</span></a>
     <div class="pass">
       <span id="levelName">Frostline Pass</span> <time id="localTime">05:30</time>
     </div>
@@ -120,7 +120,7 @@
     <section id="run" class="conditions">
       <h3 id="summit-name"></h3>
       <label for="rider"
-        >Ride
+        >Rider
         <select id="rider">
           <option value="snowmobile">Snowmobile</option>
           <option value="skier">Skier</option>
@@ -130,20 +130,57 @@
       <label for="art-style">Art style <select id="art-style"></select></label>
       <p id="style-error" role="alert" hidden></p>
       <div id="wl-links">
-        <button id="wl-look">Look back</button>
-        <button id="wl-photo">Photo mode</button>
-        <button id="reset">Restart</button>
-        <a href="?">Mountains</a>
+        <button id="wl-look">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10 9 5M4 10l5 5M4 10h10q6 0 6 6v4"/></svg>
+          Look back
+        </button>
+        <button id="wl-photo">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+          Photo mode
+        </button>
+        <button id="reset"><svg aria-hidden="true"><use href="#return" /></svg>Restart</button>
+        <a href="?">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 19 7-13 7 13H2Zm10-8 4-7 6 15h-6M7 10l2 2 2-2"/></svg>
+          Mountains
+        </a>
       </div>
     </section>
     <section id="controls" hidden>
-      <p class="keys">
-        ← → Steer · ↑ Speed · Space to brake<br />Steer while braking to choose a side.<br />J to jump · Shift to slash or grab<br />In air, hold ← → to spin · ↑ ↓ to flip<span class="stance-hint"><br />Z to switch stance on snow or change your landing in the air</span>
-      </p>
-      <p id="rail-controls" class="stance-hint" hidden>
-        <span class="keys">Rails and boxes · Hold ← → to spin · Z for a 180°.</span>
-        <span class="touch">Rails · Swipe sideways and hold to spin. Double-tap for a 180°.</span>
-      </p>
+      <details id="ride-guide">
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14" />
+          </svg>
+          <span class="keys">Keyboard guide</span>
+          <span class="touch swipe-only">Swipe guide</span>
+          <span class="touch drag-only">Joystick guide</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+        <div id="guide-moves"></div>
+      </details>
+      <div class="touch touch-choice" role="group" aria-label="Touch controls">
+        <button type="button" data-control="swipes">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m4 9-2-3 3-3M2 6h12m-3-3 3 3-3 3M8 16V9a2 2 0 0 1 4 0v4l6-1c2 0 3 1 3 3l-2 7H9l-5-6q0-3 4 0Z" />
+          </svg>
+          Swipes
+        </button>
+        <button type="button" data-control="joystick">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="15" cy="6" r="4" />
+            <path d="m14 10-2 6m-5-3H5l-3 5v3h20v-3l-3-5h-2M2 18h20" />
+          </svg>
+          Joystick
+        </button>
+      </div>
+      <div class="keys key-basics">
+        <span><kbd>←</kbd><kbd>→</kbd> Steer</span>
+        <span><kbd>↑</kbd> <span class="forward">Tuck</span></span>
+        <span><kbd>↓</kbd> Brake</span>
+      </div>
       <label for="sensitivity">Steering sensitivity <output id="percent">100%</output></label>
       <input
         id="sensitivity"
@@ -165,7 +202,7 @@
         step="5"
       />
       <label for="unit"
-        >Units
+        >Display units
         <select id="unit">
           <option value="mi">Imperial</option>
           <option value="km">Metric</option>
@@ -194,8 +231,8 @@
       </label>
       <label for="cloudSpeed">Cloud speed <output id="cloudRate">1×</output></label>
       <input id="cloudSpeed" type="range" min="0" max="300" value="100" step="10" />
-      <label for="timeSpeed">Time speed <output id="timeRate">1 day in 2 min</output></label>
-      <input id="timeSpeed" type="range" min="0" max="8" value="6" step="1" />
+      <label for="timeSpeed">Time speed <output id="timeRate"></output></label>
+      <input id="timeSpeed" type="range" min="0" step="1" />
     </section>
   </div>
   <button id="resume" class="primary" autofocus>Done</button>

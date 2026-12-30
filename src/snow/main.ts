@@ -89,7 +89,6 @@ for (const id of ['#rider', '#weather', '#lighting'])
   el(id).addEventListener('change', updateHomeLinks)
 function chooseLevel(level: string | null) {
   input.level = snowCourse(level) ? level : 'pass'
-  el('#rail-controls').hidden = input.level !== 'park'
   for (const button of levels) {
     const active = button.dataset.level === input.level
     button.setAttribute('aria-pressed', String(active))
@@ -221,8 +220,17 @@ function animate(t: number) {
 }
 el('#load').textContent = 'Loading ' + el('#levelName').textContent + '…'
 world = await createWorld(canvas, input, ride.sampleDrive, sound.hit)
+// Resizing clears the canvas even when the normal render loop is paused.
+let lookingBack = false
+function redrawPaused() {
+  if (state === 'paused' || (state === 'ready' && dialog.open)) {
+    world.frame(0, state === 'paused', lookingBack ? 'uphill' : undefined)
+  }
+}
+window.addEventListener('resize', redrawPaused)
 bindPhotoMode(dialog, (active) => {
-  if (state === 'paused') world.frame(0, true, active ? 'uphill' : undefined)
+  lookingBack = active
+  redrawPaused()
 })
 const liveStyle = bindArtStyle(
   dialog,

@@ -53,6 +53,7 @@ export async function measureRides(page: Page, base: URL) {
           field.valueAsNumber = value
           field.dispatchEvent(new Event('input'))
         }
+        const rates = Number((el('timeSpeed') as HTMLInputElement).max) + 1
         const moves = ['push', 'carve', 'jump-spin', 'tuck', 'switch', 'brake', 'glide']
         const rows = []
         // Hold weather through the transition and lightning pulse. In the
@@ -100,7 +101,7 @@ export async function measureRides(page: Page, base: URL) {
             )
             const wind = option('wind', k + seed * 5)
             if ((el('camera').dataset.view === 'Isometric') !== i % 4 >= 2) el('camera').click()
-            slider('timeSpeed', all ? 0 : i % 9)
+            slider('timeSpeed', all ? 0 : i % rates)
             slider('cloudSpeed', [100, 0, 300][i % 3])
             slider('zoom', [100, 85, 135][i % 3])
             slider('sensitivity', [100, 160, 50][i % 3])

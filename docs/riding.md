@@ -5,7 +5,7 @@
 Swipe sideways to browse mountains or tap the mountain name to see all five. Choose a category under **Drop in** to preview a different rider, forecast, time or art style. Tap the category again to browse mountains. Swipe up or tap **Drop in** to start.
 
 - **Gear** lets you rotate a model and change its color.
-- **Style → Compare** shows two views of the same mountain. Drag the divider to compare them.
+- **Style → Compare** shows two views of the same mountain. Use the arrows on either side to change that style. Drag the divider, then choose **Use** under either view or close to keep your current style.
 - Tap the **style dial** or press **3** to cycle Original → Painterly → Pixel art → Miniature → Poly. The ring advances with every tap. The center icon shows the style on screen. Quick taps play through each look in order.
 - **Pause → Ride** lets you pick a specific art style or change riders. Resume from the same spot.
 - **Pause → Mountains** takes you back to the picker. Restart returns to the top of the current run.
@@ -46,7 +46,7 @@ Green circles, blue squares and black diamonds mark easier, intermediate and exp
 
 **Swipes** are the default. Flick sideways to adjust your line, hold to turn, then lift to glide. Tap the slope or press **X** to point downhill. Swipe up immediately to tuck or accelerate, down to brake. For a slash or drift, swipe sideways and hook down without lifting.
 
-Under **Pause → Controls**, change steering sensitivity, switch to metric units or select **Joystick**. Drag diagonally with one thumb to steer and adjust speed. For separate controls, put your steering thumb down first, then slide a second thumb up or down for speed.
+Open **Pause → Controls** for a guide to the current rider and input method. You can adjust steering sensitivity and camera distance, switch to metric units or select **Joystick**. Drag diagonally with one thumb to steer and adjust speed. For separate controls, put your steering thumb down first, then slide a second thumb up or down for speed.
 
 ### Snow and braking
 
@@ -119,7 +119,7 @@ Tap the weather icon to cycle forecasts or the clock to skip to the next time of
 
 Set Clear to keep your tracks visible or Snowfall to watch fresh snow fill them. Fog shortens the view, Blizzard blows sheets of snow across the trail and Thunderstorm adds lightning and delayed thunder. Reduce Motion disables lightning flashes.
 
-- **Time speed** ranges from a frozen sky to a 30-second day. The default day takes two minutes and starts when you drop in. Restart returns to your chosen time.
+- **Time speed** ranges from a frozen sky to a 30-second day. The default day takes three minutes and starts when you drop in. Restart returns to your chosen time.
 - **Cloud speed** sets drift independently from 0× to 3×. Calm wind stops drift.
 - **Wind** can vary, gust or blow steadily left or right. Watch the flags and the spray behind each turn.
 

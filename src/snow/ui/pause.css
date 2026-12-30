@@ -20,30 +20,6 @@ body.wl-photo dialog {
   display: block !important;
   cursor: pointer;
 }
-#wl-links {
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  align-items: center;
-  grid-column: 1/-1;
-}
-#wl-links a,
-#wl-links button {
-  background: none;
-  padding: 10px 0;
-  color: white;
-  font:
-    700 14px Barlow,
-    sans-serif;
-  letter-spacing: 0;
-  border: 0;
-  text-decoration: none;
-  width: auto;
-  height: auto;
-  margin: 0;
-  cursor: pointer;
-  text-transform: none;
-}
 body dialog:not(.wl-photo) {
   background: #0b1523fa;
   color: #f6f8fc;
@@ -94,23 +70,9 @@ body dialog #resume {
   text-transform: uppercase;
   transform: none;
 }
-#wl-links {
-  margin-top: 10px;
-  border-top: 1px solid #ffffff26;
-}
-#wl-links a,
-#wl-links button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  box-sizing: border-box;
-}
 dialog :focus-visible {
   outline: 3px solid white;
   outline-offset: -3px;
-}
-body[data-state='paused'] dialog #reset {
-  height: 44px;
 }
 
 #camera[data-view='Isometric'],
@@ -153,7 +115,9 @@ body #pause[open]:not(.wl-photo) {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  height: min(38dvh, 294px);
+  scrollbar-color: #617b93 transparent;
+  scrollbar-width: thin;
+  height: 300px;
 }
 #pause #summit-name {
   font-size: 23px;
@@ -196,36 +160,175 @@ body #pause[open]:not(.wl-photo) {
   font-size: 16px;
   text-decoration: none;
 }
-#pause #wl-links button,
-#pause #wl-links a {
+#pause #wl-links > * {
+  display: flex;
+  align-items: center;
   width: 100%;
+  padding: 0;
+  gap: 8px;
+  color: white;
+}
+#pause #wl-links svg {
+  width: 19px;
+  height: 19px;
+  color: var(--ice);
 }
 #pause label {
   margin: 0;
   font-size: 15px;
 }
 #pause .conditions label + label {
-  margin-top: 6px;
+  margin-top: 9px;
 }
 #pause label[for='cloudSpeed'] {
-  margin-top: 10px;
+  margin-top: 14px;
 }
 #pause input {
-  height: 40px;
+  height: 44px;
   display: block;
   margin: 0;
   touch-action: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(to right, var(--ice) var(--fill), #36536d var(--fill))
+    center / 100% 5px no-repeat;
 }
-#pause .touch-choice {
+#pause input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 21px;
+  height: 21px;
+  border: 3px solid var(--ice);
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 5px #031424;
+}
+#pause input::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border: 3px solid var(--ice);
+  border-radius: 50%;
+  background: white;
+}
+#pause output {
+  font-variant-numeric: tabular-nums;
+}
+#ride-guide summary {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ice);
+  background: #112f49;
+  padding: 0 13px;
+  border-radius: 10px;
+  min-height: 46px;
+  list-style: none;
+  cursor: pointer;
+}
+#ride-guide summary::-webkit-details-marker {
+  display: none;
+}
+#ride-guide svg:last-child {
+  margin-left: auto;
+  width: 18px;
+}
+#ride-guide[open] summary {
+  box-shadow: 0 0 0 7px #0a2033;
+}
+#ride-guide[open] svg:last-child {
+  transform: rotate(180deg);
+}
+#ride-guide[open] ~ * {
+  display: none;
+}
+#pause-content:has(#ride-guide[open]) {
+  height: auto;
+}
+#guide-moves h3 {
+  margin: 16px 0 3px;
+  font: italic 800 21px/1 'Barlow Condensed', sans-serif;
+  text-transform: uppercase;
+  color: var(--ice);
+}
+#guide-moves dl {
   margin: 0;
-  border-radius: 12px;
+}
+#guide-moves dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 33px;
+  padding: 3px 0;
+  font-size: 15px;
+}
+#guide-moves dl > div + div {
+  border-top: 1px solid #d8ebff1f;
+}
+#guide-moves dt {
+  flex-shrink: 0;
+}
+#guide-moves dd {
+  margin: 0;
+  text-align: right;
+  color: #c4ddf5;
+}
+#controls kbd {
+  background: #1c3c57;
+  color: var(--frost);
+  border-color: #53738e;
+  min-width: 25px;
+}
+#controls kbd + kbd {
+  margin-left: 3px;
+}
+#pause .key-basics,
+#pause .touch-choice {
+  margin: 10px 0 16px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  gap: 8px;
+}
+@media (pointer: fine) {
+  .key-basics {
+    display: flex;
+  }
+}
+@media (pointer: fine) and (min-width: 840px) and (min-height: 600px) {
+  body #pause[open]:not(.wl-photo):has(#ride-guide[open]) {
+    width: 790px;
+  }
+  #guide-moves {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 36px;
+  }
+  #guide-moves dl > div {
+    min-height: 31px;
+  }
 }
 #pause .touch-choice button {
-  border-radius: 9px;
+  flex: 1;
+  height: 46px;
+  gap: 8px;
+  font-size: 15px;
+  color: #c4ddf5;
+  border-radius: 10px;
+  border: 1px solid #47637d;
 }
-#pause .keys {
-  margin: 4px 0 16px;
-  line-height: 1.5;
+#pause .touch-choice [aria-pressed='true'] {
+  background: #134664;
+  color: white;
+  border-color: var(--ice);
+  box-shadow: inset 0 0 0 1px var(--ice);
+}
+#pause .touch-choice [aria-pressed='true'] svg {
+  color: var(--ice);
 }
 #pause #resume {
   height: 54px;
@@ -259,9 +362,6 @@ dialog .primary:focus-visible,
     border-radius: 24px 24px 0 0;
     padding-bottom: max(21px, calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 8px));
   }
-  #pause-content {
-    height: 294px;
-  }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   body #pause[open]:not(.wl-photo) {
@@ -289,12 +389,28 @@ dialog .primary:focus-visible,
   #pause .pause-tabs button {
     min-height: 44px;
   }
-  #pause-content {
+  #pause-content,
+  #pause-content:has(#ride-guide[open]) {
     grid-area: 1/2/4/3;
-    height: min(75dvh, 284px);
+    height: 300px;
+    max-height: calc(100dvh - var(--safe-top, env(safe-area-inset-top)) -
+      var(--safe-bottom, env(safe-area-inset-bottom)) - 46px);
   }
   #pause #resume {
     grid-area: 3/1;
     height: 44px;
+  }
+}
+@media (max-height: 350px) {
+  #pause .key-basics,
+  #pause .touch-choice {
+    margin: 5px 0;
+  }
+  #pause .conditions label + label,
+  #pause label[for='cloudSpeed'] {
+    margin-top: 4px;
+  }
+  #pause input {
+    height: 40px;
   }
 }

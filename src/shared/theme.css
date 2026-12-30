@@ -10,3 +10,12 @@
 .logo img {
   filter: drop-shadow(0 1px 3px #001b3699);
 }
+@supports (background-clip: text) {
+  .snow-initial {
+    background: linear-gradient(white 20%, #abedff 53%, #55c8ff 82%);
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+    filter: drop-shadow(0 1px 2px #031320bb);
+  }
+}

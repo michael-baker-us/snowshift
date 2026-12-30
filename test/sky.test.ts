@@ -13,7 +13,7 @@ import {
   shadowCache,
   shadowSize,
 } from '../src/snow/atmosphere/cloudShadows.ts'
-import { advanceHour, clockLabel, dayLengths, lightPeriod, nextPeriod, startHours } from '../src/snow/atmosphere/day.ts'
+import { advanceHour, clockLabel, dayLengths, dayRate, lightPeriod, nextPeriod, startHours } from '../src/snow/atmosphere/day.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
 import { lightAt, skyColors } from '../src/snow/atmosphere/skyLight.ts'
 import { mountainGrade } from '../src/snow/atmosphere/conditions.ts'
@@ -197,17 +197,27 @@ test('live time presets follow the moving sky through sunset and midnight', () =
     'golden', 'day', 'sunset', 'alpine', 'night', 'midnight', 'dawn',
   ])
   assert.equal(nextPeriod(23.8), 'dawn')
-  assert.equal(lightPeriod(advanceHour(12, 2.5, 8)), 'day')
-  assert.equal(lightPeriod(advanceHour(12, 6.75, 8)), 'sunset')
-  assert.equal(lightPeriod(advanceHour(23.5, 1.25, 8)), 'midnight')
+  assert.equal(lightPeriod(advanceHour(12, 2.5, dayLengths.indexOf(30))), 'day')
+  assert.equal(lightPeriod(advanceHour(12, 6.75, dayLengths.indexOf(30))), 'sunset')
+  assert.equal(lightPeriod(advanceHour(23.5, 1.25, dayLengths.indexOf(30))), 'midnight')
+})
+
+test('new days last three minutes and saved durations survive changes to the slider', () => {
+  assert.equal(advanceHour(6, 45, dayRate(null, null)), 12)
+  assert.equal(dayLengths[dayRate('120', '8')], 120)
+  assert.equal(dayLengths[dayRate('0', '7')], 0)
+  assert.equal(dayLengths[dayRate('invalid', null)], 180)
+  for (const [index, seconds] of [0, 86400, 3600, 1800, 600, 300, 120, 60, 30].entries()) {
+    assert.equal(dayLengths[dayRate(null, String(index))], seconds)
+  }
 })
 
 test('the game clock freezes, changes speed without jumping, and wraps at midnight', () => {
   assert.equal(advanceHour(7, 90, 0), 7)
   assert.equal(advanceHour(7, 3600, 1), 8)
   assert.equal(advanceHour(7, 25, 4), 8)
-  assert.equal(advanceHour(8, 5, 8), 12)
-  assert.equal(clockLabel(advanceHour(23.5, 1.25, 8)), '00:30')
+  assert.equal(advanceHour(8, 5, dayLengths.indexOf(30)), 12)
+  assert.equal(clockLabel(advanceHour(23.5, 1.25, dayLengths.indexOf(30))), '00:30')
   assert.equal(clockLabel(startHours.golden), '06:24')
   for (let i = 1; i < dayLengths.length; i++) {
     assert.ok(Math.abs(advanceHour(5, dayLengths[i], i) - 5) < 1e-8)

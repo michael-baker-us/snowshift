@@ -158,103 +158,81 @@
   outline-offset: 3px;
 }
 .compare-labels,
-.compare-labels > div,
-.compare-actions {
-  display: flex;
-  align-items: center;
-}
-.compare-labels,
 .compare-actions {
   position: absolute;
-  left: max(4vw, env(safe-area-inset-left));
-  right: max(4vw, env(safe-area-inset-right));
+  left: max(clamp(6px, 2vw, 42px), env(safe-area-inset-left));
+  right: max(clamp(6px, 2vw, 42px), env(safe-area-inset-right));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(6px, 2vw, 18px);
   pointer-events: none;
 }
 .compare-labels {
-  top: max(4dvh, env(safe-area-inset-top));
-  justify-content: space-between;
+  top: max(3dvh, env(safe-area-inset-top));
+  justify-content: space-around;
+  gap: 12px;
+}
+.compare-labels > div,
+#style-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #061c30f2;
+  box-shadow: inset 0 0 0 1px #dff7ff59, 0 3px 12px #03142540;
+  border-radius: 14px;
 }
 .compare-labels > div {
-  min-height: 64px;
-  background: #07121fed;
-}
-.compare-labels > div:first-child {
-  padding: 0 18px;
-  border-left: 3px solid var(--ice);
-}
-.compare-labels > div:last-child {
-  text-align: center;
-}
-.compare-labels span {
-  min-width: clamp(78px, 8vw, 145px);
-}
-.compare-labels small {
-  display: block;
-  color: #cdd9eb;
-  font-size: 11px;
-  letter-spacing: 0.15em;
-  margin-bottom: 2px;
+  flex: 1;
+  max-width: 270px;
+  pointer-events: auto;
+  min-width: 0;
+  overflow: hidden;
 }
 .compare-labels b {
+  flex: 1;
+  text-align: center;
   font: var(--display);
-  font-size: clamp(22px, 2vw, 32px);
+  font-size: clamp(16px, 5vw, 28px);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 #styles button {
   pointer-events: auto;
+  display: grid;
+  place-content: center;
 }
 .compare-labels button {
-  width: 48px;
-  display: grid;
-  place-items: center;
-  align-self: stretch;
+  width: clamp(44px, 8vw, 60px);
+  height: clamp(50px, 7dvh, 64px);
+  flex: none;
+  color: var(--ice);
 }
-#previous-look svg {
+.compare-labels button:first-child svg {
   transform: rotate(180deg);
 }
 .compare-actions {
-  justify-content: center;
-  gap: 10px;
-  bottom: max(4dvh, env(safe-area-inset-bottom));
+  bottom: max(3dvh, env(safe-area-inset-bottom));
 }
-.compare-actions button {
-  height: clamp(50px, 7dvh, 76px);
+.compare-actions .launch {
+  height: clamp(48px, 7dvh, 64px);
   margin: 0;
-  padding: 0 18px;
-  justify-content: center;
-}
-#style-apply {
-  width: min(60vw, 290px);
-  font-size: clamp(21px, 2vw, 32px);
+  padding: 0;
+  flex: 1;
+  max-width: 240px;
+  font-size: clamp(18px, 5vw, 26px);
+  border-radius: 12px;
+  clip-path: none;
+  box-shadow: 0 3px #226da4;
 }
 #style-close {
-  width: min(29vw, 135px);
-  background: #07111fea;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 14px;
-  border: 1px solid #fff6;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
 }
 @media (hover: hover) {
   .compare-labels button:hover, #style-close:hover {
-    background: #314560;
-  }
-}
-@media (max-width: 520px), (max-height: 500px) {
-  .compare-labels > div {
-    min-height: 54px;
-  }
-  .compare-labels > div:first-child {
-    padding: 0 10px;
-  }
-  .compare-labels small {
-    font-size: 10px;
-  }
-  .compare-labels button {
-    width: 44px;
-  }
-  .compare-labels b {
-    font-size: 19px;
+    background: #254560;
+    color: white;
   }
 }

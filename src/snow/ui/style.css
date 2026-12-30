@@ -13,7 +13,3 @@ body[data-summit] > :not(#slope) {
 }
 
 body[data-mounted] { background: #051829; }
-
-body[data-vehicle='snowmobile'] .stance-hint {
-  display: none;
-}

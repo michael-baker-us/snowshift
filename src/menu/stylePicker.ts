@@ -79,67 +79,76 @@ export function stylePicker(
   const dialog = document.createElement('dialog')
   dialog.id = 'styles'
   dialog.setAttribute('aria-label', 'Compare art styles')
+  function picker(side: 'left' | 'right') {
+    const suffix = side === 'left' ? 'left' : 'look'
+    return `
+      <div role="group" aria-label="${side} style">
+        <button id="previous-${suffix}" aria-label="Previous style on the ${side}">${arrow}</button>
+        <b id="${side === 'left' ? 'current-look' : 'next-look'}" aria-live="polite"></b>
+        <button id="following-${suffix}" aria-label="Next style on the ${side}">${arrow}</button>
+      </div>`
+  }
   dialog.innerHTML = `
     <div class="comparison" aria-hidden="true"></div>
     <div class="divider">${icon('m9 7-5 5 5 5m6-10 5 5-5 5')}</div>
-    <input type="range" id="split" aria-label="Reveal selected style" autofocus>
-    <div class="compare-labels">
-      <div><span><small>Selected</small><b id="current-look"></b></span></div>
-      <div>
-        <button id="previous-look" aria-label="Previous preview">${arrow}</button>
-        <span aria-live="polite"><small>Preview</small><b id="next-look"></b></span>
-        <button id="following-look" aria-label="Next preview">${arrow}</button>
-      </div>
-    </div>
+    <input type="range" id="split" aria-label="Reveal left style" autofocus>
+    <div class="compare-labels">${picker('left')}${picker('right')}</div>
     <div class="compare-actions">
-      <button id="style-close">Close</button>
+      <button id="style-apply-left" class="launch"></button>
+      <button id="style-close" aria-label="Close comparison">${icon('m6 6 12 12m0-12L6 18')}</button>
       <button id="style-apply" class="launch"></button>
     </div>`
   document.body.append(dialog)
   const split = el<HTMLInputElement>('#split')
   const shots = el('.comparison')
-  function picture(id: ArtStyle) {
-    return `<picture>
-      <source media="(orientation: portrait)" srcset="${posterURL(course, true, id, camera)}">
-      <img src="${posterURL(course, false, id, camera)}" alt="">
-    </picture>`
-  }
+  const labels = [el('#current-look'), el('#next-look')]
+  const apply = [el('#style-apply-left'), el('#style-apply')]
+  const pair = [active, other]
   function divide() {
     dialog.style.setProperty('--split', split.value + '%')
     split.setAttribute(
       'aria-valuetext',
-      `${split.value}% ${artStyles[active]}, ${100 - split.valueAsNumber}% ${artStyles[other]}`,
+      `${split.value}% ${artStyles[pair[0]]}, ${100 - split.valueAsNumber}% ${artStyles[pair[1]]}`,
     )
   }
-  function preview() {
-    shots.querySelector('picture + picture')?.remove()
-    shots.insertAdjacentHTML('beforeend', picture(other))
-    el('#next-look').textContent = artStyles[other]
-    el('#style-apply').textContent = 'Use ' + artStyles[other]
+  function preview(side: number, id: ArtStyle) {
+    pair[side] = id
+    labels[side].textContent = artStyles[id]
+    apply[side].textContent = 'Use ' + artStyles[id]
+    // Reuse each picture so the current image stays visible while its replacement loads.
+    const picture = shots.children[side]
+    picture.querySelector('source')!.srcset = posterURL(course, true, id, camera)
+    picture.querySelector('img')!.src = posterURL(course, false, id, camera)
     divide()
   }
-  function step(direction: number) {
-    const options = styleOrder.filter((id) => id !== active)
-    other = options[(options.indexOf(other) + direction + options.length) % options.length]
-    preview()
+  for (const [side, controls] of dialog.querySelectorAll('.compare-labels > div').entries()) {
+    function step(direction: number) {
+      const options = styleOrder.filter((id) => id !== pair[1 - side])
+      const index = options.indexOf(pair[side])
+      preview(side, options[(index + direction + options.length) % options.length])
+    }
+    const [previous, next] = controls.querySelectorAll('button')
+    previous.onclick = () => step(-1)
+    next.onclick = () => step(1)
+    apply[side].onclick = () => {
+      dialog.close()
+      select(pair[side])
+    }
   }
   el('#style-open').onclick = () => {
-    el('#current-look').textContent = artStyles[active]
     split.value = '50'
-    shots.innerHTML = picture(active)
-    preview()
+    shots.innerHTML =
+      '<picture><source media="(orientation: portrait)"><img alt=""></picture>'.repeat(2)
+    preview(0, active)
+    preview(1, other)
     dialog.showModal()
   }
   split.oninput = divide
-  el('#previous-look').onclick = () => step(-1)
-  el('#following-look').onclick = () => step(1)
   el('#style-close').onclick = () => dialog.close()
-  el('#style-apply').onclick = () => {
-    dialog.close()
-    select(other)
-  }
   dialog.onclose = () => {
-    if (!dialog.open) shots.replaceChildren()
+    if (dialog.open) return
+    other = pair[1] === active ? pair[0] : pair[1]
+    shots.replaceChildren()
   }
   return { update, dialog, select, setCamera }
 }

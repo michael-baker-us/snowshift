@@ -1,25 +1,7 @@
-import { el } from '../../shared/dom.ts'
 import { Swipes, type Gesture } from './swipes.ts'
 import './touch.css'
 
 const preference = 'wildline.touch'
-const choice = `<div class="touch-choice" role="group" aria-label="Touch controls">
-  <button type="button" data-control="swipes">Swipes</button>
-  <button type="button" data-control="joystick">Joystick</button>
-</div>`
-
-function help(swipe: boolean) {
-  const steer = swipe ? 'Swipe' : 'Drag'
-  const hook = steer + ' sideways, then hook down to slide.'
-  return (
-    hook +
-    '\n↑ Speed · ↓ Brake · Angle ↓ to pick a side.' +
-    '\nHold, then swipe ↑ to jump.' +
-    '\nIn air, ' +
-    steer.toLowerCase() +
-    ' and hold to rotate. Hold still to grab.'
-  )
-}
 
 // Only the gameplay canvas owns swipe gestures.
 export class TouchControls {
@@ -39,7 +21,6 @@ export class TouchControls {
     } catch {
       // Private browsing can still switch modes for this run.
     }
-    el('#controls').insertAdjacentHTML('afterbegin', choice + '<div class="touch-help"></div>')
     document.addEventListener('click', (e) => {
       const button = (e.target as Element).closest<HTMLButtonElement>('[data-control]')
       if (!button) return
@@ -81,16 +62,5 @@ export class TouchControls {
         'aria-pressed',
         String(button.dataset.control === document.body.dataset.controls),
       )
-    for (const hint of document.querySelectorAll('.touch-help')) {
-      hint.textContent = help(this.enabled)
-      const stance = document.createElement('span')
-      stance.className = 'stance-hint'
-      stance.textContent = ' · Double-tap to switch stance'
-      hint.prepend('Tap for downhill', stance, '\n')
-      const landing = document.createElement('span')
-      landing.className = 'stance-hint'
-      landing.textContent = '\nTap in the air to change your landing stance.'
-      hint.append(landing)
-    }
   }
 }

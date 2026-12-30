@@ -1,5 +1,14 @@
 // Real seconds per game day. The first step holds the current sky.
-export const dayLengths = [0, 86400, 3600, 1800, 600, 300, 120, 60, 30]
+export const dayLengths = [0, 86400, 3600, 1800, 600, 300, 180, 120, 60, 30]
+
+// Store seconds so inserting a preset never changes a rider's saved day.
+export function dayRate(seconds: string | null, oldIndex: string | null) {
+  const legacy = [0, 86400, 3600, 1800, 600, 300, 120, 60, 30]
+  const duration = seconds ?? (oldIndex === null ? undefined : legacy[Number(oldIndex)])
+  const rate = dayLengths.indexOf(Number(duration))
+  return rate < 0 ? dayLengths.indexOf(180) : rate
+}
+
 export const startHours = {
   dawn: 5.5,
   golden: 6.4,

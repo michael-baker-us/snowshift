@@ -4,11 +4,13 @@ import { selectedRider, saveRider } from '../../game/riders.ts'
 import { el } from '../../shared/dom.ts'
 import { styleIcons } from '../../shared/rideIcons.ts'
 import { remember, savedSlider } from '../../shared/preferences.ts'
-import { startHours, rateLabel } from '../atmosphere/day.ts'
+import { dayLengths, dayRate, startHours, rateLabel } from '../atmosphere/day.ts'
 import { localWind, readForecast, saveForecast, lightNames, weatherNames } from '../atmosphere/climate.ts'
+import { bindControlGuide } from './controlGuide.ts'
 import type { GameInput } from '../types.ts'
 
 export function bindSettings(input: GameInput) {
+  bindControlGuide(input)
   const wind = localWind[input.level]
   const initial = readForecast(input.level, query)
   const rides = document.querySelectorAll<HTMLButtonElement>('[data-ride]')
@@ -85,11 +87,31 @@ function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'
     input.cloudSpeed = value / 100
     el('#cloudRate').textContent = input.cloudSpeed + '×'
   })
-  savedSlider('timeSpeed', (value) => {
-    input.timeSpeed = value
-    el('#timeRate').textContent = rateLabel(value)
-    el('#timeSpeed').setAttribute('aria-valuetext', rateLabel(value))
-  })
+  const time = el<HTMLInputElement>('#timeSpeed')
+  time.max = String(dayLengths.length - 1)
+  try {
+    time.valueAsNumber = dayRate(
+      localStorage.getItem('downhill.dayLength'),
+      localStorage.getItem('downhill.timeSpeed'),
+    )
+  } catch {
+    time.valueAsNumber = dayRate(null, null)
+  }
+  function syncTime() {
+    input.timeSpeed = time.valueAsNumber
+    const label = rateLabel(input.timeSpeed)
+    el('#timeRate').textContent = label
+    time.setAttribute('aria-valuetext', label)
+  }
+  syncTime()
+  time.oninput = syncTime
+  time.onchange = () => {
+    try {
+      localStorage.setItem('downhill.dayLength', String(dayLengths[time.valueAsNumber]))
+    } catch {
+      // Keep the chosen rate for this run when storage is unavailable.
+    }
+  }
   savedSlider('sensitivity', (value) => {
     preferences.sensitivity = value / 100
     el('#percent').textContent = value + '%'
@@ -97,6 +119,15 @@ function rideSettings(input: Pick<GameInput, 'cloudSpeed' | 'timeSpeed' | 'zoom'
   el('#zoom').oninput = () => {
     input.zoom = el<HTMLInputElement>('#zoom').valueAsNumber / 100
     el('#ratio').textContent = Number(input.zoom.toFixed(2)) + '×'
+  }
+  for (const slider of document.querySelectorAll<HTMLInputElement>('#pause input[type=range]')) {
+    const fill = () => {
+      const min = Number(slider.min)
+      const fraction = (slider.valueAsNumber - min) / (Number(slider.max) - min)
+      slider.style.setProperty('--fill', fraction * 100 + '%')
+    }
+    fill()
+    slider.addEventListener('input', fill)
   }
   return preferences
 }
@@ -217,7 +248,9 @@ export function bindArtStyle(
 // Leave the tabs and Resume anchored even when the viewport is short.
 export function pauseMenu(dialog: HTMLDialogElement) {
   const tabs = [...dialog.querySelectorAll<HTMLButtonElement>('[data-settings]')]
+  const guide = el<HTMLDetailsElement>('#ride-guide')
   function select(active: HTMLButtonElement) {
+    guide.open = false
     for (const tab of tabs) {
       const selected = tab === active
       tab.setAttribute('aria-pressed', String(selected))

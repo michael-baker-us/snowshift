@@ -46,7 +46,7 @@ document.body.innerHTML = `
 <header>
  <div class="word">
   <img src="./snowshift.svg" alt="">
-  <span>Snowshift<span class="tagline">One run. Five art styles.</span></span>
+  <span><span class="snow-initial">S</span>nowshift<span class="tagline">One run. Five art styles.</span></span>
  </div>
  <div class="menu-tools">
   <button id="change-camera" aria-label="Switch camera" aria-keyshortcuts="C">${icon('camera')}<span></span></button>
