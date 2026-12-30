@@ -149,7 +149,9 @@ export function forest(
   let lastShed = -1
   const trees: Prop[] = []
   const piste = { miniature, tiles: lists, rebuilt: false }
+  const parkView = { view, sunlight, eyeZ: 0 }
   return {
+    parkView,
     syncWake,
     // Keep impacts and tree movement, never the old style's meshes.
     snapshot: () => new Map(Array.from(lists, ([id, part]) => [id, part.items])),
@@ -243,6 +245,7 @@ export function forest(
         sun.updateMatrixWorld()
         sun.target.updateMatrixWorld()
         sun.shadow.updateMatrices(sun)
+        parkView.eyeZ = camera.position.z
         frustum(view, camera)
         frustum(sunlight, sun.shadow.camera)
       }

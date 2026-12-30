@@ -1,3 +1,4 @@
+import { venueBatch, venueFade, type ParkView } from './venueBatch.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { pigment } from './pigment.ts'
 import { modelMesh } from '../rendering/models.ts'
@@ -65,8 +66,8 @@ export function venueMaterial(
   const distance = cameraPosition.z.sub(positionWorld.z)
   const noise = interleavedGradientNoise(screenCoordinate)
   const behind = positionWorld.z.sub(origin)
-  material.maskNode = smoothstep(125, 182, distance)
-    .max(smoothstep(0.7, 3.4, behind))
+  material.maskNode = smoothstep(125, venueFade.ahead, distance)
+    .max(smoothstep(0.7, venueFade.behind, behind))
     .lessThanEqual(noise)
   material.maskShadowNode = smoothstep(
     shadowRange.casterFull,
@@ -113,11 +114,13 @@ export function stands(
   )
   const slots = 4
   function batch(name: string) {
-    const mesh = new T.InstancedMesh(modelMesh(models, name).geometry, mat, 2 * slots)
-    mesh.castShadow = mesh.receiveShadow = true
-    mesh.frustumCulled = false
-    scene.add(mesh)
-    return mesh
+    return venueBatch(
+      scene,
+      modelMesh(models, name).geometry,
+      mat,
+      2 * slots,
+      modelMesh(models, name + 'Far').geometry,
+    )
   }
   const towers = batch('Floodlight')
   const seats = batch('Gallery')
@@ -143,22 +146,17 @@ export function stands(
   scene.add(halos)
   const matrix = new T.Matrix4()
   let previous: number
-  return (sled: Position) => {
-    cheer.value = smoothstepCheer(sled)
-    // Reject entire structures once clear of the shadow map or beyond
-    // the fog fade. Keep one update interval in reserve ahead of the eye.
-    const start = Math.floor(sled.d / 8) * 8
-    if (previous === start) return
-    previous = start
+  let count = 0
+  function layout(start: number) {
     const index = Math.floor((start - 16) / parkLength)
-    let count = 0,
-      lamps = 0
+    count = 0
+    let lamps = 0
     for (let i = 0; i < slots; i++) {
       const base = (index + i) * parkLength
       for (const { x, d } of galleries(index + i)) {
         if (base + d < start - 16 || base + d > start + 198) continue
         const y = parkHeight(x, d + base)
-        seats.setMatrixAt(
+        seats.set(
           count++,
           matrix.makeRotationY((-Math.sign(x) * Math.PI) / 2).setPosition(x, y, -base - d),
         )
@@ -169,13 +167,22 @@ export function stands(
           d = base + local
         if (d < start - 16 || d > start + 198) continue
         const y = parkHeight(x, d)
-        towers.setMatrixAt(lamps, matrix.makeRotationY(-side * 0.63).setPosition(x, y, -d))
+        towers.set(lamps, matrix.makeRotationY(-side * 0.63).setPosition(x, y, -d))
         halos.setMatrixAt(lamps++, matrix.makeTranslation(x - side * 0.46, y + 12.2, -d + 1.13))
       }
     }
-    seats.count = count
-    halos.count = towers.count = lamps
-    for (const mesh of [towers, seats, halos]) mesh.instanceMatrix.needsUpdate = true
+    halos.count = lamps
+    halos.instanceMatrix.needsUpdate = true
+  }
+  return (sled: Position, view: ParkView) => {
+    cheer.value = smoothstepCheer(sled)
+    const start = Math.floor(sled.d / 8) * 8
+    if (previous !== start) {
+      previous = start
+      layout(start)
+    }
+    towers.update(halos.count, sled.d, view)
+    seats.update(count, sled.d, view)
   }
 }
 

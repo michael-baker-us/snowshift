@@ -16,6 +16,17 @@ export function styleHeadroom(previous: number, elapsed: number, cpuMs: number) 
   return elapsed <= 1 / 27 && cpuMs <= 7 ? previous + 1 : 0
 }
 
+// A high-DPI viewport already samples above CSS resolution. Avoid stacking
+// four MSAA samples on top of every HDR and depth buffer. Keep native 1080p
+// on a standard-density display.
+export function desktopSampling(width: number, height: number, dpr: number) {
+  const dense = dpr > 1.25
+  return {
+    antialias: !dense && width * height <= 1_800_000,
+    pixels: dense ? 1_800_000 : 1920 * 1080,
+  }
+}
+
 export function renderRatio(
   width: number,
   height: number,

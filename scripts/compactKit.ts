@@ -76,3 +76,52 @@ export async function compactKit(doc: Document) {
     for (const part of node.getMesh()?.listPrimitives() ?? []) reduce(part, node.getName())
   }
 }
+
+// The near and distant stands share the Blender vertex streams. Only ship
+// extra indices. Keep UV seams (lamps, fans and metal) and limit geometric
+// error to seven centimetres, roughly one pixel at the switch distance.
+export async function summitDetail(doc: Document) {
+  await simplify.ready
+  const root = doc.getRoot()
+  for (const name of ['Gallery', 'Floodlight']) {
+    const part = root
+      .listNodes()
+      .find((node) => node.getName() === name)!
+      .getMesh()!
+      .listPrimitives()[0]
+    const original = part.getIndices()!
+    const position = part.getAttribute('POSITION')!.getArray()
+    const normals = part.getAttribute('NORMAL')!.getArray()
+    const uv = part.getAttribute('TEXCOORD_0')!.getArray()
+    if (!(
+      position instanceof Float32Array &&
+      normals instanceof Float32Array &&
+      uv instanceof Float32Array
+    ))
+      throw new Error('Invalid vertex format for ' + name)
+    const attributes = new Float32Array((position.length / 3) * 5)
+    for (let i = 0; i < position.length / 3; i++) {
+      attributes.set(normals.subarray(3 * i, 3 * i + 3), i * 5)
+      attributes.set(uv.subarray(2 * i, 2 * i + 2), i * 5 + 3)
+    }
+    const [indices] = simplify.simplifyWithAttributes(
+      Uint32Array.from(original.getArray()!),
+      position,
+      3,
+      attributes,
+      5,
+      [0.001, 0.001, 0.001, 0.1, 0.01],
+      null,
+      3000,
+      0.07 / simplify.getScale(position, 3),
+    )
+    const label = name + 'Far'
+    let far = root.listNodes().find((node) => node.getName() === label)
+    if (!far) {
+      const mesh = doc.createMesh(label).addPrimitive(part.clone().setIndices(original.clone()))
+      far = doc.createNode(label).setMesh(mesh)
+      root.listScenes()[0].addChild(far)
+    }
+    far.getMesh()!.listPrimitives()[0].getIndices()!.setArray(Uint16Array.from(indices))
+  }
+}

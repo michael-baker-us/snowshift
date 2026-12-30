@@ -3,7 +3,7 @@ import { NodeIO, Primitive } from '@gltf-transform/core'
 import { EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { readFile, writeFile } from 'node:fs/promises'
-import { compactKit } from './compactKit.ts'
+import { compactKit, summitDetail } from './compactKit.ts'
 import { mobileAlpine, snowKits } from '../src/snow/rendering/kits.ts'
 
 // Keep the original bind space and pivots. Rounding the low float bits
@@ -57,6 +57,7 @@ for (const [name, path] of Object.entries(snowKits)) {
   for (const mesh of doc.getRoot().listMeshes()) {
     for (const part of mesh.listPrimitives()) prepare(part)
   }
+  if (name === 'summit') await summitDetail(doc)
   doc.createExtension(EXTMeshoptCompression).setRequired(true)
   const packed = await io.writeBinary(doc)
   const decoded = await io.readBinary(packed)

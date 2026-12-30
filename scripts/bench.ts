@@ -108,11 +108,14 @@ async function measureMenu(page: Page, mobile: boolean) {
   }
 }
 
-const configs = [
-  ['Chrome', chromium, false, ''],
-  ['WebKit', webkit, true, ''],
-  ['WebKit fallback', webkit, true, '?webgl'],
-] as const
+const retina = process.argv.includes('--retina')
+const configs = retina
+  ? ([['WebKit Retina', webkit, false, '']] as const)
+  : ([
+      ['Chrome', chromium, false, ''],
+      ['WebKit', webkit, true, ''],
+      ['WebKit fallback', webkit, true, '?webgl'],
+    ] as const)
 try {
   for (const [name, engine, mobile, path] of configs) {
     if ((loads || snow) && (!mobile || path)) continue
@@ -126,8 +129,10 @@ try {
           ? { width: 440, height: 956 }
           : mobile
             ? { width: 402, height: 780 }
-            : { width: 1440, height: 900 },
-        deviceScaleFactor: mobile ? 3 : 1,
+            : retina
+              ? { width: 1512, height: 891 }
+              : { width: 1440, height: 900 },
+        deviceScaleFactor: mobile ? 3 : retina ? 2 : 1,
         isMobile: mobile,
         hasTouch: mobile,
       })

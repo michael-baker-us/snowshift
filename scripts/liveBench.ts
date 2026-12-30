@@ -14,7 +14,12 @@ export async function measureLive(page: Page, address: URL) {
   const ride = page.frames().find((frame) => frame.parentFrame())!
   await page.click('#play')
   await ride.waitForSelector('body[data-state=running] #live-style')
-  const results = await ride.evaluate(async (looks) => {
+  const options = {
+    looks: [...styleOrder.slice(1), styleOrder[0]],
+    sustained: process.argv.includes('--sustained'),
+  }
+  const results = await ride.evaluate(async ({ looks, sustained }) => {
+    if (sustained) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))
     const stats =
       document.getElementById('game')!.dataset.renderer === 'WebGPU' ? window.snowDraws : undefined
     const style = document.getElementById('live-style')!
@@ -24,6 +29,7 @@ export async function measureLive(page: Page, address: URL) {
     async function sample(phase: string, ids: string[], count: number, interval: number) {
       const buttons = ids.map((id) => document.getElementById(id)!)
       const gaps: number[] = []
+      const vertices = stats?.vertices ?? 0
       const writes = stats?.writes ?? 0
       const pipelines = stats?.pipelines ?? 0
       const start = last
@@ -61,26 +67,32 @@ export async function measureLive(page: Page, address: URL) {
         phase,
         fps: Math.round((1000 * gaps.length) / (last - start)),
         p95Ms: Math.round(gaps[Math.floor(gaps.length * 0.95)]),
+        p99Ms: Math.round(gaps[Math.floor(gaps.length * 0.99)]),
         maxMs: Math.round(gaps.at(-1)!),
         over33ms: gaps.filter((gap) => gap > 1000 / 30).length,
         worstTapToFrameMs: Math.round(longestResponse) || undefined,
         worstTapToSwapMs: Math.round(longestSwap) || undefined,
+        trianglesK: stats && Math.round((stats.vertices - vertices) / (3000 * gaps.length)),
         writesPerFrame: stats && Math.round((stats.writes - writes) / gaps.length),
         syncPipelines: stats && stats.pipelines - pipelines,
         elapsedMs: Math.round(last - start),
       }
     }
     results.push(await sample('drop', [], 1, 1500))
-    results.push(await sample('cruise', [], 1, 2100))
-    for (const id of controls) {
-      const count = id === 'camera' ? 4 : id === 'live-rider' ? 6 : 7
-      results.push(await sample(id, [id], count, 420))
+    results.push(await sample('cruise', [], 1, sustained ? 8500 : 2100))
+    if (sustained) {
+      for (const label of looks) results.push(await sample(label, ['live-style'], 1, 3300))
+    } else {
+      for (const id of controls) {
+        const count = id === 'camera' ? 4 : id === 'live-rider' ? 6 : 7
+        results.push(await sample(id, [id], count, 420))
+      }
+      results.push(await sample('mixed', controls, 8, 180))
+      results.push(await sample('styles', ['live-style'], looks.length, 1050))
     }
-    results.push(await sample('mixed', controls, 8, 180))
-    results.push(await sample('styles', ['live-style'], looks, 1050))
-    results.push(await sample('burst', [...controls, 'live-style'], looks, 135))
+    results.push(await sample('burst', [...controls, 'live-style'], looks.length, 135))
     results.push(await sample('recovery', [], 1, 2000))
     return results
-  }, styleOrder.length)
+  }, options)
   console.table(results)
 }

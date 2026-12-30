@@ -1,3 +1,5 @@
+import { venueBatch, type ParkView } from './venueBatch.ts'
+import { staticTexture } from '../rendering/staticTexture.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { pigment } from './pigment.ts'
 import { compact } from '../../game/launch.ts'
@@ -36,7 +38,7 @@ function canvas(width: number, height: number) {
 }
 
 // Paint in course metres. The same world UVs run across both snow meshes.
-export function courseDye() {
+export const courseDye = staticTexture(() => {
   const ctx = compact ? canvas(192, 2048) : canvas(384, 4096)
   ctx.fillStyle = 'black'
   ctx.fillRect(0, 0, 384, 4096)
@@ -149,11 +151,11 @@ export function courseDye() {
   dye.wrapT = T.RepeatWrapping
   dye.anisotropy = 4
   return dye
-}
+})
 
 // Course textiles use a single atlas. Long rows cover the 6 m barrier
 // panels, double-height rows wrap around the five pairs of feather flags.
-function graphics() {
+const graphics = staticTexture(() => {
   const c = compact ? canvas(512, 1024) : canvas(1024, 2048)
   if (compact) c.scale(0.5, 0.5)
   const navy = '#091e37',
@@ -252,7 +254,7 @@ function graphics() {
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
   return tex
-}
+})
 
 function textileGeometry() {
   const positions: number[] = [],
@@ -440,6 +442,28 @@ function textileGeometry() {
   return { fences, flag, distancePosts, display, build }
 }
 
+// Immutable course geometry is identical in every art style. Each renderer
+// owns its instance buffers and materials, including its live wind uniforms.
+let textiles: ReturnType<typeof buildTextiles> | undefined
+function buildTextiles() {
+  const rails = textileGeometry()
+  for (const side of [-1, 1]) rails.fences(side)
+  const fence = rails.build()
+  const markers = jumps.map(({ width, lip, table, landing }, index) => {
+    const flags = textileGeometry()
+    for (const side of [-1, 1]) {
+      flags.flag(side, side * (width + 0.36), lip, 4.8 + index * 0.37, 5 + 2 * index)
+      flags.flag(side, side * (landingWidth + 0.52), lip + table, 3.55, index === 4 ? 3 : 2)
+      flags.distancePosts(side, lip, table, landing)
+    }
+    const row = 5 + 2 * index
+    for (const sign of parkBoards)
+      if (sign.row === row) flags.display(sign.side, sign.d, row, sign.big)
+    return flags.build()
+  })
+  return { fence, markers }
+}
+
 export function venue(
   scene: T.Object3D,
   air: Air,
@@ -472,50 +496,34 @@ export function venue(
   mat.normalNode = normalFlat
   mat.maskShadowNode = (mat.maskShadowNode as T.Node<'bool'>).and(print.a.greaterThan(0.25))
 
-  function batch(geo: T.BufferGeometry, count: number) {
-    const mesh = new T.InstancedMesh(geo, mat, count)
-    mesh.frustumCulled = false
-    mesh.castShadow = mesh.receiveShadow = true
-    scene.add(mesh)
-    return mesh
-  }
-  // Each group moves only after its landing has passed the camera.
-  // A long jump and the trackside scenery can cross different tile seams.
-  const rails = textileGeometry()
-  for (const side of [-1, 1]) rails.fences(side)
-  const fence = batch(rails.build(), 5)
-  const markers = jumps.map(({ width, lip, table, landing }, index) => {
-    const flags = textileGeometry()
-    for (const side of [-1, 1]) {
-      flags.flag(side, side * (width + 0.36), lip, 4.8 + index * 0.37, 5 + 2 * index)
-      flags.flag(side, side * (landingWidth + 0.52), lip + table, 3.55, index === 4 ? 3 : 2)
-      flags.distancePosts(side, lip, table, landing)
-    }
-    const row = 5 + 2 * index
-    for (const sign of parkBoards)
-      if (sign.row === row) flags.display(sign.side, sign.d, row, sign.big)
-    return batch(flags.build(), 1)
-  })
+  const shapes = (textiles ??= buildTextiles())
+  const strips = 5
+  const fence = venueBatch(scene, shapes.fence, mat, strips)
+  const markers = shapes.markers.map((geometry) => venueBatch(scene, geometry, mat, 1))
   const matrix = new T.Matrix4()
   let first: number
-  return (s: Sled) => {
-    origin.value = -s.d
-    wind.value = Math.tanh(air.flow.at(s.x, s.d, 5) * 0.16)
-    const start = Math.floor((s.d - 20) / parkLength)
-    arrangeStands(s)
-    if (first === start) return
-    first = start
-    for (let i = 0; i < fence.count; i++) {
+  function layout(first: number) {
+    for (let i = 0; i < strips; i++) {
       const d = (first + i) * parkLength
-      fence.setMatrixAt(i, matrix.makeTranslation(0, -0.315 * d, -d))
+      fence.set(i, matrix.makeTranslation(0, -0.315 * d, -d))
     }
-    fence.instanceMatrix.needsUpdate = true
     for (const [i, marker] of markers.entries()) {
       const jump = jumps[i]
       const end = jump.lip + jump.table + jump.landing
       const offset = parkCycle * Math.ceil((first * parkLength - end) / parkCycle)
-      marker.setMatrixAt(0, matrix.makeTranslation(0, -0.315 * offset, -offset))
-      marker.instanceMatrix.needsUpdate = true
+      marker.set(0, matrix.makeTranslation(0, -0.315 * offset, -offset))
     }
+  }
+  return (s: Sled, view: ParkView) => {
+    origin.value = -s.d
+    wind.value = Math.tanh(air.flow.at(s.x, s.d, 5) * 0.16)
+    const start = Math.floor((s.d - 20) / parkLength)
+    arrangeStands(s, view)
+    if (first !== start) {
+      first = start
+      layout(start)
+    }
+    fence.update(strips, s.d, view)
+    for (const marker of markers) marker.update(1, s.d, view)
   }
 }

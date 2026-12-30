@@ -1,6 +1,6 @@
 import { compact, mobile, limited, recovery, loadFailed } from '../../game/launch.ts'
 import { readStyle, type ArtStyle } from '../../shared/art.ts'
-import { artResolution, renderRatio } from '../../game/quality.ts'
+import { artResolution, desktopSampling, renderRatio } from '../../game/quality.ts'
 import * as T from 'three/webgpu'
 
 // Level modules are imported after the startup recovery check.
@@ -16,7 +16,10 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
   const params = new URLSearchParams(location.search)
   const renderer = new T.WebGPURenderer({
     canvas,
-    antialias: !compact && style !== 'pixel',
+    antialias:
+      !compact &&
+      style !== 'pixel' &&
+      desktopSampling(innerWidth, innerHeight, devicePixelRatio).antialias,
     alpha: false,
     powerPreference: 'high-performance',
     forceWebGL: recovery || params.has('webgl') || !navigator.gpu,
@@ -76,15 +79,15 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
 
 export type Display = Awaited<ReturnType<typeof createRenderer>>
 
-export function pixelRatio(style: ArtStyle, maxRatio: number, pixelBudget: number, scale = 1) {
+export function pixelRatio(style: ArtStyle, scale = 1) {
   if (style === 'pixel') return Math.min(0.31, 380 / Math.max(innerWidth, innerHeight))
   // Leave room for the extra color and depth surfaces on phones.
   const ratio = renderRatio(
     innerWidth,
     innerHeight,
     devicePixelRatio,
-    maxRatio,
-    pixelBudget,
+    2,
+    desktopSampling(innerWidth, innerHeight, devicePixelRatio).pixels,
     compact,
     limited || recovery,
   )

@@ -142,10 +142,17 @@ export async function createScene(
     pipeline,
     compilePasses,
     setMountain,
+    // Run the environment convolution as its own task. PMREMNode uses
+    // the same cache later when building the first reflective material.
+    prepareReflections() {
+      const frame = new T.NodeFrame()
+      frame.renderer = display.renderer
+      frame.updateBeforeNode(new T.PMREMNode(environment))
+    },
     arrangePark(s: Sled) {
       if (!inPark) return
       rails?.(s.d)
-      arrange!(s)
+      arrange!(s, course.parkView)
     },
   }
 }

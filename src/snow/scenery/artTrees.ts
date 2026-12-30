@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 
 // Warp the illustrated crown around the stem. The narrower side shells
 // catch oblique views and shadows while leaving the main silhouette intact.
-export function artTree(variant: number, winter: boolean, miniature = false) {
+export function artTree(variant: number, winter: boolean, miniature = false, near = true) {
   const geometry = new T.BufferGeometry()
   const positions: number[] = [],
     uv: number[] = [],
@@ -10,8 +10,9 @@ export function artTree(variant: number, winter: boolean, miniature = false) {
     indices: number[] = []
   const height = winter ? 11.3 : 13.8
   const width = miniature ? (variant === 1 ? 5.38 : 6.49) : winter ? 8.6 : 9.2
-  const columns = 6,
-    rows = winter ? 9 : 5
+  const columns = 6
+  // Shells are straight vertically. Only the wind needs intermediate rows.
+  const rows = near ? 5 : 3
   for (let side = -1; side <= 1; side++) {
     const angle = (side * Math.PI) / 3
     const span = width * (side && winter ? 0.77 : 1)

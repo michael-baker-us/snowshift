@@ -3,7 +3,7 @@ import type { SnowLevel } from '../terrain/levels.ts'
 import { snowKits, rideKits, takeKit } from './kits.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { pineReflection } from '../scenery/polyPine.ts'
-import { loadCloudDeck, textureURL, textures as loader } from './textures.ts'
+import { loadCloudDeck, loadTexture, textureURL } from './textures.ts'
 import { compact } from '../../game/launch.ts'
 import reflection from '../../assets/mobile/reflection.jpg'
 import * as T from 'three/webgpu'
@@ -22,7 +22,7 @@ import furrowURL from '../../assets/surfaces/bark-normal.jpg'
 // projected in object coordinates, so the grain follows each moving branch.
 async function loadSurfaces() {
   const [rock, rockNormal, timber, bark, barkNormal] = await Promise.all(
-    [rockURL, normalURL, timberURL, barkURL, furrowURL].map((url) => loader.loadAsync(url)),
+    [rockURL, normalURL, timberURL, barkURL, furrowURL].map(loadTexture),
   )
   for (const map of [rock, rockNormal, timber, bark, barkNormal]) {
     map.wrapS = map.wrapT = T.RepeatWrapping
@@ -63,8 +63,8 @@ export function mountainAssets(includePark: boolean, level: SnowLevel) {
     })
     return scene
   }
-  const powder = loader.loadAsync(grain)
-  const spindrift = loader.loadAsync(densityAtlas)
+  const powder = loadTexture(grain)
+  const spindrift = loadTexture(densityAtlas)
   return async function load(style: ArtStyle) {
     const terrain = landscape(level, style)
     const miniature = style === 'miniature'
@@ -85,13 +85,13 @@ export function mountainAssets(includePark: boolean, level: SnowLevel) {
       driftMap,
     ] = await Promise.all([
       model(alpine),
-      loader.loadAsync(terrain.backdrop ? textureURL(terrain.backdrop) : reflection),
-      terrain.trees ? loader.loadAsync(textureURL(terrain.trees)) : pineReflection(),
+      loadTexture(terrain.backdrop ? textureURL(terrain.backdrop) : reflection),
+      terrain.trees ? loadTexture(textureURL(terrain.trees)) : pineReflection(),
       model(aggregate),
       model(rider),
       style === 'original' ? loadSurfaces() : null,
       includePark ? model(snowKits.summit.href) : null,
-      !poly && (compact || miniature) ? loader.loadAsync(reflection) : null,
+      !poly && (compact || miniature) ? loadTexture(reflection) : null,
       loadCloudDeck(terrain.clouds),
       miniature ? model(snowKits.miniature.href) : null,
       powder,

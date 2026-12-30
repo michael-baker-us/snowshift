@@ -1,21 +1,32 @@
 import { BufferAttribute, type BufferGeometry } from 'three/webgpu'
-import { length, pisteColumns } from '../terrain/course.ts'
+import { length, pisteOffsets } from '../terrain/course.ts'
+import { inPark } from '../terrain/park.ts'
+
+// Keep the same samples under every jump, rail, spectator and tree on
+// the banks. Beyond them the park is an unrideable, nearly linear slope.
+// Keep the outermost vertex and the same width for the horizon fade.
+const parkOffsets = pisteOffsets.filter(
+  (x, i) => Math.abs(x) <= 45 || Math.min(i, pisteOffsets.length - 1 - i) % 9 === 0,
+)
+export function snowColumns() {
+  return inPark ? parkOffsets : pisteOffsets
+}
 
 // All tiles have the same topology. Keep a second range for the distant
 // slope that spans three rows at a time but retains every vertex along the
 // adjoining edges. Switching detail then only changes the draw parameters.
-const indicesPerRow = (pisteColumns - 1) * 6
-function indices(rows: number) {
-  const Index = rows * pisteColumns >= 65535 ? Uint32Array : Uint16Array
+function indices(rows: number, columns: number) {
+  const indicesPerRow = (columns - 1) * 6
+  const Index = rows * columns >= 65535 ? Uint32Array : Uint16Array
   const full = (rows - 1) * indicesPerRow
   const data = new Index(full + Math.ceil((rows - 1) / 3) * indicesPerRow)
   let offset = 0
   for (const stride of [1, 3]) {
     for (let j = 0; j < rows - 1; j += stride) {
       const next = Math.min(j + stride, rows - 1)
-      for (let i = 1; i < pisteColumns; i++) {
-        const a = j * pisteColumns + i,
-          b = next * pisteColumns + i
+      for (let i = 1; i < columns; i++) {
+        const a = j * columns + i,
+          b = next * columns + i
         data[offset++] = a - 1
         data[offset++] = a
         data[offset++] = b
@@ -25,18 +36,22 @@ function indices(rows: number) {
       }
     }
   }
-  return { data, full }
+  return { data, full, indicesPerRow }
 }
 
-const tile = indices(length * 2 + 1)
+const tileRows = length * 2 + 1
+const mountainTile = indices(tileRows, pisteOffsets.length)
+const parkTile = indices(tileRows, parkOffsets.length)
 export function finishPiste(geometry: BufferGeometry, rows: number) {
-  const { data, full } = rows === length * 2 + 1 ? tile : indices(rows)
+  const { data, full } =
+    rows === tileRows ? (inPark ? parkTile : mountainTile) : indices(rows, snowColumns().length)
   geometry.setIndex(new BufferAttribute(data, 1))
   geometry.setDrawRange(0, full)
 }
 
 export function drawPiste(geometry: BufferGeometry, skip: number, distant: boolean) {
-  const start = skip * 2 * indicesPerRow
+  const tile = inPark ? parkTile : mountainTile
+  const start = skip * 2 * tile.indicesPerRow
   if (distant) geometry.setDrawRange(tile.full, tile.data.length - tile.full)
   else geometry.setDrawRange(start, Math.max(0, tile.full - start))
 }
@@ -44,7 +59,7 @@ export function drawPiste(geometry: BufferGeometry, skip: number, distant: boole
 // Integrate area-weighted face normals while the streamer has this pair of
 // rows in cache. A completed row never needs to be visited by a later batch.
 export function normalRow(p: Float32Array, out: Float32Array, row: number, last: boolean) {
-  const pitch = pisteColumns * 3
+  const pitch = snowColumns().length * 3
   const start = (row - 1) * pitch
   function face(a: number, b: number, c: number) {
     const ux = p[b] - p[a],
@@ -88,6 +103,7 @@ export function drawRear(
   back: number,
   visibleFrom: number,
 ) {
+  const { indicesPerRow } = inPark ? parkTile : mountainTile
   const first = Math.max(0, Math.floor((visibleFrom - start) * 2))
   const last = Math.min(length, back - start) * 2
   if (first >= last) return false

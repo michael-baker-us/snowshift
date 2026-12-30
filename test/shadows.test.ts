@@ -6,6 +6,7 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
+  type WebGPURenderer,
   type Node,
 } from 'three/webgpu'
 import type { Position } from '../src/snow/types.ts'
@@ -17,7 +18,7 @@ import { float, vec3 } from 'three/tsl'
 import { forest } from '../src/snow/scenery/forest.ts'
 import { weather } from '../src/snow/atmosphere/weather.ts'
 import { SnowWake } from '../src/snow/surface/wake.ts'
-import { shadowRange, shadowRig } from '../src/snow/rendering/shadows.ts'
+import { shadowRange, shadowRig, warmOutput } from '../src/snow/rendering/shadows.ts'
 import { cableY, liftProfile } from '../src/snow/scenery/lift.ts'
 import { center, height } from '../src/snow/terrain/heightfield.ts'
 import { length, section } from '../src/snow/terrain/course.ts'
@@ -191,4 +192,38 @@ test('shadow ordering keeps the correct wind and fade data attached to each tree
   assert.equal(batch.instanceMatrix.array[44], 45)
   assert.equal(wind.getY(2), 2)
   assert.equal(fade.getX(2), 0)
+})
+
+test('standby output binds geometry without drawing it and restores state after an error', () => {
+  const scene = new Scene()
+  const sun = new DirectionalLight()
+  const mesh = new Mesh(new BoxGeometry())
+  mesh.geometry.setDrawRange(12, 18)
+  scene.add(sun, mesh)
+  const previous = () => {}
+  let hook: ReturnType<WebGPURenderer['getRenderObjectFunction']> = previous
+  let calls = 0
+  const renderer = {
+    getRenderObjectFunction: () => hook,
+    setRenderObjectFunction: (next: typeof hook) => {
+      hook = next
+    },
+    renderObject() {
+      calls++
+      assert.equal(mesh.geometry.drawRange.count, 0)
+      assert.equal(sun.shadow.autoUpdate, false)
+      throw new Error('interrupted handoff')
+    },
+  } as unknown as WebGPURenderer
+  assert.throws(
+    () =>
+      warmOutput(renderer, scene, () => {
+        Reflect.apply(hook!, renderer, [mesh, scene, sun.shadow.camera, mesh.geometry])
+      }),
+    /interrupted handoff/,
+  )
+  assert.equal(calls, 1)
+  assert.equal(hook, previous)
+  assert.equal(sun.shadow.autoUpdate, true)
+  assert.deepEqual(mesh.geometry.drawRange, { start: 12, count: 18 })
 })

@@ -21,7 +21,22 @@ if (compact) {
   manager.setURLModifier((url) => urls.get(url) ?? url)
 }
 
-export const textures = new TextureLoader(manager)
+const loader = new TextureLoader(manager)
+
+// onload only guarantees that the bytes arrived. Wait for decode away
+// from the render task, before copyExternalImageToTexture can force it.
+export async function loadTexture(url: string) {
+  const map = await loader.loadAsync(url)
+  const image = map.image as HTMLImageElement
+  if (image.decode) {
+    try {
+      await image.decode()
+    } catch (error) {
+      if (!image.naturalWidth) throw error
+    }
+  }
+  return map
+}
 
 export function textureURL(path: string) {
   const url = source['../../assets/' + path]
@@ -31,7 +46,7 @@ export function textureURL(path: string) {
 
 export async function loadCloudDeck(path: string | null) {
   if (!path) return null
-  const map = await textures.loadAsync(textureURL(path))
+  const map = await loadTexture(textureURL(path))
   map.colorSpace = SRGBColorSpace
   map.wrapS = MirroredRepeatWrapping
   return map

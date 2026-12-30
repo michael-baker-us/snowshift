@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   artResolution,
+  desktopSampling,
   limitedHardware,
   mobileDisplay,
   renderRatio,
@@ -97,7 +98,10 @@ test('mobile buffers are bounded from first draw in either orientation', () => {
   }
   assert.equal(renderRatio(440, 956, 3, 2, 2800000, true, false), 1.25)
   assert.equal(renderRatio(440, 956, 1, 2, 2800000, true, false), 1)
-  assert.equal(renderRatio(1280, 720, 2, 1.5, 2048000, false, false), Math.sqrt(2048000 / (1280 * 720)))
+  assert.equal(
+    renderRatio(1280, 720, 2, 1.5, 2048000, false, false),
+    Math.sqrt(2048000 / (1280 * 720)),
+  )
 })
 
 test('coarse resource hints select reduced assets without treating missing data as a weak GPU', () => {
@@ -120,4 +124,14 @@ test('a brief dip holds supersampling while persistent missed frames reduce it',
   for (let i = 0; i < 6; i++) assert.equal(adjust(60), 1)
   for (let i = 0; i < 6; i++) adjust(40)
   assert.equal(adjust(40), 0.86)
+})
+
+test('Retina and large desktops avoid stacked MSAA without shrinking standard 1080p', () => {
+  const retina = desktopSampling(1512, 891, 2)
+  assert.equal(retina.antialias, false)
+  assert.ok(retina.pixels < 2_000_000)
+  const hd = desktopSampling(1920, 1080, 1)
+  assert.equal(hd.antialias, false)
+  assert.equal(renderRatio(1920, 1080, 1, 2, hd.pixels, false, false), 1)
+  assert.equal(desktopSampling(1440, 900, 1).antialias, true)
 })

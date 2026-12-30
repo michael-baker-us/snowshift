@@ -19,7 +19,7 @@ import { createScene, yieldToBrowser } from './scene.ts'
 import { Conditions, weatherBank } from './atmosphere/conditions.ts'
 import { createRenderer, pixelRatio, initialStyle } from './rendering/renderer.ts'
 import { styleSlot } from './rendering/styleSlot.ts'
-import { compileMachineShadows } from './rendering/shadows.ts'
+import { compileMachineShadows, warmShadows, warmOutput } from './rendering/shadows.ts'
 import { nextStyle, type ArtStyle } from '../shared/art.ts'
 
 export async function createWorld(
@@ -51,6 +51,14 @@ export async function createWorld(
   })
   type Graphics = typeof graphics
   const standby = styleSlot(stage, (scene) => scene.display.dispose())
+  let retiring = Promise.resolve()
+  let pending:
+    | {
+        next: Graphics
+        resolve: (applied: boolean) => void
+        reject: (reason: unknown) => void
+      }
+    | undefined
   let warmFrames = 0,
     predicted = false
   const physics = new PhysicsClock(tick)
@@ -89,7 +97,7 @@ export async function createWorld(
   }
   function size({ display, sky }: Graphics, scale = 1) {
     sky.resize(portrait)
-    const ratio = pixelRatio(display.style, 2, 2800000, scale)
+    const ratio = pixelRatio(display.style, scale)
     const renderer = display.renderer
     if (
       renderer.getPixelRatio() !== ratio ||
@@ -284,9 +292,9 @@ export async function createWorld(
     if (target === graphics) course.syncWake(s, distance, machine.rotation.y)
     course.sightLine(s, camera, isometric)
     signs(s.d)
-    target.arrangePark(s)
     const sun = updateLighting(time, s, machine, camera, dt, isometric)
     course.update(player, time, dt, fx.release, camera, sun)
+    target.arrangePark(s)
     if (target === graphics) {
       if (pipeline && playing) lens.project(camera, s)
       else lens.flow.setScalar(0)
@@ -304,7 +312,10 @@ export async function createWorld(
     update(0, false)
     await compile(graphics)
   }
-  async function compile({ scene, display, machine, pose, mistScene, art, compilePasses }: Graphics) {
+  async function compile(
+    { scene, display, machine, pose, mistScene, art, compilePasses }: Graphics,
+    pause?: () => Promise<void>,
+  ) {
     // Hidden outfits, equipment and weather sprites need pipelines too.
     // Include them in the async compile only, never in the visible draw.
     const hidden = pose.root.children.filter((part) => !part.visible)
@@ -323,7 +334,10 @@ export async function createWorld(
         else if (compilePasses) await compilePasses()
         else await display.renderer.compileAsync(scene, camera)
       } else if (warmMachine) await display.renderer.compileAsync(machine, camera, scene)
-      if (warmMachine) await compileMachineShadows(display.renderer, scene, machine)
+      if (pause && display.gpu && !standby.requested) {
+        await pause()
+        await warmShadows(display.renderer, scene, pause)
+      } else if (warmMachine) await compileMachineShadows(display.renderer, scene, machine)
     } finally {
       for (const part of hidden) part.visible = false
     }
@@ -342,6 +356,17 @@ export async function createWorld(
     frame(dt, false, angle)
   }
   function frame(elapsed: number, playing: boolean, riderAngle?: number | 'uphill') {
+    // Commit a live switch in place of the next normal render. Drawing
+    // now and again on the scheduled frame doubles the work at the tap.
+    if (pending && playing && elapsed > 0) {
+      const { next, resolve, reject } = pending
+      pending = undefined
+      install(next, true, elapsed).then(resolve, reject)
+      return player
+    }
+    return renderFrame(elapsed, playing, riderAngle)
+  }
+  function renderFrame(elapsed: number, playing: boolean, riderAngle?: number | 'uphill') {
     // The simulation cap would make every frame slower than 75 ms look equally fast.
     updateResolution(elapsed, playing)
     const dt = Math.min(elapsed, maxFrameTime)
@@ -363,7 +388,9 @@ export async function createWorld(
     if (riding && standby.ready) standby.ready.course.advance(player)
     else if (measure) {
       warmFrames = styleHeadroom(warmFrames, elapsed, performance.now() - start)
-      if (warmFrames >= 3) {
+      // Don't overlap the drop, a handoff or a quick series of taps
+      // with another full scene build.
+      if (warmFrames >= 18) {
         predicted = true
         standby.warm(nextStyle(graphics.display.style))
       }
@@ -371,6 +398,11 @@ export async function createWorld(
     return player
   }
   function cancelStyle() {
+    if (pending) {
+      retiring = pending.next.display.dispose().catch(console.warn)
+      pending.resolve(false)
+      pending = undefined
+    }
     standby.clear()
     predicted = false
     warmFrames = 0
@@ -387,6 +419,7 @@ export async function createWorld(
     const assets = await Promise.race([models(style), deadline]).finally(() =>
       clearTimeout(timeout),
     )
+    await retiring
     signal.throwIfAborted()
     const target = document.createElement('canvas')
     target.id = canvas.id
@@ -397,7 +430,7 @@ export async function createWorld(
       signal.throwIfAborted()
       // Batch cheap stages. Once tapped, give queued input a turn without
       // waiting a full display interval after every small upload.
-      if (performance.now() - slice < 5) return
+      if (performance.now() - slice < (standby.requested ? 4 : 2)) return
       if (!standby.requested && !document.hidden) await new Promise(requestAnimationFrame)
       await yieldToBrowser()
       signal.throwIfAborted()
@@ -428,27 +461,29 @@ export async function createWorld(
       await pause()
       // Upload the large, already-configured images outside the first
       // shader work item. Limit each batch to a few milliseconds.
-      let uploadUntil = performance.now() + 3
       for (const map of [
         assets.peaks,
         assets.atlas,
         assets.cloudDeck,
         assets.powder,
         assets.spindrift,
+        ...Object.values(assets.maps ?? {}),
+        next.air.dye,
       ]) {
         if (!map) continue
         display.renderer.initTexture(map)
-        if (performance.now() >= uploadUntil) {
-          await pause()
-          uploadUntil = performance.now() + 3
-        }
+        await pause()
       }
       await pause()
-      await compile(next)
+      if (display.gpu) {
+        next.prepareReflections()
+        await pause()
+      }
+      await compile(next, pause)
       await pause()
       // A waiting tap already draws the latest state at handoff. Only warm
-      // the extra passes here if this scene will stay on standby.
-      if (!standby.requested) draw(next, distance)
+      // the output passes here if this scene will stay on standby.
+      if (!standby.requested) warmOutput(display.renderer, next.scene, () => draw(next, distance))
       signal.throwIfAborted()
       if (display.deviceLost) throw new Error('Standby graphics device lost')
       return next
@@ -465,6 +500,12 @@ export async function createWorld(
     }
     const next = await standby.take(style)
     if (!next) return false
+    if (!playing) return install(next, false, 0)
+    return new Promise<boolean>((resolve, reject) => {
+      pending = { next, resolve, reject }
+    })
+  }
+  async function install(next: Graphics, playing: boolean, elapsed: number) {
     const previous = graphics
     try {
       if (next.display.deviceLost) throw new Error('Standby graphics device lost')
@@ -474,11 +515,14 @@ export async function createWorld(
       next.wake.copyTracks(previous.wake)
       next.air.cloudMotion = previous.air.cloudMotion
       graphics = next
-      frame(0, playing)
+      sampleTimeSec = sampleCount = 0
+      predicted = true
+      renderFrame(elapsed, playing)
       canvas.replaceWith(next.display.canvas)
       canvas = next.display.canvas
     } catch (error) {
       graphics = previous
+      predicted = false
       previous.wake.changed = previous.wake.history.changed = true
       await next.display.dispose()
       throw error
@@ -486,7 +530,11 @@ export async function createWorld(
     density = 1
     sampleTimeSec = sampleCount = warmFrames = 0
     predicted = false
-    void previous.display.dispose().catch(console.warn)
+    // Present the new canvas before tearing down hundreds of GPU objects.
+    // The next build can load images meanwhile, but must not open a third device.
+    retiring = new Promise<void>((resolve) => setTimeout(resolve, 32))
+      .then(previous.display.dispose)
+      .catch(console.warn)
     return true
   }
   return {

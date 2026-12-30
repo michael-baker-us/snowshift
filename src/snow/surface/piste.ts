@@ -1,5 +1,4 @@
-import { finishPiste, normalRow } from './pisteGrid.ts'
-import { pisteOffsets } from '../terrain/course.ts'
+import { finishPiste, normalRow, snowColumns } from './pisteGrid.ts'
 import type { Prop } from '../types.ts'
 import { trailGap } from '../terrain/trails.ts'
 import { mountain } from '../terrain/park.ts'
@@ -39,6 +38,7 @@ export function* buildPiste(
       items.some((p) => p.type === 'Lodge' && p.d > start - driftRadius && p.d < end + driftRadius)
     if (!rebuild) return sharePiste(source.geometry, material)
   }
+  const pisteOffsets = snowColumns()
   const w = pisteOffsets.length
   const rows = (end - start) * 2 + 1
   const count = rows * w

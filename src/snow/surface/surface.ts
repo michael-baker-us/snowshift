@@ -1,13 +1,13 @@
-import { drawPiste } from './pisteGrid.ts'
+import { drawPiste, snowColumns } from './pisteGrid.ts'
 import { mountainLimit } from '../terrain/trails.ts'
 import * as T from 'three/webgpu'
+import { inPark } from '../terrain/park.ts'
 import { center } from '../terrain/heightfield.ts'
-import { length, pisteColumns, pisteOffsets } from '../terrain/course.ts'
+import { length, pisteColumns } from '../terrain/course.ts'
 import { float, uniform, texture, vec2 } from 'three/tsl'
 
 // Refine only the stretch around the sled, using the same underlying slope,
 // drifts and tree occlusion as the distant piste. All distances in metres.
-const coarse = pisteColumns
 const span = 18,
   advance = 3
 const fields = { position: 3, normal: 3, powder: 1, ice: 1, ao: 1, lateral: 1 }
@@ -16,7 +16,11 @@ const stride = 10
 // Three merges and clears ranges on upload. A standby style may advance many
 // times between draws. Dropping a pending index patch leaves a second gap
 // that rolls through the visible snow on every lap of the ring.
-function queueUpload(target: T.BufferAttribute | T.InterleavedBuffer, start: number, count: number) {
+function queueUpload(
+  target: T.BufferAttribute | T.InterleavedBuffer,
+  start: number,
+  count: number,
+) {
   const ranges = target.updateRanges
   const size = target.array.length
   if (ranges[0]?.count === size) return
@@ -31,7 +35,9 @@ export function surface(material?: T.Material, refine = false, limited = false) 
   // Spend the extra vertices on the track, not the entire 430 m face.
   // Miniature needs a denser grid for the individually displaced fibres.
   const along = limited ? (refine ? 4 : 2) : refine ? 6 : 4
-  const columns = refine ? (coarse - 1) * 3 + 1 : coarse + 136
+  let pisteOffsets = snowColumns()
+  let coarse = pisteOffsets.length
+  const columns = refine ? (pisteColumns - 1) * 3 + 1 : pisteColumns + 136
   const rows = span * 2 * along + 1
   const pitch = columns * stride
   const geo = new T.BufferGeometry()
@@ -51,7 +57,7 @@ export function surface(material?: T.Material, refine = false, limited = false) 
   const indices = new Index(rows * strip)
   let head = 0
   const row = (j: number) => (head + j) % rows
-  const split = new Uint16Array(coarse)
+  const split = new Uint16Array(pisteColumns)
   const join = new Uint16Array(columns)
   const index = new T.BufferAttribute(indices, 1)
   geo.setIndex(index)
@@ -100,7 +106,10 @@ export function surface(material?: T.Material, refine = false, limited = false) 
     for (let i = 0; i < coarse; i++) {
       const x = pisteOffsets[i] - focus
       const band = (r: number) => T.MathUtils.clamp(0.5 + x / (2 * r), 0, 1)
-      split[i] = i + Math.round(extra * (0.6 * band(4) + 0.25 * band(9) + 0.15 * band(24)))
+      // The fenced park can keep the entire corridor dense at once.
+      // Crossing a rail lane never needs a full regrid or buffer upload.
+      const offset = inPark ? band(14) : 0.6 * band(4) + 0.25 * band(9) + 0.15 * band(24)
+      split[i] = i + Math.round(extra * offset)
     }
     for (let i = 0; i < coarse - 1; i++) join.fill(split[i], split[i], split[i + 1])
     join[columns - 1] = columns - 1
@@ -171,7 +180,7 @@ export function surface(material?: T.Material, refine = false, limited = false) 
     const lateral = T.MathUtils.clamp(x - center(d), -mountainLimit, mountainLimit)
     // Centre the next band a little ahead of a traverse. Four metre cells
     // overlap by 1.2 m, preventing repeated rebuilds at a cell boundary.
-    if (Math.abs(lateral - focus) > 2.6) regrid(Math.round(lateral / 4) * 4)
+    if (!inPark && Math.abs(lateral - focus) > 2.6) regrid(Math.round(lateral / 4) * 4)
     if (origin === start) {
       if (Math.abs(x - bounds.value.x - halfSpan) > 12) updateBed(start, x)
       return false
@@ -243,8 +252,9 @@ export function surface(material?: T.Material, refine = false, limited = false) 
     bedHeight,
     bedIce,
     reset() {
-      if (focus) regrid(0)
-      origin = NaN
+      pisteOffsets = snowColumns()
+      coarse = pisteOffsets.length
+      regrid(0)
     },
   }
 }

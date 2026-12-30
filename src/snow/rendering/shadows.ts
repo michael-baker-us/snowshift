@@ -73,3 +73,75 @@ export function shadowRig(light: T.DirectionalLight, size: number) {
     light.position.copy(target).addScaledVector(sun, 144)
   }
 }
+
+// A colour compile doesn't exercise the per-material shadow overrides for
+// animated trees, cloth, skis and clothing. On a detached display warm the
+// actual depth pipelines in small batches without rasterizing a full map.
+export async function warmShadows(
+  renderer: T.WebGPURenderer,
+  scene: T.Scene,
+  pause: () => Promise<void>,
+) {
+  const sun = scene.children.find((part) => part instanceof DirectionalLight)
+  if (!sun?.shadow.map) return
+  const { map, camera } = sun.shadow
+  const target = renderer.getRenderTarget()
+  const override = scene.overrideMaterial
+  const renderObject = renderer.getRenderObjectFunction()
+  let done = 0
+  try {
+    scene.overrideMaterial = new ShadowNode(sun).getShadowMaterial()
+    renderer.setRenderTarget(map)
+    // The detached scene is frozen until preparation finishes. Each pass
+    // skips the prefix that already has pipelines and bindings.
+    for (;;) {
+      const start = done
+      let seen = 0
+      const deadline = performance.now() + 3
+      renderer.setRenderObjectFunction((...args) => {
+        if (!args[0].castShadow || ++seen <= start) return
+        if (done > start && performance.now() >= deadline) return
+        warmObject(renderer, args)
+        done++
+      })
+      renderer.render(scene, camera)
+      if (done >= seen) break
+      await pause()
+    }
+  } finally {
+    renderer.setRenderObjectFunction(renderObject)
+    renderer.setRenderTarget(target)
+    scene.overrideMaterial = override
+  }
+}
+
+// Pipeline selection and binding happen before the vertex draw. Preserve
+// the real material, geometry layout and target but submit no triangles.
+function warmObject(
+  renderer: T.WebGPURenderer,
+  args: Parameters<T.WebGPURenderer['renderObject']>,
+) {
+  const range = args[3].drawRange
+  const count = range.count
+  try {
+    range.count = 0
+    renderer.renderObject(...args)
+  } finally {
+    range.count = count
+  }
+}
+
+export function warmOutput(renderer: T.WebGPURenderer, scene: T.Scene, draw: () => void) {
+  const sun = scene.children.find((part) => part instanceof DirectionalLight)
+  const shadow = sun?.shadow
+  const auto = shadow?.autoUpdate ?? false
+  const previous = renderer.getRenderObjectFunction()
+  try {
+    if (shadow) shadow.autoUpdate = false
+    renderer.setRenderObjectFunction((...args) => warmObject(renderer, args))
+    draw()
+  } finally {
+    renderer.setRenderObjectFunction(previous)
+    if (shadow) shadow.autoUpdate = auto
+  }
+}

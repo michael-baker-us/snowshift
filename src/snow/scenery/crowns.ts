@@ -8,7 +8,7 @@ import { random } from '../../shared/math.ts'
 // silhouettes share one atlas. Secondary shells taper to avoid a dense crown.
 export function crown(column: number, near: boolean, style: ArtStyle) {
   if (style === 'poly') return polyPine(true, column)
-  if (style !== 'original') return artTree(column, true, style === 'miniature')
+  if (style !== 'original') return artTree(column, true, style === 'miniature', near)
   const verts = [],
     tex = [],
     coverage = [],

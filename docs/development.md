@@ -19,11 +19,11 @@ Vite bundles the TypeScript app. Node runs the tests and tools by stripping type
 
 | Profile | Starting render budget | Shadows |
 | --- | --- | --- |
-| Desktop | Up to 2.8 million pixels | 2048² |
+| Desktop | Up to 1.8 million pixels above 1.25× density, otherwise up to 1920 × 1080 pixels | 2048² |
 | Phone or tablet | 680,000 pixels in Original, 520,000 in the other full-resolution styles | 1024² |
 | [Lite](https://michael-baker-us.github.io/wildline/?lite) | 400,000 pixels at up to 1× | 768² |
 
-Pixel art always caps the long edge at 380 pixels. Phones and Lite use smaller models, textures and cloud fields, with no multisampling. Lite also reduces close snow subdivisions and spray counts. All profiles keep the same terrain, 120 Hz physics and draw distance.
+Desktop multisampling is reserved for viewports up to 1.8 million CSS pixels at 1.25× density or less. Pixel art always caps the long edge at 380 pixels. Phones and Lite use smaller models, textures and cloud fields, with no multisampling. Lite also reduces close snow subdivisions and spray counts. All profiles keep the same terrain, 120 Hz physics and draw distance.
 
 Lite activates with `?lite`, a data saver request, or a browser reporting four or fewer logical processors or 4 GB of memory or less. [Processor count](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/hardwareConcurrency) and [memory](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/deviceMemory) are optional hints. Frame times drive [resolution adjustments](../src/game/quality.ts) during a ride. High-density WebGPU phones can boost Painterly, Miniature and Poly to 1.02 million pixels. Sustained slow frames cancel the boost and delay another attempt.
 
@@ -90,6 +90,7 @@ npm run bench -- --live
 npm run bench -- --garage
 npm run bench -- --carve --blizzard
 npm run bench -- --park
+npm run bench -- --live --park --sustained --retina
 ```
 
 The snow benchmark rides all five courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records median, 95th and 99th percentile frame intervals after warmup, plus frames over 33.3 ms. WebGPU captures draw calls, estimated triangles across all passes and the 99th percentile of bytes sent through `GPUQueue.writeBuffer` per frame. The load benchmark reports encoded resource sizes and cumulative WebGPU allocation requests through the first four frames. Driver memory and browser overhead are excluded. Compare runs on the same hardware at the same render size.
@@ -115,6 +116,7 @@ To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. WebKit emulatio
 | `--load` | Startup on every mountain at 440 × 956 CSS pixels and 3× density. Includes asset sizes, time through four frames and estimated WebGPU allocations, excluding browser and driver overhead. |
 | `--menu` | Frame gaps, network requests and 3D loads while changing mountains, opening Gear and changing colors. Also checks the handoff from preview to ride. |
 | `--live` | Frame gaps, WebGPU writes and synchronous pipeline requests during drop-in, cruising, individual controls, mixed taps and two full style cycles. Reports the next frame and actual canvas replacement separately. Add `--park` for the jump course. |
+| `--live --sustained` | Hold forward through the drop, 8.5 seconds of cruising, 3.3 seconds per style and a five-tap burst with rider, camera and conditions changing too. Compare 95th and 99th percentile frame times, frames over 33 ms and triangles submitted. Add `--park` for Summit Park and `--retina` to isolate desktop WebKit at 1512 × 891 and 2× density. |
 | `--garage` | Time to first model draw, paint changes and reopening Gear. |
 
 ## Art styles and mountain scenery
@@ -125,9 +127,9 @@ Use `?level=pass&style=painterly` to try a look without changing the saved prefe
 
 The [style dial](../src/snow/ui/settings.ts) and **3** follow the [picker order](../src/shared/art.ts). Each tap queues one step, including a full lap back to the starting look. Only a successful swap changes the saved choice. Pausing clears pending steps. The home picker previews the latest selection and can reuse the loaded mountain when changing styles.
 
-[One standby slot](../src/snow/rendering/styleSlot.ts) prepares the next look on WebGPU after three consecutive frames at 27 FPS or faster with at most 7 ms of main-thread work each. Tapping prioritizes that work. The menu, Lite, recovery and WebGL 2 load styles on demand. WebGL drivers can block on first draw even after asynchronous compilation. The new scene can share immutable snow buffers with the active scene. Tiles around cabins are rebuilt when entering or leaving Miniature because its snowdrifts differ.
+[One standby slot](../src/snow/rendering/styleSlot.ts) prepares the next look on WebGPU after 18 consecutive riding frames at 27 FPS or faster with at most 7 ms of main-thread work each. Tapping prioritizes that work. The menu, Lite, recovery and WebGL 2 load styles on demand. WebGL drivers can block on first draw even after asynchronous compilation. The new scene can share immutable snow buffers with the active scene. Tiles around cabins are rebuilt when entering or leaving Miniature because its snowdrifts differ.
 
-The [mountain loader](../src/snow/rendering/assets.ts) reuses decoded model buffers. Each style owns its instance attributes, materials and display. Preparation [yields between tasks](https://web.dev/articles/optimize-long-tasks), [compiles shaders asynchronously](https://threejs.org/docs/pages/Renderer.html#compileAsync) and draws once offscreen if the view will wait on standby. A pending tap goes straight to the handoff draw. Only terrain streams while the spare view waits. It waits for distant snow buffers from the active view and skips frames when a wide turn rebuilds the active snow grid. At handoff the new view takes the current tracks, cloud motion and obstacle state. The old renderer releases its resources in line with [MDN’s WebGL memory guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices).
+The [mountain loader](../src/snow/rendering/assets.ts) reuses decoded model buffers. Each style owns its instance attributes, materials and display. Preparation [yields between tasks](https://web.dev/articles/optimize-long-tasks), [compiles shaders asynchronously](https://threejs.org/docs/pages/Renderer.html#compileAsync) and warms the standby shadow and output pipelines with zero-vertex draws. A pending tap skips that extra work. A live swap replaces the next scheduled draw. Teardown runs after the handoff, and the next renderer waits for it to finish. Only terrain streams while the spare view waits. It waits for distant snow buffers from the active view and skips frames when a wide turn rebuilds the active snow grid. At handoff the new view takes the current tracks, cloud motion and obstacle state. The old renderer releases its resources in line with [MDN’s WebGL memory guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices).
 
 The renderer groups scene-wide weather and light values by render pass so meshes can share GPU updates. Procedural snow and sky textures reuse immutable pixels across styles while keeping independent sampler settings. The initial shader pass includes hidden rider equipment, snowmobile shadows and weather sprites.
 

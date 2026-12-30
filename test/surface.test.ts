@@ -1,7 +1,7 @@
-import { drawRear } from '../src/snow/surface/pisteGrid.ts'
+import { drawRear, snowColumns } from '../src/snow/surface/pisteGrid.ts'
 import { selectLevel } from '../src/snow/terrain/park.ts'
 import { center, surfaceIce, powderDepth } from '../src/snow/terrain/heightfield.ts'
-import { length, pisteColumns } from '../src/snow/terrain/course.ts'
+import { length, pisteColumns, pisteOffsets } from '../src/snow/terrain/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -243,4 +243,50 @@ test('a traverse keeps the rider in the fine band without rebuilding at each two
   assert.equal(layer.follow(0, sections, x + 6.7), true)
   assert.equal(pos.data.version, 3)
   assert.equal(layer.follow(3, sections, center(3) + 6.7), false)
+})
+
+test('park snow keeps jump samples and seams without rebuilding when changing lanes', () => {
+  const layer = surface()
+  try {
+    selectLevel('park')
+    layer.reset()
+    const offsets = snowColumns()
+    const columns = offsets.length
+    assert.ok(columns < 0.55 * pisteColumns)
+    assert.equal(offsets.at(0), pisteOffsets.at(0))
+    assert.equal(offsets.at(-1), pisteOffsets.at(-1))
+    for (const x of pisteOffsets) if (Math.abs(x) <= 45) assert.ok(offsets.includes(x))
+    const parts = new Map<number, { mesh: ReturnType<typeof piste> }>()
+    for (const i of [-1, 0, 1]) {
+      const mesh = piste(undefined, i * length, (i + 1) * length, [])
+      assert.equal(mesh.geometry.attributes.position.count, (2 * length + 1) * columns)
+      parts.set(i, { mesh })
+    }
+    const fine = layer.mesh.geometry.attributes.position
+    assert.ok(fine instanceof InterleavedBufferAttribute)
+    for (const d of [12, 66, 72, 81, 0]) {
+      layer.follow(d, parts, -12.7)
+      const version: number = fine.data.version
+      layer.follow(d, parts, 12.7)
+      assert.equal(fine.data.version, version)
+      const end = d + 6
+      const tile = parts.get(Math.floor(end / length))!.mesh.geometry
+      const index = tile.index!.getX(tile.drawRange.start)
+      assert.equal(index, (end % length) * 2 * columns)
+      assert.equal(tile.attributes.position.getZ(index), -end)
+      assert.ok(Number.isFinite(fine.getY(0)))
+    }
+    const back = parts.get(-1)!.mesh.geometry
+    assert.ok(drawRear(back, -length, -12, -18))
+    assert.equal(back.drawRange.count, 12 * (columns - 1) * 6)
+  } finally {
+    selectLevel('pass')
+    layer.reset()
+  }
+  assert.equal(snowColumns().length, pisteColumns)
+  const sections = new Map<number, { mesh: ReturnType<typeof piste> }>()
+  for (const i of [-1, 0])
+    sections.set(i, { mesh: piste(undefined, i * length, (i + 1) * length, []) })
+  assert.ok(layer.follow(0, sections))
+  assert.ok(layer.follow(0, sections, center(0) + 8))
 })
