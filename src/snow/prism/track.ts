@@ -20,7 +20,7 @@ function at(x: number, d: number, rise = 0): Point {
 }
 
 // Thin flexible course markers, never colliders. Batch each stretch once
-// for all views, including the slalom panels and snow dye on the cornice.
+// for all views. Flags beside the snow mark the takeoffs and landings.
 function stretch(start: number, end: number) {
   const positions: number[] = [],
     colors: number[] = []
@@ -78,20 +78,6 @@ function stretch(start: number, end: number) {
       for (let d = lip - 63; d < lip + length + 60; d += 15) {
         if (d < start || d >= end) continue
         for (const side of [-1, 1]) pole(chute(gap, d) + side * 2, d, 1.8, 0.08, [0.01, 0.62, 0.52])
-      }
-    }
-    if (lip < start || lip >= end) continue
-    // Broken blue dye marks the takeoff edge and provides scale in flat light.
-    for (const d of [lip - 6, lip - 1.5]) {
-      for (let u = -lipWidth; u < lipWidth; u += 0.75) {
-        const a = x + u
-        quad(
-          at(a, d, 0.125),
-          at(a + 0.72, d, 0.125),
-          at(a + 0.72, d + 0.31, 0.125),
-          at(a, d + 0.31, 0.125),
-          blue,
-        )
       }
     }
   }

@@ -10,10 +10,10 @@ export const sectors = ['High saddle', 'Icefall', 'Eagle bowl']
 // Metres in world space. The direct line crosses a lower snow chute.
 // The two shoulders stay skiable at any speed, including after a crash.
 export const gaps = [
-  { lip: 255, x: 2, length: 46, depth: 10, lift: 0.209, crossing: false },
-  { lip: 789, x: -15, length: 57, depth: 14, lift: 0.218, crossing: true },
-  { lip: 1182, x: 17, length: 66, depth: 17, lift: 0.236, crossing: false },
-  { lip: 1690, x: -9, length: 79, depth: 21, lift: 0.255, crossing: true },
+  { lip: 255, x: 2, length: 46, depth: 10, lift: 0.342, crossing: false },
+  { lip: 789, x: -15, length: 57, depth: 14, lift: 0.38, crossing: true },
+  { lip: 1182, x: 17, length: 66, depth: 17, lift: 0.48, crossing: false },
+  { lip: 1690, x: -9, length: 79, depth: 21, lift: 0.525, crossing: true },
 ] as const
 export type Gap = (typeof gaps)[number]
 export const lipWidth = 6

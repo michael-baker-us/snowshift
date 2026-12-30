@@ -44,7 +44,7 @@ type Line = 'jumps' | 'east' | 'west' | 'chutes'
 
 // A driver using ordinary stick inputs, including the same rocks and
 // trees as a streamed run. No steering correction once in flight.
-function race(rider: Rider, line: Line) {
+function race(rider: Rider, line: Line, drive = 1) {
   const s = new Sled()
   s.setRider(rider)
   const t = s.trial!
@@ -76,7 +76,7 @@ function race(rider: Rider, line: Line) {
     if (line === 'jumps' && s.d > gap.lip - 148 && s.d < gap.lip + gap.length + 70) target = gap.x
     const turn = s.ground ? Math.max(-1, Math.min(1, (target - s.x - s.vx * 0.09) / 6)) : 0
     const { ground, d } = s
-    s.step({ turn, throttle: 1, tuck: 1 }, nearby, () => {})
+    s.step({ turn, throttle: drive, tuck: drive }, nearby, () => {})
     assert.ok(
       !s.fallen && Number.isFinite(s.y),
       rider + ' ' + line + ' at ' + s.d + ' ' + s.crashReason,
@@ -90,7 +90,7 @@ function race(rider: Rider, line: Line) {
   assert.equal(t.category, rider)
   assert.ok(t.complete && s.d >= finish)
   assert.equal(jumps, line === 'jumps' ? gaps.length : 0)
-  assert.equal(t.boosts, jumps)
+  assert.equal(t.cleared, jumps)
   assert.equal(t.misses, 0)
   assert.equal(crossings, line === 'chutes' ? 2 : 0)
   assert.ok(t.splits[0] > 0 && t.splits[1] > t.splits[0] && t.elapsed > t.splits[1])
@@ -102,7 +102,8 @@ test('every rider can race both bypasses, cross below the jumps or save time by 
   try {
     for (const id of ['skier', 'snowboarder', 'snowmobile'] as const) {
       const fast = race(id, 'jumps')
-      assert.ok(fast > 36 && fast < 50)
+      assert.ok(fast > 65 && fast < 90)
+      assert.ok(race(id, 'jumps', 0) > fast)
       for (const line of ['east', 'west', 'chutes'] as const) assert.ok(race(id, line) > fast)
     }
   } finally {
@@ -111,7 +112,7 @@ test('every rider can race both bypasses, cross below the jumps or save time by 
   assert.equal(new Sled().trial, undefined)
 })
 
-function approach(d: number, x: number, rider: Rider = 'skier', speed = 48) {
+function approach(d: number, x: number, rider: Rider = 'skier', speed = 29) {
   const s = new Sled()
   s.setRider(rider)
   s.d = d
@@ -121,6 +122,49 @@ function approach(d: number, x: number, rider: Rider = 'skier', speed = 48) {
   return s
 }
 
+test('the trial starts at rest and accelerates like a mountain descent', () => {
+  try {
+    const pace = (level: 'prism' | 'pass', tuck: number) => {
+      selectLevel(level)
+      const s = new Sled()
+      s.setRider('skier')
+      assert.equal(s.v, 0)
+      for (let i = 0; i < 5 / tick; i++) s.step({ tuck }, [], () => {})
+      const speed = Math.hypot(s.v, s.vx)
+      for (let i = 0; i < 2 / tick; i++) s.step({ brake: 1 }, [], () => {})
+      assert.ok(s.v < 0.2)
+      return speed
+    }
+    const coast = pace('prism', 0)
+    const tuck = pace('prism', 1)
+    assert.ok(tuck > coast)
+    assert.ok(Math.abs(tuck - pace('pass', 1)) < 2)
+    assert.ok(Math.abs(coast - pace('pass', 0)) < 2)
+  } finally {
+    selectLevel('pass')
+  }
+})
+
+test('takeoffs and gap credit never add forward speed', () => {
+  selectLevel('prism')
+  try {
+    for (const gap of gaps) {
+      const s = approach(gap.lip + tick * 10, gap.x)
+      const speed = s.v
+      s.trial!.cross(s, gap)
+      assert.equal(s.ground, false)
+      assert.equal(s.v, speed)
+      s.ground = true
+      s.d = gap.lip + gap.length + 14
+      s.trial!.checkLanding(s, gap, () => {})
+      assert.equal(s.trial!.cleared, 1)
+      assert.equal(s.v, speed)
+    }
+  } finally {
+    selectLevel('pass')
+  }
+})
+
 test('neutral steering holds any line across route bends and far beyond the old rails', () => {
   selectLevel('prism')
   try {
@@ -128,7 +172,7 @@ test('neutral steering holds any line across route bends and far beyond the old 
       for (const x of [-92, -34, -8, 0, 17, 60, 101]) {
         const s = approach(39, x, id)
         for (let i = 0; i < 300; i++) s.step({ tuck: 1, throttle: 1 }, [], () => {})
-        assert.ok(s.d > 100)
+        assert.ok(s.d > 65)
         assert.equal(s.x, x)
         assert.equal(s.vx, 0)
       }
@@ -152,10 +196,10 @@ test('jump distance depends on entry speed and sideways takeoff carries across t
       assert.ok(s.ground)
     }
     assert.equal(slow.trial!.misses, 1)
-    assert.equal(slow.trial!.boosts, 0)
+    assert.equal(slow.trial!.cleared, 0)
     assert.ok(slow.y < height(x + 22, slow.d) - 4)
     assert.ok(fast.x > x + 4 && fast.d > slow.d + 20)
-    assert.equal(fast.trial!.boosts, 1)
+    assert.equal(fast.trial!.cleared, 1)
   } finally {
     selectLevel('pass')
   }
@@ -230,10 +274,10 @@ test('a sustained traverse can leave all three routes and turn back from the rid
   try {
     for (const side of [-1, 1]) {
       const s = approach(40, 0)
-      for (let i = 0; i < 2000; i++) s.step({ turn: side }, [], () => {})
+      for (let i = 0; i < 6000; i++) s.step({ turn: side }, [], () => {})
       assert.ok(side * s.x > 120 && side * s.x < 190)
       const extent = s.x
-      for (let i = 0; i < 120; i++) s.step({ turn: -side }, [], () => {})
+      for (let i = 0; i < 500; i++) s.step({ turn: -side }, [], () => {})
       assert.ok(side * (extent - s.x) > 8)
     }
   } finally {

@@ -1,4 +1,3 @@
-import { boostDuration } from '../prism/trial.ts'
 import { projectFlow } from './optics.ts'
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { approach, clamp, mix, smooth } from '../../shared/math.ts'
@@ -178,18 +177,16 @@ export function chaseCamera(camera: PerspectiveCamera) {
     // In flight follow the arc gently. Avoid pitching down at the
     // knuckle when the terrain rolls away underneath the rider.
     const ahead = height(s.x + Math.sin(orbit) * 13, s.d + Math.cos(orbit) * 13)
-    const gradeLook = s.trial
-      ? clamp(Math.atan2(s.y - ahead, 13) + 0.09, 0.21, 0.72)
-      : 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
+    const gradeLook = 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
     // A steep in-run should open onto the valley. At the apex, look
     // down the flight path so the painted landing comes into view.
     const spot =
-      !reduced && inPark && !s.ground
+      !reduced && (inPark || s.trial) && !s.ground
         ? smooth((s.air.duration - 1.4) / 1.3) *
           smooth((s.air.airtime - 0.16) / 0.8) *
           smooth(s.air.remaining / 0.64)
         : 0
-    const flightLook = s.trial ? 0.54 : 0.31 - 0.006 * s.vy + spot * 0.135
+    const flightLook = 0.31 - 0.006 * s.vy + spot * 0.135
     look = approach(
       look,
       mix(0.297 - portrait * 0.021, mix(gradeLook, flightLook, flight * 0.84), motion),
@@ -209,14 +206,12 @@ export function chaseCamera(camera: PerspectiveCamera) {
     }
     railView = approach(railView, line, 5.2, dt)
     const framing =
-      (s.trial ? 1.24 : inPark ? 1.02 + 0.065 * lens.lift : 1) *
-      zoom *
-      (1 - close * 0.036 - 0.19 * trickFocus)
+      (inPark ? 1.02 + 0.065 * lens.lift : 1) * zoom * (1 - close * 0.036 - 0.19 * trickFocus)
     const reach = framing * mix(human ? 4.25 : 5.45 + portrait * 0.93, lens.back, motion)
     const back = reach * Math.cos(orbit)
     const up =
       framing * mix(human ? 2.45 + portrait * 0.16 : 3.23 + portrait * 0.37, lens.up, motion) +
-      0.31 * railView * zoom + (s.trial ? 1.45 * motion : 0)
+      0.31 * railView * zoom
     // A small over-the-shoulder offset keeps both bindings visible on a glide.
     const shoulder =
       -mix(s.board ? 0.84 : 0, 1.31, railView) * motion * zoom +
@@ -239,10 +234,6 @@ export function chaseCamera(camera: PerspectiveCamera) {
     )
     camera.fov =
       lens.fov - (reduced ? 0 : 5 * s.fall) - close * (3.4 + lens.rush * 11.5) - 4.2 * trickFocus
-    if (s.trial && !reduced) {
-      const remaining = s.trial.boost
-      camera.fov += 6 * smooth(remaining / 0.5) * smooth((boostDuration - remaining) / 0.13)
-    }
     camera.updateProjectionMatrix()
   }
   return { lens, reset, impact, follow }

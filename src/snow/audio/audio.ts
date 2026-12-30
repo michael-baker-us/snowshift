@@ -142,7 +142,6 @@ export function snowMixer(ctx: BaseAudioContext) {
     source.start(t)
   }
   let running = false,
-    boosting = false,
     grinding = false,
     onSnow = true,
     lastEdge = 0,
@@ -175,9 +174,6 @@ export function snowMixer(ctx: BaseAudioContext) {
       play('grab', s.board ? 0.58 : 0.39, s.grabSide * 0.47, t)
       reaching = true
     } else if (s.grab < 0.4) reaching = false
-    const boost = (s.trial?.boost ?? 0) > 0
-    if (boost && !boosting) play('release', 1, 0, t)
-    boosting = boost
     if (onSnow && !grinding && !s.ground && s.air.jumping)
       play('release', 0.48 + 0.31 * m.pace, m.pan, t)
     if (!grinding && s.grind) {

@@ -5,7 +5,7 @@ import { finish, gaps, sectors, startLine } from './route.ts'
 import { raceTime, type Trial, type Category } from './trial.ts'
 import './score.css'
 
-const key = (category: Category) => 'snowshift.prism.v2.' + category
+const key = (category: Category) => 'snowshift.prism.v3.' + category
 function record(category: Category): number[] {
   try {
     const times = JSON.parse(localStorage.getItem(key(category)) ?? '[]')
@@ -86,7 +86,7 @@ export function scoreboard(restart: () => void) {
     times.forEach((node, i) => setText(node, raceTime(t.splits[i] - (t.splits[i - 1] ?? 0))))
     setText(
       el('#race-stats'),
-      t.boosts +
+      t.cleared +
         ' / ' +
         gaps.length +
         ' gaps cleared   ·   ' +
@@ -98,10 +98,10 @@ export function scoreboard(restart: () => void) {
   return {
     reset() {
       result.close()
-      hud.removeAttribute('data-boost')
+      hud.removeAttribute('data-cleared')
       fill.style.transform = 'scaleX(0)'
       setText(clock, '0:00.000')
-      setText(label, 'Rolling start')
+      setText(label, 'Start')
     },
     update(s: Sled) {
       const trial = s.trial!
@@ -112,7 +112,7 @@ export function scoreboard(restart: () => void) {
         best = record(category)
       }
       setText(clock, raceTime(trial.elapsed))
-      hud.toggleAttribute('data-boost', trial.boost > 0)
+      hud.toggleAttribute('data-cleared', trial.justCleared)
       fill.style.transform =
         'scaleX(' + Math.max(0, Math.min(1, (s.d - startLine) / (finish - startLine))) + ')'
       if (trial.complete) {
@@ -128,7 +128,7 @@ export function scoreboard(restart: () => void) {
           : raceTime(split)
         setText(label, 'Split ' + i + '   ' + time)
       } else {
-        setText(label, trial.boost ? 'Gap cleared' : '0' + (i + 1) + ' / ' + sectors[i])
+        setText(label, trial.justCleared ? 'Gap cleared' : '0' + (i + 1) + ' / ' + sectors[i])
       }
       return false
     },

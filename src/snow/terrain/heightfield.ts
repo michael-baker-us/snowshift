@@ -1,6 +1,6 @@
 import { mountainHeight, mountainLine, shoulderRise, trailGap } from './trails.ts'
 import { clamp, mix, smooth, sq } from '../../shared/math.ts'
-import { raceHeight, routeDistance, ravine } from '../prism/route.ts'
+import { crossing, raceHeight, routeDistance, ravine } from '../prism/route.ts'
 import { mountain, inPrism, inPark, parkHeight, pastLip } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
@@ -21,7 +21,15 @@ export function powderDepth(
   u = x - center(d),
   lane = inPrism ? routeDistance(x, d) : mountain ? trailGap(mountain, u, d) : Math.abs(u),
 ) {
-  if (inPrism) return 0.04 + 0.9 * smooth((lane - 4.5) / 7)
+  if (inPrism) {
+    // The approaches and landing zones are packed. The open shoulders
+    // collect powder, with the same resistance as the other mountains.
+    const gap = crossing(d)
+    const offset = Math.max(gap.lip - d, d - gap.lip - gap.length)
+    const shoulder = smooth((Math.abs(x - gap.x) - 5) / 8) * smooth((135 - offset) / 45)
+    const base = 0.04 + 0.25 * shoulder
+    return mix(base, 0.94, smooth((lane - 4.5) / 7))
+  }
   if (mountain === 'pass') lane = Math.min(lane, trailDistance(u, d) + 1.6)
   const base = mountain === 'cloudbreak' ? 0.21 : mountain === 'cinder' ? 0.025 : 0.06
   const bank = clamp((lane - 4.3 + 0.75 * Math.sin(0.35 * d + 0.47 * u)) / 4.9, 0, 1)

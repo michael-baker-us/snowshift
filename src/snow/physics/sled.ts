@@ -29,9 +29,9 @@ export class Sled {
   d = 0
   y = height(0, 0)
   vx = 0
-  // A rolling drop-in gives the first kicker a useful approach.
   readonly trial = inPrism ? new Trial() : undefined
-  v = inPrism ? 16 : inPark ? 8 : 0
+  // Only Summit Park needs a rolling drop-in for the first kicker.
+  v = inPark ? 8 : 0
   vy = 0
   readonly rail = new Grind()
   get grind() {
@@ -190,12 +190,16 @@ export class Sled {
     const turn = this.updateControls(input, pressure)
     if (this.grind && this.rail.advance(this, input)) return
     const contact = this.snowContact(input, turn, pressure)
-    if (this.trial) this.trial.run(this, slope[0], slope[1], turn, input.straighten)
-    else {
-      integrate(this, slope, contact, input)
-      this.passBy = 0
-      checkFence(this, impact)
-    }
+    const from = this.d
+    integrate(this, slope, contact, input)
+    this.passBy = 0
+    if (this.trial)
+      this.trial.advance(
+        from,
+        this.d,
+        this.motor ? 'snowmobile' : this.board ? 'snowboarder' : 'skier',
+      )
+    else checkFence(this, impact)
     if (inPark && !this.motor && this.rail.contact(this, input, impact)) {
       this.stopSide = this.slide = this.slideRate = this.brakeEdge = this.wedgePressure = 0
       this.turnRate = this.pivotRate = this.yaw = this.contactYaw = 0

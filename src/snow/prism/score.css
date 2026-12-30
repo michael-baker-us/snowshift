@@ -36,7 +36,7 @@ body:not([data-state='running']) #race-hud {
   background: linear-gradient(90deg, #44bafa, #e0f5ff);
   transform-origin: left;
 }
-#race-hud[data-boost] #race-sector {
+#race-hud[data-cleared] #race-sector {
   color: #ffeb89;
 }
 body #race-result {
