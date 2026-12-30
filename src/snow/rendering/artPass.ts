@@ -222,9 +222,14 @@ export function artPass(
     }
     return {
       target: beauty.renderTarget,
-      async compile() {
-        activate()
-        await beauty.compileAsync(renderer)
+      async compile(batch?: (run: () => Promise<void>) => Promise<void>) {
+        const compileScene = () => {
+          // The active view owns the pass between batches.
+          activate()
+          return beauty.compileAsync(renderer)
+        }
+        if (batch) await batch(compileScene)
+        else await compileScene()
         await present(true)
       },
       render(distance: number) {

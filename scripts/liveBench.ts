@@ -62,6 +62,9 @@ export async function measureLive(page: Page, address: URL, level: SnowLevel) {
       if (jump) key('KeyJ', true)
       const requested: number[] = []
       const changesStyles = buttons.includes(style)
+      const current = () => document.getElementById('game')!.dataset.style!
+      const expected = looks[(looks.indexOf(current() as typeof looks[number]) + count) % looks.length]
+      const coalesce = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1
       const observer = new MutationObserver(() => {
         if (!requested.length) return
         if (slope.dataset.airborne === 'true') airborneSwaps++
@@ -88,7 +91,10 @@ export async function measureLive(page: Page, address: URL, level: SnowLevel) {
           !jump || taps > 0 || (release === Infinity && slope.dataset.airborne === 'true')
         const tap = ready && taps < count && now >= due
         if (tap) {
-          if (changesStyles) requested.push(now)
+          if (changesStyles) {
+            if (coalesce) requested.length = 0
+            requested.push(now)
+          }
           for (const button of buttons) button.click()
           due = now + interval
           taps++
@@ -101,7 +107,8 @@ export async function measureLive(page: Page, address: URL, level: SnowLevel) {
         if (t - start > 60000) throw new Error('Timed out during ' + phase)
       } while (taps < count || last < due || style.ariaBusy === 'true')
       observer.disconnect()
-      if (requested.length) throw new Error('Missing style handoff during ' + phase)
+      if (changesStyles && (current() !== expected || (!coalesce && requested.length)))
+        throw new Error('Missing style handoff during ' + phase)
       gaps.sort((a, b) => a - b)
       return {
         phase,

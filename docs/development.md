@@ -20,16 +20,19 @@ Vite bundles the TypeScript app. Node runs the tests and tools by stripping type
 | Profile | Starting render budget | Shadows |
 | --- | --- | --- |
 | Desktop | Up to 1.8 million pixels above 1.25× density, otherwise up to 1920 × 1080 pixels | 2048² |
-| Phone or tablet | 520,000 pixels at up to 1.25× across all styles | 1024² |
+| iPhone or iPad | 400,000 pixels at up to 1× | 768² |
+| Other phones and tablets | 520,000 pixels at up to 1.25× across all styles | 1024² |
 | [Lite](https://michael-baker-us.github.io/snowshift/?lite) | 400,000 pixels at up to 1× | 768² |
 
-Desktop multisampling is reserved for viewports up to 1.8 million CSS pixels at 1.25× density or less. Pixel art caps its scene at 380 pixels on the long edge. Phones keep a stable output size and sample Pixel’s smaller scene with nearest filtering. Phones and Lite use smaller models, textures, cloud fields and close snow grids, with no multisampling. Lite also reduces spray counts. All profiles keep the same terrain, 120 Hz physics and draw distance.
+Desktop multisampling is reserved for viewports up to 1.8 million CSS pixels at 1.25× density or less. Pixel art caps its scene at 380 pixels on the long edge. Phones keep a stable output size and sample Pixel’s smaller scene with nearest filtering. Phones and Lite use smaller models, textures, cloud fields and close snow grids, with no multisampling. Lite and iOS also reduce spray counts. All profiles keep the same terrain, 120 Hz physics and draw distance.
 
 Lite activates with `?lite`, a data saver request, or a browser reporting four or fewer logical processors or 4 GB of memory or less. [Processor count](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/hardwareConcurrency) and [memory](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/deviceMemory) are optional hints. Frame times drive [resolution adjustments](../src/game/quality.ts) during a ride. Phones retain the measured scale between looks and defer resizing through takeoff, flight, rails and landing. Resolution recovers up to the starting budget.
 
-All seven courses are available in Lite. Below 21 FPS, Lite can try rendering below 86% of its starting width and height. Each such step has to gain at least 2 FPS in the next 1.2-second sample. Otherwise Lite restores the previous scale and waits for full resolution before retrying that step.
+All seven courses are available in Lite. Below 21 FPS, Lite and iOS can try rendering below 86% of its starting width and height. Each such step has to gain at least 2 FPS in the next sample. Otherwise Lite restores the previous scale and waits for full resolution before retrying that step.
 
-On mobile, reopening an interrupted level load within two minutes tries WebGL 2 in Original at Lite resolution if the tab retained session storage. This recovery profile prioritizes smaller buffers and skips the FPS gain check. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` for that recovery profile.
+A shared ride link or refresh opens the title carousel with the ride settings. Only the renderer tests and capture tools use `?standalone&level=pass` to bypass it. On mobile, reopening an interrupted load within two minutes tries WebGL 2 at Lite resolution if the tab retained session storage. The selected style stays in place. To test this profile use `?home=pass&webgl&lite`.
+
+The carousel shows its poster until the first render completes. If loading stalls, the GPU stops presenting frames, or the browser loses the device, the carousel can retry once in WebGL 2. A second failure changes the same launch button to **Retry**. Switching mountains releases the previous renderer, even if it was still starting.
 
 After changing textures or baking cloud fields, run `python3 art/mobile.py` with Pillow installed. After changing the Alpine, Summit, Miniature or rider models, run `npm run pack:kits`. Commit the generated files. No Blender or mesh simplification runs in the browser.
 
@@ -126,7 +129,7 @@ Compared with [89dd4e0](https://github.com/michael-baker-us/snowshift/commit/89d
 | Frostline Pass 99th percentile buffer writes per frame | 2,211 KiB | 510 KiB |
 | Cinder Chute 99th percentile buffer writes per frame | 2,195 KiB | 2,199 KiB |
 
-For the cold load, alternate builds with a fresh browser context on each visit to `?level=pass&rider=skier&webgl`. Use a 440 × 956 mobile viewport at 3×, 4× CPU slowdown, 70 ms latency and 10 Mbps download. Measure from navigation through four animation frames after the start button appears. The table shows the median of three visits per build. On WebGPU, both builds rendered at 502 × 1055 with a 17 ms median frame interval. The repeated wide turns on Cinder Chute still require full snow uploads.
+For the cold load, alternate builds with a fresh browser context on each visit to `?standalone&level=pass&rider=skier&webgl`. Use a 440 × 956 mobile viewport at 3×, 4× CPU slowdown, 70 ms latency and 10 Mbps download. Measure from navigation through four animation frames after the start button appears. The table shows the median of three visits per build. On WebGPU, both builds rendered at 502 × 1055 with a 17 ms median frame interval. The repeated wide turns on Cinder Chute still require full snow uploads.
 
 To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. WebKit emulation helps compare builds on the same machine. Check sustained performance on an iPhone separately.
 
@@ -145,15 +148,15 @@ Use `?level=pass&style=painterly` to try a look without changing the saved prefe
 
 ### Switching during a ride
 
-The [style dial](../src/snow/ui/settings.ts) and **3** follow the [picker order](../src/shared/art.ts). Each tap queues one step, including a full lap back to the starting look. Only a successful swap changes the saved choice. Pausing clears pending steps. The home picker previews the latest selection and can reuse the loaded mountain when changing styles.
+The [style dial](../src/snow/ui/settings.ts) and **3** follow the [picker order](../src/shared/art.ts). Each tap advances the dial. Desktop shows each step. On phones, another tap during a switch supersedes the pending look. A full lap can return to the visible style without building the intermediate scenes. Only a successful swap changes the saved choice. Pausing clears pending steps. The home picker previews the latest selection and can reuse the loaded mountain when changing styles.
 
-[One standby slot](../src/snow/rendering/styleSlot.ts) prepares the next look on WebGPU after 18 consecutive riding frames at 48 FPS or faster with at most 6 ms of main-thread work each. Phones wait for the rider to settle before starting a background build. A tap can request a look at any time. The menu, Lite, recovery and WebGL 2 load new styles on demand. Even with asynchronous compilation, a driver's first draw can cause a hitch.
+[One standby slot](../src/snow/rendering/styleSlot.ts) prepares the next look on WebGPU when there is spare time. Desktop waits for 18 consecutive frames at 48 FPS or faster with at most 6 ms of main-thread work each. Phones can start at the summit or after nine smooth cruising frames. Lite, recovery and WebGL 2 load new styles on demand. Even with asynchronous compilation, a driver's first draw can cause a hitch.
 
 Mobile keeps one renderer per mountain. Each visited look retains its own materials and compiled pipelines. Full-size looks share one HDR colour and depth pass. Pixel uses a small separate pass. Only the current and incoming looks stream snow tiles. They share immutable geometry except around Miniature chalets, where snowdrifts differ. The last view to release a tile disposes its geometry. Desktop prepares a detached canvas and releases the old renderer after the new one is visible.
 
 The [mountain loader](../src/snow/rendering/assets.ts) reuses decoded models. Preparation [yields between tasks](https://web.dev/articles/optimize-long-tasks) and [compiles shaders asynchronously](https://threejs.org/docs/pages/Renderer.html#compileAsync). Shadow and colour warmup restore the active renderer before yielding. A live switch uses the next scheduled draw and carries forward the rider pose, tracks, cloud motion and obstacle state.
 
-The renderer groups scene-wide weather and light values by render pass so meshes can share GPU updates. Procedural snow and sky textures reuse immutable pixels across styles while keeping independent sampler settings. The initial shader pass includes hidden rider equipment, snowmobile shadows and weather sprites.
+On iOS, the ride targets 60 draws per second. WebGPU allows two outstanding ride frames. The [phone scheduler](../src/snow/rendering/phone.ts) prepares incoming materials in small batches and defers unused snowmobile shaders until requested. The previous rider stays visible while the new equipment warms. The physics clock still runs at 120 Hz.
 
 After building, run `npm run bench -- --styles` for Chrome and touch WebKit. It allows 2.6 seconds of riding between presses and reports the time to display the style, the next animation frame, requests and frame gaps during preparation. The frame measurement excludes display scanout. Add `--quick` to shorten the interval to 175 ms after each switch or `--lite` to measure on-demand switches.
 

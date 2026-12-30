@@ -1,4 +1,5 @@
 import { scoreboard } from './prism/score.ts'
+import { ios } from '../game/launch.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { changeMountain } from '../game/rideSetup.ts'
 import { guide } from './ui/trailMap.ts'
@@ -190,7 +191,18 @@ document.addEventListener('visibilitychange', () => {
     sound.pause()
   } else sound.start()
 })
+let lastHeartbeat = 0
 function animate(t: number) {
+  // On ProMotion displays leave the spare refresh interval for input and
+  // asset preparation. The simulation still uses its fixed 120 Hz steps.
+  if ((ios && state === 'running' && t - last < 13) || (state !== 'paused' && !world.canDraw())) {
+    requestAnimationFrame(animate)
+    return
+  }
+  if (rideHost && t - lastHeartbeat > 500) {
+    lastHeartbeat = t
+    rideHost.heartbeat()
+  }
   // Keep the summit alive at low cost. An edit or drop bypasses the idle cap.
   const summit = state === 'ready' ? rideHost : undefined
   if (state === 'ready' && !dirty && t >= interactiveUntil && t - last < (summit ? 80 : 31)) {
@@ -256,13 +268,17 @@ const liveStyle = bindArtStyle(
 await world.prepare()
 change('ready')
 dirty = true
-animate((last = performance.now()))
-dirty = false
+if (rideHost) {
+  document.body.dataset.mounted = document.body.dataset.summit = ''
+  rideHost.presenting()
+  await world.firstFrame()
+}
+last = performance.now()
+requestAnimationFrame(animate)
 
 if (rideHost) {
   // Keep the simulation at the start until the menu passes control to it.
   // A return to the same mountain can reuse all the geometry and shaders.
-  document.body.dataset.mounted = document.body.dataset.summit = ''
   const home = rideHost
   for (const a of document.querySelectorAll<HTMLAnchorElement>('header a, #wl-links a'))
     a.onclick = (e) => {

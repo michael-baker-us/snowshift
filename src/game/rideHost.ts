@@ -15,6 +15,9 @@ interface RideHost {
   readonly visible: boolean
   readonly expanded: boolean
   ready(stage: RideStage): void
+  heartbeat(): void
+  readonly signal: AbortSignal
+  presenting(): void
   failed(error?: unknown): void
   styleChanged(style: ArtStyle, search: string): void
   home(): void

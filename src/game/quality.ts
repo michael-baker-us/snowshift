@@ -1,7 +1,11 @@
 // Decide before starting the loaders. An FPS-based adjustment comes too late
 // for image decoding, shader compilation and the first framebuffer allocation.
 export function mobileDisplay(coarse: boolean, agent: string, touches: number) {
-  return coarse || /iPhone|iPod|iPad/.test(agent) || (touches > 1 && agent.includes('Macintosh'))
+  return coarse || appleTouch(agent, touches)
+}
+
+export function appleTouch(agent: string, touches: number) {
+  return /iPhone|iPod|iPad/.test(agent) || (touches > 1 && agent.includes('Macintosh'))
 }
 
 // Browser hints are coarse and optional. Without a hint keep the normal

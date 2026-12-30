@@ -1,5 +1,5 @@
 import { rideHost } from './rideHost.ts'
-import { mobileDisplay, limitedHardware } from './quality.ts'
+import { appleTouch, mobileDisplay, limitedHardware } from './quality.ts'
 
 // Entry normalizes retired links before recovery records the active level.
 export const launchParams = new URLSearchParams(location.search)
@@ -8,6 +8,7 @@ export const mobile = mobileDisplay(
   navigator.userAgent,
   navigator.maxTouchPoints,
 )
+export const ios = appleTouch(navigator.userAgent, navigator.maxTouchPoints)
 const hints = navigator as Navigator & {
   deviceMemory?: number
   connection?: { saveData?: boolean }
@@ -36,20 +37,11 @@ function clearLoad() {
 export function loadFailed() {
   clearLoad()
   if (rideHost) return rideHost.failed()
-  if (document.querySelector('#wl-retry')) return
-  const retry = new URL(location.href)
-  retry.searchParams.set('lite', '')
-  retry.searchParams.set('webgl', '')
-  const panel = document.createElement('dialog')
-  panel.id = 'wl-retry'
-  panel.innerHTML =
-    '<strong>Graphics interrupted</strong><p>Try this level with reduced graphics.</p><a>Retry</a><a>Home</a>'
-  const [again, home] = panel.querySelectorAll('a')
-  again.href = retry.href
-  home.href = '?home=' + encodeURIComponent(launchParams.get('level') ?? 'pass')
-  panel.oncancel = (e) => e.preventDefault()
-  document.body.append(panel)
-  panel.showModal()
+  // Do not open a second UI on a failed level, even in a restored tab.
+  const params = new URLSearchParams(location.search)
+  params.set('home', params.get('level') ?? 'pass')
+  for (const name of ['level', 'standalone', 'preview']) params.delete(name)
+  location.replace('?' + params)
 }
 
 export async function launch(start: () => Promise<unknown>) {

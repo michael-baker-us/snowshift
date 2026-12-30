@@ -51,6 +51,7 @@ export async function measureLoads(page: Page, url: string) {
   for (const level of snowLevels) {
     const target = new URL(url)
     target.searchParams.set('level', level)
+    target.searchParams.set('standalone', '')
     await page.goto(target.href)
     await page.waitForSelector('#start')
     const metrics = await page.evaluate(async () => {

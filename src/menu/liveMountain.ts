@@ -29,6 +29,12 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   let burst = 0
   let timer = 0
   let timeout = 0
+  let heartbeat = 0
+  let presenting = false
+  let lifetime: AbortController | undefined
+  let fallback = recovery
+  let failed = ''
+  const playText = el('#play strong')
   let pending = ''
   let angle: number | undefined
   let returning = false
@@ -40,6 +46,9 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     const previous = frame
     frame = stage = undefined
     switching = undefined
+    lifetime?.abort()
+    lifetime = undefined
+    presenting = false
     previous?.remove()
     key = ''
   }
@@ -89,6 +98,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     for (const motion of frame.getAnimations()) motion.cancel()
     frame.inert = false
     frame.focus()
+    heartbeat = performance.now()
     stage.ride(search)
   }
 
@@ -138,7 +148,45 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   addEventListener('resize', safeArea)
 
   const selection = () => level() + '/' + readStyle(query)
-  const canRestyle = () => !limited && !recovery && !!stage && key.startsWith(level() + '/')
+  const canRestyle = () =>
+    !limited && !fallback && !!stage && key.startsWith(level() + '/')
+
+  // Keep recovery in the same carousel. Never navigate the parent to a
+  // bare renderer or repeatedly restart a device that has already failed.
+  function interrupt(pane: MountainFrame, error?: unknown) {
+    if (frame !== pane) return
+    if (error) console.warn('Mountain interrupted', error)
+    const wasRiding = riding()
+    const retry = !fallback
+    if (wasRiding) restoreSettings(location.search)
+    release()
+    if (wasRiding) {
+      sound.pause()
+      document.title = title
+      document.body.dataset.state = 'home'
+      returning = false
+    }
+    fallback = true
+    if (!retry) {
+      failed = selection()
+      cancelLaunch()
+    }
+    if (wasRiding) onHome()
+    if (retry) prepare()
+    else playText.textContent = 'Retry'
+  }
+
+  // An iframe can stop producing frames without throwing (including on
+  // a dropped device). Idle tabs and native dialogs are not failed runs.
+  function watch(pane: MountainFrame) {
+    if (frame !== pane) return
+    const now = performance.now()
+    const starting = !stage || !!switching
+    if (document.hidden || (!starting && !riding() && !pane.rideHost?.visible)) heartbeat = now
+    const deadline = presenting ? 4500 : starting ? 16000 : 6000
+    if (now - heartbeat > deadline) return interrupt(pane)
+    timeout = window.setTimeout(() => watch(pane), 1000)
+  }
 
   // The menu selects an absolute target. Only its latest selection can be
   // revealed or handed to Drop in, even when returning to the first look.
@@ -147,6 +195,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     if (switching?.target === target) return
     const job = { target }
     switching = job
+    heartbeat = performance.now()
     try {
       await scene.restyle(readStyle(query))
     } catch {
@@ -167,6 +216,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
 
   function prepare() {
     if (document.hidden || document.body.dataset.page !== 'Home') return
+    if (failed === selection()) return
     if (frame && !frame.hasAttribute('data-browsing')) return
     if (stage && canRestyle()) return void restyle(stage)
     release()
@@ -176,8 +226,10 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     pane.id = 'mountain'
     pane.title = 'Ride ' + courses[level()].name
     pane.inert = true
-    pane.src = playLink(level())
+    pane.src = playLink(level()) + (fallback ? '&lite&webgl' : '')
+    lifetime = new AbortController()
     pane.rideHost = {
+      signal: lifetime.signal,
       sound,
       home,
       get expanded() {
@@ -192,9 +244,18 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
         key = level() + '/' + style
         if (location.search !== '?' + search) history.replaceState(history.state, '', '?' + search)
       },
+      presenting() {
+        if (frame !== pane) return
+        presenting = true
+        heartbeat = performance.now()
+      },
+      heartbeat() {
+        if (frame === pane && stage && !switching) heartbeat = performance.now()
+      },
       ready(scene) {
         if (frame !== pane) return
-        clearTimeout(timeout)
+        heartbeat = performance.now()
+        presenting = false
         safeArea()
         stage = scene
         sync()
@@ -202,31 +263,23 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
         enter()
       },
       failed(error) {
-        if (frame !== pane) return
-        if (error) console.error(error)
-        clearTimeout(timeout)
-        stage = undefined
-        pane.dataset.failed = ''
-        delete pane.dataset.live
-        if (pending || riding()) retry()
+        interrupt(pane, error)
       },
     }
-    timeout = window.setTimeout(() => pane.rideHost?.failed(), 30000)
+    heartbeat = performance.now()
+    watch(pane)
     document.body.prepend(pane)
-  }
-
-  function retry() {
-    const link = pending || location.search
-    sound.pause()
-    release()
-    // The standalone graphics recovery route also works if embedding failed.
-    location.replace(link + '&lite&webgl')
   }
 
   function update(editing: boolean, degrees?: number) {
     angle = degrees
     if (riding() || document.body.dataset.page !== 'Home') return
     clearTimeout(timer)
+    if (failed === selection()) {
+      playText.textContent = 'Retry'
+      return
+    }
+    failed = ''
     const current = !switching && key === selection()
     frame?.toggleAttribute('data-browsing', !current)
     if (current) return sync()
@@ -244,17 +297,22 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   function launch(trail?: number) {
     if (riding() || pending) return
     // Unlock Web Audio on the original tap, including a cold launch.
-    const link = playLink(level()) + (trail ? '&trail=' + trail : '')
+    if (failed) {
+      failed = ''
+      playText.textContent = level() === 'crown' || level() === 'prism' ? 'Race' : 'Drop in'
+    }
+    const route = trail ?? Number(query.get('trail'))
+    const link = playLink(level()) + (route ? '&trail=' + route : '')
     clearTimeout(timer)
     prepare()
     if (stage && !switching && !document.hidden) return enter(link)
     sound.start()
     setPending(link)
-    if (frame?.hasAttribute('data-failed')) retry()
   }
 
   addEventListener('visibilitychange', () => {
-    if (document.hidden) return
+    heartbeat = performance.now()
+    if (document.hidden || riding()) return
     prepare()
     enter()
   })

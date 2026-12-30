@@ -1,3 +1,4 @@
+import type { MountainFrame } from '../src/game/rideHost.ts'
 // Run the same checks against the local build or the published Pages site.
 import { browserTarget } from './browserTarget.ts'
 import { webkit, chromium, type Frame } from 'playwright'
@@ -464,9 +465,14 @@ try {
         const scene = await drop()
         assert.equal(await scene.inputValue('#rider'), 'snowmobile')
         await page.waitForURL(url + '?level=pass')
-        // Reload the URL directly to check standalone entry and its controls.
+        // A refreshed ride uses the title carousel, including on Safari.
         await page.reload()
+        await page.waitForSelector('#hero[data-course=pass]')
+        assert.equal(new URL(page.url()).searchParams.get('home'), 'pass')
+        assert.equal(await page.locator('#start, #levels, #wl-retry').count(), 0)
       }
+      // Exercise the isolated rendering harness used by the asset baker.
+      await page.goto(url + '?level=pass&standalone')
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       const cameraMode = () => page.getAttribute('#camera', 'data-view')
       assert.equal(await cameraMode(), 'Chase')
@@ -796,29 +802,30 @@ try {
             )
           }, recovery)
         await page.waitForFunction(() => !sessionStorage.getItem('wildline.loading'))
-        const canvas = page.locator('canvas[data-renderer]')
-        const lastCanvas = page.frameLocator('#mountain').locator('#game')
-        assert.ok(
-          await lastCanvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth * 1.25),
-        )
+        const canvas = page.frameLocator('#mountain').locator('#game')
+        assert.ok(await canvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth * 1.25))
         await page.setViewportSize({ width: 402, height: 780 })
         await page.evaluate(() => localStorage.setItem('wildline.artStyle', 'painterly'))
         await mark(false)
         // A retired link must use the replacement mountain for crash recovery, too.
         await page.goto(url + '?level=glacier&event=race&mode=races')
-        await waitForRide()
-        assert.equal(new URL(page.url()).searchParams.get('level'), 'pass')
+        await page.waitForSelector('#mountain[data-live]')
+        assert.equal(new URL(page.url()).searchParams.get('home'), 'pass')
         assert.equal(await canvas.getAttribute('data-renderer'), 'WebGL2')
         assert.ok(await canvas.evaluate((c) => (c as HTMLCanvasElement).width <= innerWidth))
         await page.waitForFunction(() => !sessionStorage.getItem('wildline.loading'))
         await mark(true)
         await page.reload()
-        await page.waitForSelector('#wl-retry')
-        assert.equal(await canvas.count(), 0)
-        await page.getByRole('link', { name: 'Retry' }).tap()
-        await waitForRide()
+        await page.waitForSelector('#mountain[data-live]')
+        assert.equal(await page.locator('#wl-retry, #levels, #start').count(), 0)
         assert.equal(await canvas.getAttribute('data-renderer'), 'WebGL2')
-        assert.equal(await canvas.getAttribute('data-style'), 'original')
+        assert.equal(await canvas.getAttribute('data-style'), 'painterly')
+        // Even a second device failure leaves a usable title screen.
+        await page.locator('#mountain').evaluate((el) => (el as MountainFrame).rideHost!.failed())
+        assert.equal(await page.textContent('#play strong'), 'Retry')
+        assert.equal(await page.locator('#mountain, #wl-retry, #levels, #start').count(), 0)
+        await press('play')
+        await drop()
         await page.goto(url + '?home=pass')
         await waitForPoster('painterly/pass')
         assert.equal(await selectedStyle(), 'painterly')
@@ -871,9 +878,9 @@ try {
       await guided.click('#trail-sheet .primary')
       await guided.waitForSelector('body[data-state=running] #trail-guide')
       assert.match((await guided.textContent('#trail-guide span')) ?? '', /North Star/)
-      await page.goto(url + '?level=pass&event=avalanche&mode=escape&cup=snow')
+      await page.goto(url + '?level=pass&standalone&event=avalanche&mode=escape&cup=snow')
       await waitForRide()
-      assert.equal(new URL(page.url()).search, '?level=pass')
+      assert.equal(new URL(page.url()).search, '?level=pass&standalone=')
       assert.equal(await page.locator('#rear-view').count(), 0)
       assert.equal(await page.isVisible('#live-weather'), false)
       assert.equal(await page.isVisible('#live-lighting'), false)
@@ -925,8 +932,8 @@ try {
       assert.equal(await page.locator('dialog[open]').count(), 0)
       assert.equal(await page.locator('#slope canvas').count(), 1)
       await page.waitForFunction(before => document.querySelector('#meters')?.textContent !== before, distance)
-      // A burst covering a full lap must present every look once, even
-      // though its final style is the one already on screen.
+      // A burst moves the dial through every stop. Phones coalesce a
+      // complete lap to no work. Desktop still presents every look.
       const lap = await page.evaluate(async (count) => {
         const style = document.querySelector<HTMLButtonElement>('#live-style')!
         const seen: string[] = []
@@ -952,9 +959,9 @@ try {
         watch.disconnect()
         return { seen, icons: icons.size, stops: stops.size }
       }, styles.length)
-      assert.deepEqual(lap.seen, styles.map((_, i) => styles[(current + 2 + i) % styles.length]))
+      assert.deepEqual(lap.seen, mobile ? [] : styles.map((_, i) => styles[(current + 2 + i) % styles.length]))
       if (mobile) assert.ok(await surface.evaluate(c => c === document.querySelector('#game')))
-      assert.equal(lap.icons, styles.length)
+      if (!mobile) assert.equal(lap.icons, styles.length)
       assert.equal(lap.stops, styles.length)
       assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), next)
       assert.equal(await page.inputValue('#art-style'), next)

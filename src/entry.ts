@@ -6,9 +6,16 @@ import { freeRoamQuery } from './game/experience.ts'
 import { selectedRider } from './game/riders.ts'
 import { readCamera, readStyle, posterURL, summitURL } from './shared/art.ts'
 import { warmKits } from './snow/rendering/kits.ts'
-import { compact, launch, launchParams as params, recovery } from './game/launch.ts'
+import { compact, launch, launchParams as params } from './game/launch.ts'
 const before = params.toString()
 freeRoamQuery(params)
+// Only an embedded mountain owns a player's level URL. A refresh, old
+// bookmark or restored Safari tab always re-enters the title carousel.
+// The asset baker and isolated renderer benchmarks opt out explicitly.
+if (!rideHost && !params.has('preview') && !params.has('standalone') && params.has('level')) {
+  params.set('home', params.get('level')!)
+  params.delete('level')
+}
 if (before !== params.toString())
   history.replaceState(
     history.state,
@@ -47,7 +54,7 @@ if (!snowCourse(level)) {
 } else {
   void launch(() => {
     const main = import('./snow/main.ts')
-    warmKits(compact, !recovery && readStyle(params) === 'miniature')
+    warmKits(compact, readStyle(params) === 'miniature')
     return main
   })
 }

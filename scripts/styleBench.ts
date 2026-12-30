@@ -6,6 +6,7 @@ import { defaultStyle, nextStyle } from '../src/shared/art.ts'
 // can add several frames, especially when the GPU is busy.
 export async function measureStyles(page: Page, address: URL, level: SnowLevel) {
   address.searchParams.set('level', level)
+  address.searchParams.set('standalone', '')
   address.searchParams.set('style', defaultStyle)
   address.searchParams.set('rider', 'skier')
   await page.goto(address.href)

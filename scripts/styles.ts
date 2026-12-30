@@ -35,7 +35,7 @@ try {
 
           const base =
             server.resolvedUrls!.local[0] +
-            '?level=' +
+            '?standalone&level=' +
             level +
             '&style=' +
             style +

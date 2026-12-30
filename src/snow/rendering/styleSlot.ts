@@ -54,12 +54,17 @@ export function styleSlot<T>(
     warm(style: ArtStyle) {
       if (!slot) prepare(style)
     },
-    async take(style: ArtStyle) {
+    async take(style: ArtStyle, prepareView?: (scene: T) => Promise<void> | undefined) {
       const entry = prepare(style)
       entry.requested = true
       try {
         const scene = await entry.pending
         if (slot !== entry) return
+        const warming = prepareView?.(scene)
+        if (warming) {
+          await warming
+          if (slot !== entry) return
+        }
         slot = ready = undefined
         return scene
       } catch (error) {

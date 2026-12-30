@@ -1,3 +1,4 @@
+import { mobile } from '../../game/launch.ts'
 import { artStyles, isStyle, nextStyle, saveStyle, styleOrder, type ArtStyle } from '../../shared/art.ts'
 import { query } from '../../game/links.ts'
 import { selectedRider, saveRider } from '../../game/riders.ts'
@@ -187,13 +188,22 @@ export function bindArtStyle(
     live.blur()
     error.hidden = true
     // The dial follows taps immediately. The icon follows the actual scene.
-    // Count steps so even a full lap while compiling shows every look once.
+    // A phone cannot afford a queue of complete scenes. Keep the exact
+    // dial position, but only build the latest destination of a burst.
     pending++
     requested = nextStyle(requested)
     showTarget()
-    if (pending > 1) return
+    if (!mobile && pending > 1) return
     const id = ++sequence
     try {
+      if (mobile) {
+        if (pending > 1) void apply(current())
+        if (requested === current()) return
+        // Collapse synchronous repeats without delaying a cached handoff a frame.
+        await Promise.resolve()
+        if (sequence === id) await change(requested)
+        return
+      }
       while (pending) {
         if (!(await change(nextStyle(current()))) || id !== sequence) return
         pending--

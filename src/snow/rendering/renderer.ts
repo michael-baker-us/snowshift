@@ -1,10 +1,11 @@
-import { compact, mobile, limited, recovery, loadFailed } from '../../game/launch.ts'
+import { rideHost } from '../../game/rideHost.ts'
+import { compact, ios, mobile, limited, recovery, loadFailed } from '../../game/launch.ts'
 import { readStyle, type ArtStyle } from '../../shared/art.ts'
 import { artResolution, desktopSampling, renderRatio } from '../../game/quality.ts'
 import * as T from 'three/webgpu'
 
 // Level modules are imported after the startup recovery check.
-export const initialStyle = recovery ? 'original' : readStyle(new URLSearchParams(location.search))
+export const initialStyle = readStyle(new URLSearchParams(location.search))
 
 function usesWebGPU(renderer: T.WebGPURenderer) {
   return 'isWebGPUBackend' in renderer.backend && renderer.backend.isWebGPUBackend === true
@@ -42,9 +43,19 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
     if (!event.persisted) void dispose()
   }
   addEventListener('pagehide', hide)
+  // Removing an iframe need not deliver pagehide on Safari. Release the
+  // device explicitly when the carousel moves to a different mountain.
+  const signal = rideHost?.signal
+  const release = () => void dispose()
+  if (signal?.aborted) {
+    await dispose()
+    signal.throwIfAborted()
+  }
+  signal?.addEventListener('abort', release, { once: true })
   async function dispose() {
     if (retired) return
     retired = true
+    signal?.removeEventListener('abort', release)
     removeEventListener('pagehide', hide)
     // Three leaves caller-supplied WebGL canvases alive on disposal. Free
     // this context before starting another, especially on mobile Safari.
@@ -65,11 +76,11 @@ export async function createRenderer(canvas: HTMLCanvasElement, exposure: number
     style,
     dispose,
     // A live switch on mobile reuses this display and its measured scale.
-    artQuality: artResolution(mobile, limited && !recovery),
+    artQuality: artResolution(mobile, (ios || limited) && !recovery),
     gpu,
     mobile,
     compact,
-    limited,
+    limited: ios || limited || recovery,
     stats: params.has('stats'),
   }
 }
@@ -91,7 +102,7 @@ export function pixelRatio(style: ArtStyle, scale = 1) {
     2,
     desktopSampling(innerWidth, innerHeight, devicePixelRatio).pixels,
     compact,
-    limited || recovery,
+    ios || limited || recovery,
   )
   return ratio * scale
 }

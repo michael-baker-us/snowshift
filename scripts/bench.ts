@@ -218,6 +218,7 @@ try {
       }
       const course = new URL(url + path)
       course.searchParams.set('level', level)
+      course.searchParams.set('standalone', '')
       await page.goto(course.href)
       await page.click('#start')
       const result = await page.evaluate(async (carve) => {

@@ -48,6 +48,7 @@ export async function measureSnow(page: Page, base: string) {
   for (const level of snowLevels) {
     const url = new URL(base)
     url.searchParams.set('level', level)
+    url.searchParams.set('standalone', '')
     url.searchParams.set(
       'rider',
       level === 'park' ? 'snowboarder' : level === 'cinder' ? 'snowmobile' : 'skier',

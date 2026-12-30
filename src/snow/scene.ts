@@ -28,9 +28,10 @@ import type { Conditions } from './atmosphere/conditions.ts'
 import { mountain, inPark, inPrism } from './terrain/park.ts'
 import * as T from 'three/webgpu'
 
-export function yieldToBrowser() {
+export async function yieldToBrowser() {
   const scheduler = (window as Window & { scheduler?: { yield?(): Promise<void> } }).scheduler
-  return scheduler?.yield?.() ?? new Promise<void>((resolve) => window.setTimeout(resolve, 0))
+  await (scheduler?.yield?.() ?? new Promise<void>((resolve) => window.setTimeout(resolve, 0)))
+  rideHost?.signal.throwIfAborted()
 }
 
 interface SceneState {

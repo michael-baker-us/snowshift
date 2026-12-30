@@ -1,4 +1,5 @@
-import { compact, limited, mobile, recovery } from '../game/launch.ts'
+import { compileBatches, frameBudget } from './rendering/phone.ts'
+import { compact, ios, limited, mobile, recovery } from '../game/launch.ts'
 import { styleHeadroom } from '../game/quality.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { PhysicsClock, maxFrameTime, tick } from './physics/physicsClock.ts'
@@ -48,6 +49,9 @@ export async function createWorld(
     clouds,
     trail.stream.prime(0, yieldToBrowser),
   ])
+  const backend = display.renderer.backend as T.WebGPURenderer['backend'] & { device?: GPUDevice }
+  const queue = backend.device?.queue
+  const budget = ios && queue?.onSubmittedWorkDone ? frameBudget(queue) : undefined
   const state = { camera, chase, conditions }
   let graphics = await createScene(display, assets, fields, {
     ...state,
@@ -171,7 +175,13 @@ export async function createWorld(
       sampleTimeSec += dt
       sampleCount++
       if (dt > 0.025) lateFrames++
-      if (sampleTimeSec >= 1.2 && (!mobile || (settled() && !standby.requested))) {
+      // Severe stalls must not lock the previous resolution for the
+      // entire switch. Wait for a landing before reallocating targets.
+      const struggling = ios && sampleTimeSec >= 0.6 && sampleCount < sampleTimeSec * 20
+      if (
+        (sampleTimeSec >= 1.2 || struggling) &&
+        (!mobile || (settled() && (!standby.requested || struggling)))
+      ) {
         const next = display.artQuality(sampleCount / sampleTimeSec, lateFrames / sampleCount)
         if (next !== density) {
           density = next
@@ -180,6 +190,38 @@ export async function createWorld(
         lateFrames = sampleCount = sampleTimeSec = 0
       }
     }
+  }
+
+  // The snowmobile alone has dozens of drawables with clearcoat, metal
+  // and suspension shaders. A ski run shouldn't compile them five times.
+  // Keep rendering the previous rider while the first motor request warms.
+  const deferred = new WeakMap<T.Object3D, 'cold' | Promise<void>>()
+  async function prepareMachine({ scene, display, art, machine }: Graphics) {
+    if (!art?.target) return
+    const { renderer } = display
+    const previous = renderer.getRenderTarget()
+    let compiling: Promise<void>
+    try {
+      machine.position.set(player.x, player.y, -player.d)
+      machine.visible = true
+      renderer.setRenderTarget(art.target)
+      compiling = renderer.compileAsync(machine, camera, scene)
+    } finally {
+      renderer.setRenderTarget(previous)
+      machine.visible = false
+    }
+    await compiling
+  }
+  function ensureMachine(view: Graphics) {
+    if (input.rider !== 'snowmobile') return
+    const { machine } = view
+    const state = deferred.get(machine)
+    if (state !== 'cold') return state
+    const warming = prepareMachine(view)
+      .catch((error) => console.warn('Snowmobile precompile failed', error))
+      .finally(() => deferred.delete(machine))
+    deferred.set(machine, warming)
+    return warming
   }
 
   // The poster baker frames the trail ahead, with the rider behind the camera.
@@ -193,7 +235,7 @@ export async function createWorld(
       wake,
     } = graphics
     time += dt
-    player.setRider(input.rider)
+    if (!ensureMachine(graphics)) player.setRider(input.rider)
     const bank = weatherBank(input.level, player, time < air.clock.value ? 0 : air.wind.value)
     air.setConditions(input.weather, dt, motionPreference.matches, bank)
     air.flow.condition = input.wind
@@ -336,6 +378,7 @@ export async function createWorld(
     if (art) art.render(distance)
     else if (pipeline) pipeline.render()
     else display.renderer.render(scene, camera)
+    budget?.submitted()
   }
   async function prepare() {
     update(0, false)
@@ -348,7 +391,10 @@ export async function createWorld(
     // Hidden outfits, equipment and weather sprites need pipelines too.
     // Include them in the async compile only, never in the visible draw.
     const hidden = pose.root.children.filter((part) => !part.visible)
-    const warmMachine = !machine.visible
+    const deferMachine = ios && display.gpu && !machine.visible
+    if (deferMachine) deferred.set(machine, 'cold')
+    else deferred.delete(machine)
+    const warmMachine = !machine.visible && !deferMachine
     if (warmMachine) {
       hidden.push(machine)
       machine.position.set(player.x, player.y, -player.d)
@@ -359,14 +405,18 @@ export async function createWorld(
     for (const part of hidden) part.visible = true
     try {
       if (display.compact || rideHost || display !== graphics.display) {
-        if (art) await art.compile()
-        else if (compilePasses) await compilePasses()
+        if (art) {
+          const batch = ios && display.gpu && pause
+            ? (run: () => Promise<void>) => compileBatches(scene, 7, run, pause)
+            : undefined
+          await art.compile(batch)
+        } else if (compilePasses) await compilePasses()
         else await display.renderer.compileAsync(scene, camera)
       } else if (warmMachine) await display.renderer.compileAsync(machine, camera, scene)
       await fx.compile()
       // WebGL also needs the actual caster variants. A generic depth pass
       // leaves the first draw waiting on synchronous shader links.
-      if (pause || (mobile && !display.gpu)) {
+      if (pause || ios || (mobile && !display.gpu)) {
         await pause?.()
         await warmShadows(display.renderer, scene, pause ?? yieldToBrowser, mobile || !display.gpu)
       } else if (warmMachine) {
@@ -395,7 +445,8 @@ export async function createWorld(
     frame(dt, false, angle)
     // A summit preview is capped at 12 fps. Use its idle time after the
     // carousel settles, even if the phone never has spare frames downhill.
-    if (mobile && !preview && !document.hidden && canPredict() && ++warmFrames >= 6) predict()
+    if (mobile && !preview && !document.hidden && canPredict() && ++warmFrames >= (ios ? 9 : 6))
+      predict()
   }
   function frame(elapsed: number, playing: boolean, riderAngle?: number | 'uphill') {
     // Commit a live switch in place of the next normal render. Drawing
@@ -418,9 +469,11 @@ export async function createWorld(
     if (!cached || unfinished.has(cached)) standby.warm(style)
   }
   let frameStart = 0
+  let recoverUntil = 0
   let spareFrame = false
   function renderFrame(elapsed: number, playing: boolean, riderAngle?: number | 'uphill') {
     if (mobile) frameStart = performance.now()
+    if (ios && playing && elapsed > 0.05) recoverUntil = frameStart + 65
     // The simulation cap would make every frame slower than 75 ms look equally fast.
     updateResolution(elapsed, playing)
     const dt = Math.min(elapsed, maxFrameTime)
@@ -494,8 +547,7 @@ export async function createWorld(
   // Let the phone finish queued uploads before another large batch. Only
   // the background build waits for the queue. The ride keeps rendering.
   async function flushUploads() {
-    const backend = display.renderer.backend as T.WebGPURenderer['backend'] & { device?: GPUDevice }
-    await backend.device?.queue.onSubmittedWorkDone?.()
+    await queue?.onSubmittedWorkDone?.()
   }
   // A cancelled compile can resume with the same scene and its own maps.
   const unfinished = new WeakMap<Graphics, Assets>()
@@ -524,10 +576,16 @@ export async function createWorld(
       if (performance.now() - slice < (standby.requested && !mobile ? 4 : 2)) return
       const budgetUsed = mobile && performance.now() - frameStart >= 6
       if ((budgetUsed || !standby.requested) && !document.hidden) {
+        // A slow phone must still make progress if every frame is late.
+        const resumeBy = performance.now() + 70
         do {
           await new Promise(requestAnimationFrame)
           signal.throwIfAborted()
-        } while (mobile && !standby.requested && !spareFrame && !settled())
+        } while (
+          (budget && !budget.available()) ||
+          (ios && performance.now() < Math.min(recoverUntil, resumeBy)) ||
+          (mobile && !standby.requested && !spareFrame && !settled())
+        )
       }
       await yieldToBrowser()
       signal.throwIfAborted()
@@ -615,11 +673,13 @@ export async function createWorld(
   }
 
   async function changeStyle(style: ArtStyle, playing: boolean) {
+    if (pending && pending.next.display.style !== style) cancelStyle()
     if (style === graphics.display.style) {
       cancelStyle()
       return false
     }
-    const next = await standby.take(style)
+    // The rider can change while a look is parked or preloading.
+    const next = await standby.take(style, ensureMachine)
     if (!next) return false
     if (!playing) return install(next, false, 0)
     return new Promise<boolean>((resolve, reject) => {
@@ -672,6 +732,14 @@ export async function createWorld(
       return graphics.display.style
     },
     prepare,
+    canDraw: () => !budget || budget.available(),
+    async firstFrame() {
+      // Draw even when Drop in has opened a waiting dialog. In that state
+      // the normal preview loop deliberately skips the covered scene.
+      menuFrame(0)
+      if (graphics.display.gpu) await flushUploads()
+      if (graphics.display.deviceLost) throw new Error('Could not present the mountain')
+    },
     menuFrame,
     frame,
     reset,

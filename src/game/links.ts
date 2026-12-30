@@ -5,7 +5,7 @@ export const query = new URLSearchParams(location.search)
 export const preview = query.has('preview')
 function link(params: Record<string, string>) {
   const q = new URLSearchParams(params)
-  for (const flag of ['webgl', 'lite']) if (query.has(flag)) q.set(flag, '')
+  for (const flag of ['webgl', 'lite', 'stats']) if (query.has(flag)) q.set(flag, '')
   if (query.has('paint')) q.set('paint', query.get('paint')!)
   if (query.has('weather')) q.set('weather', query.get('weather')!)
   if (query.has('lighting') && (!query.has('home') || params.level === query.get('home')))

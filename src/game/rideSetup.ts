@@ -17,4 +17,5 @@ export function changeMountain(params: URLSearchParams, from: SnowLevel) {
   retain('rider', riderKey, selectedRider(params, from))
   retain('weather', weatherKey, readForecast(from, params).weather)
   params.delete('lighting')
+  params.delete('trail')
 }
