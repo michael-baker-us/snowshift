@@ -1,3 +1,4 @@
+import { raceTangent } from '../prism/route.ts'
 import { boostDuration } from '../prism/trial.ts'
 import { projectFlow } from './optics.ts'
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
@@ -135,14 +136,20 @@ export function chaseCamera(camera: PerspectiveCamera) {
     const human = !s.motor
     // Follow the path of the mass. A small look into the next turn
     // starts before the traverse ends, without chasing the tips or tricks.
-    const balance = clamp(s.vx * 0.031, -0.42, 0.42)
+    // On Prism, look down the bend. Only motion across the track should
+    // swing the camera sideways when the player changes lanes.
+    const lateral = s.trial ? s.vx - s.v * raceTangent(s.d) : s.vx
+    const balance = clamp(lateral * 0.031, -0.42, 0.42)
     lag = approach(lag, reduced ? 0 : balance, 9, dt)
     const intent = s.ground && !s.grind ? s.edge * clamp(s.v / 12, 0, 1) : 0
-    const anticipation = clamp(s.vx * 0.006 + intent * 0.016, -0.087, 0.087) * motion
+    const anticipation = clamp(lateral * 0.006 + intent * 0.016, -0.087, 0.087) * motion
     lead = approach(lead, reduced ? 0 : anticipation, 9, dt)
     // Swing behind a traverse, independent of any spin or switch stance.
     const bearing = Math.atan2(s.vx, Math.max(4, s.v))
-    orbit = approach(orbit, bearing * motion * (reduced ? 0.3 : 0.57), 6.2, dt)
+    const heading = s.trial
+      ? mix(Math.atan(raceTangent(s.d + 0.16 * s.v)), bearing, 0.21) * (reduced ? 0.6 : 0.94)
+      : bearing * (reduced ? 0.3 : 0.57)
+    orbit = approach(orbit, heading * motion, 6.2, dt)
     skim = reduced ? 0 : approach(skim, s.passBy, 13, dt)
     // Let the knees take the impact before the camera follows them.
     dip = reduced ? 0 : approach(dip, touchdown, 17, dt)

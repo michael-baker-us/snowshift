@@ -1,4 +1,4 @@
-import { approach, clamp, smooth } from '../../shared/math.ts'
+import { approach, clamp, mix, smooth } from '../../shared/math.ts'
 import { airCoast, gravityAcceleration } from '../physics/integration.ts'
 import { tick } from '../physics/physicsClock.ts'
 import type { Sled } from '../physics/sled.ts'
@@ -12,11 +12,13 @@ import {
   padLength,
   raceHeight,
   raceLine,
+  raceTangent,
   gates,
   startLine,
 } from './route.ts'
 
 export const boostDuration = 1.15
+const airDamping = 2.8
 export type Category = Rider | 'mixed'
 export function raceTime(seconds: number) {
   const ms = Math.round(seconds * 1000)
@@ -59,22 +61,45 @@ export class Trial {
     this.elapsed += from < startLine ? (tick * (to - startLine)) / (to - from) : tick
   }
 
-  // The slope has its own fast, forgiving edge response. Steering changes
-  // lateral velocity, never the route or the position of the centre line.
-  run(s: Sled, gx: number, gd: number, impact: Impact) {
+  // The trick timer forecasts the landing in world coordinates. Predict
+  // the same decaying cross-track carry as the simulation on a curved jump.
+  landingSurface(s: Sled) {
+    const offset = s.x - raceLine(s.d)
+    const across = s.vx - raceTangent(s.d) * s.v
+    return (_: number, d: number) => {
+      const t = (d - s.d) / Math.max(s.v, 1)
+      return raceHeight(offset - (across * Math.expm1(-airDamping * t)) / airDamping, d)
+    }
+  }
+
+  // Measure steering across the track. A rider parallel to a rail has
+  // zero lateral speed here, even on a bend that needs 40 m/s in world X.
+  run(s: Sled, gx: number, gd: number, impact: Impact, turn: number, straighten = false) {
     const from = s.d
+    const tangent = raceTangent(from)
+    let across = s.vx - tangent * s.v
     const drive = s.motor ? s.throttle : s.tuck
     this.boost = Math.max(0, this.boost - tick)
     if (s.ground) {
       const speed = Math.max(s.v, 0)
       const grip = clamp(speed / 12, 0, 1)
-      const carve = s.fallen ? 0 : s.steer * (1 + s.slash * 0.28)
-      const side = carve * Math.min(28, 6 + speed * 0.59)
-      s.vx = approach(s.vx, (side - gx * 3.7) * grip, s.motor ? 5.1 : 4.5, tick)
+      // Start the correction while the rider is still changing edges.
+      // The rest of the pressure follows the normal steering spring.
+      const carve = s.fallen ? 0 : mix(s.steer, turn, 0.2) * (1 + s.slash * 0.28)
+      const side = carve * Math.min(19, 5 + speed * 0.4) * grip
+      // At speed a flat ski carries some of its previous heading into a
+      // bend. Limit that slip and give a steering correction priority
+      // while the ski is still rolling onto the new edge.
+      const drift = clamp(raceTangent(from - 0.26 * speed) - tangent, -0.16, 0.16)
+      const flat = 1 - smooth(Math.max(Math.abs(turn), Math.abs(s.edge)) / 0.18)
+      const slide = drift * speed * smooth((speed - 14) / 26) * flat
+      const target = straighten || turn ? side : side + slide
+      across = approach(across, target, 17, tick)
       s.edge = approach(s.edge, carve * grip, 12, tick)
-      s.skid = approach(s.skid, clamp(s.brake + Math.abs(s.vx - side) * 0.038, 0, 1), 10, tick)
+      s.skid = approach(s.skid, clamp(s.brake + Math.abs(across - side) * 0.038, 0, 1), 10, tick)
       const drag =
         speed * speed * (0.0055 - drive * 0.0011) +
+        Math.abs(slide) * 1.6 +
         1.9 * carve * carve +
         s.brake * 23 +
         s.slash * 2 +
@@ -82,23 +107,19 @@ export class Trial {
       s.drag = drag
       const thrust = 4.2 + drive * 2.6 - 7 * gd + (this.boost > 0 ? 10 : 0)
       s.v = clamp(speed + tick * (thrust - drag), 0, 52)
-      s.vy = s.vx * gx + s.v * gd
     } else {
+      across *= Math.exp(-airDamping * tick)
       s.v *= airCoast(s.v, tick)
       s.vy -= gravityAcceleration * tick
       s.edge = approach(s.edge, 0, 7, tick)
     }
-    s.x += tick * s.vx
+    const u = s.x - raceLine(from) + tick * across
     s.d += tick * s.v
-    s.y += tick * s.vy
-    const u = s.x - raceLine(s.d)
     const limit = halfWidth - s.ride.radius - 0.23
     const side = Math.sign(u)
     s.passBy = side * smooth((Math.abs(u) - limit + 3) / 3)
     if (Math.abs(u) > limit) {
-      const tangent = raceLine(s.d + 0.5) - raceLine(s.d - 0.5)
-      const closing = Math.max(0, (s.vx - s.v * tangent) * side)
-      s.x = raceLine(s.d) + side * limit
+      const closing = Math.max(0, across * side)
       // Lose momentum relative to the moving edge of a bend. A scrape
       // keeps costing time even if the rider just holds into the fence.
       if (s.hit <= 0 && closing > 3) {
@@ -109,7 +130,7 @@ export class Trial {
         impact(null, clamp(closing / 22, 0.24, 1), 'brush')
       }
       s.v = Math.max(0, s.v - Math.min(s.v, 24) * 0.45 * tick)
-      s.vx = s.v * tangent - side * Math.min(closing * 0.42, 9)
+      across = -side * Math.min(closing * 0.24, 4)
     }
     const pad = pads[this.nextPad]
     if (pad && s.d >= pad[0]) {
@@ -121,6 +142,12 @@ export class Trial {
         s.v = Math.min(52, s.v + 8)
       }
     }
+    // Convert back only after boosts and rail impacts have settled the
+    // forward speed. Neither should change which way the rider is aiming.
+    s.x = raceLine(s.d) + clamp(u, -limit, limit)
+    s.vx = raceTangent(s.d) * s.v + across
+    if (s.ground) s.vy = s.vx * gx + s.v * gd
+    s.y += tick * s.vy
     if (this.nextLip < lips.length && s.d >= lips[this.nextLip]) {
       this.nextLip++
       if (s.ground && !s.fallen && s.v > 9) {

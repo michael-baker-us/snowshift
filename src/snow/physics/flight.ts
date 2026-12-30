@@ -119,7 +119,8 @@ export function updateFlight(sled: Sled, gx: number, input: DriveCommand) {
   if (!sled.ground && !sled.fallen) {
     if (!sled.air.airtime) {
       sled.grabTime = 0
-      sled.air.start(sled, inPark ? landingSurface(sled) : height, airCoast, tick)
+      const surface = sled.trial?.landingSurface(sled) ?? (inPark ? landingSurface(sled) : height)
+      sled.air.start(sled, surface, airCoast, tick)
       if (inPark) sled.rail.leaveToAir(sled)
     }
     sled.air.fly(sled, tick, input)

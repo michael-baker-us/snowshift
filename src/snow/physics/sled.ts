@@ -189,7 +189,7 @@ export class Sled {
     const turn = this.updateControls(input, pressure)
     if (this.grind && this.rail.advance(this, input)) return
     const contact = this.snowContact(input, turn, pressure)
-    if (this.trial) this.trial.run(this, slope[0], slope[1], impact)
+    if (this.trial) this.trial.run(this, slope[0], slope[1], impact, turn, input.straighten)
     else {
       integrate(this, slope, contact, input)
       this.passBy = 0

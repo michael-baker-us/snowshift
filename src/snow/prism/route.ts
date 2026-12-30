@@ -92,6 +92,7 @@ function sample(values: Float32Array, d: number) {
   return values[i] + (values[i + 1] - values[i]) * (k - i)
 }
 export const raceLine = (d: number) => sample(line, d)
+export const raceTangent = (d: number) => raceLine(d + 0.5) - raceLine(d - 0.5)
 export const cant = (d: number) => sample(bank, d)
 
 export function raceHeight(u: number, d: number) {
