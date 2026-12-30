@@ -28,10 +28,15 @@ import {
 } from './visibility.ts'
 import { snow } from '../surface/snowMaterial.ts'
 import { drawRear } from '../surface/pisteGrid.ts'
-import { buildPiste } from '../surface/piste.ts'
+import { buildPiste, sharePiste } from '../surface/piste.ts'
 import { forestBatches } from './forestBatches.ts'
 import { forestMargins, hasCanopy, type Canopy } from './margins.ts'
 import { forestMaterials } from './forestMaterials.ts'
+
+interface PisteSource {
+  miniature: boolean
+  tiles: ReadonlyMap<number, { mesh: T.Mesh }>
+}
 
 export function forest(
   scene: T.Object3D,
@@ -58,19 +63,24 @@ export function forest(
     flockLayer,
   } = snow(powder, wake, air, detail, style)
   const winterForms = new WeakMap<Prop, Canopy>()
+  let source: PisteSource | undefined
   const stream = streamCourse(
     function* (i, items, nearby) {
-      const mesh = yield* buildPiste(ground, i * length, (i + 1) * length, nearby, miniature)
+      const start = i * length
+      const tile = source?.tiles.get(i)
+      const mesh = yield* buildPiste(
+        ground,
+        start,
+        start + length,
+        nearby,
+        miniature,
+        source && tile ? { geometry: tile.mesh.geometry, miniature: source.miniature } : undefined,
+      )
       const crossing = mountain === 'pass' && i % 3 === 0 ? liftProfile(i, miniature) : null
       // Looking down exposes the ground behind the start, even in the park.
       // Share the terrain buffers and keep only the draw range independent.
-      const geo = new T.BufferGeometry()
-      for (const [k, v] of Object.entries(mesh.geometry.attributes)) geo.setAttribute(k, v)
-      geo.setIndex(mesh.geometry.index)
-      geo.boundingSphere = mesh.geometry.boundingSphere
-      const rear = new T.Mesh(geo, ground)
+      const rear = sharePiste(mesh.geometry, ground)
       rear.visible = false
-      rear.receiveShadow = true
       if (style !== 'original') {
         const forms = random(i * 169 + 719)
         for (const p of items)
@@ -141,7 +151,15 @@ export function forest(
     syncWake,
     // Keep impacts and tree movement, never the old style's meshes.
     snapshot: () => new Map(Array.from(lists, ([id, part]) => [id, part.items])),
-    prime: stream.prime,
+    piste: { miniature, tiles: lists },
+    async prime(d: number, pause: () => Promise<void>, active?: PisteSource) {
+      source = active
+      try {
+        await stream.prime(d, pause)
+      } finally {
+        source = undefined
+      }
+    },
     // Only stream the standby terrain. Do not run the wind, collision,
     // particle or draw loops for a mountain that isn't on screen.
     advance(sled: Sled) {

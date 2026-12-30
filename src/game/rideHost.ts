@@ -5,6 +5,7 @@ import type { ArtStyle, CameraChoice } from '../shared/art.ts'
 // its starting pose and hand it input without navigating or copying a canvas.
 export interface RideStage {
   preview(search: string, camera: CameraChoice, angle?: number): void
+  restyle(style: ArtStyle): Promise<void>
   ride(search: string): void
   stop(): string | null
 }

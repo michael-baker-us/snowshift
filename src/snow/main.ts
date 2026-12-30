@@ -123,7 +123,7 @@ for (const button of levels)
     button.blur()
   }
 function change(next: GameState) {
-  if (state === 'running' && next !== 'running') cancelLiveStyle()
+  if (state === 'running' && next !== 'running') liveStyle.cancel()
   state = document.body.dataset.state = next
   if (next !== 'running') sound.pause()
   ride.reset()
@@ -143,7 +143,7 @@ function settings() {
   openPause(state === 'paused', courses[input.level].name)
 }
 function restart() {
-  cancelLiveStyle()
+  liveStyle.cancel()
   input.hour = startHours[input.lighting]
   world.reset(input.level)
   dialog.close()
@@ -223,10 +223,10 @@ world = await createWorld(canvas, input, ride.sampleDrive, sound.hit)
 bindPhotoMode(dialog, (active) => {
   if (state === 'paused') world.frame(0, true, active ? 'uphill' : undefined)
 })
-const cancelLiveStyle = bindArtStyle(
+const liveStyle = bindArtStyle(
   dialog,
   () => world.style,
-  world.changeStyle,
+  (style) => world.changeStyle(style, state === 'running'),
   (style) => {
     updateHomeLinks()
     rideHost?.styleChanged(style, query.toString())
@@ -262,6 +262,11 @@ if (rideHost) {
         configure(search)
         cameras.set(camera)
         menuAngle = angle === undefined ? undefined : (angle * Math.PI) / 180
+      },
+      async restyle(style) {
+        // The picker owns the saved choice. Only update the controls of
+        // this frame when its new view actually takes over.
+        if (await world.changeStyle(style, false)) liveStyle.sync()
       },
       ride(search) {
         configure(search)

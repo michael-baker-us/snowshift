@@ -9,10 +9,10 @@ export const artStyles = {
 }
 export type ArtStyle = keyof typeof artStyles
 export const defaultStyle: ArtStyle = 'original'
-const order = Object.keys(artStyles) as ArtStyle[]
+export const styleOrder: readonly ArtStyle[] = Object.keys(artStyles).filter(isStyle)
 
 export function nextStyle(style: ArtStyle) {
-  return order[(order.indexOf(style) + 1) % order.length]
+  return styleOrder[(styleOrder.indexOf(style) + 1) % styleOrder.length]
 }
 
 const storageKey = 'wildline.artStyle'

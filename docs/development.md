@@ -121,11 +121,13 @@ Use `?level=pass&style=painterly` to try a look without changing the saved prefe
 
 ### Switching during a ride
 
-The [layers button](../src/snow/ui/settings.ts) and **3** cycle through the same catalog as the picker. [One standby slot](../src/snow/rendering/styleSlot.ts) prepares the next look once the ride is sustaining at least 42 FPS. The menu, Lite and recovery profiles skip speculative work. A direct selection still works while riding. Repeated taps supersede the pending request. Only a successful swap changes the saved choice.
+The [style dial](../src/snow/ui/settings.ts) and **3** follow the [picker order](../src/shared/art.ts). Each tap queues one step, including a full lap back to the starting look. Only a successful swap changes the saved choice. Pausing clears pending steps. The home picker previews the latest selection and can reuse the loaded mountain when changing styles.
+
+[One standby slot](../src/snow/rendering/styleSlot.ts) prepares the next look after three frames averaging at least 27 FPS. Tapping prioritizes that work. The menu, Lite and recovery profiles skip speculative work. The new scene can share immutable snow buffers with the active scene. Tiles around cabins are rebuilt when entering or leaving Miniature because its snowdrifts differ.
 
 The [mountain loader](../src/snow/rendering/assets.ts) reuses decoded model buffers. Each style owns its instance attributes, materials and display. Preparation [yields between tasks](https://web.dev/articles/optimize-long-tasks), [compiles shaders asynchronously](https://threejs.org/docs/pages/Renderer.html#compileAsync) and draws once offscreen to warm the remaining passes. Only terrain streams while the spare view waits. At handoff the new view takes the current tracks, cloud motion and obstacle state. The old renderer releases its resources in line with [MDN’s WebGL memory guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices).
 
-After building, run `npm run bench -- --styles` for Chrome and touch WebKit. It allows 2.6 seconds of riding between presses and reports the time to replace the canvas, the next animation frame, requests and frame gaps during preparation. The frame measurement excludes display scanout. Add `--lite` to measure on-demand switches.
+After building, run `npm run bench -- --styles` for Chrome and touch WebKit. It allows 2.6 seconds of riding between presses and reports the time to replace the canvas, the next animation frame, requests and frame gaps during preparation. The frame measurement excludes display scanout. Add `--quick` to shorten the interval to 175 ms after each switch or `--lite` to measure on-demand switches.
 
 ### Preparing artwork
 

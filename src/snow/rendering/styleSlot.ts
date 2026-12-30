@@ -15,7 +15,7 @@ export function styleSlot<T>(
       controller.signal.throwIfAborted()
       return build(style, controller.signal)
     })
-    const entry = { style, controller, pending }
+    const entry = { style, controller, pending, requested: false }
     slot = entry
     pending.then(
       (scene) => {
@@ -27,7 +27,12 @@ export function styleSlot<T>(
     )
     return entry
   }
-  let slot: { style: ArtStyle; controller: AbortController; pending: Promise<T> } | undefined
+  let slot: {
+    style: ArtStyle
+    controller: AbortController
+    pending: Promise<T>
+    requested: boolean
+  } | undefined
   let ready: T | undefined
   let retired = Promise.resolve()
 
@@ -43,11 +48,15 @@ export function styleSlot<T>(
     get ready() {
       return ready
     },
+    get requested() {
+      return !!slot?.requested
+    },
     warm(style: ArtStyle) {
       if (!slot) prepare(style)
     },
     async take(style: ArtStyle) {
       const entry = prepare(style)
+      entry.requested = true
       try {
         const scene = await entry.pending
         if (slot !== entry) return

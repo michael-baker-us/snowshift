@@ -1,4 +1,13 @@
 import type { GameInput, Rider } from '../snow/types.ts'
+import type { ArtStyle } from './art.ts'
+
+export const styleIcons = {
+  original: 'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  painterly: 'M9 13 18 3c2-2 5 1 3 3L11 16m-2-3c-5-1-3 6-7 7 6 2 11 0 9-4z',
+  pixel: 'M3 3h7v7H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h7v7h-7z',
+  miniature: 'M7 18a9 9 0 1 1 10 0ZM5 21h14M6 14l4-6 4 6m-1-2 2-2 3 4',
+  poly: 'M2 9l5-6h10l5 6-10 12zM2 9h20M12 21 8 9l4-6 4 6-4 12',
+} satisfies Record<ArtStyle, string>
 
 const horizon = 'M2 19h20M6 19a6 6 0 0 1 12 0M2 12l2 2m16 0 2-2'
 

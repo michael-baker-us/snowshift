@@ -1,7 +1,7 @@
 import './homeCarousel.css'
 import { el, setText } from '../shared/dom.ts'
-import { lightIcons, weatherIcons } from '../shared/rideIcons.ts'
-import { artStyles, cameraOptions, isStyle, readCamera, readStyle } from '../shared/art.ts'
+import { lightIcons, styleIcons, weatherIcons } from '../shared/rideIcons.ts'
+import { artStyles, cameraOptions, readCamera, readStyle, styleOrder } from '../shared/art.ts'
 import { courses, mountainCourse, snowLevels, type SnowLevel } from '../snow/terrain/levels.ts'
 import { query } from '../game/links.ts'
 import { bindCarousel, wrapped } from './carousel.ts'
@@ -15,13 +15,12 @@ const groups = {
   ],
   weather: ['Weather', weatherIcons.variable],
   time: ['Time', lightIcons.dawn],
-  style: ['Style', 'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5'],
+  style: ['Style', styleIcons.original],
 }
 type Category = 'mountain' | keyof typeof groups
 const live = (id: Category): id is Section => id === 'rider' || id === 'weather' || id === 'time'
 const arrow = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'
 const keys = Object.keys(groups) as (keyof typeof groups)[]
-const looks = Object.keys(artStyles).filter(isStyle)
 
 export const carouselMarkup = `
   <div id="wheel" data-category="mountain">
@@ -82,7 +81,7 @@ export function homeCarousel(
     if (live(category)) return setup.current()
     if (category === 'style') {
       const look = readStyle(query)
-      return { name: artStyles[look], index: looks.indexOf(look), count: looks.length }
+      return { name: artStyles[look], index: styleOrder.indexOf(look), count: styleOrder.length }
     }
     return {
       name: courses[course].name,
@@ -149,7 +148,7 @@ export function homeCarousel(
   function step(direction: number, offset: number) {
     if (!live(category)) slide(direction, offset)
     if (category === 'mountain') cycle(direction)
-    else if (category === 'style') styles.select(wrapped(looks, readStyle(query), direction))
+    else if (category === 'style') styles.select(wrapped(styleOrder, readStyle(query), direction))
     else setup.step(direction)
   }
   const move = bindCarousel(
@@ -159,7 +158,7 @@ export function homeCarousel(
     () =>
       document.querySelector<HTMLElement>('#mountain[data-live]:not([data-browsing])') ??
       el('#scene'),
-    caption,
+    () => el(category === 'mountain' ? '#course-list span' : '#option-name'),
     () => !previous.disabled,
   )
   previous.onclick = () => move(-1)

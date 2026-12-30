@@ -207,6 +207,11 @@ body[data-page] .menu-tools button {
   text-shadow: inherit;
   gap: 6px;
 }
+#course-list span,
+#option-name {
+  display: inline-block;
+  pointer-events: none;
+}
 #course-list svg {
   width: 18px;
   transform: rotate(90deg);

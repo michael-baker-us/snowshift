@@ -20,12 +20,13 @@ export function bindCarousel(
   step: (direction: number, offset: number) => void,
   launch: () => void,
   layer: () => HTMLElement,
-  caption: HTMLElement,
+  caption: () => HTMLElement,
   canStep: () => boolean,
 ) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let drag: { id: number; x: number; y: number; axis?: Gesture; surface: HTMLElement } | undefined
   let animation: Animation | undefined
+  let titleMotion: Animation | undefined
   let offset = 0
   function translate(x: number) {
     return 'translate3d(' + x + 'px,0,0)'
@@ -49,9 +50,12 @@ export function bindCarousel(
           ],
           motion,
         )
-      caption.animate(
+      // Slide just the label. Moving the button over an arrow can steal
+      // the next tap, especially when cycling styles in quick succession.
+      titleMotion?.cancel()
+      titleMotion = caption().animate(
         [
-          { transform: translate(x), opacity: 0 },
+          { transform: translate(x * 0.25), opacity: 0 },
           { transform: translate(0), opacity: 1 },
         ],
         motion,

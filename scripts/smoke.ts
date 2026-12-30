@@ -338,8 +338,16 @@ try {
             '#game[data-style=poly][data-rider=snowboarder][data-weather=snow][data-lighting=dawn]',
           )
           .waitFor()
+        // Browse a different look on the same mountain, then launch
+        // immediately after another selection. Drop in must wait for it.
+        await category('style')
+        await page.click('#style-list [data-style=painterly]')
+        await page.frameLocator('#mountain').locator('#game[data-style=painterly]').waitFor()
+        await page.click('#style-list [data-style=poly]')
         await press('play')
         const scene = await drop()
+        assert.equal(await scene.getAttribute('#game', 'data-style'), 'poly')
+        assert.equal(await scene.inputValue('#art-style'), 'poly')
         assert.equal(await scene.inputValue('#rider'), 'snowboarder')
         assert.equal(await scene.inputValue('#weather'), 'snow')
         await page.goBack()
@@ -810,20 +818,46 @@ try {
       assert.equal(await page.locator('dialog[open]').count(), 0)
       assert.equal(await page.locator('#slope canvas').count(), 1)
       await page.waitForFunction(before => document.querySelector('#meters')?.textContent !== before, distance)
-      // A burst skips the intermediate style without committing it.
+      // A burst covering a full lap must present every look once, even
+      // though its final style is the one already on screen.
+      const lap = await page.evaluate(async (count) => {
+        const style = document.querySelector<HTMLButtonElement>('#live-style')!
+        const seen: string[] = []
+        const icons = new Set<string>()
+        const stops = new Set<string>()
+        const watch = new MutationObserver(() => {
+          seen.push(document.querySelector<HTMLCanvasElement>('#game')!.dataset.style!)
+        })
+        watch.observe(document.querySelector('#slope')!, { childList: true })
+        const start = performance.now()
+        for (let i = 0; i < count; i++) {
+          style.click()
+          stops.add(style.querySelector('circle:last-child')!.getAttribute('stroke-dashoffset')!)
+        }
+        while (style.ariaBusy === 'true' && performance.now() - start < 20000) {
+          await new Promise(requestAnimationFrame)
+          icons.add(style.querySelector('path')!.getAttribute('d')!)
+        }
+        watch.disconnect()
+        return { seen, icons: icons.size, stops: stops.size }
+      }, styles.length)
+      assert.deepEqual(lap.seen, styles.map((_, i) => styles[(current + 2 + i) % styles.length]))
+      assert.equal(lap.icons, styles.length)
+      assert.equal(lap.stops, styles.length)
+      assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), next)
+      assert.equal(await page.inputValue('#art-style'), next)
+      for (let n = 5; n <= 9; n++) await page.keyboard.press('Digit' + n)
+      assert.deepEqual(await values(), saved)
+      await page.keyboard.up('w')
+      // Opening settings with work queued keeps the last visible choice.
       await page.evaluate(() => {
         const style = document.querySelector<HTMLButtonElement>('#live-style')!
         style.click()
         style.click()
+        document.querySelector<HTMLButtonElement>('#hold')!.click()
       })
-      const skipped = styles[(current + 3) % styles.length]
-      await page.waitForSelector('#game[data-style=' + skipped + ']')
-      assert.equal(await page.evaluate(() => localStorage.getItem('wildline.artStyle')), skipped)
-      assert.equal(await page.inputValue('#art-style'), skipped)
-      for (let n = 5; n <= 9; n++) await page.keyboard.press('Digit' + n)
-      assert.deepEqual(await values(), saved)
-      await page.keyboard.up('w')
-      await press('hold')
+      assert.equal(await page.getAttribute('#live-style', 'aria-busy'), 'false')
+      assert.equal(await page.inputValue('#art-style'), next)
       const paused = await page.inputValue('#weather')
       await page.keyboard.press('Digit1')
       await page.keyboard.press('Digit4')

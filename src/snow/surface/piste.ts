@@ -6,6 +6,22 @@ import { mountain } from '../terrain/park.ts'
 import { blanket, center, height, powderDepth, surfaceIce } from '../terrain/heightfield.ts'
 import * as T from 'three/webgpu'
 
+// Piste attributes are immutable. Each renderer needs its own draw ranges
+// and disposal events, but can read the same snow heights and normals.
+export function sharePiste(source: T.BufferGeometry, ground?: T.Material) {
+  const geometry = new T.BufferGeometry()
+  for (const [key, value] of Object.entries(source.attributes)) geometry.setAttribute(key, value)
+  geometry.setIndex(source.index)
+  geometry.boundingSphere = source.boundingSphere
+  geometry.boundingBox = source.boundingBox
+  geometry.setDrawRange(source.drawRange.start, source.drawRange.count)
+  const mesh = new T.Mesh(geometry, ground)
+  mesh.receiveShadow = true
+  return mesh
+}
+
+const driftRadius = 7
+
 // Build a full-resolution tile incrementally while it is outside the view.
 export function* buildPiste(
   material: T.Material | undefined,
@@ -13,7 +29,16 @@ export function* buildPiste(
   end: number,
   items: Prop[],
   miniature = false,
+  source?: { geometry: T.BufferGeometry; miniature: boolean },
 ) {
+  // Only the apron around Miniature chalets changes the underlying snow.
+  // Include chalets just beyond either end so adjacent tiles still meet.
+  if (source) {
+    const rebuild =
+      source.miniature !== miniature &&
+      items.some((p) => p.type === 'Lodge' && p.d > start - driftRadius && p.d < end + driftRadius)
+    if (!rebuild) return sharePiste(source.geometry, material)
+  }
   const w = pisteOffsets.length
   const rows = (end - start) * 2 + 1
   const count = rows * w
@@ -39,7 +64,7 @@ export function* buildPiste(
     banks.fill(0)
     for (const p of shaded) {
       const dz = p.d - d
-      if (Math.abs(dz) >= 7) continue
+      if (Math.abs(dz) >= driftRadius) continue
       const r = p.type === 'Lodge' ? 4.56 : p.type === 'Rock' ? 1.27 : 1.43
       const r2 = (r * p.scale) ** 2
       const margin = 3.6 * r2 - dz * dz

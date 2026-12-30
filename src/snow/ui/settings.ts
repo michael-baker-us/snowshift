@@ -1,7 +1,8 @@
-import { artStyles, isStyle, nextStyle, saveStyle, type ArtStyle } from '../../shared/art.ts'
+import { artStyles, isStyle, nextStyle, saveStyle, styleOrder, type ArtStyle } from '../../shared/art.ts'
 import { query } from '../../game/links.ts'
 import { selectedRider, saveRider } from '../../game/riders.ts'
 import { el } from '../../shared/dom.ts'
+import { styleIcons } from '../../shared/rideIcons.ts'
 import { remember, savedSlider } from '../../shared/preferences.ts'
 import { startHours, rateLabel } from '../atmosphere/day.ts'
 import { localWind, readForecast, saveForecast, lightNames, weatherNames } from '../atmosphere/climate.ts'
@@ -108,33 +109,64 @@ export function bindArtStyle(
   saved: (style: ArtStyle) => void,
 ) {
   const select = el<HTMLSelectElement>('#art-style')
-  for (const [id, label] of Object.entries(artStyles)) select.add(new Option(label, id))
+  for (const id of styleOrder) select.add(new Option(artStyles[id], id))
   const live = el<HTMLButtonElement>('#live-style')
+  const icon = live.querySelector('svg')!
+  const dial = live.querySelector<SVGElement>('.style-dial')!
+  const [track, marker] = dial.querySelectorAll('circle')
+  const step = 100 / styleOrder.length
+  const arc = step * 0.7
+  dial.style.transform = `rotate(${-90 - arc * 1.8}deg)`
+  track.setAttribute('stroke-dasharray', `${arc} ${step - arc}`)
+  marker.setAttribute('stroke-dasharray', `${arc} ${100 - arc}`)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let requested = current()
   let sequence = 0
+  let pending = 0
+  function showTarget() {
+    const label = artStyles[requested]
+    marker.setAttribute('stroke-dashoffset', String(-step * styleOrder.indexOf(requested)))
+    live.ariaBusy = String(pending > 0)
+    live.setAttribute('aria-label', (pending ? 'Loading ' : '') + label + ' · Cycle art style')
+  }
+  function showStyle(style: ArtStyle) {
+    select.value = style
+    icon.querySelector('path')!.setAttribute('d', styleIcons[style])
+  }
   function sync() {
-    select.value = requested = current()
-    live.ariaBusy = 'false'
-    live.setAttribute('aria-label', artStyles[requested] + ' · Cycle art style')
+    pending = 0
+    requested = current()
+    showStyle(requested)
+    showTarget()
   }
   sync()
   async function change(next: ArtStyle) {
-    if (!await apply(next)) return
+    if (!(await apply(next))) return false
+    showStyle(next)
+    if (pending && !reduced.matches)
+      icon.animate(
+        [{ transform: 'scale(.78)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }],
+        { duration: 180, easing: 'ease-out' },
+      )
     saveStyle(next, query)
     saved(next)
+    return true
   }
   live.onclick = async () => {
     live.blur()
     error.hidden = true
-    // Count from the requested look so tapping twice skips one, even
-    // when the first tap is still waiting for an asset.
-    const id = ++sequence
+    // The dial follows taps immediately. The icon follows the actual scene.
+    // Count steps so even a full lap while compiling shows every look once.
+    pending++
     requested = nextStyle(requested)
-    const next = requested
-    live.ariaBusy = 'true'
-    live.setAttribute('aria-label', 'Loading ' + artStyles[next] + ' · Cycle art style')
+    showTarget()
+    if (pending > 1) return
+    const id = ++sequence
     try {
-      await change(next)
+      while (pending) {
+        if (!(await change(nextStyle(current()))) || id !== sequence) return
+        pending--
+      }
     } catch (reason) {
       console.warn('Could not apply art style', reason)
     } finally {
@@ -171,12 +203,14 @@ export function bindArtStyle(
       if (dialog.open) select.focus({ preventScroll: true })
     }
   }
-  return () => {
-    if (live.ariaBusy === 'true') {
+  return {
+    sync,
+    cancel() {
+      if (!pending) return
       sequence++
       void apply(current())
       sync()
-    }
+    },
   }
 }
 

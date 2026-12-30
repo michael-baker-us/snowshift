@@ -13,6 +13,24 @@ import {
 import { surface } from '../src/snow/surface/surface.ts'
 import { piste } from '../src/snow/surface/piste.ts'
 
+test('switching looks shares immutable snow but keeps draw ranges and chalet drifts independent', () => {
+  const lodge = { type: 'Lodge' as const, x: center(10), d: 10, y: 0, yaw: 0, scale: 1 }
+  const geometry = piste(undefined, 0, 8, [lodge]).geometry
+  const source = { geometry, miniature: false }
+  const same = piste(undefined, 0, 8, [lodge], false, source).geometry
+  assert.notEqual(same, geometry)
+  assert.equal(same.attributes.position, geometry.attributes.position)
+  assert.equal(same.index, geometry.index)
+  same.setDrawRange(12, 3)
+  assert.equal(geometry.drawRange.start, 0)
+  // Just outside the tile still affects the last rows in Miniature.
+  const village = piste(undefined, 0, 8, [lodge], true, source).geometry
+  assert.notDeepEqual(village.attributes.position.array, geometry.attributes.position.array)
+  const clear = piste(undefined, 0, 8, []).geometry
+  const shared = piste(undefined, 0, 8, [], true, { geometry: clear, miniature: false })
+  assert.equal(shared.geometry.attributes.position, clear.attributes.position)
+})
+
 test('the moving snow mesh meets the piste across section changes and restart', () => {
   const layer = surface()
   const sections = new Map<number, { mesh: ReturnType<typeof piste> }>()

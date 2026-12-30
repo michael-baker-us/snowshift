@@ -10,17 +10,18 @@ export async function measureStyles(page: Page, address: URL) {
   await page.goto(address.href)
   await page.click('#start')
   const backend = await page.getAttribute('#game', 'data-renderer')
+  const restMs = process.argv.includes('--quick') ? 175 : 2600
   const results = []
   let style = defaultStyle
   do {
     style = nextStyle(style)
-    const result = await page.evaluate(async (expected) => {
+    const result = await page.evaluate(async ({ expected, restMs }) => {
       const button = document.querySelector<HTMLButtonElement>('#live-style')!
       const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
       const gaps: number[] = []
       let last = performance.now()
       const start = last
-      while (last - start < 2600) {
+      while (last - start < restMs) {
         await frame()
         const now = performance.now()
         gaps.push(now - last)
@@ -48,8 +49,8 @@ export async function measureStyles(page: Page, address: URL) {
         longestPriorFrameMs: Math.round(Math.max(...gaps)),
         priorGapsOver50ms: gaps.filter((ms) => ms > 50).length,
       }
-    }, style)
-    results.push({ backend, style, ...result })
+    }, { expected: style, restMs })
+    results.push({ backend, style, restMs, ...result })
   } while (style !== defaultStyle)
   console.table(results)
 }

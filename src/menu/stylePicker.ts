@@ -1,12 +1,12 @@
 import './stylePicker.css'
 import {
   artStyles,
-  isStyle,
   posterURL,
   readCamera,
   readStyle,
   saveCamera,
   saveStyle,
+  styleOrder,
   type ArtStyle,
   type CameraChoice,
 } from '../shared/art.ts'
@@ -14,7 +14,6 @@ import { el } from '../shared/dom.ts'
 import type { SnowLevel } from '../snow/terrain/levels.ts'
 import { query } from '../game/links.ts'
 
-const looks = Object.keys(artStyles).filter(isStyle)
 const icon = (path: string) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
 const arrow = icon('m9 5 7 7-7 7')
@@ -28,7 +27,7 @@ export function stylePicker(
 ) {
   root.innerHTML = `
     <div id="style-list" role="group" aria-label="Art style">
-      ${looks
+      ${styleOrder
         .map(
           (id) => `
         <button data-style="${id}">
@@ -54,7 +53,7 @@ export function stylePicker(
     update(course)
     onChange()
   }
-  const choices = looks.map((id) => {
+  const choices = styleOrder.map((id) => {
     const button = el<HTMLButtonElement>(`[data-style="${id}"]`)
     button.onclick = () => select(id)
     button.onpointerenter = (event) => {
@@ -120,7 +119,7 @@ export function stylePicker(
     divide()
   }
   function step(direction: number) {
-    const options = looks.filter((id) => id !== active)
+    const options = styleOrder.filter((id) => id !== active)
     other = options[(options.indexOf(other) + direction + options.length) % options.length]
     preview()
   }

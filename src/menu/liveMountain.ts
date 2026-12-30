@@ -1,13 +1,13 @@
 import { readCamera, readStyle } from '../shared/art.ts'
-import { mobile } from '../game/launch.ts'
+import { limited, mobile, recovery } from '../game/launch.ts'
 import { el } from '../shared/dom.ts'
 import type { MountainFrame, RideStage } from '../game/rideHost.ts'
 import { SnowAudio } from '../snow/audio/audio.ts'
 import { courses, type SnowLevel } from '../snow/terrain/levels.ts'
 import { playLink, query } from '../game/links.ts'
 
-// Only changes to the mountain, art or gear paint require a fresh renderer.
-// Keep the poster swipe responsive while the player is browsing quickly.
+// Reuse the mountain across style changes. Keep the poster swipe responsive
+// while the player is browsing quickly.
 export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   const sound = new SnowAudio()
   if (!mobile && typeof requestIdleCallback === 'function') {
@@ -25,6 +25,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   let frame: MountainFrame | undefined
   let stage: RideStage | undefined
   let key = ''
+  let switching: { target: string } | undefined
   let cancelTimer = 0
   let cancellable = false
   let timer = 0
@@ -39,6 +40,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     clearTimeout(timeout)
     const previous = frame
     frame = stage = undefined
+    switching = undefined
     previous?.remove()
     key = ''
   }
@@ -63,7 +65,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   }
 
   function enter(search = pending) {
-    if (!search || !frame || !stage || document.hidden) return
+    if (!search || !frame || !stage || switching || document.hidden) return
     if (pending) setPending('')
     history.pushState({ riding: true }, '', search)
     document.title = 'WILDLINE · ' + courses[level()].name
@@ -119,9 +121,38 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   }
   addEventListener('resize', safeArea)
 
+  const selection = () => level() + '/' + readStyle(query)
+  const canRestyle = () => !limited && !recovery && !!stage && key.startsWith(level() + '/')
+
+  // The menu selects an absolute target. Only its latest selection can be
+  // revealed or handed to Drop in, even when returning to the first look.
+  async function restyle(scene: RideStage) {
+    const target = selection()
+    if (switching?.target === target) return
+    const job = { target }
+    switching = job
+    try {
+      await scene.restyle(readStyle(query))
+    } catch {
+      if (switching !== job) return
+      // Fall back to a normal single-renderer load.
+      release()
+      prepare()
+      return
+    }
+    if (switching !== job) return
+    switching = undefined
+    key = target
+    if (key !== selection()) return
+    frame?.removeAttribute('data-browsing')
+    sync()
+    enter()
+  }
+
   function prepare() {
     if (document.hidden || document.body.dataset.page !== 'Home') return
     if (frame && !frame.hasAttribute('data-browsing')) return
+    if (stage && canRestyle()) return void restyle(stage)
     release()
     key = selection()
     const pane: MountainFrame = document.createElement('iframe')
@@ -172,18 +203,16 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     location.replace(link + '&lite&webgl')
   }
 
-  const selection = () => level() + '/' + readStyle(query)
   function update(editing: boolean, degrees?: number) {
     angle = degrees
     if (riding() || document.body.dataset.page !== 'Home') return
     clearTimeout(timer)
-    const current = key === selection()
+    const current = !switching && key === selection()
     frame?.toggleAttribute('data-browsing', !current)
     if (current) return sync()
-    if (editing) return prepare()
-    // Keep the last world parked during a burst of swipes. If the player
-    // swipes back, it is still ready. Never keep two renderers alive.
-    timer = window.setTimeout(prepare, key ? 850 : 55)
+    if (editing || (switching && key === selection())) return prepare()
+    // Let a burst of swipes settle before allocating a new renderer.
+    timer = window.setTimeout(prepare, canRestyle() ? 120 : key ? 850 : 55)
   }
 
   function launch(trail?: number) {
@@ -200,7 +229,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     const link = playLink(level()) + (trail ? '&trail=' + trail : '')
     clearTimeout(timer)
     prepare()
-    if (stage && !document.hidden) return enter(link)
+    if (stage && !switching && !document.hidden) return enter(link)
     sound.start()
     setPending(link)
     if (frame?.hasAttribute('data-failed')) retry()

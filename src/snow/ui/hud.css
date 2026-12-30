@@ -98,28 +98,28 @@ nav {
 body:not([data-state='running']) .quick button:not(#camera) {
   display: none;
 }
-#live-style[aria-busy='true'] {
+#live-style {
   position: relative;
+  border-color: transparent;
 }
-#live-style[aria-busy='true']::after {
-  content: '';
+#live-style .style-dial {
   position: absolute;
   inset: -1px;
-  border: 2px solid transparent;
-  border-top-color: white;
-  border-radius: 50%;
-  animation: style-loading 0.85s linear 0.15s infinite backwards;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  pointer-events: none;
 }
-@keyframes style-loading {
-  from { opacity: 0; transform: rotate(0turn); }
-  15%, to { opacity: 1; }
-  to { transform: rotate(1turn); }
+.style-dial circle:first-child {
+  opacity: 0.35;
+  stroke-width: 1;
 }
-@media (prefers-reduced-motion: reduce) {
-  #live-style[aria-busy='true']::after {
-    animation: none;
-    border-color: white;
+@media (prefers-reduced-motion: no-preference) {
+  #live-style[aria-busy='true'] > svg:first-child {
+    animation: style-pulse 0.55s ease-in-out infinite alternate;
   }
+}
+@keyframes style-pulse {
+  to { transform: scale(0.84); opacity: 0.65; }
 }
 @media (max-width: 650px) {
   body[data-state='running'] .quick {

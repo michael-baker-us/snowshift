@@ -361,8 +361,9 @@ export async function createWorld(
     if (predicted || limited || recovery || document.hidden) return
     warmTime += dt
     warmFrames++
-    if (warmTime < (runTime < 1 ? 0.8 : 0.35)) return
-    if (warmFrames / warmTime >= 42) {
+    // Two presented frames before speculating. Include phones paced at 30 Hz.
+    if (warmFrames < 3) return
+    if (warmFrames / warmTime >= 27) {
       predicted = true
       standby.warm(nextStyle(graphics.display.style))
     }
@@ -390,13 +391,16 @@ export async function createWorld(
     target.id = canvas.id
     target.setAttribute('aria-label', canvas.getAttribute('aria-label')!)
     const display = await createRenderer(target, 1.04, style)
+    let slice = performance.now()
     async function pause() {
-      // A scheduler.yield continuation can run ahead of the next paint.
-      // Spend at most one preparation slice between animation frames.
       signal.throwIfAborted()
-      if (!document.hidden) await new Promise(requestAnimationFrame)
+      // Batch cheap stages. Once tapped, give queued input a turn without
+      // waiting a full display interval after every small upload.
+      if (performance.now() - slice < 5) return
+      if (!standby.requested && !document.hidden) await new Promise(requestAnimationFrame)
       await yieldToBrowser()
       signal.throwIfAborted()
+      slice = performance.now()
     }
     try {
       const next = await createScene(
@@ -411,7 +415,7 @@ export async function createWorld(
       )
       size(next)
       await pause()
-      await next.course.prime(player.d, pause)
+      await next.course.prime(player.d, pause, graphics.course.piste)
       await pause()
       const sample: Sled = Object.create(player)
       next.air.cloudMotion = graphics.air.cloudMotion
@@ -443,7 +447,7 @@ export async function createWorld(
       await pause()
       // A real draw also warms shadow, compute and post-processing passes.
       draw(next, distance)
-      await pause()
+      signal.throwIfAborted()
       if (display.deviceLost) throw new Error('Standby graphics device lost')
       return next
     } catch (error) {
@@ -452,7 +456,7 @@ export async function createWorld(
     }
   }
 
-  async function changeStyle(style: ArtStyle) {
+  async function changeStyle(style: ArtStyle, playing: boolean) {
     if (style === graphics.display.style) {
       cancelStyle()
       return false
@@ -468,7 +472,7 @@ export async function createWorld(
       next.wake.copyTracks(previous.wake)
       next.air.cloudMotion = previous.air.cloudMotion
       graphics = next
-      frame(0, false)
+      frame(0, playing)
       canvas.replaceWith(next.display.canvas)
       canvas = next.display.canvas
     } catch (error) {
