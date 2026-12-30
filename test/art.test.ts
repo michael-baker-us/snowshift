@@ -1,3 +1,4 @@
+import { riders } from '../src/game/riders.ts'
 import { landscape } from '../src/snow/atmosphere/landscape.ts'
 import { snowLevels } from '../src/snow/terrain/levels.ts'
 import { test } from 'node:test'
@@ -9,6 +10,7 @@ import {
   defaultStyle,
   isStyle,
   posterURL,
+  summitURL,
   readCamera,
   readStyle,
 } from '../src/shared/art.ts'
@@ -52,12 +54,20 @@ test('every course has exactly the menu artwork it needs', () => {
   const paths = new Set<string>()
   for (const course of snowLevels)
     for (const style of Object.keys(artStyles).filter(isStyle))
-      for (const view of cameraOptions)
-        for (const shape of [false, true, 'tile', 'vista'] as const) {
+      for (const view of cameraOptions) {
+        for (const rider of Object.keys(riders))
+          for (const tall of [false, true]) {
+            const path = summitURL(course, rider, style, view, tall)
+            assert.ok(existsSync('public/' + path), path)
+            assert.ok(!paths.has(path), path)
+            paths.add(path)
+          }
+        for (const shape of [false, true, 'tile'] as const) {
           const path = posterURL(course, shape, style, view)
           assert.ok(existsSync('public/' + path), path)
           paths.add(path)
         }
+      }
   const files = readdirSync('public/scenes', { recursive: true, encoding: 'utf8' })
   assert.equal(files.filter((file) => file.endsWith('.webp')).length, paths.size)
 })

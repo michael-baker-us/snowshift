@@ -34,8 +34,16 @@ try {
         }
       })
       const press = (id: string) => (mobile ? page.tap('#' + id) : page.click('#' + id))
-      const waitForPoster = (path: string) => {
-        return page.waitForSelector(`#scene img[src$="/${path}-vista.webp"]`)
+      const waitForPoster = async (path: string) => {
+        const { width, height } = page.viewportSize()!
+        const folder = height >= width ? 'tall' : 'wide'
+        const suffix = path.replace(/^scenes\//, '')
+        const image = await page.waitForSelector(
+          `#scene img:first-child[src$="/${folder}/${suffix}-vista.webp"]`,
+        )
+        const box = await image.boundingBox()
+        assert.ok(box && box.x <= 0.5 && box.y <= 0.5, 'Preview must cover the top left corner')
+        assert.ok(box.x + box.width >= width - 0.5 && box.y + box.height >= height - 0.5)
       }
       const category = async (id: string) => {
         if (id === 'mountain') {
@@ -55,6 +63,16 @@ try {
         await page.mouse.move(x, y)
         await page.mouse.down()
         await page.mouse.move(x + dx, y + dy, { steps: 4 })
+        if (Math.abs(dx) > 40 && Math.abs(dy) < 10) {
+          const covered = await page.evaluate(() => {
+            const layer = document.querySelector('#mountain[data-live]:not([data-browsing])')
+              ?? document.querySelector('#scene img')
+            if (!layer) return false
+            const box = layer.getBoundingClientRect()
+            return box.left <= 0.5 && box.right >= innerWidth - 0.5
+          })
+          assert.ok(covered, 'Dragging the carousel exposed an edge')
+        }
         await page.mouse.up()
       }
       const checkPause = async () => {
@@ -111,8 +129,33 @@ try {
       await page.waitForSelector('#scene img')
       assert.equal(await page.locator('footer').count(), 0)
       {
+        // Hold the new world offscreen so even fast machines exercise
+        // cancelling, retrying and handing off a pending Drop in.
+        const delayed = /[?]level=cloudbreak(&|$)/
+        let release!: () => void
+        const gate = new Promise<void>((resolve) => { release = resolve })
+        await page.route(delayed, async (route) => {
+          await gate
+          await route.continue()
+        })
         await dragPreview(80)
         assert.equal(await page.getAttribute('#hero', 'data-course'), 'cloudbreak')
+        await waitForPoster('cloudbreak')
+        await press('play')
+        await page.waitForSelector('#launch-wait[open]')
+        assert.equal(await page.textContent('#launch-status'), 'Cloudbreak')
+        await press('cancel-launch')
+        assert.equal(await page.getAttribute('#play', 'aria-busy'), 'false')
+        assert.equal(await page.isVisible('#launch-wait'), false)
+        await press('play')
+        await page.waitForSelector('#launch-wait[open]')
+        release()
+        const firstRide = await drop()
+        assert.equal(new URL(firstRide.url()).searchParams.get('level'), 'cloudbreak')
+        assert.equal(await page.isVisible('#launch-wait'), false)
+        await page.unroute(delayed)
+        await page.goBack()
+        await page.waitForSelector('body[data-state=home] #play')
         assert.match(await page.innerText('#report'), /Variable/i)
         assert.match(await page.innerText('#report'), /05:30/)
         await dragPreview(-90)
@@ -301,6 +344,7 @@ try {
       assert.equal(await page.textContent('#play strong'), 'Drop in')
       assert.equal(await page.textContent('#machine span'), 'Snowboarder')
       assert.deepEqual(await page.locator('#categories button').allTextContents(), [
+        'Mountain',
         'Rider',
         'Weather',
         'Time',

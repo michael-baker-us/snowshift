@@ -1,3 +1,4 @@
+import { snowLevels } from '../src/snow/terrain/levels.ts'
 import { measureRides } from './rideBench.ts'
 import { measureStyles } from './styleBench.ts'
 import { measureLive } from './liveBench.ts'
@@ -55,7 +56,32 @@ async function measureGarage(page: Page) {
 async function measureMenu(page: Page, mobile: boolean) {
   await page.goto(url)
   await page.waitForSelector('#next-course')
-  await page.waitForTimeout(3200)
+  await page.waitForSelector('#mountain[data-live]')
+  // Time settled changes separately from the burst of swipes below.
+  // A decoded capture can respond while the next renderer is still loading.
+  const carousel = await page.evaluate(async (count) => {
+    const samples = []
+    const next = document.querySelector<HTMLButtonElement>('#next-course')!
+    for (let i = 0; i < count; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      const start = performance.now()
+      next.click()
+      const id = document.querySelector<HTMLElement>('#hero')!.dataset.course
+      let previewMs: number | undefined
+      let liveMs: number | undefined
+      while (previewMs === undefined || liveMs === undefined) {
+        await new Promise(requestAnimationFrame)
+        const elapsed = Math.round(performance.now() - start)
+        const photo = document.querySelector<HTMLImageElement>('#scene img:first-child')
+        if (photo && photo.dataset.course === id && photo.naturalWidth) previewMs ??= elapsed
+        if (document.querySelector('#mountain[data-live]:not([data-browsing])')) liveMs ??= elapsed
+        if (elapsed > 45000) throw new Error('Mountain timed out ' + id)
+      }
+      samples.push({ id, previewMs, liveMs })
+    }
+    return samples
+  }, snowLevels.length)
+  console.table(carousel)
   let requests = 0,
     worlds = 0
   page.on('request', (r) => {

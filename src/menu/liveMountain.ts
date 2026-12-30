@@ -16,18 +16,17 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     })
   }
   const play = el<HTMLButtonElement>('#play')
-  const controls = () =>
-    document.querySelectorAll<HTMLElement>(
-      'header, #categories, #choices, #readout, #wheel-actions > :not(#play)',
-    )
-  const label = el('#play strong')
+  const wait = el<HTMLDialogElement>('#launch-wait')
+  const menu = [el('header'), el('main')]
+  const wheel = el('#wheel')
   const title = document.title
   let frame: MountainFrame | undefined
   let stage: RideStage | undefined
   let key = ''
   let switching: { target: string } | undefined
-  let cancelTimer = 0
-  let cancellable = false
+  let waitTimer = 0
+  let previousSelection = -Infinity
+  let burst = 0
   let timer = 0
   let timeout = 0
   let pending = ''
@@ -48,16 +47,33 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
   function setPending(search: string) {
     pending = search
     play.setAttribute('aria-busy', String(!!search))
-    for (const item of controls()) item.inert = !!search
-    clearTimeout(cancelTimer)
-    cancellable = false
-    if (search) {
-      cancelTimer = window.setTimeout(() => {
-        cancellable = true
-        label.textContent = 'Cancel'
-      }, 650)
-    } else label.textContent = 'Drop in'
+    for (const item of menu) item.inert = !!search
+    clearTimeout(waitTimer)
+    if (!search) {
+      wait.close()
+      return
+    }
+    // A ready preview goes straight to the ride. Leave the scene visible
+    // and give immediate feedback on the button for short waits.
+    waitTimer = window.setTimeout(() => {
+      el('#launch-status').textContent = courses[level()].name
+      wait.showModal()
+    }, 300)
   }
+  function cancelLaunch() {
+    if (!pending) return
+    setPending('')
+    sound.pause()
+    play.focus({ preventScroll: true })
+  }
+  wait.oncancel = cancelLaunch
+  el('#cancel-launch').onclick = cancelLaunch
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && pending) {
+      e.preventDefault()
+      cancelLaunch()
+    }
+  })
 
   function sync() {
     if (frame && !frame.hasAttribute('data-browsing'))
@@ -164,8 +180,12 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     pane.rideHost = {
       sound,
       home,
+      get expanded() {
+        return wheel.dataset.category !== 'mountain'
+      },
       get visible() {
-        return !pane.hasAttribute('data-browsing')
+        // Skip idle GPU work behind the picker, map and comparison.
+        return !pane.hasAttribute('data-browsing') && !document.querySelector('dialog[open]')
       },
       styleChanged(style, search) {
         if (frame !== pane || !riding()) return
@@ -211,20 +231,17 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     frame?.toggleAttribute('data-browsing', !current)
     if (current) return sync()
     if (editing || (switching && key === selection())) return prepare()
-    // Let a burst of swipes settle before allocating a new renderer.
-    timer = window.setTimeout(prepare, canRestyle() ? 120 : key ? 850 : 55)
+    // Start the first mountain immediately. Only back off when several
+    // swipes arrive together. Drop in always bypasses this delay.
+    const now = performance.now()
+    burst = now - previousSelection < 720 ? burst + 1 : 0
+    if (key) previousSelection = now
+    const delay = !key ? 0 : canRestyle() ? 85 : [135, 270, 460, 740][Math.min(3, burst)]
+    timer = window.setTimeout(prepare, delay)
   }
 
   function launch(trail?: number) {
-    if (riding()) return
-    if (pending) {
-      // Ignore a double tap, but allow a slow network start to be cancelled.
-      if (cancellable) {
-        setPending('')
-        sound.pause()
-      }
-      return
-    }
+    if (riding() || pending) return
     // Unlock Web Audio on the original tap, including a cold launch.
     const link = playLink(level()) + (trail ? '&trail=' + trail : '')
     clearTimeout(timer)

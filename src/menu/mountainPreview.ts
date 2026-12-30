@@ -20,9 +20,6 @@ const weather = Object.keys(weatherNames) as Forecast['weather'][]
 const lights = Object.keys(lightNames) as Forecast['lighting'][]
 const icon = (path: string) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
-const controls = icon(
-  'M3 7h9m4 0h5M3 17h4m4 0h10M16 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-)
 const arrow = icon('m9 5 7 7-7 7')
 
 export type Section = 'rider' | 'weather' | 'time'
@@ -38,16 +35,15 @@ export function mountainPreview(onApply: () => void, refresh: () => void) {
     <div class="sky-panel">
       ${riderControls}
       <div class="sky-weather">
-        <h3>Weather <span id="sky-label"></span></h3>
         <div role="group" aria-label="Weather" id="weather-options">
-          ${weather.map((key) => `<button data-weather="${key}" aria-label="${weatherNames[key]}">${icon(weatherIcons[key])}${key === 'thunder' ? 'Thunder' : weatherNames[key]}</button>`).join('')}
+          ${weather.map((key) => `<button data-weather="${key}" aria-label="${weatherNames[key]}">${icon(weatherIcons[key])}<span>${key === 'thunder' ? 'Thunder' : weatherNames[key]}</span></button>`).join('')}
         </div>
       </div>
       <div class="sky-time">
-        <h3><label for="forecast-time">Time of day</label><output id="sky-clock" for="forecast-time"></output></h3>
+        <h3><output id="sky-clock" for="forecast-time"></output></h3>
         <div class="time-controls">
           <button id="earlier" aria-label="Earlier time">${arrow}</button>
-          <input id="forecast-time" type="range" min="0" max="${lights.length - 1}" step="1">
+          <input id="forecast-time" aria-label="Time of day" type="range" min="0" max="${lights.length - 1}" step="1">
           <button id="later" aria-label="Later time">${arrow}</button>
         </div>
       </div>
@@ -76,11 +72,12 @@ export function mountainPreview(onApply: () => void, refresh: () => void) {
   function report(course: SnowLevel) {
     const { lighting, weather } = readForecast(course, query)
     el('#scene').dataset.sky = weather
+    el('#scene').dataset.lighting = lighting
     const hour = startHours[lighting]
     timeIcon.setAttribute('d', lightIcons[lighting])
     weatherIcon.setAttribute('d', weatherIcons[weather])
     const when = clockLabel(hour)
-    trigger.innerHTML = `<span>${icon(lightIcons[lighting])}${when}</span><span>${icon(weatherIcons[weather])}${weatherNames[weather]}</span>${controls}`
+    trigger.innerHTML = `<span>${icon(lightIcons[lighting])}${when}</span><span>${icon(weatherIcons[weather])}${weatherNames[weather]}</span>`
     trigger.setAttribute('aria-label', `Weather and time of day: ${weatherNames[weather]}, ${when}`)
   }
 
@@ -104,7 +101,6 @@ export function mountainPreview(onApply: () => void, refresh: () => void) {
     buttons.forEach((button, i) =>
       button.setAttribute('aria-pressed', String(draft.weather === weather[i])),
     )
-    setText(el('#sky-label'), weatherNames[draft.weather])
     const i = lights.indexOf(draft.lighting)
     time.valueAsNumber = i
     earlier.disabled = i === 0
@@ -126,7 +122,7 @@ export function mountainPreview(onApply: () => void, refresh: () => void) {
   earlier.onclick = () => setTime(time.valueAsNumber - 1)
   later.onclick = () => setTime(time.valueAsNumber + 1)
   el('#sky-reset').onclick = () => {
-    if (section === 'rider') return picker.reset()
+    if (section === 'rider') return
     if (section === 'time') draft.lighting = defaultForecast.lighting
     else draft.weather = defaultForecast.weather
     update()

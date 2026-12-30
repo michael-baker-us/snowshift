@@ -13,6 +13,7 @@ export interface RideStage {
 interface RideHost {
   sound: SnowAudio
   readonly visible: boolean
+  readonly expanded: boolean
   ready(stage: RideStage): void
   failed(error?: unknown): void
   styleChanged(style: ArtStyle, search: string): void

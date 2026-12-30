@@ -66,6 +66,7 @@ const map = guide(
 const sound = rideHost?.sound ?? new SnowAudio()
 let menuAngle: number | undefined
 let dirty = false
+let interactiveUntil = 0
 let world: Awaited<ReturnType<typeof createWorld>>,
   state: GameState = 'loading',
   last: number
@@ -182,7 +183,7 @@ document.addEventListener('visibilitychange', () => {
 function animate(t: number) {
   // Keep the summit alive at low cost. An edit or drop bypasses the idle cap.
   const summit = state === 'ready' ? rideHost : undefined
-  if (state === 'ready' && !dirty && t - last < (summit ? 80 : 31)) {
+  if (state === 'ready' && !dirty && t >= interactiveUntil && t - last < (summit ? 80 : 31)) {
     requestAnimationFrame(animate)
     return
   }
@@ -255,6 +256,7 @@ if (rideHost) {
     preferences.updateMountain()
     if (world.conditions.mode !== input.weather) world.conditions.reset()
     dirty = true
+    interactiveUntil = performance.now() + 250
   }
   requestAnimationFrame(() =>
     home.ready({

@@ -31,7 +31,7 @@ export function stylePicker(
         .map(
           (id) => `
         <button data-style="${id}">
-          <img alt="" decoding="async" draggable="false">
+          <img alt="" decoding="async" loading="lazy" draggable="false">
           <span>${artStyles[id]}</span>
         </button>`,
         )

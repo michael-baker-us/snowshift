@@ -2,7 +2,8 @@ import { rideHost } from './game/rideHost.ts'
 import { snowCourse } from './snow/terrain/levels.ts'
 import './game/loading.css'
 import { freeRoamQuery } from './game/experience.ts'
-import { readCamera, readStyle, posterURL } from './shared/art.ts'
+import { selectedRider } from './game/riders.ts'
+import { readCamera, readStyle, posterURL, summitURL } from './shared/art.ts'
 import { warmKits } from './snow/rendering/kits.ts'
 import { compact, launch, launchParams as params, recovery } from './game/launch.ts'
 const before = params.toString()
@@ -26,6 +27,21 @@ else if (!rideHost && snowCourse(level)) {
   html.style.setProperty('--poster', 'url("' + poster.href + '")')
 }
 if (!snowCourse(level)) {
+  // Begin the first image in parallel with the menu module and fonts.
+  const home = params.get('home')
+  const course = snowCourse(home) ? home : 'pass'
+  const preload = document.createElement('link')
+  preload.rel = 'preload'
+  preload.as = 'image'
+  preload.fetchPriority = 'high'
+  preload.href = summitURL(
+    course,
+    selectedRider(params, course),
+    readStyle(params),
+    readCamera(params),
+    matchMedia('(orientation: portrait)').matches,
+  )
+  document.head.append(preload)
   void import('./menu/home.ts')
 } else {
   void launch(() => {

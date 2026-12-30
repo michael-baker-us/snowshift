@@ -1,5 +1,11 @@
 import { liveMountain } from './liveMountain.ts'
-import { mountainCourse, snowCourse, courses, snowLevels, type SnowLevel } from '../snow/terrain/levels.ts'
+import {
+  mountainCourse,
+  snowCourse,
+  courses,
+  snowLevels,
+  type SnowLevel,
+} from '../snow/terrain/levels.ts'
 import './home.css'
 import './chooser.css'
 import { rideColor, saveRideColor, paints } from '../game/finishColor.ts'
@@ -16,6 +22,7 @@ import type { Rider } from '../snow/types.ts'
 import { showroom } from './showroom.ts'
 import { el, setText } from '../shared/dom.ts'
 import { query } from '../game/links.ts'
+import { equipment } from '../shared/rideIcons.ts'
 import { wrapped } from './carousel.ts'
 
 const paths = {
@@ -39,7 +46,7 @@ document.body.innerHTML = `
 <header>
  <div class="word"><img src="./wildline.svg" alt="">Wildline</div>
  <div class="menu-tools">
-  <button id="change-camera" aria-label="Switch camera" aria-keyshortcuts="C">${icon('camera')}</button>
+  <button id="change-camera" aria-label="Switch camera" aria-keyshortcuts="C">${icon('camera')}<span></span></button>
   <button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button>
  </div>
 </header>
@@ -70,6 +77,11 @@ document.body.innerHTML = `
   </div>
  </section>
 </main>
+<dialog id="launch-wait" aria-labelledby="launch-status">
+  <div role="status"><span class="kicker">Preparing run</span><h2 id="launch-status"></h2></div>
+  <div class="progress" aria-hidden="true"></div>
+  <button id="cancel-launch" autofocus>Cancel</button>
+</dialog>
 <dialog id="trail-picker" aria-labelledby="trail-title">
  <div class="panel-head"><div><div class="kicker">Trail map</div><h2 id="trail-title"></h2></div><button id="plan-close" aria-label="Close trail map">${icon('close')}</button></div>
  <div class="route-plan"><canvas width="440" height="570"></canvas><div id="route-list"></div></div>
@@ -179,8 +191,10 @@ function gear(open: boolean) {
   }
 }
 function showVehicle() {
-  const name = riders[selectedRider(query, course)].name
-  setText(el('#machine span'), name)
+  const rider = selectedRider(query, course)
+  el('#machine path').setAttribute('d', equipment[rider])
+  setText(el('#machine span'), riders[rider].name)
+  stage.showPoster(course)
 }
 function select(id: SnowLevel) {
   if (id !== course) changeMountain(query, course)

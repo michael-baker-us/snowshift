@@ -17,7 +17,7 @@ export function wrapped<T>(items: readonly T[], current: T, step: number) {
 
 export function bindCarousel(
   active: () => boolean,
-  step: (direction: number, offset: number) => void,
+  step: (direction: number) => void,
   launch: () => void,
   layer: () => HTMLElement,
   caption: () => HTMLElement,
@@ -29,7 +29,9 @@ export function bindCarousel(
   let titleMotion: Animation | undefined
   let offset = 0
   function translate(x: number) {
-    return 'translate3d(' + x + 'px,0,0)'
+    // Grow by exactly the two margins needed for the pan. Neither a
+    // moving iframe nor its poster can uncover the page behind it.
+    return 'translate3d(' + x + 'px,0,0) scale(' + (1 + (2 * Math.abs(x)) / innerWidth) + ')'
   }
   function settle(surface: HTMLElement, dir = 0) {
     const from = offset
@@ -39,15 +41,12 @@ export function bindCarousel(
     if (reduced.matches) return
     const motion = { duration: dir ? 265 : 160, easing: 'cubic-bezier(.22,.72,.24,1)' }
     if (dir && canStep()) {
-      const x = dir * Math.min(innerWidth * 0.18, 128)
+      const x = dir * Math.min(innerWidth * 0.022, 22)
       // Live scenes change in place. Pan back to the rider without copying
       // pixels from the GPU or starting another renderer for the animation.
       if (surface.id !== 'scene' && !surface.hasAttribute('data-browsing'))
         animation = surface.animate(
-          [
-            { transform: translate(from || x), opacity: 0.72 },
-            { transform: translate(0), opacity: 1 },
-          ],
+          [{ transform: translate(from || x) }, { transform: translate(0) }],
           motion,
         )
       // Slide just the label. Moving the button over an arrow can steal
@@ -55,8 +54,8 @@ export function bindCarousel(
       titleMotion?.cancel()
       titleMotion = caption().animate(
         [
-          { transform: translate(x * 0.25), opacity: 0 },
-          { transform: translate(0), opacity: 1 },
+          { transform: 'translateX(' + dir * 18 + 'px)', opacity: 0.35 },
+          { transform: translate(0) },
         ],
         motion,
       )
@@ -73,7 +72,7 @@ export function bindCarousel(
   }
   function move(direction: number) {
     cancel()
-    step(direction, 0)
+    step(direction)
     settle(layer(), direction)
   }
   addEventListener('pointerdown', (e) => {
@@ -90,8 +89,8 @@ export function bindCarousel(
     drag.axis ??= axis(dx, e.clientY - drag.y)
     if (drag.axis !== 'browse' || reduced.matches || !canStep()) return
     animation?.cancel()
-    const limit = innerWidth * 0.17
-    offset = limit * Math.tanh(dx / limit)
+    const limit = Math.min(28, innerWidth * 0.04)
+    offset = limit * Math.tanh(dx / 100)
     drag.surface.style.transform = translate(offset)
   })
   addEventListener('pointerup', (e) => {
@@ -111,7 +110,7 @@ export function bindCarousel(
     }
     if (result === 'launch') launch()
     else {
-      if (result) step(result, offset)
+      if (result) step(result)
       settle(surface, result)
     }
   })

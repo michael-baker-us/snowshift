@@ -130,7 +130,7 @@ To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. WebKit emulatio
 | Benchmark | What it measures |
 | --- | --- |
 | `--load` | Startup on every mountain at 440 × 956 CSS pixels and 3× density. Includes asset sizes, time through four frames and estimated WebGPU allocations, excluding browser and driver overhead. |
-| `--menu` | Frame gaps, network requests and 3D loads while changing mountains, opening Gear and changing colors. Also checks the handoff from preview to ride. |
+| `--menu` | Decoded preview and live scene latency by mountain, then frame gaps, network requests and 3D loads while changing mountains, opening Gear and changing colors. Also checks the handoff from preview to ride. |
 | `--live` | Frame gaps, WebGPU writes and synchronous pipeline requests during drop-in, cruising, individual controls, mixed taps and two full style cycles. Reports the next frame and actual canvas replacement separately. Add `--park` for the jump course. |
 | `--live --sustained` | Hold forward through the drop, 8.5 seconds of cruising, 3.3 seconds per style and a five-tap burst with rider, camera and conditions changing too. Compare 95th and 99th percentile frame times, frames over 33 ms and triangles submitted. Add `--park` for Summit Park and `--retina` to isolate desktop WebKit at 1512 × 891 and 2× density. |
 | `--garage` | Time to first model draw, paint changes and reopening Gear. |
@@ -155,7 +155,11 @@ After building, run `npm run bench -- --styles` for Chrome and touch WebKit. It 
 
 With NumPy and Pillow installed, run `.venv/bin/python art/ranges.py` for Original and `.venv/bin/python art/illustrated_ranges.py` for Painterly, Miniature and Pixel art. [Landscape selection](../src/snow/atmosphere/landscape.ts) picks the art for each mountain. Poly builds its ridges from geometry at runtime. [The sky shader](../src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](../src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
 
-Run `npm run build`, then `npm run bake:styles -- aurora` to capture the mountain previews in all five styles and both camera views. Use `cinder` or `cloudbreak` for the other mountains. Run `npm run bake:styles -- vista` to capture rider-free trail views for the mountain carousel. Build again to include the new previews.
+Run `npm run build` before taking captures and again to include them in the site. Use `npm run bake:styles -- aurora` for comparison shots, tiles and standalone loading screens. Use `npm run bake:summits -- aurora` for the carousel. Both scripts accept optional mountain, style and camera filters. Omit them to capture everything or use `all` to skip a filter.
+
+[The carousel](../src/menu/summitPreview.ts) uses real start poses for each mountain, rider, style, camera and orientation. It preloads one shot, then decodes its two neighbours at low priority unless Data Saver is on. The captures use the default gear and dawn lighting. The single live mountain takes over with the selected conditions and colors. Drop in reuses it immediately or bypasses the swipe delay and shows a cancellable wait after 300 ms.
+
+The layout follows [W3C carousel controls](https://www.w3.org/WAI/tutorials/carousels/controls/) and [Apple’s game interface guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-games). Keep the preview edge to edge, [decode the next image before replacing the current one](https://developer.mozilla.org/en-US/docs/Web/API/HTMLImageElement/decode), and [avoid blocking navigation on loading](https://developer.apple.com/design/human-interface-guidelines/loading).
 
 ## Rider sound and art
 

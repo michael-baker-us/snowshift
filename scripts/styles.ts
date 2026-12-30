@@ -15,7 +15,6 @@ const shots = [
 ] as const
 try {
   const [course, look, view] = process.argv.slice(2)
-  const vista = course === 'vista'
   for (const option of cameraOptions) {
     const camera = option.toLowerCase()
     if (view && view !== camera) continue
@@ -24,14 +23,10 @@ try {
       const folder = 'public/scenes/' + posterFolder(style, option)
       await mkdir(folder, { recursive: true })
       for (const [level, wide, tall, rider] of shots) {
-        if (!vista && course && course !== 'all' && course !== level) continue
-        const moving = !vista && level === 'pass'
+        if (course && course !== 'all' && course !== level) continue
+        const moving = level === 'pass'
         const p = await browser.newPage({
-          viewport: vista
-            ? { width: 1024, height: 832 }
-            : moving
-              ? { width: 1600, height: 900 }
-              : { width: 1280, height: 720 },
+          viewport: moving ? { width: 1600, height: 900 } : { width: 1280, height: 720 },
         })
         try {
           const client = await p.context().newCDPSession(p)
@@ -47,7 +42,7 @@ try {
             (rider ? '&rider=' + rider : '')
           if (moving) await p.clock.install()
           else {
-            await p.goto(base + (vista ? '&preview&vista' : '&preview'))
+            await p.goto(base + '&preview')
             await p.waitForSelector('body[data-state=ready] canvas[data-style=' + style + ']')
           }
           for (const portrait of [false, true]) {
@@ -81,14 +76,10 @@ try {
             async function shot(suffix: string, scale: number) {
               const { data } = await client.send('Page.captureScreenshot', {
                 format: 'webp',
-                quality: vista ? 79 : style === 'pixel' ? 94 : 86,
+                quality: style === 'pixel' ? 94 : 86,
                 clip: { x: 0, y: 0, width, height, scale },
               })
               await writeFile(folder + level + suffix + '.webp', Buffer.from(data, 'base64'))
-            }
-            if (vista) {
-              await shot('-vista', 1)
-              break
             }
             await shot(portrait ? '-tall' : '', 1)
             if (!portrait) await shot('-tile', 384 / width)

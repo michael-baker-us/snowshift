@@ -102,11 +102,30 @@ export function posterFolder(style: ArtStyle, camera: CameraChoice) {
 
 export function posterURL(
   level: string,
-  shape: boolean | 'tile' | 'vista',
+  shape: boolean | 'tile',
   style: ArtStyle,
   camera: CameraChoice = 'Chase',
 ) {
   const folder = posterFolder(style, camera)
   const suffix = typeof shape === 'string' ? '-' + shape : shape ? '-tall' : ''
   return './scenes/' + folder + level + suffix + '.webp'
+}
+
+// Menu stills match the live camera rather than the comparison gallery.
+export function summitURL(
+  level: string,
+  rider: string,
+  style: ArtStyle,
+  camera: CameraChoice,
+  tall: boolean,
+) {
+  return (
+    './scenes/summit/' +
+    rider +
+    '/' +
+    (tall ? 'tall/' : 'wide/') +
+    posterFolder(style, camera) +
+    level +
+    '-vista.webp'
+  )
 }

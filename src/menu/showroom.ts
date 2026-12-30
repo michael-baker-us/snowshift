@@ -1,14 +1,6 @@
 import type { Rider } from '../snow/types.ts'
-import {
-  posterURL,
-  readCamera,
-  readStyle,
-  type CameraChoice,
-  type ArtStyle,
-} from '../shared/art.ts'
-import { query } from '../game/links.ts'
+import { summitPreview } from './summitPreview.ts'
 import { el } from '../shared/dom.ts'
-import type { SnowLevel } from '../snow/terrain/levels.ts'
 import type { decode, turntable } from './turntable.ts'
 import skier from '../assets/garage/skier.bin?url'
 import snowboarder from '../assets/garage/snowboarder.bin?url'
@@ -42,59 +34,7 @@ function prepare(model: Rider, module: Promise<typeof import('./turntable.ts')>)
 // Only the latest poster or ride selection can replace the current view.
 export function showroom(stage: HTMLElement, panel: HTMLElement) {
   const tall = matchMedia('(orientation: portrait)')
-  let artwork: SnowLevel,
-    look: ArtStyle,
-    camera: CameraChoice,
-    paint = 0,
-    generation = 0
-  // One outgoing photo can slide away while its replacement enters.
-  // An interrupted transition never changes the selected course.
-  let slide: { dir: number; offset: number } | undefined
-  let outgoing: HTMLImageElement | undefined
-  function poster() {
-    const transition = slide
-    slide = undefined
-    const id = ++generation
-    if (!artwork) return
-    // While the live mountain warms up, never flash a different rider.
-    const src = posterURL(artwork, 'vista', look, camera)
-    // Cancel a pending preview even when the desired image is already on screen.
-    if (stage.querySelector('img')?.getAttribute('src') === src) return
-    const photo = new Image()
-    photo.alt = ''
-    photo.dataset.course = artwork
-    photo.fetchPriority = 'high'
-    photo.src = src
-    const reveal = () => {
-      if (id !== generation) return
-      outgoing?.remove()
-      outgoing = undefined
-      const previous = stage.querySelector('img')
-      stage.prepend(photo)
-      if (!previous || !transition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        previous?.remove()
-        return
-      }
-      outgoing = previous
-      const { dir, offset } = transition
-      const width = innerWidth * dir
-      const move = (el: HTMLImageElement, from: number, to: number) =>
-        el.animate(
-          [{ transform: 'translateX(' + from + 'px)' }, { transform: 'translateX(' + to + 'px)' }],
-          { duration: 280, easing: 'cubic-bezier(.17,.68,.25,1)' },
-        )
-      move(photo, width + offset, 0)
-      move(previous, offset, -width).onfinish = () => {
-        previous.remove()
-        if (outgoing === previous) outgoing = undefined
-      }
-    }
-    photo.decode().then(reveal, () => {
-      if (id !== generation) return
-      photo.onload = reveal
-      photo.src = posterURL(artwork, 'tile', look, camera)
-    })
-  }
+  let paint = 0
   const viewport = el('#studio')
   const status = el('#studio-status')
   const retry = el<HTMLButtonElement>('#retry-preview')
@@ -231,21 +171,7 @@ export function showroom(stage: HTMLElement, panel: HTMLElement) {
   addEventListener('pagehide', stop)
   return {
     stop,
-    slide(dir: number, offset: number) {
-      slide = { dir, offset }
-    },
-    showPoster(next: SnowLevel, style = readStyle(query)) {
-      stage.toggleAttribute('data-previewing', style !== readStyle(query))
-      const view = readCamera(query)
-      if (next === artwork && style === look && view === camera) {
-        slide = undefined
-        return
-      }
-      camera = view
-      artwork = next
-      look = style
-      poster()
-    },
+    ...summitPreview(stage),
     configure(model: Rider, swatch: number) {
       paint = swatch
       if (model !== selected) void show(model)

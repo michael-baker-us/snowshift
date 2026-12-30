@@ -1,94 +1,4 @@
-/* Ride screen. Keep the skier in the open sky above the pass. */
-body[data-page='Home'] {
-  --ink: #0a2033;
-}
-#course-list,
-#report,
-#report span,
-#plan-trail,
-#machine {
-  display: flex;
-  align-items: center;
-}
-#course-list {
-  gap: 9px;
-  padding: 0 8px;
-  font-size: 14px;
-  letter-spacing: 0.06em;
-  font-weight: 700;
-  white-space: nowrap;
-}
-#course-list svg {
-  width: 15px;
-}
-#previous-course svg {
-  transform: rotate(180deg);
-}
-#hero h1 {
-  font: var(--display);
-  font-size: clamp(64px, min(7.52vw, 13vh), 160px);
-  letter-spacing: -0.03em;
-  line-height: 0.96;
-  text-transform: uppercase;
-  margin: 0.055em 0 0.1em -0.03em;
-  text-shadow: 0 3px 24px #04122850;
-}
-#report span {
-  gap: 7px;
-}
-#report span + span {
-  border-left: 1px solid #ffffff60;
-}
-#report svg {
-  color: #c1eaff;
-  width: 1.23em;
-}
-#plan-trail {
-  height: 44px;
-  gap: 9px;
-  padding: 0 15px;
-  color: white;
-  background: #07192ab0;
-  border-radius: 6px;
-  border: 1px solid #cde7ff73;
-}
-#plan-trail svg:last-child {
-  width: 15px;
-}
-#plan-trail svg:first-child {
-  color: #a6e6ff;
-}
-#machine {
-  color: var(--ink);
-  margin: 0 0 6px;
-  gap: 0.55em;
-  font-size: clamp(14px, 1.1vw, 22px);
-  font-weight: 700;
-  width: 100%;
-}
-#play {
-  margin: 0;
-  clip-path: none;
-  border-radius: 7px;
-  padding: 0 clamp(15px, 1.6vw, 30px);
-  text-align: left;
-  color: #0a1d2e;
-  font-size: clamp(24px, min(2.48vw, 4.25vh), 56px);
-}
-#play strong {
-  display: block;
-  font: inherit;
-  line-height: 0.95;
-}
-#play svg {
-  stroke-width: 3;
-  transform: skewX(-10deg);
-}
 #trail-picker {
-  color: white;
-  background: #0c1c30;
-  border: none;
-  border-top: 4px solid var(--hot);
   max-height: 92dvh;
   width: min(535px, 94vw);
   padding: 0 0 15px;
@@ -142,7 +52,7 @@ body[data-page='Home'] {
 }
 #route-list small {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.03em;
   color: #c0d4e6;
 }
@@ -155,133 +65,21 @@ body[data-page='Home'] {
   color: #c4d7e8;
   font-size: 14px;
 }
+
 @media (hover: hover) {
-  #machine:hover,
-  #style-open:hover {
-    color: #b43812;
-  }
-  #plan-trail:hover,
   #route-list button:hover {
     background: #16344c;
   }
 }
-@media (orientation: portrait) {
-  #machine {
-    justify-content: center;
-    gap: 6px;
-    margin: 0;
-  }
-  #play {
-    font-size: clamp(24px, 6.7vw, 45px);
-    height: clamp(54px, 7.8dvh, 87px);
-  }
-  #hero h1 {
-    font-size: clamp(38px, min(14.65vw, 8.5dvh), 110px);
-    margin: 0.015em 0 0.07em;
-  }
-  #course-list {
-    font-size: 12px;
-    gap: 5px;
-    padding: 0 3px;
-  }
-  #report span {
-    gap: 5px;
-  }
-  #plan-trail {
-    gap: 6px;
-    padding: 0 9px;
-    height: 39px;
-  }
-  #plan-trail svg:last-child {
-    width: 12px;
-  }
-  #plan-trail svg:first-child {
-    width: 17px;
-  }
-}
-@media (orientation: portrait) and (max-height: 720px) {
-  body[data-page='Home'] #veil {
-    background: linear-gradient(
-      #061629f0,
-      transparent 27%,
-      #04182b49 31%,
-      #04182bd4 48%,
-      #04182b 61%
-    );
-  }
-  #hero h1 {
-    font-size: min(13vw, 7.7dvh);
-  }
-  #machine {
-    height: 35px;
-  }
-  #play {
-    height: 50px;
-  }
-}
-@media (orientation: landscape) and (max-width: 1120px) {
-  #play {
-    font-size: clamp(20px, 2.45vw, 35px);
-  }
-}
-@media (orientation: landscape) and (max-height: 620px) {
-  #machine {
-    margin-bottom: 1px;
-  }
-  #hero h1 {
-    font-size: min(7.5vw, 12.5dvh);
-    margin-block: 2px;
-  }
-  #course-list {
-    font-size: 11px;
-    gap: 4px;
-  }
-  #plan-trail {
-    height: 32px;
-    padding-inline: 10px;
-  }
-  #play svg {
-    width: 21px;
-  }
+@media (orientation: landscape) and (max-height: 530px) {
   #trail-picker p {
     display: none;
-  }
-  #route-list button {
-    min-height: 36px;
-    padding: 3px 0;
-    font-size: 14px;
   }
   #trail-picker .panel-head {
     padding-block: 6px;
   }
-}
-@media (orientation: landscape) and (max-width: 725px) {
-  #play svg {
-    display: none;
-  }
-  #play {
-    padding-inline: 9px;
-    font-size: 18px;
-  }
-  #machine {
-    font-size: 12px;
-  }
-}
-
-@media (orientation: landscape) and (max-height: 355px) {
-  #plan-trail svg:last-child {
-    display: none;
-  }
-  #plan-trail {
-    padding-inline: 7px;
-  }
-  #hero h1 {
-    font-size: 11vh;
-  }
-  #plan-trail {
-    min-height: 38px;
-  }
-  #play {
-    font-size: 16px;
+  #route-list button {
+    min-height: 44px;
+    padding: 3px 0;
   }
 }

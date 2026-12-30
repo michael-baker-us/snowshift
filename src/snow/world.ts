@@ -2,8 +2,8 @@ import { compact, limited, recovery } from '../game/launch.ts'
 import { styleHeadroom } from '../game/quality.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { PhysicsClock, maxFrameTime, tick } from './physics/physicsClock.ts'
-import { center, height } from './terrain/heightfield.ts'
-import { preview, orbit, query } from '../game/links.ts'
+import { height } from './terrain/heightfield.ts'
+import { preview, orbit } from '../game/links.ts'
 import { mountainAssets } from './rendering/assets.ts'
 import { isometricCamera } from './camera/isometric.ts'
 import { loadClouds } from './atmosphere/clouds.ts'
@@ -152,7 +152,6 @@ export async function createWorld(
   }
 
   // The poster baker frames the trail ahead, with the rider behind the camera.
-  const vista = preview && query.has('vista')
   function update(dt: number, playing: boolean, riderAngle?: number | 'uphill') {
     const {
       display: { style },
@@ -232,24 +231,19 @@ export async function createWorld(
       camera.lookAt(s.x, s.y + 0.91 - 0.2 * front, -s.d)
       camera.updateProjectionMatrix()
     } else if (isometric && preview) {
-      const d = vista ? s.d + 42 : s.d
-      const x = vista ? center(d) + (inPark ? 0 : 11) : s.x
       isometricCamera(camera, isoTarget, {
-        x,
-        y: vista ? height(x, d) : s.y + 0.72,
-        z: -d,
+        x: s.x,
+        y: s.y + 0.72,
+        z: -s.d,
         heading: 0,
         grade: -0.31,
         zoom: input.zoom,
-        span: vista ? 47 : s.motor ? 32 : 26,
+        span: s.motor ? 32 : 26,
         orbit: orbit ?? -0.64,
         preview,
       })
     } else if (!isometric) {
-      if (vista) {
-        camera.position.set(s.x, s.y + 3.5, -s.d - 2)
-        camera.lookAt(center(s.d + 32), s.y - 5, -s.d - 32)
-      } else if (preview) {
+      if (preview) {
         const a = orbit ?? 0.32 + 0.14 * Math.sin(time * 0.32)
         const summit = mountain && mountain !== 'pass'
         const radius = (s.motor ? 5.1 : 3.8) + portrait * 0.7
@@ -356,7 +350,12 @@ export async function createWorld(
   }
   function menuFrame(dt: number, angle?: number) {
     const tall = camera.aspect <= 1
-    menuLift = tall && innerHeight <= 710 ? 0.12 : !tall && innerHeight <= 580 ? 0.04 : 0.08
+    const base = tall && innerHeight <= 710 ? 0.12 : !tall && innerHeight <= 580 ? 0.04 : 0.08
+    const target = base + (tall && rideHost?.expanded ? 0.095 : 0)
+    menuLift =
+      !menuLift || motionPreference.matches
+        ? target
+        : target + (menuLift - target) * Math.exp(-18 * dt)
     liftView(menuLift)
     frame(dt, false, angle)
   }

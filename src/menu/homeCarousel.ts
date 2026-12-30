@@ -9,6 +9,7 @@ import type { mountainPreview, Section } from './mountainPreview.ts'
 import type { stylePicker } from './stylePicker.ts'
 
 const groups = {
+  mountain: ['Mountain', 'M1.5 19.5 9.5 4l8 15.5H1.5Zm11-10 3-4 7 14h-5M6.5 10l3 2 2-1.5 2 1.5'],
   rider: [
     'Rider',
     'M3 14C2 6 7 3 12 3c7 0 10 5 10 11l-12 1v3q0 3-3 2l-3-2ZM22 10l-11 1-1 4M3 9l8 2',
@@ -17,7 +18,7 @@ const groups = {
   time: ['Time', lightIcons.dawn],
   style: ['Style', styleIcons.original],
 }
-type Category = 'mountain' | keyof typeof groups
+type Category = keyof typeof groups
 const live = (id: Category): id is Section => id === 'rider' || id === 'weather' || id === 'time'
 const arrow = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'
 const keys = Object.keys(groups) as (keyof typeof groups)[]
@@ -26,11 +27,17 @@ export const carouselMarkup = `
   <div id="wheel" data-category="mountain">
     <section id="readout" aria-label="Current selection" aria-roledescription="carousel">
       <button id="previous-course">${arrow}</button>
-      <div id="caption" aria-live="polite" aria-atomic="true">
-        <div id="overview"><span id="machine"><span></span></span><span id="report"></span></div>
-        <button id="back-mountain" hidden>${arrow}<span></span></button>
+      <div id="caption" role="group" aria-live="polite" aria-atomic="true">
+        <div class="eyebrow"><span id="terrain"></span>
+          <button id="back-mountain" hidden>${arrow}<span></span></button>
+          <span id="marks" aria-hidden="true"></span>
+        </div>
         <h1><button id="course-list" aria-haspopup="dialog"><span></span>${arrow}</button><span id="option-name" hidden></span></h1>
-        <div id="marks" aria-hidden="true"></div>
+        <div id="overview">
+          <span id="machine"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span></span></span>
+          <span id="report"></span>
+          <span id="look"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span></span></span>
+        </div>
       </div>
       <button id="next-course">${arrow}</button>
     </section>
@@ -42,13 +49,13 @@ export const carouselMarkup = `
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M8 5H3v14h5M16 5h5v14h-5"/></svg>Compare
       </button>
       <button id="plan-trail" aria-haspopup="dialog" aria-label="Trail map">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/></svg>Trails
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/></svg>Trail map
       </button>
       <button data-page="Garage" hidden>
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3 2 6l2 6 3-1v10h10V11l3 1 2-6-6-3q-4 6-8 0Z"/></svg>Gear
       </button>
       <button class="launch" id="play">
-        <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 17 7-7 7 7M5 11l7-7 7 7"/></svg><strong>Drop in</strong></span>
+        <strong>Drop in</strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7M13 5l7 7-7 7"/></svg>
       </button>
     </div>
     <div id="categories" role="group" aria-label="Customize your ride">
@@ -62,7 +69,7 @@ export function homeCarousel(
   level: () => SnowLevel,
   cycle: (direction: number) => void,
   play: () => void,
-  slide: (dir: number, offset: number) => void,
+  slide: (dir: number) => void,
   active: () => boolean,
   update: (editing: boolean, angle?: number) => void,
 ) {
@@ -93,31 +100,28 @@ export function homeCarousel(
     const { name, index, count } = summary()
     const course = courses[level()]
     const mountain = category === 'mountain'
-    const label = category === 'mountain' ? 'Mountain' : groups[category][0]
+    const label = groups[category][0]
+    setText(el('#terrain'), course.sport)
+    const art = readStyle(query)
+    setText(el('#look span'), artStyles[art])
+    el('#look path').setAttribute('d', styleIcons[art])
+    const view = readCamera(query)
+    setText(el('#change-camera span'), view)
     setText(el('#course-list span'), course.name)
     el('#course-list').setAttribute('aria-label', course.name + ', choose a mountain')
     setText(el('#back-mountain span'), course.name)
+    back.setAttribute('aria-label', 'Back to mountain selection, ' + course.name)
     setText(el('#option-name'), name)
     el('#plan-trail').hidden = !mountain || !mountainCourse(level())
-    const view = readCamera(query)
     camera.setAttribute(
       'aria-label',
       view + ' camera. Switch to ' + wrapped(cameraOptions, view, 1),
     )
     camera.setAttribute('aria-pressed', String(view === 'Isometric'))
     update(live(category), category === 'rider' ? setup.angle : undefined)
-    caption.toggleAttribute('data-long', name.length > 12)
     const marks = el('#marks')
-    const key = index + '/' + count
-    if (marks.dataset.key !== key) {
-      marks.dataset.key = key
-      marks.innerHTML =
-        count < 2
-          ? ''
-          : Array.from({ length: count }, (_, i) =>
-              i === index ? '<i class="on"></i>' : '<i></i>',
-            ).join('')
-    }
+    const number = (n: number) => String(n).padStart(2, '0')
+    setText(marks, number(index + 1) + ' / ' + number(count))
     caption.setAttribute('aria-label', label + ', ' + name + ', ' + (index + 1) + ' of ' + count)
     previous.disabled = next.disabled = count <= 1
     previous.setAttribute('aria-label', 'Previous ' + label.toLowerCase())
@@ -129,7 +133,7 @@ export function homeCarousel(
     wheel.dataset.category = id
     for (const [i, tab] of tabs.entries()) tab.setAttribute('aria-pressed', String(keys[i] === id))
     const mountain = id === 'mountain'
-    el('#overview').hidden = el('#course-list').hidden = !mountain
+    el('#terrain').hidden = el('#overview').hidden = el('#course-list').hidden = !mountain
     el('#choices').hidden = el('#option-name').hidden = back.hidden = mountain
     el('#art').hidden = compare.hidden = id !== 'style'
     el('.sky-panel').hidden = !live(id)
@@ -145,8 +149,8 @@ export function homeCarousel(
     tab.onclick = () => choose(category === keys[i] ? 'mountain' : keys[i])
   back.onclick = () => choose('mountain')
   camera.onclick = () => styles.setCamera(wrapped(cameraOptions, readCamera(query), 1))
-  function step(direction: number, offset: number) {
-    if (!live(category)) slide(direction, offset)
+  function step(direction: number) {
+    if (!live(category)) slide(direction)
     if (category === 'mountain') cycle(direction)
     else if (category === 'style') styles.select(wrapped(styleOrder, readStyle(query), direction))
     else setup.step(direction)
