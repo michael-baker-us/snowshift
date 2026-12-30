@@ -1,6 +1,6 @@
-# Riding Wildline
+# Riding Snowshift
 
-[Play](https://michael-baker-us.github.io/wildline/) · [Mountains](#mountains) · [Controls](#controls) · [Jumps and tricks](#jumps-and-tricks) · [Weather](#weather-and-light)
+[Play](https://michael-baker-us.github.io/snowshift/) · [Mountains](#mountains) · [Controls](#controls) · [Jumps and tricks](#jumps-and-tricks) · [Weather](#weather-and-light)
 
 Swipe sideways to browse mountains or tap the mountain name to see all five. Choose a category under **Drop in** to preview a different rider, forecast, time or art style. Tap the category again to browse mountains. Swipe up or tap **Drop in** to start.
 
@@ -16,13 +16,13 @@ Every mountain supports skis, a snowboard and a snowmobile. Your rider, style an
 
 | Mountain | Line to try |
 | --- | --- |
-| [Frostline Pass](https://michael-baker-us.github.io/wildline/?level=pass) | Head left past the lift to explore the glades on Aspen Way. |
-| [Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora) | Follow Lantern Way left, then turn left again for the long route past the village on Hearthside. |
-| [Cinder Chute](https://michael-baker-us.github.io/wildline/?level=cinder) | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
-| [Cloudbreak](https://michael-baker-us.github.io/wildline/?level=cloudbreak) | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
-| [Summit Park](https://michael-baker-us.github.io/wildline/?level=park) | Link five jumps or take the side rail and box lines. |
+| [Frostline Pass](https://michael-baker-us.github.io/snowshift/?level=pass) | Head left past the lift to explore the glades on Aspen Way. |
+| [Aurora Vale](https://michael-baker-us.github.io/snowshift/?level=aurora) | Follow Lantern Way left, then turn left again for the long route past the village on Hearthside. |
+| [Cinder Chute](https://michael-baker-us.github.io/snowshift/?level=cinder) | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
+| [Cloudbreak](https://michael-baker-us.github.io/snowshift/?level=cloudbreak) | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
+| [Summit Park](https://michael-baker-us.github.io/snowshift/?level=park) | Link five jumps or take the side rail and box lines. |
 
-On the four open mountains, choose **Trails** before dropping in. Follow the orange line or leave it anywhere. Tap the map during a run to pause and pick another route. Tap the active route to clear it. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/wildline/?level=aurora&trail=1).
+On the four open mountains, choose **Trail map** before dropping in. Follow the orange line or leave it anywhere. Tap the map during a run to pause and pick another route. Tap the active route to clear it. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/snowshift/?level=aurora&trail=1).
 
 Green circles, blue squares and black diamonds mark easier, intermediate and expert trails. Thin lines connect them. The runs meet about every 1.15 km.
 
@@ -56,7 +56,7 @@ Start braking earlier on polished blue ice. In deep snow, a turn pushes powder o
 
 ## Jumps and tricks
 
-[Summit Park](https://michael-baker-us.github.io/wildline/?level=park) repeats every 432 m. Tuck between the blue lines to carry speed. The lips launch you automatically. On Split and Step Up, take the left lip for more height or the right lip for a shorter flight. Rails and boxes run along the sides.
+[Summit Park](https://michael-baker-us.github.io/snowshift/?level=park) repeats every 432 m. Tuck between the blue lines to carry speed. The lips launch you automatically. On Split and Step Up, take the left lip for more height or the right lip for a shorter flight. Rails and boxes run along the sides.
 
 | Move | iPhone | Keyboard |
 | --- | --- | --- |
@@ -131,4 +131,4 @@ The chase view draws on [SuperTuxKart’s speed and skid camera](https://github.
 
 On a snowboard, the [new leading knee and shoulder](https://yangvincent.com/assets/images/snowboarding/SBINZ_Manual_2017.pdf#page=174) guide the turn. Look over the right shoulder with your right foot leading. On skis, the rider [staggers the feet and opens the hips](https://www.ussportscamps.com/tips/ski-tip-how-to-ski-switch), looking back over the shoulder on the side of the ski pulled back. Steering stays relative to the screen.
 
-Try a hard stop, then let the wind carry the cloud away. Powder rolls up from the loaded edge and folds back over the spray. Look for little dust trails behind the larger clumps. Inspired by the [wobble FX powder experiment](https://github.com/dxu/wobble-fx/blob/main/snow/docs/powder/flow.mjs), Wildline models up to twelve short-lived vortices and lights the moving puffs using the Blender powder atlas. The trails share the same 320 puffs on mobile or 480 on desktop.
+Try a hard stop, then let the wind carry the cloud away. Powder rolls up from the loaded edge and folds back over the spray. Look for little dust trails behind the larger clumps. Inspired by the [wobble FX powder experiment](https://github.com/dxu/wobble-fx/blob/main/snow/docs/powder/flow.mjs), Snowshift models up to twelve short-lived vortices and lights the moving puffs using the Blender powder atlas. The trails share the same 320 puffs on mobile or 480 on desktop.

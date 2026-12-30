@@ -1,4 +1,4 @@
-# Wildline scenery artwork
+# Snowshift scenery artwork
 
 The original illustrations use the Wildline concept boards as ImageGen references. The course panoramas also use procedural terrain. The runtime uses WebP textures with transparency. The illustrated ridgeline sits behind the 3D terrain, and the individual tree crowns wrap around stems and bend with the wind. There is no image generation at runtime.
 

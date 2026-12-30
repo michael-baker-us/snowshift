@@ -1,5 +1,5 @@
 {
-  "name": "downhill",
+  "name": "snowshift",
   "version": "1.0.0",
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.ts",
@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "pack:kits": "node --experimental-strip-types scripts/packKits.ts"
   },
-  "description": "Wildline — ski, snowboard and snowmobile across five alpine courses",
+  "description": "Snowshift is a browser tech demo for switching between five art styles mid-run on the same mountain.",
   "type": "module",
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",

@@ -84,7 +84,7 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     if (!search || !frame || !stage || switching || document.hidden) return
     if (pending) setPending('')
     history.pushState({ riding: true }, '', search)
-    document.title = 'WILDLINE · ' + courses[level()].name
+    document.title = 'Snowshift · ' + courses[level()].name
     document.body.dataset.state = 'riding'
     for (const motion of frame.getAnimations()) motion.cancel()
     frame.inert = false

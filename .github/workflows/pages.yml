@@ -1,4 +1,4 @@
-name: Publish Wildline
+name: Publish Snowshift
 on:
   push:
     branches: [main]

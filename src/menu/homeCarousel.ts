@@ -105,6 +105,7 @@ export function homeCarousel(
     const art = readStyle(query)
     setText(el('#look span'), artStyles[art])
     el('#look path').setAttribute('d', styleIcons[art])
+    el('#categories [data-category=style] path').setAttribute('d', styleIcons[art])
     const view = readCamera(query)
     setText(el('#change-camera span'), view)
     setText(el('#course-list span'), course.name)

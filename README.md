@@ -1,12 +1,12 @@
-# WILDLINE
+# <img src="public/snowshift.svg" width="34" alt=""> Snowshift
 
-Wildline is a **snow sports tech demo** that runs in your browser. It explores snow physics, rider animation and real-time lighting across five art styles.
+**One run. Five art styles.** Snowshift is a browser tech demo that lets you change how the mountain looks while you ride. Tap the **style dial** or press **3** mid-turn to switch styles without losing your line.
 
-**[Try the demo](https://michael-baker-us.github.io/wildline/)** · [Lite demo](https://michael-baker-us.github.io/wildline/?lite) · [Riding guide](docs/riding.md) · [Development](docs/development.md)
+**[Try the demo](https://michael-baker-us.github.io/snowshift/)** · [Lite demo](https://michael-baker-us.github.io/snowshift/?lite) · [Riding guide](docs/riding.md) · [Development](docs/development.md)
 
 <img src="docs/runs/styles.jpg" width="760" alt="A skier in red carves beneath a gondola in Original, past a blue peak in Painterly, into a Pixel art sunset, beside a glowing cabin in Miniature and through sunlit peaks in Poly.">
 
-The current build is free roam only. Explore on skis, a snowboard or a snowmobile. Tap a clip to start with the same rider, art style, weather and light.
+Free roam on skis, a snowboard or a snowmobile. Tap a clip to start with the same rider, art style, weather and light.
 
 [![Original. A skier links sweeping turns beneath the gondolas in light flurries.](docs/runs/original.gif)][original]
 [![Painterly. A skier grabs a ski over a ridge and carves the other way on landing.](docs/runs/painterly.gif)][painterly]
@@ -42,8 +42,8 @@ npm run dev
 
 [Source layout](docs/development.md#source-layout) · [Testing](docs/development.md#verify) · [Rendering](docs/rendering.md) · [Artwork](art/style-prompts.md) · [Sound credits](docs/foley.md) · [Wildline Extras](https://github.com/michael-baker-us/wildline-extras)
 
-[original]: https://michael-baker-us.github.io/wildline/?level=pass&rider=skier&style=original&lighting=golden&weather=flurry&camera=chase
-[painterly]: https://michael-baker-us.github.io/wildline/?level=cloudbreak&rider=skier&style=painterly&lighting=day&weather=flurry&camera=chase
-[pixel]: https://michael-baker-us.github.io/wildline/?level=cinder&rider=skier&style=pixel&lighting=sunset&weather=clear&camera=chase
-[miniature]: https://michael-baker-us.github.io/wildline/?level=aurora&rider=snowboarder&style=miniature&lighting=sunset&weather=clear&camera=chase
-[poly]: https://michael-baker-us.github.io/wildline/?level=park&rider=snowboarder&style=poly&lighting=golden&weather=clear&camera=chase
+[original]: https://michael-baker-us.github.io/snowshift/?level=pass&rider=skier&style=original&lighting=golden&weather=flurry&camera=chase
+[painterly]: https://michael-baker-us.github.io/snowshift/?level=cloudbreak&rider=skier&style=painterly&lighting=day&weather=flurry&camera=chase
+[pixel]: https://michael-baker-us.github.io/snowshift/?level=cinder&rider=skier&style=pixel&lighting=sunset&weather=clear&camera=chase
+[miniature]: https://michael-baker-us.github.io/snowshift/?level=aurora&rider=snowboarder&style=miniature&lighting=sunset&weather=clear&camera=chase
+[poly]: https://michael-baker-us.github.io/snowshift/?level=park&rider=snowboarder&style=poly&lighting=golden&weather=clear&camera=chase

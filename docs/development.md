@@ -1,6 +1,6 @@
-# Developing Wildline
+# Developing Snowshift
 
-[Play](https://michael-baker-us.github.io/wildline/) · [README](../README.md) · [Source layout](#source-layout) · [Tests](#verify) · [Blender](#rebuild-the-models)
+[Play](https://michael-baker-us.github.io/snowshift/) · [README](../README.md) · [Source layout](#source-layout) · [Tests](#verify) · [Blender](#rebuild-the-models)
 
 ## Run locally
 
@@ -21,7 +21,7 @@ Vite bundles the TypeScript app. Node runs the tests and tools by stripping type
 | --- | --- | --- |
 | Desktop | Up to 1.8 million pixels above 1.25× density, otherwise up to 1920 × 1080 pixels | 2048² |
 | Phone or tablet | 680,000 pixels in Original, 520,000 in the other full-resolution styles | 1024² |
-| [Lite](https://michael-baker-us.github.io/wildline/?lite) | 400,000 pixels at up to 1× | 768² |
+| [Lite](https://michael-baker-us.github.io/snowshift/?lite) | 400,000 pixels at up to 1× | 768² |
 
 Desktop multisampling is reserved for viewports up to 1.8 million CSS pixels at 1.25× density or less. Pixel art always caps the long edge at 380 pixels. Phones and Lite use smaller models, textures and cloud fields, with no multisampling. Lite also reduces close snow subdivisions and spray counts. All profiles keep the same terrain, 120 Hz physics and draw distance.
 
@@ -61,7 +61,7 @@ Keep feature-specific code next to its callers. [Shared](../src/shared/) holds s
 
 ## Publish on GitHub Pages
 
-The [workflow](../.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+The [workflow](../.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/snowshift/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
 Use the published site for the primary post-deployment check. Run these commands separately to avoid competing for the GPU.
 
@@ -113,7 +113,7 @@ Each JSON line reports animation frame intervals, frames over 25 ms and stalls o
 
 ### Reference measurements
 
-Compared with [89dd4e0](https://github.com/michael-baker-us/wildline/commit/89dd4e0) on one Apple M3 Mac. These are local production previews. GitHub Pages compresses some binary assets in transit.
+Compared with [89dd4e0](https://github.com/michael-baker-us/snowshift/commit/89dd4e0) on one Apple M3 Mac. These are local production previews. GitHub Pages compresses some binary assets in transit.
 
 | Test | Before | After |
 | --- | ---: | ---: |

@@ -112,7 +112,7 @@ body[data-page] header {
 body[data-page] .word {
   font-size: clamp(22px, 3vw, 36px);
   gap: 0.3em;
-  text-shadow: 0 2px 10px #03132080;
+  text-shadow: 0 1px 5px #031320bb;
 }
 body[data-page] .menu-tools {
   gap: 10px;
@@ -545,7 +545,7 @@ body[data-page] #trail-picker,
       linear-gradient(#0413208c, transparent 18%);
   }
   body[data-page] .word {
-    font-size: clamp(22px, 6.3vw, 36px);
+    font-size: clamp(20px, 6vw, 36px);
   }
   #hero #wheel {
     --row: clamp(50px, 7.25dvh, 82px);
@@ -676,6 +676,15 @@ body[data-page] #trail-picker,
   }
 }
 @media (max-width: 365px) {
+  .word .tagline {
+    display: none;
+  }
+  body[data-page] .word {
+    font-size: clamp(18px, 5.6vw, 20px);
+  }
+  body[data-page] .word img {
+    width: 1.1em;
+  }
   body[data-page='Home'] {
     --sides: 12px;
   }
@@ -690,6 +699,8 @@ body[data-page] #trail-picker,
   #categories button {
     font-size: 12px;
   }
+}
+@media (max-width: 400px) {
   body[data-page] .menu-tools #change-camera {
     padding: 0 10px;
     gap: 6px;

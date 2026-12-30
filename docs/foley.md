@@ -1,6 +1,6 @@
 # Rider art and sound
 
-## Recordings in Wildline
+## Recordings in Snowshift
 
 The game ships seven short cuts from these five [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings. The source links and creators also ship in [licenses.txt](../public/licenses.txt).
 
@@ -49,4 +49,4 @@ These downloads were evaluated as alternatives. None are bundled with the game.
 | [MPFB for Blender](https://extensions.blender.org/add-ons/mpfb/) | Generate a human base for alternative rider proportions. Refit the jacket and test the full tuck and grab before changing the skeleton. Check the licenses of any additional clothing. |
 | [Skis and poles · Grab3D](https://grab3d.com/models/sports/skis/) | CC0 set for a lodge rack or a comparison of binding proportions. The listing specifies 11,954 triangles and 2K textures. |
 | [Snowboard · Geldvillager](https://poly.pizza/m/sMbO7OqgNX) | CC0 board in glTF or FBX for a spare deck or a new Poly silhouette. Match edge width and boot stance to the physics model. |
-| [Trail snowmobile · tevy](https://tevy.dev/models/snowmobile) | CC0 two-seat machine with three detail levels. The full model is listed at 2.4 MB. A separate touring variant would need grip, steering and track pivots matched to Wildline. |
+| [Trail snowmobile · tevy](https://tevy.dev/models/snowmobile) | CC0 two-seat machine with three detail levels. The full model is listed at 2.4 MB. A separate touring variant would need grip, steering and track pivots matched to Snowshift. |

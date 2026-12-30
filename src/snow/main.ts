@@ -96,7 +96,7 @@ function chooseLevel(level: string | null) {
     if (active) el('#levelName').textContent = button.textContent
   }
   updateHomeLinks()
-  document.title = 'WILDLINE · ' + el('#levelName').textContent
+  document.title = 'Snowshift · ' + el('#levelName').textContent
   if (world) {
     preferences.updateMountain()
     restart()

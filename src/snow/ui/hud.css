@@ -68,11 +68,11 @@ header {
   gap: 10px;
   align-items: center;
   font: italic 900 clamp(28px, 2.6vw, 46px)/1 Barlow;
-  letter-spacing: -0.014em;
+  letter-spacing: -0.008em;
   transform: skew(-5deg);
 }
 .logo img {
-  width: 1.5em;
+  width: 1.05em;
 }
 .brand,
 .instruments {

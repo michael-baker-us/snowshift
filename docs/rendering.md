@@ -1,8 +1,8 @@
-# WILDLINE rendering study
+# Snowshift rendering study
 
 ## Shared WebGPU effects
 
-[Anderson Mancini’s starter](https://github.com/ektogamat/r3f-webgpu-starter/blob/main/src/components/WebGPUPostProcessing.js) separates emissive light, normals and metalness into multiple targets and composites reflection, bloom and antialiasing. WILDLINE keeps its native Three.js render loop. [The shared pipeline](../src/snow/camera/optics.ts) reads the existing HDR color and depth targets.
+[Anderson Mancini’s starter](https://github.com/ektogamat/r3f-webgpu-starter/blob/main/src/components/WebGPUPostProcessing.js) separates emissive light, normals and metalness into multiple targets and composites reflection, bloom and antialiasing. Snowshift keeps its native Three.js render loop. [The shared pipeline](../src/snow/camera/optics.ts) reads the existing HDR color and depth targets.
 
 - **Glow and color.** The [Three.js emissive bloom example](https://threejs.org/examples/webgpu_postprocessing_bloom_emissive.html) isolates emitters. Here a custom [bloom high-pass function](https://threejs.org/docs/pages/BloomNode.html) weighs both luminance and peak channel energy during downsampling. Bright colored lamps can bloom without making the whole snow surface glow. This approximation also admits specular glints. Three.js applies the ACES output transform once.
 - **Contact.** On desktop, half-resolution [GTAO](https://threejs.org/docs/pages/GTAONode.html) reconstructs normals from depth. Its contribution fades on distant or bright surfaces. On all backends, the contact shadow rotates with the rider.
@@ -57,7 +57,7 @@ Every 1.2 seconds the renderer checks throughput and the fraction of frames over
 
 ## Edges, ice and grabs
 
-[Downhill’s simulation](https://github.com/ethanplusai/downhill/blob/16659cf39d66a906a7ee157b0d0cfb60c72664c5/src/Sim.h) and [rider rig](https://github.com/ethanplusai/downhill/blob/16659cf39d66a906a7ee157b0d0cfb60c72664c5/src/Rider.h) inspired the knee response, toe and heel poses, edge grabs and surface feedback. Wildline keeps its own 120 Hz contact model, original meshes and Three.js rendering.
+[Downhill’s simulation](https://github.com/ethanplusai/downhill/blob/16659cf39d66a906a7ee157b0d0cfb60c72664c5/src/Sim.h) and [rider rig](https://github.com/ethanplusai/downhill/blob/16659cf39d66a906a7ee157b0d0cfb60c72664c5/src/Rider.h) inspired the knee response, toe and heel poses, edge grabs and surface feedback. Snowshift keeps its own 120 Hz contact model, original meshes and Three.js rendering.
 
 [The rig](../src/snow/rider/rider.ts) positions each ski or board before solving the limbs. A wrist target in equipment coordinates travels with the edge through spins, flips and switch landings. The knee pole follows the deck normal so lifting the toe edge keeps both knees clear. A damped spring follows changes in vertical speed and takes one impulse on touchdown. This moves the rider without adding energy to the jump. [Rig tests](../test/pose.test.ts) measure wrists, knees and boots in the moving equipment frame.
 

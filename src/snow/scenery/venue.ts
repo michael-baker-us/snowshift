@@ -96,7 +96,7 @@ export const courseDye = staticTexture(() => {
       ctx.fillRect(3.4, -run + 1, 0.18, run - 2.2)
       for (let v = -run + 2; v < -1.45; v += 2) ctx.fillRect(3.4, v, 0.72, 0.29)
     }
-    // Wildline's double summit stencil, stretched up the transition.
+    // Double summit stencil, stretched up the transition.
     ctx.translate(wing ? -1.25 : 0, -run * 0.47)
     ctx.scale(width / 5.4, run / 12)
     ctx.lineWidth = 0.39
@@ -225,7 +225,7 @@ const graphics = staticTexture(() => {
     c.restore()
   }
   panel(1, navy, orange, 'SUMMIT PARK')
-  panel(2, orange, navy, 'WILDLINE')
+  panel(2, orange, navy, 'SNOWSHIFT')
   panel(3, '#054268', ice, 'BIG AIR')
   jumps.forEach(({ name, boards, wing }, i) => {
     const big = boards.length === 2

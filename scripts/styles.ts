@@ -1,10 +1,10 @@
 // Bake from the actual game, without starting 3D renderers in the menu.
 import { chromium } from 'playwright'
-import { preview } from 'vite'
+import { localPreview } from './browserTarget.ts'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { artStyles, cameraOptions, isStyle, posterFolder } from '../src/shared/art.ts'
 
-const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4392 } })
+const server = await localPreview(4392)
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
 const shots = [
   ['pass', -0.52, -0.48, 'skier'],

@@ -127,6 +127,8 @@ try {
       }
       await page.goto(url)
       await page.waitForSelector('#scene img')
+      assert.match(await page.title(), /^Snowshift · /)
+      await page.locator('.word img').evaluate((icon: HTMLImageElement) => icon.decode())
       assert.equal(await page.locator('footer').count(), 0)
       {
         // Hold the new world offscreen so even fast machines exercise
@@ -441,7 +443,7 @@ try {
       {
         const scene = await drop()
         assert.equal(await scene.inputValue('#rider'), 'snowmobile')
-        await page.waitForURL('**/wildline/?level=pass')
+        await page.waitForURL(url + '?level=pass')
         // Reload the URL directly to check standalone entry and its controls.
         await page.reload()
       }

@@ -44,7 +44,10 @@ document.body.dataset.page = 'Home'
 document.body.innerHTML = `
 <div id="scene" aria-hidden="true"></div><div id="veil"></div>
 <header>
- <div class="word"><img src="./wildline.svg" alt="">Wildline</div>
+ <div class="word">
+  <img src="./snowshift.svg" alt="">
+  <span>Snowshift<span class="tagline">One run. Five art styles.</span></span>
+ </div>
  <div class="menu-tools">
   <button id="change-camera" aria-label="Switch camera" aria-keyshortcuts="C">${icon('camera')}<span></span></button>
   <button id="wind" aria-label="Ambient sound" aria-pressed="false">${icon('mute')}</button>

@@ -2,12 +2,12 @@
 // runtime renderer into the carousel. Serve only the requested orientation.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
-import { preview } from 'vite'
+import { localPreview } from './browserTarget.ts'
 import { cameraOptions, styleOrder, summitURL } from '../src/shared/art.ts'
 import { snowLevels } from '../src/snow/terrain/levels.ts'
 import { isRider, riders } from '../src/game/riders.ts'
 
-const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4394 } })
+const server = await localPreview(4394)
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
 const [course, look, view] = process.argv.slice(2)
 try {
