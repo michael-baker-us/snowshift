@@ -1,11 +1,10 @@
-import { lanes } from '../crown/layout.ts'
 import { el, setText } from '../../shared/dom.ts'
 import { courses, type MappedCourse } from '../terrain/levels.ts'
 import { inPrism, mountain } from '../terrain/park.ts'
 import { center } from '../terrain/heightfield.ts'
 import { closestTrail, routes, trailGap } from '../terrain/trails.ts'
 import { prismLabel } from './prismMap.ts'
-import { draw, mapNames, routeColor, routeDetail } from './trailDrawing.ts'
+import { crownLabel, draw, mapNames, routeColor, routeDetail } from './trailDrawing.ts'
 import { query } from '../../game/links.ts'
 
 function mapCourse() {
@@ -73,30 +72,25 @@ export function guide(pause: () => void, resume: () => void) {
   }
   for (const b of sheet.querySelectorAll('button')) b.onclick = () => sheet.close()
   sheet.onclose = resume
-  function update(x: number, d: number) {
+  let onDeck = false
+  function update(x: number, d: number, roof = onDeck) {
     const id = mapCourse()
     const hidden = !id
     if (hidden !== toggle.hidden) toggle.hidden = hidden
     if (
       !id ||
       toggle.hidden ||
-      (id === previous && Math.abs(lastD - d) < 1.25 && Math.abs(lastX - x) < 1)
+      (id === previous && roof === onDeck && Math.abs(lastD - d) < 1.25 && Math.abs(lastX - x) < 1)
     )
       return
+    onDeck = roof
     lastD = d
     lastX = x
     previous = id
     if (id === 'prism') {
       setText(label, prismLabel(x, d, route))
     } else if (id === 'crown') {
-      const [high, mid, low] = lanes(d)
-      const distances = [mid, low, high].map((lane) => Math.abs(x - lane))
-      const nearest = distances.indexOf(Math.min(...distances))
-      const target = route < 0 ? nearest : route
-      const bend = d > 1085 && d < 1250
-      const hint = route >= 0 && !bend ? lanes(d + 26)[[1, 2, 0][target]] - x : 0
-      const name = bend ? 'Crown Spiral' : d > 1250 ? 'Finish bowl' : mapNames.crown[target]
-      setText(label, (hint > 6 ? '↗ ' : hint < -6 ? '↖ ' : '') + name)
+      setText(label, crownLabel(x, d, roof, route))
     } else if (route >= 0) {
       const ahead = d + 26
       const delta = center(ahead) + routes(id, ahead)[route] - x

@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {
   texture,
+  output,
   renderGroup,
   uniform,
   float,
@@ -45,6 +46,16 @@ export function createLighting(scene: T.Scene, display: Display, sky: Sky, air: 
   const depth = blend(densityFogFactor(air.fogDensity.mul(profile.y)), valley, overhead)
   // Keep the gold edge of the nearest trees visible through valley mist.
   scene.fogNode = fog(fogTint, depth.mul(depth.sub(1).mul(profile.z).add(1)))
+  // Reflective tape is readable one bend ahead in a whiteout. Preserve
+  // the same fog colour, overhead projection and distant extinction.
+  const signal = air.fogDensity.mul(profile.y).min(0.026)
+  const offset = positionWorld.xz.sub(rider).mul(air.fogDensity.min(0.026))
+  const valleySignal = offset.dot(offset).mul(-1.35).exp().oneMinus()
+  const veil = blend(densityFogFactor(signal), valleySignal, overhead)
+  air.markerOutput = vec4(
+    blend(output.rgb, fogTint, veil.mul(veil.sub(1).mul(profile.z).add(1))),
+    output.a,
+  )
   const light = new T.DirectionalLight(0xffd096, 3.35)
   Object.assign(light, { colorNode: air.light })
   light.castShadow = true

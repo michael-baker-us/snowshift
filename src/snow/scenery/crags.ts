@@ -15,9 +15,6 @@ export const Surface = {
   Snow: 3,
   Ice: 4,
   Frost: 5,
-  Flag: 6,
-  Post: 7,
-  Gold: 8,
 } as const
 export type Surface = (typeof Surface)[keyof typeof Surface]
 const palette = [
@@ -27,9 +24,6 @@ const palette = [
   '#eff9ff',
   '#6196aa',
   '#b3d7e0',
-  '#ff6822',
-  '#1d2740',
-  '#ffbf00',
 ].map((c) => new T.Color(c))
 
 // The shared rock shader follows the same material choices as the scattered
@@ -41,7 +35,7 @@ export function cragMaterial({ style, detail, maps, air }: Relief) {
   const signal = dye.r.sub(dye.b).max(0)
   const { band, value, stone } = strata(style, detail, maps?.rock)
   const cap = smoothstep(0.24, 0.81, dye.r)
-  // Preserve ice, snow and flag colors. Tint only the exposed stone.
+  // Preserve ice and snow colors. Tint only the exposed stone.
   const relief = smoothstep(0.043, 0.21, turquoise).max(signal.mul(3).clamp()).max(cap).oneMinus()
   const color = pigment(style, detail, dye).mul(mix(value, vec3(band.mul(0.23).add(0.88)), cap))
   mat.colorNode =
@@ -87,14 +81,6 @@ export function outcrop() {
       previous = row
     }
   }
-  function tri(a: Point, b: Point, c: Point, i: Surface, v = 1) {
-    indices.push(vertex(a, i, v), vertex(b, i, v), vertex(c, i, v))
-  }
-  function quad(a: Point, b: Point, c: Point, d: Point, i: Surface, v = 1) {
-    const l = vertex(a, i, v),
-      r = vertex(c, i, v)
-    indices.push(l, vertex(b, i, v), r, l, r, vertex(d, i, v))
-  }
   function geometry() {
     const geo = new T.BufferGeometry()
     geo.setIndex(indices)
@@ -103,5 +89,5 @@ export function outcrop() {
     geo.computeVertexNormals()
     return geo
   }
-  return { strip, vertex, tri, quad, geometry }
+  return { strip, vertex, geometry }
 }

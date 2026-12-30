@@ -1,16 +1,35 @@
-import { lanes, finish, sweep, traverse } from '../crown/layout.ts'
+import { crownKeys, routeKeys } from '../wayfinding/routeKeys.ts'
+import { timing, takeoffs } from '../wayfinding/trialPlan.ts'
+import { deck, lanes, finish, sweep, traverse } from '../crown/layout.ts'
 import { finish as prismFinish, gaps } from '../prism/route.ts'
 import type { MappedCourse } from '../terrain/levels.ts'
 import { mountainLine, routes, trailColors, trailNames, valleyLength } from '../terrain/trails.ts'
-import { chuteColor, prismLines, prismMarkers, tracePrism } from './prismMap.ts'
+import { chuteColor, prismLines, tracePrism } from './prismMap.ts'
 
 export const mapNames = { ...trailNames, prism: prismLines.map((line) => line.name) }
 export function routeColor(id: MappedCourse, i: number) {
+  if (id === 'crown') return crownKeys[i]?.map ?? chuteColor
   return id === 'prism' ? (prismLines[i]?.color ?? chuteColor) : trailColors[i]
 }
 export function routeDetail(id: MappedCourse, i: number) {
   if (id === 'prism') return prismLines[i].detail
+  if (id === 'crown') return ['♦♦ Eight jumps', 'Teal • two waves', 'Blue • crown'][i]
   return i < 2 ? '● Easy' : i < 4 ? '■ Intermediate' : '◆ Expert'
+}
+
+// Resolve vertically separated trails with the actual support surface.
+// A rider directly beneath the arch must never snap to High Bank.
+export function crownLabel(x: number, d: number, roof: boolean, route: number) {
+  const [high, mid, low] = lanes(d)
+  const lower = Math.abs(x - mid) <= Math.abs(x - low) ? 0 : 1
+  const onHigh =
+    roof || (!deck(high, d) && Math.abs(x - high) < Math.abs(x - (lower === 0 ? mid : low)))
+  const nearest = d < 32 ? 0 : onHigh ? 2 : lower
+  const target = route < 0 ? nearest : route
+  const bend = d > 1085 && d < 1250 && (roof || x > 22 || x < -32)
+  const hint = route >= 0 && !bend ? lanes(d + 26)[[1, 2, 0][target]] - x : 0
+  const name = bend ? 'Crown Spiral' : d > 1675 ? 'Finish bowl' : mapNames.crown[target]
+  return (hint > 6 ? '↗ ' : hint < -6 ? '↖ ' : '') + name
 }
 
 function mapWindow(id: MappedCourse, x: number, d: number, full: boolean) {
@@ -109,7 +128,8 @@ export function draw(
     g.stroke(lines[route])
     g.restore()
   }
-  if (prism) prismMarkers(g, screenX, screenY, full)
+  if (id === 'crown' || id === 'prism')
+    trialMapMarkers(g, screenX, screenY, full, takeoffs[id], timing[id])
   if (full) {
     const mid = crown ? 505 : prism ? gaps[2].lip + gaps[2].length + 34 : start + 0.48 * span
     const py = screenY(mid)
@@ -144,4 +164,47 @@ export function draw(
   g.lineWidth = 4
   g.stroke()
   g.fill()
+}
+
+function trialMapMarkers(
+  g: CanvasRenderingContext2D,
+  screenX: (v: number) => number,
+  screenY: (v: number) => number,
+  full: boolean,
+  takeoffs: ReadonlyArray<{ lip: number; x: number }>,
+  timing: readonly number[],
+) {
+  const x = screenX(0)
+  for (const gate of timing) {
+    const y = screenY(gate)
+    if (y < 0 || y > g.canvas.height) continue
+    const half = full ? 39 : 19
+    g.fillStyle = '#041427'
+    g.fillRect(x - half, y - 3, half * 2, 6)
+    g.fillStyle = '#f5fbff'
+    g.fillRect(x - half, y - 1, half * 2, 2)
+    if (gate === timing.at(-1)) {
+      for (let j = 0; j < 10; j++) {
+        g.fillStyle = j % 2 ? '#041427' : '#fff'
+        g.fillRect(x + ((j - 5) * half) / 5, y - 4, half / 5, 8)
+      }
+    }
+  }
+  const r = full ? 9 : 6
+  for (const gap of takeoffs) {
+    const y = screenY(gap.lip)
+    if (y < -r || y > g.canvas.height + r) continue
+    const x = screenX(gap.x)
+    g.beginPath()
+    g.moveTo(x, y - r)
+    g.lineTo(x + r, y)
+    g.lineTo(x, y + r)
+    g.lineTo(x - r, y)
+    g.closePath()
+    g.strokeStyle = '#061c30'
+    g.lineWidth = 4
+    g.stroke()
+    g.fillStyle = routeKeys.jump.map
+    g.fill()
+  }
 }

@@ -1,7 +1,8 @@
 import { crownGeometry } from './crown/formation.ts'
 import { glaciers } from './prism/glaciers.ts'
 import { prepareFleece } from './rider/miniatureKit.ts'
-import { raceTrack } from './prism/track.ts'
+import { trialMarkers } from './wayfinding/trialMarkers.ts'
+import { trialDye } from './wayfinding/trialDye.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { parkRails } from './scenery/rails.ts'
 import { wayfinding } from './scenery/wayfinding.ts'
@@ -88,7 +89,9 @@ export async function createScene(
   const pose = createRider(scene, kit, powder, environment, detail, air, style)
   const { lens } = chase
   const { mistScene, depth, screen } = createPasses(scene, camera, display, air, lens.flow)
-  if (parkModels) air.dye = courseDye(display.mobile)
+  const trial = inPrism ? 'prism' : mountain === 'crown' ? 'crown' : undefined
+  if (trial) air.dye = trialDye(trial)
+  else if (parkModels) air.dye = courseDye(display.mobile)
   const stadium = new T.Group()
   scene.add(stadium)
   let arrange: ReturnType<typeof venue> | undefined
@@ -112,16 +115,17 @@ export async function createScene(
   )
   if (pause) await pause()
   const relief = { style, detail, maps, air }
-  const ice = inPrism ? glaciers(scene, relief) : undefined
-  const markers =
-    mountain === 'crown'
+  const terrain = inPrism
+    ? glaciers(scene, relief)
+    : mountain === 'crown'
       ? crownGeometry(scene, course, relief)
-      : inPrism
-        ? raceTrack(scene)
-        : wayfinding(scene, air, mountain ?? 'pass', style, detail)
-  const signs = (d: number) => {
-    ice?.(d)
-    markers(d)
+      : undefined
+  const markers = trial
+    ? trialMarkers(scene, trial, relief)
+    : wayfinding(scene, air, mountain && mountain !== 'crown' ? mountain : 'pass', style, detail)
+  const signs = (d: number, x: number) => {
+    terrain?.(d)
+    markers(d, x)
   }
   const rails = parkModels ? parkRails(stadium, style, detail) : undefined
   const fx = effects(scene, powder, air, wake, {

@@ -376,7 +376,7 @@ export async function createWorld(
       : 5
     course.syncWake(s, distance, machine.rotation.y)
     course.sightLine(s, camera, isometric)
-    signs(s.d)
+    signs(s.d, s.x)
     const sun = updateLighting(time, s, machine, camera, dt, isometric)
     course.update(player, time, dt, fx.release, camera, sun)
     target.arrangePark(s)

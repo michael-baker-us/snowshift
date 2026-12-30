@@ -1,8 +1,9 @@
+import { clearSigns } from '../wayfinding/trialPlan.ts'
 import { landmarks, trailIslands, scree } from './landmarks.ts'
 import { deck, crownIce } from '../crown/layout.ts'
 import { nearby } from '../crown/basalt.ts'
 import { crossing, routeDistance, gates } from '../prism/route.ts'
-import { mountainLimit, trailGap } from './trails.ts'
+import { mountainLimit, trailGap, valleyLength } from './trails.ts'
 import { random, sq } from '../../shared/math.ts'
 import type { Prop, PropKind } from '../types.ts'
 import { mountain, galleries, inPark, inPrism, parkLength, towers, underBoard } from './park.ts'
@@ -73,7 +74,7 @@ export function section(index: number) {
     landmarks(true, base, length, add)
     trailIslands(true, base, length, props, add)
     scree(true, base, length, add)
-    return growForest(props, center, random(412 + index))
+    return clearSigns('crown', growForest(props, center, random(412 + index)), base, length)
   }
   if (inPrism) {
     // Broken ribs of granite divide the packed trails. Clear all three
@@ -103,7 +104,7 @@ export function section(index: number) {
     landmarks(false, base, length, add)
     trailIslands(false, base, length, props, add)
     scree(false, base, length, add)
-    return growForest(props, center, random(924 + index * 611))
+    return clearSigns('prism', growForest(props, center, random(924 + index * 611)), base, length)
   }
   if (inPark) {
     const stands = galleries(index)
@@ -215,14 +216,10 @@ export function section(index: number) {
     }
   }
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      // Frame the launch line on a narrow phone display. Further down the
-      // mountain the gates mark the outer banks of the full-width route.
-      const entry = index === 0 && i === 0
-      const t = entry ? 9.6 : i * 24 + (index === 0 ? 7 : 5)
-      const u = entry ? side * 3.31 - center(t) : side * 8.25
-      add('Flag', u, t, 1, side === 1 ? Math.PI : 0)
-    }
+    // One wind gate on the fall line below each valley fork. Continuous
+    // gate pairs used to obscure the direction boards and side trails.
+    if (index % (valleyLength / length) === 0)
+      add('Flag', side * 5.25, 61, 1, side === 1 ? Math.PI : 0)
     for (let i = 0; i < 47; i++) {
       const t = rand() * length,
         u = side * (9.6 + rand() ** 1.35 * 26)

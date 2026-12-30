@@ -238,7 +238,7 @@ function animate(t: number) {
   touch.tricks = s.air.pop > 0 || (!s.ground && s.air.jumping)
   hud(s, input, preferences.metric)
   if (state === 'running' && race?.update(s)) change('paused')
-  if (state === 'running') map(s.x, s.d)
+  if (state === 'running') map(s.x, s.d, !!s.roof)
   if (state === 'running' && !preview) sound.update(s, world.conditions)
   requestAnimationFrame(animate)
 }

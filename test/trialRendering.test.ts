@@ -72,9 +72,8 @@ for (const level of ['prism', 'crown'] as const) {
         assert.ok(!next.faces[0].visible)
         for (const [i, face] of next.faces.entries()) {
           const base = original.faces[i]
-          const flags = level === 'crown' && i === next.faces.length - 1
           const special = style === 'poly' || (level === 'crown' && style === 'miniature')
-          assert.equal(face.geometry === base.geometry, flags || !special)
+          assert.equal(face.geometry === base.geometry, !special)
           assert.notEqual(face.material, base.material)
         }
       }

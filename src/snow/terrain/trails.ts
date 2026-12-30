@@ -1,3 +1,4 @@
+import { routeKeys } from '../wayfinding/routeKeys.ts'
 import { crownPaths, ground, spiralGap } from '../crown/layout.ts'
 import type { Mountain } from './levels.ts'
 import { smooth, sq } from '../../shared/math.ts'
@@ -8,7 +9,7 @@ export const trailNames: Record<Mountain, string[]> = {
   pass: ['Hare Run', 'Aspen Way', 'Frostline', 'Split Rock', 'Razorback'],
   aurora: ['Hearthside', 'Lantern Way', 'North Star', 'Wolf Pine', 'Polar Drop'],
   cinder: ['Pumice', 'West Rim', 'The Chute', 'Hot Ash', 'Inferno'],
-  crown: ['The Narrows', 'Rime Gully', 'High Bank'],
+  crown: ['The Narrows', routeKeys.gully.name, routeKeys.high.name],
   cloudbreak: ['Cirrus', 'Snowfield', 'Skyline', 'Hang Time', 'Freefall'],
 }
 export const trailColors = [
@@ -32,6 +33,60 @@ const profiles = {
   cloudbreak: { seed: 8, west: 92, east: 95, traverse: -25 },
 }
 
+const linkStart = 344
+const linkReturn = 620
+const outerFork = (side: number) => 148 + 19 * side
+export type OpenMountain = Exclude<Mountain, 'crown'>
+
+// The signs use the same distances as the groomer. An arrow points to a
+// destination, even when the rider reaches it via an unnamed traverse.
+export function junctions(id: OpenMountain, base: number) {
+  const signs: { x: number; d: number; yaw: number; labels: { trail: number; arrow: number }[] }[] =
+    []
+  function post(
+    q: number,
+    source: number,
+    side: number,
+    branch: number,
+    dest: number,
+    all = false,
+  ) {
+    const d = base + q
+    const row = routes(id, d)
+    const edge = all
+      ? side * Math.min(5.95, Math.abs(row[2 + side]) + 3.24)
+      : row[source] + side * 5.55
+    const mid = mountainLine(id, d)
+    const x = mid + edge
+    const incoming = mid + row[source] - mountainLine(id, d - 13) - routes(id, d - 13)[source]
+    const ahead = routes(id, d + 64)
+    const turn = Math.sign(ahead[branch] - ahead[source])
+    const labels = all
+      ? [
+          { trail: 1, arrow: -1 },
+          { trail: 2, arrow: 0 },
+          { trail: 3, arrow: 1 },
+        ]
+      : [
+          { trail: dest, arrow: turn },
+          { trail: source, arrow: 0 },
+        ].sort((a, b) => a.arrow - b.arrow)
+    signs.push({ x, d, yaw: -Math.atan2(incoming, 13) - side * 0.15, labels })
+  }
+  if (id === 'cinder') post(26, 2, 1, 3, 3, true)
+  else post(22, 2, -1, 1, 1, true)
+  for (const side of [-1, 1]) {
+    const ridge = 2 + side,
+      outer = ridge + side,
+      link = side < 0 ? 5 : 6
+    const offset = side * profiles[id].traverse
+    post(outerFork(side) - 4, ridge, side, outer, outer)
+    post(linkStart + offset + 4, 2, side, link, ridge)
+    post(linkReturn + offset + 4, ridge, -side, link, 2)
+  }
+  return signs
+}
+
 // All consumers share the exact same fork positions. Cache one scanline,
 // since every row of the terrain mesh samples it hundreds of times.
 let lastD = NaN,
@@ -53,14 +108,15 @@ export function routes(id: Mountain, d: number) {
     const open = smooth(q / (187 + side * 19)) * smooth((valleyLength - q - 14) / (245 - side * 32))
     const extension = side < 0 ? west : east
     const outer =
-      smooth((q - 148 - 19 * side) / 257) *
+      smooth((q - outerFork(side)) / 257) *
       smooth((valleyLength - q - 224 - 18 * side + extension) / 275)
     const width = 76 + 10 * sin(d * 0.017 + phase) + 5 * sin(d * 0.033 - k)
     const first = side * open * width
     paths[2 + side] = first
     paths[2 + 2 * side] = first + side * outer * (170 + 13 * cos(d * 0.024 + phase) - width)
     const u = q - side * traverse
-    paths[side < 0 ? 5 : 6] = first * smooth((u - 344) / 210) * smooth((831 - u) / 211)
+    paths[side < 0 ? 5 : 6] =
+      first * smooth((u - linkStart) / 210) * smooth((linkReturn + 211 - u) / 211)
   }
   return paths
 }

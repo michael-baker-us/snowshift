@@ -1,23 +1,20 @@
 import type { ArtStyle } from '../../shared/art.ts'
 import { pigment } from './pigment.ts'
 import * as T from 'three/webgpu'
-import {
-  attribute,
-  cameraPosition,
-  interleavedGradientNoise,
-  screenCoordinate,
-  smoothstep,
-  mix,
-  positionWorld,
-  texture,
-  uv,
-  vec2,
-} from 'three/tsl'
-import type { Mountain } from '../terrain/levels.ts'
+import { attribute, positionLocal, sin, vec3, mix, texture, uv, vec2 } from 'three/tsl'
+import { markerWeather } from '../wayfinding/markerWeather.ts'
+import { timberFace, fastener } from '../wayfinding/finish.ts'
+import { arrow } from '../wayfinding/arrow.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import { mountain } from '../terrain/park.ts'
 import { center, height } from '../terrain/heightfield.ts'
-import { routes, trailNames, valleyLength } from '../terrain/trails.ts'
+import {
+  junctions,
+  routes,
+  trailNames,
+  valleyLength,
+  type OpenMountain,
+} from '../terrain/trails.ts'
 
 // Keep the run grades and symbols legible in each palette.
 const paints: Record<ArtStyle, [string, string, string, string]> = {
@@ -27,55 +24,57 @@ const paints: Record<ArtStyle, [string, string, string, string]> = {
   pixel: ['#007a58', '#263db8', '#1f133f', '#fffaed'],
   poly: ['#00816b', '#304fc5', '#261c49', '#fff7dd'],
 }
-// Five directional panels plus three bands for poles, reflective tips and snow.
-function panels(id: Mountain, style: ArtStyle) {
+// One row per trail and direction, with solid swatches for the wands.
+// Never wrap the sign text around a pole or onto its back.
+const timber = 15,
+  rim = 16,
+  snow = 17,
+  reflector = 18,
+  grade = 19
+function panels(id: OpenMountain, style: ArtStyle) {
   const [easy, intermediate, expert, ink] = paints[style]
   const canvas = document.createElement('canvas')
   canvas.width = 512
-  canvas.height = 1024
+  canvas.height = 2048
   const g = canvas.getContext('2d')!
-  for (let i = 0; i < 5; i++) {
-    g.save()
-    g.translate(0, 128 * i)
-    g.fillStyle = i < 2 ? easy : i < 4 ? intermediate : expert
-    g.fillRect(0, 0, 512, 128)
-    g.strokeStyle = g.fillStyle = ink
-    g.lineWidth = style === 'pixel' ? 8 : 5
-    if (style === 'miniature') {
+  for (let i = 0; i < 5; i++)
+    for (const turn of [-1, 0, 1]) {
+      g.save()
+      g.translate(0, (3 * i + turn + 1) * 128)
+      timberFace(g, 512, 128)
+      g.fillStyle = i < 2 ? easy : i < 4 ? intermediate : expert
+      g.fillRect(4, 4, 90, 117)
+      g.fillStyle = g.strokeStyle = ink
+      fastener(g, 105, 15)
+      fastener(g, 105, 110)
+      g.fillStyle = ink
+      g.font = style === 'pixel' ? 'bold 54px monospace' : 'italic 900 54px Barlow, sans-serif'
+      g.textBaseline = 'middle'
+      g.fillText(trailNames[id][i].toUpperCase(), 111, 64, 299)
       g.beginPath()
-      g.roundRect(10, 10, 492, 108, 15)
-      g.setLineDash([10, 6])
-      g.stroke()
-      g.setLineDash([])
-    } else g.strokeRect(9, 9, 494, 110)
-    g.font = style === 'pixel' ? 'bold 54px monospace' : 'bold 52px Barlow, sans-serif'
-    g.textBaseline = 'middle'
-    g.fillText(trailNames[id][i].toUpperCase(), 84, 67, 318)
-    g.beginPath()
-    if (i < 2) g.arc(48, 64, 20, 0, 2 * Math.PI)
-    else if (i < 4) g.rect(30, 46, 36, 36)
-    else {
-      g.moveTo(48, 32)
-      g.lineTo(69, 64)
-      g.lineTo(48, 96)
-      g.lineTo(27, 64)
+      if (i < 2) g.arc(51, 64, 21, 0, Math.PI * 2)
+      else if (i < 4) g.rect(31, 44, 40, 40)
+      else {
+        g.moveTo(51, 33)
+        g.lineTo(74, 64)
+        g.lineTo(51, 95)
+        g.lineTo(28, 64)
+      }
+      g.fill()
+      arrow(g, 460, 64, turn)
+      g.restore()
     }
-    g.fill()
-    g.translate(455, 64)
-    g.rotate((Math.sign(i - 2) * Math.PI) / 4)
-    g.lineWidth = 12
-    g.beginPath()
-    g.moveTo(-26, -2)
-    g.lineTo(0, -30)
-    g.lineTo(26, -2)
-    g.moveTo(0, -30)
-    g.lineTo(0, 32)
-    g.stroke()
-    g.restore()
-  }
-  for (const [i, color] of ['#52392c', '#ffe6a1', '#e5f4ff'].entries()) {
+  for (const [i, color] of [
+    '#643e29',
+    '#132637',
+    '#edfaff',
+    '#ffedae',
+    easy,
+    intermediate,
+    expert,
+  ].entries()) {
     g.fillStyle = color
-    g.fillRect(0, (5 + i) * 128, 512, 128)
+    g.fillRect(i * 64, 1920, 64, 128)
   }
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
@@ -88,28 +87,48 @@ function panels(id: Mountain, style: ArtStyle) {
 export function wayfinding(
   scene: T.Scene,
   air: Air,
-  id: Mountain,
+  id: OpenMountain,
   style: ArtStyle,
   detail: T.Texture,
 ) {
   const geometry = new T.BoxGeometry()
+  // The front face is +Z. Sample plain wood on the sides and back.
+  const normal = geometry.getAttribute('normal'),
+    coords = geometry.getAttribute('uv')
+  for (let i = 0; i < normal.count; i++) if (normal.getZ(i) < 0.5) coords.setXY(i, 0.814, 0.52)
   const panel = new T.InstancedBufferAttribute(new Float32Array(512), 1)
   geometry.setAttribute('panel', panel)
+  const wand = new T.InstancedBufferAttribute(new Float32Array(2 * panel.count), 2)
+  geometry.setAttribute('wand', wand)
   const sheet = panels(id, style)
   const index = attribute('panel', 'float')
+  const printed = index.lessThan(timber)
   const color = texture(
     sheet,
-    vec2(uv().x, uv().y.mul(0.94).add(0.03).add(index.negate().add(7)).div(8)),
+    printed.select(
+      vec2(
+        uv().x.mul(0.985).add(0.0075),
+        uv().y.mul(0.96).add(0.02).add(index.negate().add(15)).div(16),
+      ),
+      vec2(index.sub(timber).add(0.5).div(8), 0.03125),
+    ),
   ).rgb
   const paint = new T.MeshStandardNodeMaterial({ roughness: 0.84 })
-  // Cull the back of a passing sign before it can fill the chase view.
-  const distance = positionWorld.sub(cameraPosition).length()
-  const opacity = smoothstep(3.7, 5.4, distance).mul(smoothstep(158, 200, distance).oneMinus())
-  paint.maskNode = opacity.greaterThan(interleavedGradientNoise(screenCoordinate))
+  const { gust, update } = markerWeather(paint, air, 158, 200)
+  // The tape and reflector share their stem's anchored pivot. Timber
+  // signposts stay rigid even at the highest wind setting.
+  const pivot = attribute('wand', 'vec2')
+  const pulse = sin(air.clock.mul(1.86).add(positionLocal.z).add(positionLocal.x))
+    .mul(0.14)
+    .add(0.87)
+  const sway = positionLocal.y.sub(pivot.x).max(0).mul(pivot.y).mul(gust).mul(pulse)
+  paint.positionNode = positionLocal.add(vec3(sway, 0, 0))
   paint.colorNode = pigment(style, detail, color)
   paint.emissiveNode = color
-    .mul(mix(0.08, 0.41, air.night))
-    .add(color.mul(index.equal(6).select(air.lampStrength.mul(4), 0)))
+    .mul(mix(0.082, 0.33, air.night))
+    .add(
+      color.mul(index.equal(reflector).select(air.lampStrength.mul(id === 'aurora' ? 3 : 0.68), 0)),
+    )
   const posts = new T.InstancedMesh(geometry, paint, panel.count)
   posts.castShadow = posts.receiveShadow = true
   posts.frustumCulled = false
@@ -125,53 +144,86 @@ export function wayfinding(
     b: number,
     index: number,
     angle = 0,
+    foot?: number,
   ) {
     part.position.set(x, y, -d)
     part.scale.set(w, h, b)
     part.rotation.y = angle
     part.updateMatrix()
     panel.setX(posts.count, index)
+    wand.setXY(posts.count, foot ?? 0, foot === undefined ? 0 : 0.033)
     posts.setMatrixAt(posts.count++, part.matrix)
   }
-  function post(x: number, d: number, labels: number[], side: number) {
+  function post({ x, d, yaw, labels }: ReturnType<typeof junctions>[number]) {
     const y = height(x, d)
-    const top = 2.28 + 0.68 * (labels.length - 1)
-    box(x, y + top / 2 - 0.37, d, 0.16, top + 0.74, 0.16, 5)
-    for (let i = 0; i < labels.length; i++) {
-      const h = y + top - i * 0.68
-      box(x, h, d - 0.14, 2.48, 0.63, 0.09, labels[i], -side * 0.19)
-      box(x, h + 0.338, d - 0.14, 2.5, 0.06, 0.14, 7, -side * 0.19)
+    const top = 2.03 + 0.84 * (labels.length - 1)
+    box(x, y + top / 2 - 0.21, d, 0.18, top + 0.92, 0.18, timber, yaw)
+    box(x, y + 0.2, d, 0.21, 0.65, 0.21, rim, yaw)
+    box(x, y + 0.57, d, 0.2, 0.09, 0.2, reflector, yaw)
+    const u = x + Math.sin(yaw) * 0.15
+    const v = d - Math.cos(yaw) * 0.15
+    for (const [i, label] of labels.entries()) {
+      const h = y + top - i * 0.84
+      box(u, h, v, 3.18, 0.79, 0.12, 3 * label.trail + 1 + label.arrow, yaw)
     }
+    box(u, y + top + 0.43, v, 3.24, 0.098, 0.24, snow, yaw)
   }
-  return (distance: number) => {
+  const cache = new Map<number, ReturnType<typeof junctions>>()
+  return (distance: number, x: number) => {
+    if (mountain) update(x, distance)
     const start = Math.floor(distance / 16) * 16
     posts.visible = !!mountain
     if (!mountain || start === last) return
     last = start
     posts.count = 0
-    for (let d = start - 16; d <= start + 208; d += 16) {
-      const q = d - Math.floor(d / valleyLength) * valleyLength
-      const mid = center(d)
-      const paths = routes(id, d)
-      if (q === 16) post(center(d - 16) + 4.08, d, [1, 2, 3], 1)
-      if (q === 160)
-        for (const side of [-1, 1]) post(mid + paths[2 + side] + side * 5, d, [2 + 2 * side], side)
-      if (q < 32 || q === 160) continue
-      for (const i of [0, 1, 2, 3, 4]) {
-        const side = Math.sign(i - 2)
-        if (side && Math.abs(paths[i] - paths[i - side]) < 14) continue
-        if (i !== 2 && q % 32) continue
-        for (const edge of [-1, 1]) {
-          const u = paths[i] + edge * 6.8
-          if (paths.some((v, j) => j !== i && Math.abs(v - u) < 6.75)) continue
-          const x = mid + u
-          const y = height(x, d)
-          box(x, y + 0.55, d, 0.095, 2.65, 0.095, 5)
-          box(x, y + 1.76, d, 0.155, 0.36, 0.155, id === 'aurora' ? 6 : i)
-          box(x, y + 1.97, d, 0.175, 0.085, 0.175, 7)
+    const from = Math.max(0, start - 32),
+      to = start + 224
+    for (const base of cache.keys()) if (base + valleyLength < from || base > to) cache.delete(base)
+    const signs: ReturnType<typeof junctions> = []
+    for (
+      let base = Math.floor(from / valleyLength) * valleyLength;
+      base <= to;
+      base += valleyLength
+    ) {
+      const valley = cache.get(base) ?? junctions(id, base)
+      cache.set(base, valley)
+      for (const sign of valley)
+        if (sign.d >= from && sign.d <= to) {
+          signs.push(sign)
+          post(sign)
         }
+    }
+    for (let d = from; d <= to; d += 16) {
+      const q = d % valleyLength
+      if (q < 64 || valleyLength - q < 32) continue
+      const mid = center(d)
+      // routes() returns a scratch row. Height queries for a different
+      // station must never overwrite the locations of the other trails.
+      const paths = routes(id, d)
+      for (let i = 0; i < paths.length; i++) {
+        const link = i > 4
+        if ((d / 16 + i) % 2 || (id === 'pass' && i === 2 && q < 96)) continue
+        // One wand on alternating shoulders. Skip the shared throat of
+        // a fork and both sides of a merge until there is a clear bank.
+        if (i !== 2) {
+          const parent = i === 0 ? 1 : i === 4 ? 3 : 2
+          if (Math.abs(paths[i] - paths[parent]) < 13) continue
+          if (link && Math.abs(paths[i] - paths[i === 5 ? 1 : 3]) < 13) continue
+        }
+        const edge = (Math.floor(d / 32) + i) % 2 ? 1 : -1
+        const u = paths[i] + edge * (link ? 4.7 : 5.55)
+        if (paths.some((v, j) => j !== i && Math.abs(v - u) < 4.5)) continue
+        const x = mid + u
+        if (signs.some((sign) => Math.abs(sign.d - d) < 16 && Math.abs(sign.x - x) < 14)) continue
+        const y = height(x, d),
+          h = link ? 1.46 : 1.95
+        const band = link ? reflector : grade + (i < 2 ? 0 : i < 4 ? 1 : 2)
+        box(x, y + h / 2 - 0.46, d, 0.058, h + 0.18, 0.058, timber, 0, y)
+        box(x, y + h - 0.26, d, 0.083, 0.52, 0.083, band, 0, y)
+        box(x, y + h - 0.46, d, 0.087, 0.068, 0.087, snow, 0, y)
+        box(x, y + h + 0.055, d, 0.088, 0.108, 0.088, reflector, 0, y)
       }
     }
-    posts.instanceMatrix.needsUpdate = panel.needsUpdate = true
+    posts.instanceMatrix.needsUpdate = panel.needsUpdate = wand.needsUpdate = true
   }
 }

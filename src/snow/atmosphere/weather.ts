@@ -31,6 +31,7 @@ interface Lighting {
   diffuse: T.UniformNode<'vec3', T.Vector3>
   direction: T.UniformNode<'vec3', T.Vector3>
   dye?: T.Texture
+  markerOutput?: T.Node<'vec4'>
   reflectedSky: (ray: T.Node<'vec3'>, peaks: T.Node<'vec3'>) => T.Node<'vec3'>
   shadowFade: (shadow?: T.Node<'float'>) => T.Node<'float'>
 }

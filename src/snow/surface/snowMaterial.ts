@@ -1,3 +1,4 @@
+import { dyeWidth, dyeLength } from '../wayfinding/trialDye.ts'
 import { strata } from '../scenery/strata.ts'
 import { mountain, inPrism } from '../terrain/park.ts'
 import { roofHeight } from '../crown/contact.ts'
@@ -265,15 +266,26 @@ export function snow(
     .mul(underSki.mul(-0.29).add(1))
   // The red mask is spray dye. Powder softens the edge, old ruts
   // split the colour and freshly carved snow erases the surface layer.
-  const dyeUV = vec2(point.x.div(24).add(0.5), point.y.negate().div(parkCycle))
+  const trial = inPrism || mountain === 'crown'
+  const widthM = trial ? dyeWidth : 24
+  const lengthM = trial ? dyeLength : parkCycle
+  const dyeUV = vec2(point.x.div(widthM).add(0.5), point.y.negate().div(lengthM))
+  // Bridge roofs share the snow material with the run in the tunnel.
+  const painted =
+    mountain === 'crown'
+      ? attribute('ao', 'float').lessThan(0).select(0, 1)
+      : trial
+        ? float(1)
+        : air.park
   const spray = grain.gb.sub(0.5).add(scoured.gb.sub(0.5).mul(0.7))
   const piste = air.dye
-    ? texture(air.dye, dyeUV.add(spray.mul(vec2(0.002, 0.00017)))).rgb.mul(air.park)
+    ? texture(air.dye, dyeUV.add(spray.mul(vec2(0.048 / widthM, 0.073 / lengthM)))).rgb.mul(painted)
     : vec3(0)
   const worn = pressed.mul(-0.91).add(1)
   const old = piste.g.max(piste.b).mul(worn)
   const cuts = piste.g.sub(piste.b).mul(worn)
-  const ink = piste.r
+  const sprayInk = trial ? smoothstep(0.045, 0.48, piste.r).mul(1.04) : piste.r
+  const ink = sprayInk
     .mul(grain.r.mul(0.47).add(0.76))
     .mul(fine.mul(0.84).add(0.99))
     .mul(pressed.mul(-0.84).add(1))
@@ -285,7 +297,7 @@ export function snow(
       ? mix(vec3(0.094, 0.34, 0.53), vec3(0.38, 1, 1), frostLine)
       : mix(vec3(0.116, 0.405, 0.61), vec3(0.77, 0.94, 1), frostLine.mul(0.72))
   material.colorNode = material.colorNode
-    .mul(mix(vec3(1), vec3(0.007, 0.26, 0.77), ink))
+    .mul(mix(vec3(1), trial ? vec3(0.016, 0.21, 0.46) : vec3(0.007, 0.26, 0.77), ink))
     .mul(old.mul(-0.155).add(1))
     .mul(mix(vec3(1), blue, ice))
   const driftUV = point.mul(vec2(0.18, 0.36))
@@ -462,10 +474,16 @@ export function snow(
       (p) => {
         const snowCover = bedIce(p.x, p.y).oneMinus()
         if (!air.dye) return snowCover
-        const mark = texture(air.dye, vec2(p.x.div(24).add(0.5), p.y.div(parkCycle))).level(
+        const mark = texture(air.dye, vec2(p.x.div(widthM).add(0.5), p.y.div(lengthM))).level(
           float(0),
         )
-        return snowCover.mul(mark.r.max(mark.g).max(mark.b).mul(air.park).oneMinus())
+        return snowCover.mul(
+          mark.r
+            .max(mark.g)
+            .max(mark.b)
+            .mul(trial ? 1 : air.park)
+            .oneMinus(),
+        )
       },
     )
   }
