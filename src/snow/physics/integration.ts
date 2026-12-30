@@ -1,7 +1,7 @@
 import { mountainLimit } from '../terrain/trails.ts'
 import { approach, clamp, mix, smooth, sq } from '../../shared/math.ts'
 import type { DriveCommand } from '../types.ts'
-import { mountain, inPark } from '../terrain/park.ts'
+import { mountain, inPark, inPrism } from '../terrain/park.ts'
 import { center } from '../terrain/heightfield.ts'
 import { tick } from './physicsClock.ts'
 import type { Contact } from './contact.ts'
@@ -10,6 +10,7 @@ import type { Sled } from './sled.ts'
 export const gravityAcceleration = 9.81
 
 export function airCoast(speed: number, h: number) {
+  if (inPrism) return 1 - h * 0.017
   return inPark
     ? Math.exp(-0.0021 * speed * h)
     : 1 - (0.017 * sq(Math.max(0, speed - 19)) * h) / Math.max(1, speed)

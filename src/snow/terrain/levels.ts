@@ -17,6 +17,10 @@ export const courses = {
     name: 'Cinder Chute',
     sport: 'Couloir',
   },
+  prism: {
+    name: 'Prism Plunge',
+    sport: '♦♦  Time trial',
+  },
   cloudbreak: {
     name: 'Cloudbreak',
     sport: 'High alpine',
@@ -24,10 +28,10 @@ export const courses = {
 }
 export type SnowLevel = keyof typeof courses
 export const snowLevels = Object.keys(courses) as SnowLevel[]
-export type Mountain = Exclude<SnowLevel, 'park'>
+export type Mountain = Exclude<SnowLevel, 'park' | 'prism'>
 export function snowCourse(id: string | null): id is SnowLevel {
   return id !== null && Object.hasOwn(courses, id)
 }
 export function mountainCourse(id: string | null): id is Mountain {
-  return snowCourse(id) && id !== 'park'
+  return snowCourse(id) && id !== 'park' && id !== 'prism'
 }

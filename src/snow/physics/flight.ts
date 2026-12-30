@@ -28,7 +28,7 @@ export function prepareTakeoff(sled: Sled, input: DriveCommand, slope: number[])
   sled.coil = approach(sled.coil, bend, bend > sled.coil ? 26 : 20, tick)
   // The knees or suspension follow small ripples. At a convex crest
   // accumulate only the drop in terrain velocity that gravity can't follow.
-  if (sled.ground && sled.slope && !sled.grind) {
+  if (!sled.trial && sled.ground && sled.slope && !sled.grind) {
     const drop = (sled.slope[0] - gx) * sled.vx + (sled.slope[1] - gd) * sled.v
     const previousUnload = sled.unload
     sled.unload = Math.max(0, previousUnload + drop - gravityAcceleration * tick)
@@ -101,11 +101,11 @@ export function updateFlight(sled: Sled, gx: number, input: DriveCommand) {
       const [nx, nd] = contact
       const normal2 = 1 + nx * nx + nd * nd
       const closing = Math.max(0, nx * sled.vx + nd * sled.v - sled.vy)
-      const impulse = closing / normal2
+      const impulse = (sled.trial ? Math.min(6, closing) : closing) / normal2
       sled.vx -= nx * impulse
       sled.v = sled.v - nd * impulse
       sled.vy = nx * sled.vx + nd * sled.v
-      const landing = closing / Math.sqrt(normal2)
+      const landing = (sled.trial ? Math.min(11, closing) : closing) / Math.sqrt(normal2)
       if (landing > 1.4) {
         sled.compression = clamp((landing - 0.85) * 0.12, 0, 1)
         landed = true

@@ -12,7 +12,10 @@ test('every mountain accepts all three riders and lets them ride downhill', () =
   try {
     for (const level of snowLevels) {
       selectLevel(level)
-      assert.equal(defaultRider(level), level === 'park' ? 'snowboarder' : 'skier')
+      assert.equal(
+        defaultRider(level),
+        level === 'park' || level === 'prism' ? 'snowboarder' : 'skier',
+      )
       for (const rider of ['skier', 'snowboarder', 'snowmobile'] as const) {
         const choice = selectedRider(new URLSearchParams({ rider }), level)
         assert.equal(choice, rider)

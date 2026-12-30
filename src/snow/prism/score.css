@@ -1,0 +1,115 @@
+body:has(#race-hud) .distance,
+body:not([data-state='running']) #race-hud {
+  display: none;
+}
+#race-hud {
+  text-align: right;
+  text-shadow:
+    0 2px 9px #06082a,
+    0 1px 3px #090e3b;
+}
+#race-sector,
+.race-kicker,
+#race-stats {
+  font: 700 clamp(10px, 1.2vw, 13px) Barlow;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  white-space: pre;
+}
+#race-time,
+#finish-time {
+  display: block;
+  font: italic 800 clamp(36px, 4.8vw, 68px) / 1 'Barlow Condensed';
+  font-variant-numeric: tabular-nums;
+}
+#race-line {
+  width: clamp(145px, 21vw, 292px);
+  height: 6px;
+  margin-top: 9px;
+  background: #08082c9e;
+  transform: skew(-16deg);
+  mask: repeating-linear-gradient(90deg, #000 0 calc(33.333% - 3px), transparent 0 33.333%);
+}
+#race-line span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #3affff, #ffa2ff, #ffce78);
+  transform-origin: left;
+}
+#race-hud[data-boost] #race-sector {
+  color: #ffeb89;
+}
+body #race-result {
+  width: min(91vw, 400px);
+  text-align: center;
+  border-top: 0;
+  border-radius: 16px;
+  background:
+    linear-gradient(90deg, #43efff, #ae7aff, #ff5896) top / 100% 5px no-repeat,
+    linear-gradient(136deg, #151f47f7, #110e2dfa);
+  padding: clamp(18px, 4vh, 32px);
+}
+#race-result .race-kicker {
+  color: #a6eafa;
+  font-size: 11px;
+}
+#finish-title {
+  margin: 24px 0 2px;
+  font-size: 31px;
+}
+#finish-time {
+  font-size: clamp(54px, 9vh, 78px);
+}
+#race-best {
+  color: #9cecff;
+  margin-top: 6px;
+}
+#race-result ol {
+  padding: 12px 0;
+  border-block: 1px solid #aaaaff38;
+  margin: 22px 0 14px;
+}
+#race-result li {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+#race-result li time {
+  font-variant-numeric: tabular-nums;
+}
+#race-stats {
+  color: #cbc6f9;
+  font-size: 11px;
+}
+#race-home {
+  width: 100%;
+  margin-top: 8px;
+  height: 40px;
+}
+@media (max-height: 550px) {
+  body #race-result {
+    width: min(94vw, 660px);
+    padding: 18px 24px;
+  }
+  #race-result[open] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+  }
+  #race-result ol {
+    grid-area: 1/2/4/3;
+    margin: 0;
+    align-self: center;
+  }
+  #finish-title {
+    margin-top: 10px;
+  }
+  #race-stats {
+    grid-area: 4/2;
+    align-self: end;
+  }
+  #race-home {
+    align-self: end;
+    margin-bottom: 6px;
+  }
+}

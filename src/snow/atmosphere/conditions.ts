@@ -1,17 +1,18 @@
+import { raceGrade } from '../prism/route.ts'
 import { approach, clamp, mix, random } from '../../shared/math.ts'
 import type { SnowLevel } from '../terrain/levels.ts'
 import type { Position } from '../types.ts'
 
-// All five mountains drop 315 m per kilometre on average.
+// The free-roam mountains drop 315 m per kilometre on average.
 export const mountainGrade = 0.315
 
 // Broad fronts pass over narrower ribbons of valley mist. Use travelled
 // wind distance so pausing, changing speed and reversing stay continuous.
-const phase = { pass: 0, park: 2.3, aurora: 1.4, cinder: 5.7, cloudbreak: 3.3 }
+const phase = { pass: 0, park: 2.3, aurora: 1.4, cinder: 5.7, cloudbreak: 3.3, prism: 4.2 }
 export const cloudOrigin = (level: SnowLevel) => phase[level] * 100
 export function weatherBank(level: SnowLevel, p: Position, wind: number) {
   const cross = p.x - wind
-  const relief = p.y + mountainGrade * p.d
+  const relief = p.y + (level === 'prism' ? raceGrade : mountainGrade) * p.d
   const hollow = clamp(-relief / 9, -1, 1)
   const front = Math.sin(p.d * 0.012 + cross * 0.008 + phase[level])
   const ribbon = Math.sin(p.d * 0.031 - cross * 0.019 + 1.8 * front)

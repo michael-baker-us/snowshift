@@ -11,6 +11,7 @@ const shots = [
   ['park', 0.45, 0.28, 'snowboarder'],
   ['aurora', -0.09, -0.08, 'skier'],
   ['cinder', 0.16, 0.03, 'snowboarder'],
+  ['prism', -0.15, -0.08, 'snowboarder'],
   ['cloudbreak', -0.13, -0.02, 'skier'],
 ] as const
 try {

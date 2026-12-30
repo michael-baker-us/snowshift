@@ -1,3 +1,4 @@
+import { orbitalSky } from '../prism/spectrum.ts'
 import { polySky } from './polySky.ts'
 import { polyRange } from './polyRange.ts'
 import type { Landscape } from './landscape.ts'
@@ -190,6 +191,7 @@ export function atmosphere(
   const steps = gpu ? (mobile ? 9 : 15) : 5
   material.colorNode = Fn(() => {
     const dir = normalize(positionLocal).toVar()
+    if (terrain.orbit) return orbitalSky(dir, air, high, starMap, darkness, style)
     const elevation = asin(dir.y)
     const angle = atan(dir.x, dir.z.negate())
     // Mirror the forward landscape into the uphill hemisphere. This joins
@@ -521,7 +523,7 @@ export function atmosphere(
   const sky = new T.Mesh(new T.SphereGeometry(340, 48, 24), material)
   // Opaque terrain and foliage can reject hidden sky fragments early.
   sky.renderOrder = 10
-  if (poly) sky.add(polyRange(air, range))
+  if (poly && !terrain.orbit) sky.add(polyRange(air, range))
   let lastHour: number,
     bearing: number,
     aspect: number,
@@ -536,7 +538,7 @@ export function atmosphere(
     // Run the park diagonally across the solar arc. Side light reveals
     // the snow profile and keeps the landing clear of the sun disk.
     const heading = air.park.value ? -0.52 + 0.34 * narrow.value : 0
-    const needsShadows = air.clear.value < 1 && air.cover.value < 1
+    const needsShadows = !terrain.orbit && air.clear.value < 1 && air.cover.value < 1
     if (
       lastHour === hour &&
       aspect === narrow.value &&
@@ -553,7 +555,11 @@ export function atmosphere(
     const lift = miniature ? 0.033 * aspect : 0
     sunDirection(arc, hour, sun.value, bearing, lift)
     lightAt(hour, colors)
-    if (range === 'aurora') {
+    if (terrain.orbit) {
+      colors.fog.value.set(0.115, 0.034, 0.29)
+      colors.diffuse.value.lerp(tint.set(0.61, 0.52, 0.95), 0.54)
+      colors.direct.value.lerp(tint.set(1.3, 0.76, 1.7), 0.36)
+    } else if (range === 'aurora') {
       const night = smooth(7, 9, Math.abs(hour - 12))
       colors.horizon.value.lerp(tint.set(0.014, 0.053, 0.123), night)
       colors.diffuse.value.y += night * 0.065

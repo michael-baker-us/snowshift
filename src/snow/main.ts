@@ -1,3 +1,4 @@
+import { scoreboard } from './prism/score.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { changeMountain } from '../game/rideSetup.ts'
 import { guide } from './ui/trailMap.ts'
@@ -63,6 +64,11 @@ const map = guide(
     if (state === 'paused') start()
   },
 )
+const race = level === 'prism' && !preview ? scoreboard(restart) : undefined
+if (race) {
+  race.reset()
+  el('#start').firstChild!.textContent = 'Race '
+}
 const sound = rideHost?.sound ?? new SnowAudio()
 let menuAngle: number | undefined
 let dirty = false
@@ -127,7 +133,8 @@ function change(next: GameState) {
   state = document.body.dataset.state = next
   if (next !== 'running') sound.pause()
   ride.reset()
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  if (document.activeElement instanceof HTMLElement && !document.activeElement.closest('dialog'))
+    document.activeElement.blur()
 }
 function start() {
   change('running')
@@ -147,7 +154,8 @@ function restart() {
   input.hour = startHours[input.lighting]
   world.reset(input.level)
   dialog.close()
-  if (rideHost) start()
+  race?.reset()
+  if (rideHost || race) start()
   else change('ready')
 }
 dialog.onclose = () => {
@@ -214,6 +222,7 @@ function animate(t: number) {
   touch.grinding = !!s.grind
   touch.tricks = s.air.pop > 0 || (!s.ground && s.air.jumping)
   hud(s, input, preferences.metric)
+  if (state === 'running' && race?.update(s)) change('paused')
   if (state === 'running') map(s.x, s.d)
   if (state === 'running' && !preview) sound.update(s, world.conditions)
   requestAnimationFrame(animate)
@@ -280,6 +289,7 @@ if (rideHost) {
       },
       ride(search) {
         configure(search)
+        race?.reset()
         map.reset()
         delete document.body.dataset.summit
         start()
@@ -291,6 +301,7 @@ if (rideHost) {
         change('ready')
         document.body.dataset.summit = ''
         dialog.close()
+        race?.reset()
         map.reset()
         world.reset(input.level)
         return query.toString()

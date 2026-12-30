@@ -4,7 +4,7 @@ import type { SnowLevel } from '../terrain/levels.ts'
 // Resolve the terrain and its projection together, before starting any
 // downloads. Pass and Park share a valley and can switch without a reload.
 export function landscape(level: SnowLevel, style: ArtStyle) {
-  const valley = level === 'park' ? 'pass' : level
+  const valley = level === 'park' || level === 'prism' ? 'pass' : level
   const range = valley === 'pass' ? null : valley
   const original = style === 'original'
   const poly = style === 'poly'
@@ -23,7 +23,7 @@ export function landscape(level: SnowLevel, style: ArtStyle) {
     miniature: 'styles/miniature-village.webp',
     poly: null,
   }[style]
-  return { style, range, angular, backdrop, clouds, trees }
+  return { orbit: level === 'prism', style, range, angular, backdrop, clouds, trees }
 }
 
 export type Landscape = ReturnType<typeof landscape>

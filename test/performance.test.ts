@@ -82,7 +82,7 @@ test('cropped tiles preserve every in-view vertex and reuse one index per mounta
       const other = piste(undefined, 2 * length, 3 * length, []).geometry
       assert.equal(tile.index, other.index)
       const positions = tile.attributes.position
-      for (const x of [-128, 0, 139]) {
+      for (const x of level === 'prism' ? [0] : [-128, 0, 139]) {
         camera.position.set(x, 2, 0)
         camera.lookAt(x, -33, -112)
         camera.updateMatrixWorld()
@@ -104,7 +104,9 @@ test('cropped tiles preserve every in-view vertex and reuse one index per mounta
             assert.ok(seen.has(i), level + ' cropped visible vertex ' + i)
           }
           assert.ok(visible > 0)
-          assert.ok(count < other.drawRange.count / (far ? 3 : 1))
+          // The entire narrow race track fits in the frustum.
+          const full = other.drawRange.count / (far ? 3 : 1)
+          assert.ok(level === 'prism' ? count <= full : count < full)
         }
       }
     }

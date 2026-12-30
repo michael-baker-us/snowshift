@@ -1,9 +1,11 @@
 import { mountainHeight, mountainLine, shoulderRise, trailGap } from './trails.ts'
 import { clamp, mix, smooth, sq } from '../../shared/math.ts'
-import { mountain, inPark, parkHeight, pastLip } from './park.ts'
+import { raceLine, raceHeight } from '../prism/route.ts'
+import { mountain, inPrism, inPark, parkHeight, pastLip } from './park.ts'
 
 // Horizontal metres downhill are d = -world.z. Heights in metres.
-export const center = (d: number) => (inPark ? 0 : mountainLine(mountain ?? 'pass', d))
+export const center = (d: number) =>
+  inPrism ? raceLine(d) : inPark ? 0 : mountainLine(mountain ?? 'pass', d)
 // Two winding runs on either side of the fall line.
 export function trailDistance(u: number, d: number) {
   const a = Math.abs(u)
@@ -20,6 +22,7 @@ export function powderDepth(
   u = x - center(d),
   lane = mountain ? trailGap(mountain, u, d) : Math.abs(u),
 ) {
+  if (inPrism) return 0.025 + 0.21 * smooth((lane - 7) / 3)
   if (mountain === 'pass') lane = Math.min(lane, trailDistance(u, d) + 1.6)
   const base = mountain === 'cloudbreak' ? 0.21 : mountain === 'cinder' ? 0.025 : 0.06
   const bank = clamp((lane - 4.3 + 0.75 * Math.sin(0.35 * d + 0.47 * u)) / 4.9, 0, 1)
@@ -57,6 +60,7 @@ export function penetration(depth: number, load: number, churn: number, ice = 0)
 }
 
 export function height(x: number, d: number, u = x - center(d), gap?: number) {
+  if (inPrism) return raceHeight(u, d)
   if (inPark) return parkHeight(x, d)
   if (mountain && mountain !== 'pass') return mountainHeight(mountain, u, d, gap)
   const a = Math.abs(u)

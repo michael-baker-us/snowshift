@@ -1,6 +1,7 @@
 import { BufferAttribute, type BufferGeometry, type Frustum } from 'three/webgpu'
 import { length, pisteOffsets } from '../terrain/course.ts'
-import { inPark } from '../terrain/park.ts'
+import { halfWidth } from '../prism/route.ts'
+import { inPark, inPrism } from '../terrain/park.ts'
 
 // Keep the same samples under every jump, rail, spectator and tree on
 // the banks. Beyond them the park is an unrideable, nearly linear slope.
@@ -8,7 +9,9 @@ import { inPark } from '../terrain/park.ts'
 const parkOffsets = pisteOffsets.filter(
   (x, i) => Math.abs(x) <= 45 || Math.min(i, pisteOffsets.length - 1 - i) % 9 === 0,
 )
+const raceOffsets = pisteOffsets.filter((u) => Math.abs(u) <= halfWidth)
 export function snowColumns() {
+  if (inPrism) return raceOffsets
   return inPark ? parkOffsets : pisteOffsets
 }
 
@@ -48,15 +51,18 @@ function indices(rows: number, columns: number) {
 const tileRows = length * 2 + 1
 const mountainTile = indices(tileRows, pisteOffsets.length)
 const parkTile = indices(tileRows, parkOffsets.length)
+const raceTile = indices(tileRows, raceOffsets.length)
+function activeTile() {
+  return inPrism ? raceTile : inPark ? parkTile : mountainTile
+}
 export function finishPiste(geometry: BufferGeometry, rows: number) {
-  const { index, full } =
-    rows === tileRows ? (inPark ? parkTile : mountainTile) : indices(rows, snowColumns().length)
+  const { index, full } = rows === tileRows ? activeTile() : indices(rows, snowColumns().length)
   geometry.setIndex(index)
   geometry.setDrawRange(0, full)
 }
 
 export function drawPiste(geometry: BufferGeometry, skip: number, distant: boolean) {
-  const tile = inPark ? parkTile : mountainTile
+  const tile = activeTile()
   const start = skip * 2 * tile.indicesPerRow
   if (distant) geometry.setDrawRange(tile.full, tile.size - tile.full)
   else geometry.setDrawRange(start, Math.max(0, tile.full - start))
@@ -66,7 +72,7 @@ export function drawPiste(geometry: BufferGeometry, skip: number, distant: boole
 // The trail bends across a tile, so use the full interval of centre positions
 // and allow extra height for snow displaced by the vertex shader.
 export function drawVisiblePiste(geometry: BufferGeometry, view: Frustum, distant: boolean) {
-  const tile = inPark ? parkTile : mountainTile
+  const tile = activeTile()
   const offsets = snowColumns()
   const last = offsets.length - 1
   const { min, max } = geometry.boundingBox!
@@ -139,7 +145,7 @@ export function drawRear(
   back: number,
   visibleFrom: number,
 ) {
-  const { indicesPerRow } = inPark ? parkTile : mountainTile
+  const { indicesPerRow } = activeTile()
   const first = Math.max(0, Math.floor((visibleFrom - start) * 2))
   const last = Math.min(length, back - start) * 2
   if (first >= last) return false

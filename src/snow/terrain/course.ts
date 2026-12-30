@@ -5,6 +5,7 @@ import {
   mountain,
   galleries,
   inPark,
+  inPrism,
   parkLength,
   towers,
   underBoard,
@@ -40,6 +41,7 @@ export function section(index: number) {
   const rand = random(92573 + index * 829)
   const base = index * length,
     props: Prop[] = []
+  if (inPrism) return props
   function add(type: PropKind, u: number, t: number, scale = 1, yaw = 0) {
     const d = base + t,
       x = center(d) + u

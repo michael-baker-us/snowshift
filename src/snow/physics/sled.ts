@@ -6,7 +6,8 @@ import { Stride } from './stride.ts'
 import { Wipeout } from './wipeout.ts'
 import { Aerial } from './aerial.ts'
 import { Grind } from './grind.ts'
-import { railSlope, inPark } from '../terrain/park.ts'
+import { Trial } from '../prism/trial.ts'
+import { railSlope, inPark, inPrism } from '../terrain/park.ts'
 import { height, grade, powderDepth, surfaceIce } from '../terrain/heightfield.ts'
 import { tick } from './physicsClock.ts'
 import { rides, runner, type Contact } from './contact.ts'
@@ -28,7 +29,8 @@ export class Sled {
   y = height(0, 0)
   vx = 0
   // A rolling drop-in gives the first kicker a useful approach.
-  v = inPark ? 8 : 0
+  readonly trial = inPrism ? new Trial() : undefined
+  v = inPrism ? 16 : inPark ? 8 : 0
   vy = 0
   readonly rail = new Grind()
   get grind() {
@@ -167,6 +169,7 @@ export class Sled {
     return this.air.switchStance ? 1 - change : change
   }
   step(input: DriveCommand, props: Prop[], impact: Impact) {
+    if (this.trial?.complete) return
     if (this.fallen) {
       if (this.tumble.step(tick, !!input.jump, this.ground)) {
         const strike = this.tumble.strike
@@ -186,9 +189,12 @@ export class Sled {
     const turn = this.updateControls(input, pressure)
     if (this.grind && this.rail.advance(this, input)) return
     const contact = this.snowContact(input, turn, pressure)
-    integrate(this, slope, contact, input)
-    this.passBy = 0
-    checkFence(this, impact)
+    if (this.trial) this.trial.run(this, slope[0], slope[1], impact)
+    else {
+      integrate(this, slope, contact, input)
+      this.passBy = 0
+      checkFence(this, impact)
+    }
     if (inPark && !this.motor && this.rail.contact(this, input, impact)) {
       this.stopSide = this.slide = this.slideRate = this.brakeEdge = this.wedgePressure = 0
       this.turnRate = this.pivotRate = this.yaw = this.contactYaw = 0

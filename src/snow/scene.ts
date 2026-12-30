@@ -1,3 +1,4 @@
+import { raceTrack } from './prism/track.ts'
 import { rideHost } from '../game/rideHost.ts'
 import { parkRails } from './scenery/rails.ts'
 import { wayfinding } from './scenery/wayfinding.ts'
@@ -109,7 +110,9 @@ export async function createScene(
     display.mobile ? display.renderer : undefined,
   )
   if (pause) await pause()
-  const signs = wayfinding(scene, air, mountain ?? 'pass', style, detail)
+  const signs = assets.terrain.orbit
+    ? raceTrack(scene, air)
+    : wayfinding(scene, air, mountain ?? 'pass', style, detail)
   const rails = parkModels ? parkRails(stadium, style, detail) : undefined
   const fx = effects(scene, powder, air, wake, {
     view: course.parkView.view,

@@ -6,7 +6,7 @@
 
 <img src="docs/runs/styles.jpg" width="760" alt="A skier in red carves beneath a gondola in Original, past a blue peak in Painterly, into a Pixel art sunset, beside a glowing cabin in Miniature and through sunlit peaks in Poly.">
 
-Free roam on skis, a snowboard or a snowmobile. Tap a clip to start with the same rider, art style, weather and light.
+Free roam on skis, a snowboard or a snowmobile, or [race Prism Plunge](https://michael-baker-us.github.io/snowshift/?home=prism). Tap a clip to start with the same rider, art style, weather and light.
 
 [![Original. A skier links sweeping turns beneath the gondolas in light flurries.](docs/runs/original.gif)][original]
 [![Painterly. A skier grabs a ski over a ridge and carves the other way on landing.](docs/runs/painterly.gif)][painterly]
@@ -30,6 +30,10 @@ Swipe to pick a mountain. Use **Style → Compare** to see two styles side by si
 Tap the slope or press **X** to point downhill. Prefer a joystick? Choose **Pause → Controls**.
 
 Tap the **equipment** icon or press **4** to switch between skis, snowboard and snowmobile mid-run. You can also cycle the camera (**C**), weather (**1**), time of day (**2**) and art style (**3**).
+
+## ♦♦ Prism Plunge
+
+Choose **Prism Plunge → Race** for a fixed 1.24-mile time trial in orbit. The clock starts under the first arch. Aim for the gold arrows, line up before each jump and stay off the rails. Your best time and splits are saved on this device for each rider. Change riders during a race to set a mixed time.
 
 ## Run locally
 

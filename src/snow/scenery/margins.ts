@@ -1,6 +1,6 @@
 import { mountainLimit } from '../terrain/trails.ts'
 import type { Prop } from '../types.ts'
-import { mountain, inPark } from '../terrain/park.ts'
+import { mountain, inPark, inPrism } from '../terrain/park.ts'
 import { treeForm } from '../terrain/woodland.ts'
 import { length, liftOffset } from '../terrain/course.ts'
 import { height, center } from '../terrain/heightfield.ts'
@@ -21,6 +21,7 @@ export interface Canopy {
 export function forestMargins(i: number, items: Prop[]) {
   const rand = random(510491 + i * 37)
   const margins: (Canopy & { ridge: boolean })[] = []
+  if (inPrism) return margins
   function extra(x: number, d: number, scale: number, ridge: boolean) {
     margins.push({
       x,

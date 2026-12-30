@@ -373,6 +373,7 @@ try {
         for (const id of ids) {
           await press('next-course')
           assert.equal(await page.getAttribute('#hero', 'data-course'), id)
+          assert.equal(await page.textContent('#play strong'), id === 'prism' ? 'Race' : 'Drop in')
           assert.equal(await selectedStyle(), 'poly')
           assert.equal(await page.textContent('#machine span'), 'Snowboarder')
           assert.match(await page.innerText('#report'), /Snowfall/i)
@@ -380,9 +381,9 @@ try {
           assert.equal(await page.locator(`#style-list img[src$="/${id}-tile.webp"]`).count(), 5)
         }
       }
-      await cycle(['park', 'aurora', 'cinder', 'cloudbreak', 'pass'])
+      await cycle(['park', 'aurora', 'cinder', 'prism', 'cloudbreak', 'pass'])
       await press('course-list')
-      assert.equal(await page.locator('#grid button').count(), 5)
+      assert.equal(await page.locator('#grid button').count(), 6)
       await press('dismiss')
       {
         await press('course-list')
@@ -705,7 +706,7 @@ try {
       await page.click('[data-level="pass"]')
       assert.equal(await page.textContent('#levelName'), 'Frostline Pass')
       assert.equal(await chosen(), 'snowboarder')
-      assert.equal(await page.locator('#levels button').count(), 5)
+      assert.equal(await page.locator('#levels button').count(), 6)
       assert.equal(await page.locator('[data-level=glacier]').count(), 0)
       assert.equal(await page.locator('#rides button:enabled').count(), 3)
       await page.click('[data-level=park]')
@@ -714,6 +715,7 @@ try {
       await page.waitForSelector('#scene img[data-course="park"]')
       for (const [level, ride] of [
         ['park', 'snowboarder'],
+        ['prism', 'snowboarder'],
         ['cinder', 'snowmobile'],
       ]) {
         await page.goto(url + '?home=' + level + '&rider=' + ride)
@@ -733,6 +735,19 @@ try {
           await run.click('#resume')
         }
         assert.equal(await run.inputValue('#rider'), ride)
+        if (level === 'prism') {
+          await run.waitForFunction(() => {
+            const progress = document.querySelector('#race-line span')
+            return progress && progress.getBoundingClientRect().width > 4
+          })
+          assert.notEqual(await run.textContent('#race-time'), '0:00.000')
+          assert.equal(await run.isVisible('#trail-guide'), false)
+          await run.click('#hold')
+          const stopped = await run.textContent('#race-time')
+          await page.waitForTimeout(150)
+          assert.equal(await run.textContent('#race-time'), stopped)
+          await run.click('#resume')
+        }
         if (mobile) {
           const { width, height } = page.viewportSize()!
           assert.equal(await run.getAttribute('body', 'data-controls'), 'swipes')

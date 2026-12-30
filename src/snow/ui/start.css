@@ -132,9 +132,15 @@ body[data-state='ready'] #levels {
 @media (max-height: 550px) {
   #levels {
     top: 144px;
+    max-width: calc(100vw - 2 * var(--edge));
+    overflow-x: auto;
+  }
+  #levels button {
+    font-size: clamp(11px, 1.75vw, 15px);
+    padding: 0 clamp(4px, 1vw, 15px);
   }
 }
-@media (max-width: 690px) and (min-height: 551px) {
+@media (max-width: 840px) and (min-height: 551px) {
   body[data-state='ready'] #levels {
     flex-wrap: wrap;
     width: min(94vw, 390px);

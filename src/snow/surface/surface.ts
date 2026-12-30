@@ -2,7 +2,7 @@ import { sharePiste } from './piste.ts'
 import { drawPiste, snowColumns } from './pisteGrid.ts'
 import { mountainLimit } from '../terrain/trails.ts'
 import * as T from 'three/webgpu'
-import { inPark } from '../terrain/park.ts'
+import { inPark, inPrism } from '../terrain/park.ts'
 import { center } from '../terrain/heightfield.ts'
 import { length, pisteColumns } from '../terrain/course.ts'
 import { float, uniform, texture, vec2 } from 'three/tsl'
@@ -38,7 +38,13 @@ export function surface(material?: T.Material, refine = false, limited = false, 
   const along = refine ? (limited || mobile ? 4 : 6) : limited ? 2 : mobile ? 3 : 4
   let pisteOffsets = snowColumns()
   let coarse = pisteOffsets.length
-  const columns = refine ? (pisteColumns - 1) * 3 + 1 : pisteColumns + 136
+  const columns = inPrism
+    ? refine
+      ? 151
+      : 101
+    : refine
+      ? (pisteColumns - 1) * 3 + 1
+      : pisteColumns + 136
   const rows = span * 2 * along + 1
   const pitch = columns * stride
   const geo = new T.BufferGeometry()
@@ -109,7 +115,11 @@ export function surface(material?: T.Material, refine = false, limited = false, 
       const band = (r: number) => T.MathUtils.clamp(0.5 + x / (2 * r), 0, 1)
       // The fenced park can keep the entire corridor dense at once.
       // Crossing a rail lane never needs a full regrid or buffer upload.
-      const offset = inPark ? band(14) : 0.6 * band(4) + 0.25 * band(9) + 0.15 * band(24)
+      const offset = inPrism
+        ? band(10)
+        : inPark
+          ? band(14)
+          : 0.6 * band(4) + 0.25 * band(9) + 0.15 * band(24)
       split[i] = i + Math.round(extra * offset)
     }
     for (let i = 0; i < coarse - 1; i++) join.fill(split[i], split[i], split[i + 1])
@@ -196,7 +206,7 @@ export function surface(material?: T.Material, refine = false, limited = false, 
     const lateral = T.MathUtils.clamp(x - center(d), -mountainLimit, mountainLimit)
     // Centre the next band a little ahead of a traverse. Four metre cells
     // overlap by 1.2 m, preventing repeated rebuilds at a cell boundary.
-    if (!inPark && Math.abs(lateral - focus) > 2.6) regrid(Math.round(lateral / 4) * 4)
+    if (!inPark && !inPrism && Math.abs(lateral - focus) > 2.6) regrid(Math.round(lateral / 4) * 4)
     // A second look may have just attached its own tiles to this patch.
     if (origin !== start || attached !== sections) {
       attached = sections
