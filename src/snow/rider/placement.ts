@@ -78,6 +78,7 @@ export function placeRider(
 const groundNormal = new T.Vector3()
 const axis = new T.Vector3()
 const spin = new T.Quaternion()
+const pivot = new T.Vector3()
 
 // Height of the lowest edge, including a lifted tail or a rolled deck.
 function edgeDepth(gear: T.Object3D, normal: T.Vector3, width: number, length: number) {
@@ -90,8 +91,18 @@ export function supportFall(rig: RiderRig, s: Sled, gx: number, gd: number, bed:
   const {
     root,
     helmet,
-    anchors: { localUp, hips },
+    anchors: { localUp, hips, chest },
   } = rig
+  const roll = s.tumble.roll * s.tumble.down
+  if (roll) {
+    // Roll over one shoulder. Hold the pelvis on its trajectory as the
+    // feet swing past it, instead of orbiting around the bindings.
+    const side = s.tumble.side * (s.air.switchStance ? -1 : 1)
+    axis.set(s.board ? 0.33 : 0.52, 0, side).normalize()
+    root.position.add(pivot.copy(hips).applyQuaternion(root.quaternion))
+    root.rotateOnAxis(axis, roll)
+    root.position.sub(pivot.copy(hips).applyQuaternion(root.quaternion))
+  }
   // Resolve support in the slope's frame after the flip, roll and
   // stance change. Transfer weight from the edge to the hip or helmet.
   groundNormal.set(-gx, 1, gd).normalize()
@@ -105,7 +116,16 @@ export function supportFall(rig: RiderRig, s: Sled, gx: number, gd: number, bed:
         edgeDepth(rig.sides[0].ski, localUp, 0.059, 0.82),
         edgeDepth(rig.sides[1].ski, localUp, 0.059, 0.82),
       )
-  const support = Math.max(gear, 0.15 - hips.dot(localUp), 0.17 - helmet.position.dot(localUp))
+  let support = Math.max(gear, 0.15 - hips.dot(localUp), 0.17 - helmet.position.dot(localUp))
+  if (roll) {
+    // Transfer support across the two shoulders and bent knees while
+    // the skis or deck are clear of the snow.
+    axis.copy(localUp).applyQuaternion(spin.copy(chest).invert())
+    support = Math.max(support, 0.13 - hips.dot(localUp) - 0.39 * axis.y + 0.2 * Math.abs(axis.x))
+    for (const { leg } of rig.outfits[Number(s.board)].sides) {
+      support = Math.max(support, 0.1 - leg.skeleton.bones[0].position.dot(localUp))
+    }
+  }
   const lift = (support + bed * groundNormal.y - clearance) * smooth(s.fall * 2)
   root.position.addScaledVector(groundNormal, lift)
   return clearance + lift

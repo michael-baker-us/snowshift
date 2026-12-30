@@ -7,6 +7,16 @@ import { tick } from '../src/snow/physics/physicsClock.ts'
 import { snowKits } from '../src/snow/rendering/kits.ts'
 import { createRider } from '../src/snow/rider/rider.ts'
 import { snowmobile } from '../src/snow/rider/snowmobile.ts'
+import { grade, height } from '../src/snow/terrain/heightfield.ts'
+
+function aboveSnow(s: Sled, part: T.Object3D) {
+  const [gx, gd] = grade(s.x, s.d, true)
+  const up = new T.Vector3(-gx, 1, gd).normalize()
+  return part
+    .getWorldPosition(new T.Vector3())
+    .sub(new T.Vector3(s.x, s.y, -s.d))
+    .dot(up)
+}
 
 async function outfit(miniature = false) {
   const kit = await readModel(miniature ? snowKits.figurine : snowKits.rider)
@@ -87,15 +97,76 @@ test('boarders sit onto heels or catch themselves on both hands on toes, includi
           binding.applyQuaternion(board.quaternion).add(board.position)
           assert.ok(boot.position.distanceTo(binding) < 1e-5)
         }
-        if (i === 64) {
+        if (i === 156) {
+          // After the roll the hands brace against the slope, which
+          // no longer coincides with the board's local horizontal.
           const heels = sw ? side < 0 : side > 0
-          assert.equal(hands.filter((hand) => hand.position.y < 0.16).length, heels ? 1 : 2)
+          assert.equal(hands.filter((hand) => aboveSnow(s, hand) < 0.16).length, heels ? 1 : 2)
           assert.equal(board.rotation.z > 0, heels)
         }
       }
       assert.ok(!s.fallen && s.air.switchStance === sw)
     }
   }
+})
+
+test('a fast catch carries the feet over the shoulders before a queued recovery', async () => {
+  const { pose, root, head, hands, pair } = await outfit()
+  for (const rider of ['skier', 'snowboarder'] as const) {
+    for (const side of [-1, 1]) {
+      for (const sw of [false, true]) {
+        const s = new Sled()
+        s.setRider(rider)
+        s.v = 22
+        s.air.switchStance = sw
+        s.crash('Caught edge', side, 19)
+        const boots = pair(s.board ? 'BoardBoot' : 'Boot')
+        const lastHead = new T.Vector3()
+        const lastRotation = new T.Quaternion()
+        const hits: number[] = []
+        let inverted = 0
+        for (let i = 0; i < 200; i++) {
+          s.step({ jump: i === 72 }, [], (_, force, kind) => {
+            if (kind === 'tumble') hits.push(force)
+          })
+          pose(s, i * tick, 1, tick)
+          const here = head.getWorldPosition(new T.Vector3()).sub(new T.Vector3(s.x, s.y, -s.d))
+          if (i) {
+            assert.ok(here.distanceTo(lastHead) < 0.13, rider + ' head at ' + i)
+            assert.ok(lastRotation.angleTo(root.quaternion) < 0.12, rider + ' rotation at ' + i)
+          }
+          lastHead.copy(here)
+          lastRotation.copy(root.quaternion)
+          const helmet = aboveSnow(s, head)
+          assert.ok(helmet > 0.14 && hands.every((hand) => aboveSnow(s, hand) > 0.06))
+          if (boots.every((boot) => aboveSnow(s, boot) > helmet + 0.21)) inverted++
+          if (i === 82) assert.ok(s.fallen && !s.tumble.rise)
+        }
+        assert.ok(inverted > 7, rider + ' never rolled through')
+        assert.ok(hits.length === 2 && hits[0] > hits[1])
+        assert.ok(!s.fallen && s.ground && s.air.switchStance === sw)
+      }
+    }
+  }
+})
+
+test('a tree can stop a slow fall on the hip or throw the rider over at speed', () => {
+  const run = (speed: number) => {
+    const s = new Sled()
+    s.setRider('skier')
+    s.v = speed
+    const tree = { type: 'Spruce' as const, scale: 1, x: 0, y: height(0, 2), d: 2, yaw: 0 }
+    let peak = 0
+    for (let i = 0; i < 180; i++) {
+      s.step({}, [tree], () => {})
+      peak = Math.max(peak, s.tumble.roll)
+    }
+    assert.equal(s.crashReason, 'Tree')
+    return peak
+  }
+  const slow = run(12)
+  assert.ok(slow > 0 && slow < 1)
+  assert.ok(run(25) > Math.PI)
 })
 
 test('the driver counterbalances a tipped snowmobile without letting go of the bars', async () => {

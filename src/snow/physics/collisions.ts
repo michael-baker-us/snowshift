@@ -1,4 +1,4 @@
-import { clamp, smooth, sq } from '../../shared/math.ts'
+import { clamp, mix, smooth, sq } from '../../shared/math.ts'
 import type { Prop, Impact } from '../types.ts'
 import { inPark, parkFence } from '../terrain/park.ts'
 import { height } from '../terrain/heightfield.ts'
@@ -138,7 +138,10 @@ export function collide(
       const rebound = Math.min(3.4, closing * 0.18)
       sled.vx += nx * rebound
       sled.v += nd * rebound
-      sled.crash(stone ? 'Rock' : lodge ? 'Lodge' : 'Tree', -side, closing)
+      // The feet stop against the obstacle before the upper body does.
+      // Carry some of the lost approach speed into the roll only.
+      const carry = mix(Math.hypot(sled.v, sled.vx), speed, 0.63)
+      sled.crash(stone ? 'Rock' : lodge ? 'Lodge' : 'Tree', -side, closing, carry)
     }
     if (sled.ground) sled.vy = gx * sled.vx + gd * sled.v
     sled.hit = 0.48

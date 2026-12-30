@@ -361,6 +361,7 @@ test('a missed flip rolls through impact without snapping upright or burying the
     s.y = height(0, s.d)
     let flight = 0
     let braced = false
+    let previousPitch = 0
     const last = new T.Quaternion()
     const head = new T.Vector3()
     for (let i = 0; i < 470; i++) {
@@ -376,6 +377,11 @@ test('a missed flip rolls through impact without snapping upright or burying the
       head.copy(now)
       last.copy(root.quaternion)
       if (!s.fallen) continue
+      // The overshot backflip must keep rotating forward in angle
+      // through contact, even after wrapping at the end of the trick.
+      if (previousPitch) assert.ok(s.air.flip >= previousPitch)
+      else assert.ok(s.air.flip < -Math.PI)
+      previousPitch = s.air.flip
       const [gx, gd] = grade(s.x, s.d)
       const up = new T.Vector3(-gx, 1, gd).normalize()
       for (const glove of gloves) {

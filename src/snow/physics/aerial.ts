@@ -165,7 +165,8 @@ export class Aerial {
   lead = 0
   look = 0
 
-  cancel() {
+  cancel(motor: boolean) {
+    const pitching = !motor && this.moves.find((move) => move.axis === 'flip')
     this.popped = false
     this.moves.length = 0
     this.tweak = null
@@ -177,6 +178,9 @@ export class Aerial {
     // The usual ground damping releases both along with the tuck.
     this.spin = wrap(this.spin)
     this.flip = wrap(this.flip)
+    // Past horizontal the shoulders have gone over. Keep rotating in
+    // the direction of the missed flip as the remaining angle damps.
+    if (pitching && this.flip * pitching.sign > Math.PI / 2) this.flip -= pitching.sign * tau
   }
 
   prepare(s: AirBody, input: DriveCommand, h: number, toLip: number) {
@@ -201,7 +205,8 @@ export class Aerial {
     // actual landing angle. Never replace an inverted pose with upright.
     if (s.fallen && !s.motor) {
       this.spin *= Math.exp(-(1 + 6 * s.fall) * h)
-      this.flip *= Math.exp(-(0.55 + 7 * s.fall ** 2) * h)
+      const pitch = this.flip * Math.exp(-(2 + 4.5 * s.fall ** 2) * h)
+      this.flip += clamp(pitch - this.flip, -8 * h, 8 * h)
     } else {
       this.spin *= Math.exp(-11 * h)
       this.flip *= Math.exp(-15 * h)
@@ -429,8 +434,9 @@ export class Aerial {
       (move) => Math.abs(Math.abs(this[move.axis]) - tau * move.target) > 0.51,
     )
     const crossed = snow ? Math.abs(Math.sin(s.contactYaw + Math.atan2(s.vx, s.v) + residual)) : 0
+    const approach = Math.hypot(s.v, s.vx)
     const caught =
-      (crossed > 0.83 && Math.hypot(s.v, s.vx) > 6) ||
+      (crossed > 0.83 && approach > 6) ||
       Math.abs(pitch) > 0.91 ||
       (s.motor && Math.abs(yaw) > 1.32)
     const skid = unit((error - 0.12) * 0.85 + across * 0.46)
@@ -465,7 +471,8 @@ export class Aerial {
       s.crash(
         reason,
         residual || pitch || s.vx,
-        Math.hypot(impact, crossed * Math.hypot(s.v, s.vx)),
+        Math.hypot(impact, crossed * (s.motor ? approach * retained : approach)),
+        approach,
       )
       return
     }

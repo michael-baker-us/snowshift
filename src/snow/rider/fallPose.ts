@@ -20,6 +20,9 @@ export class FallPose {
   load = 0
   kick = 0
   brace = 0
+  curl = 0
+  swing = 0
+  tuck = 0
   private readonly palms = [new T.Vector3(), new T.Vector3()]
   private readonly planted = [false, false]
   private bank = 0
@@ -29,13 +32,17 @@ export class FallPose {
     const fall = s.tumble
     if (!s.fallen || s.motor || !fall.age) this.planted[0] = this.planted[1] = false
     if (!s.fallen && !fall.crouch) {
-      this.weight = this.brace = 0
+      this.weight = this.brace = this.curl = this.swing = this.tuck = 0
       return
     }
     const progress = fall.age / fall.dropTime
     const slide = fall.age - fall.impactTime
     const rise = fall.rise
     this.side = fall.side * (s.air.switchStance && !s.motor ? -1 : 1)
+    const roll = s.motor ? 0 : fall.roll * fall.down
+    this.swing = Math.sin(roll)
+    this.tuck = fall.tuck * fall.down
+    this.curl = smooth((1 - Math.cos(roll)) / 0.87)
     this.weight = smooth(progress / 0.74) * (1 - fall.extension)
     // Feet go first, followed by the seat, then the shoulders. The free
     // leg keeps swinging after the hip hits. Let it settle under gravity.
@@ -103,6 +110,17 @@ export class FallPose {
       yaw = side * (0.39 * slump + 0.48 * pull - 0.12 * this.kick)
       lean = -0.54 + 0.24 * slump - 0.45 * press - 0.12 * fold
     }
+    if (this.curl || this.tuck) {
+      // Fold at the waist as the shoulder takes the load. Let the legs
+      // swing underneath before opening the chest on the second contact.
+      const { curl, swing, tuck } = this
+      target.x *= 1 - 0.34 * curl - 0.33 * tuck
+      target.y += (0.14 + 0.08 * swing) * curl - 0.16 * tuck
+      target.z -= 0.1 * curl
+      lean -= (s.board ? 0.43 * lead : 0.69) * curl
+      bank -= side * ((0.47 + 0.31 * swing) * curl + (s.board ? 0.78 : 0.69) * tuck)
+      yaw += (s.board ? lead * 0.27 : side * 0.43) * curl
+    }
     hips.lerp(target, weight)
     this.bank = bank
     this.yaw = yaw
@@ -111,7 +129,7 @@ export class FallPose {
     if (s.motor) return
     rotation.setFromEuler(
       angles.set(
-        -0.12,
+        -0.12 - 0.28 * this.curl,
         s.board ? -Math.PI / 2 + 0.08 * lead : 0.15 * side * reach,
         side * reach * (s.board ? 0.64 : 0.97),
         'ZYX',
@@ -129,7 +147,12 @@ export class FallPose {
     const bank = this.bank - side * (0.23 * tip * (1 - press) + 0.22 * this.kick)
     const lift = s.board ? 0.7 * press : s.motor ? 0 : 0.23 * load
     rotation.setFromEuler(
-      angles.set(-0.29 - 0.41 * s.tumble.fold + 0.24 * press, this.yaw + turn, bank + lift, 'ZYX'),
+      angles.set(
+        -0.29 - 0.41 * s.tumble.fold + 0.24 * press - 0.56 * this.curl,
+        this.yaw + turn,
+        bank + lift,
+        'ZYX',
+      ),
     )
     helmet.quaternion.slerp(rotation, weight)
   }
@@ -162,7 +185,12 @@ export class FallPose {
         target.set(-this.side * (1.01 - 0.23 * this.gather), 0, -0.16 + 0.053 * this.settle)
       }
       target.addScaledVector(localUp, height - clearance - target.dot(localUp))
-      if (!this.planted[i] && this.settle > 0.1 && Math.hypot(s.v, s.vx) < 0.25) {
+      if (
+        !this.planted[i] &&
+        this.settle > 0.1 &&
+        this.curl < 0.01 &&
+        Math.hypot(s.v, s.vx) < 0.25
+      ) {
         palm.copy(target).applyQuaternion(root.quaternion).add(root.position)
         this.planted[i] = true
       }
@@ -177,8 +205,15 @@ export class FallPose {
       }
       glove.position.lerp(target, this.weight * (1 - this.load))
     }
+    // Pull the leading arm in by the face and let the trailing elbow
+    // follow. A planted hand would otherwise lever through the torso.
+    if (this.curl) {
+      const reach = side * this.side * this.swing
+      target.set(side * (0.06 + 0.12 * reach), 0.08 - 0.15 * reach, -0.31)
+      glove.position.lerp(target.applyQuaternion(rig.anchors.chest), this.curl)
+    }
     const gap = clearance + shoulder.dot(localUp) + glove.position.dot(localUp) - height
     if (gap < 0) glove.position.addScaledVector(localUp, -gap)
-    return supporting ? this.brace : 0
+    return supporting ? this.brace * (1 - this.curl) : 0
   }
 }

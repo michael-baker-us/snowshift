@@ -58,7 +58,9 @@ export function poseEquipment(
       fall.side *
       fall.buckle *
       ((fall.side > 0 ? 1.02 : 1.51) + 0.16 * fall.kick - 0.24 * fall.press - 0.08 * fall.gather)
-    deck.quaternion.slerp(equipment.setFromEuler(angles.set(0, 0, cant)), loose)
+    const tip = -0.21 * Math.max(0, fall.swing)
+    const yaw = fall.side * (0.13 * fall.curl + 0.19 * fall.tuck)
+    deck.quaternion.slerp(equipment.setFromEuler(angles.set(tip, yaw, cant, 'YXZ')), loose)
     deck.position.y = mix(deck.position.y, 0.15 * Math.abs(Math.sin(cant)), loose)
   }
   if (!board && !motor) {
@@ -101,8 +103,12 @@ export function poseEquipment(
         // drifts across the slope, then comes parallel for the push.
         const high = side === fall.side
         const swing = high ? fall.kick * (0.48 + 0.52 * s.tumble.energy) : 0
-        const tip = 0.22 * swing
-        const yaw = side * (high ? 0.21 * fall.buckle + 0.32 * swing : 0.075 * fall.buckle)
+        const tip = 0.22 * swing - (high ? 0.38 : 0.17) * Math.max(0, fall.swing)
+        const yaw = mix(
+          side * (high ? 0.21 * fall.buckle + 0.32 * swing : 0.075 * fall.buckle),
+          fall.side * (high ? 0.49 : 0.29),
+          fall.tuck,
+        )
         const bank = fall.side * (fall.buckle * (high ? 0.82 : 0.54) + 0.34 * swing)
         ski.quaternion.slerp(equipment.setFromEuler(angles.set(tip, yaw, bank, 'YXZ')), loose)
         const fold = fall.buckle * (1 - 0.63 * fall.press)
@@ -113,6 +119,8 @@ export function poseEquipment(
           loose,
         )
         ski.position.z += loose * ((high ? -0.16 : 0.16) * fold - 0.16 * swing)
+        ski.position.y += loose * fall.curl * (high ? 0.18 : 0.06)
+        ski.position.z += loose * fall.swing * (high ? -0.11 : 0.13)
       }
     }
   }

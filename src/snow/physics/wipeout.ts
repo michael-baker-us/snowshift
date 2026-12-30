@@ -1,10 +1,12 @@
 import { tick } from './physicsClock.ts'
 import { smooth, clamp, unit } from '../../shared/math.ts'
+import type { Sled } from './sled.ts'
 
 // Steering returns once the feet are loaded. The final leg extension
 // overlaps the first turn, including after a manual recovery.
 const pushTime = 0.57
 const standTime = 0.56
+const rollThreshold = 11.9
 
 export class Wipeout {
   remaining = 0
@@ -16,12 +18,19 @@ export class Wipeout {
   crouch = 0
   age = 0
   impactTime = 1
+  roll = 0
+  tuck = 0
+  private rollRate = 0
+  private impulse = 0
+  private rollingOver = false
+  private recoveryQueued = false
   private spin = 0
   private touched = false
   private motor = false
   private extending = 0
 
-  start(side: number, normalSpeed: number, spin: number, motor = false) {
+  start(s: Sled, side: number, normalSpeed: number, speed: number) {
+    const { motor, turnRate } = s
     this.motor = motor
     this.side = Math.sign(side) || 1
     this.energy = unit((normalSpeed - 5) / 15)
@@ -37,8 +46,49 @@ export class Wipeout {
     const initial = rate + 0.5 * acceleration * tick
     this.impactTime =
       (Math.sqrt(initial * initial + 2 * acceleration * angle) - initial) / acceleration
-    this.spin = clamp(this.side * (2.3 + 3.4 * this.energy) + 0.42 * spin, -7, 7)
+    this.spin = clamp(this.side * (2.3 + 3.4 * this.energy) + 0.42 * turnRate, -7, 7)
+    // The snag pitches the hips over the leading shoulder. A head-on
+    // stop loses most of its travel, a glancing blow carries it through.
+    this.roll = this.rollRate = this.tuck = 0
+    const drive = (0.54 * speed + 0.23 * normalSpeed) * unit(speed / 3)
+    this.impulse = motor ? 0 : drive * (1 - 0.12 * s.powder + 0.06 * s.ice)
+    this.rollingOver = this.impulse >= rollThreshold
+    if (this.rollingOver) {
+      this.impulse = rollThreshold + 1.74 * unit((this.impulse - rollThreshold) / 6)
+      // Pitch downhill unless the obstacle has thrown us back uphill.
+      if (s.v > 0) this.spin *= -0.78
+    }
+    this.recoveryQueued = false
     this.touched = false
+  }
+
+  private rollStep(dt: number) {
+    if (!this.impulse) return false
+    // Spread the angular impulse over the first compressing contact.
+    const elapsed = this.age - this.impactTime
+    if (elapsed < -0.045) return false
+    if (elapsed < 0.03) this.rollRate += (this.impulse * dt) / 0.075
+    if (this.rollingOver) {
+      this.rollRate -= (7.8 * Math.sin(this.roll) + 1.08 * this.rollRate) * dt
+    } else {
+      // A glancing roll rocks back onto the same side. Once the gear
+      // bites again it arrests the body more quickly than loose snow.
+      const caught = this.impulse >= rollThreshold
+      this.rollRate -=
+        (caught ? 48 * this.roll + 9.1 * this.rollRate : 24 * this.roll + 6 * this.rollRate) * dt
+    }
+    this.roll += this.rollRate * dt
+    // Keep the feet drawn in through contact. They open more slowly
+    // than the torso as the bindings come back under the hips.
+    if (this.rollingOver) this.tuck = smooth((this.roll - Math.PI) / 1.12)
+    else if (this.roll > -0.88) this.tuck *= Math.exp(-dt * 5.4)
+    if (!this.rollingOver || this.roll < 4.35) return false
+    this.rollingOver = false
+    // Rebase by a whole turn. The get-up can now ease out the residual
+    // rock without ever rewinding a somersault.
+    this.roll -= 2 * Math.PI
+    this.strike = 0.22 + 0.22 * this.energy
+    return true
   }
 
   private get push() {
@@ -92,7 +142,11 @@ export class Wipeout {
     }
     this.age += dt
     this.remaining = Math.max(0, this.remaining - dt)
-    if (recover && this.canRise) this.remaining = this.push
+    if (recover && this.canRise) this.recoveryQueued = true
+    if (this.recoveryQueued && !this.rollingOver && this.roll > -0.52) {
+      this.remaining = Math.min(this.remaining, this.push)
+      this.recoveryQueued = false
+    }
     this.crouch = smooth((this.push - this.remaining) / 0.43)
     if (!this.remaining) this.extending = standTime
     this.strike *= Math.exp(-11 * dt)
@@ -100,7 +154,8 @@ export class Wipeout {
     this.fold += (this.strike - this.fold) * (1 - Math.exp(-18 * dt))
     this.twist += this.spin * dt * (this.motor ? 1 : smooth(this.age / 0.142))
     this.spin *= Math.exp(-(this.touched ? 6.5 : 2.8) * dt)
-    if (this.touched || this.age < this.impactTime) return false
+    const struck = this.rollStep(dt)
+    if (this.touched || this.age < this.impactTime) return struck
     this.touched = true
     this.strike = 0.36 + this.energy * 0.6
     return true

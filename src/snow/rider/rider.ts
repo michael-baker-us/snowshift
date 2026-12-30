@@ -40,8 +40,8 @@ export function createRider(
     // after the pelvis, shoulders and contact with the snow are settled.
     const heldGear = poseEquipment(rig, s, stance, motion)
     poseBody(rig, s, stance, time)
-    const clearance = supportFall(rig, s, gx, gd, bed)
     poseLegs(rig, s, stance)
+    const clearance = supportFall(rig, s, gx, gd, bed)
     poseArms(rig, s, stance, time, heldGear, clearance)
   }
   return Object.assign(pose, { root: rig.root })

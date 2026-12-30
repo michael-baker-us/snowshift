@@ -93,9 +93,9 @@ export class Sled {
   get fall() {
     return this.tumble.fall
   }
-  crash(reason: string, side: number, normalSpeed = Math.hypot(this.v, this.vx)) {
+  crash(reason: string, side: number, normalSpeed?: number, carry = Math.hypot(this.v, this.vx)) {
     if (this.fallen) return
-    this.tumble.start(side, normalSpeed, this.turnRate, this.motor)
+    this.tumble.start(this, side, normalSpeed ?? carry, carry)
     // Release the tucked arm and trailing leg through their normal arcs.
     this.grabTime = 0
     if (this.motor) this.grab = this.slash = 0
@@ -105,7 +105,7 @@ export class Sled {
     // Keep the actual angle at impact as we roll onto the snow.
     this.air.spin += this.revert.angle
     this.revert.reset()
-    this.air.cancel()
+    this.air.cancel(this.motor)
   }
   wind = 0
   // Signed pass intensity. Camera and sound read this but it never
