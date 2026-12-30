@@ -568,6 +568,7 @@ try {
       await page.waitForSelector('#slope[data-drive=tuck]', { state: 'attached' })
       await page.keyboard.up('ArrowUp')
       await page.waitForSelector('#slope[data-drive=glide]', { state: 'attached' })
+      await page.clock.install()
       await page.reload()
       await page.waitForSelector('body[data-state=ready]', { state: 'attached' })
       assert.equal(await chosen(), 'snowboarder')
@@ -640,21 +641,25 @@ try {
           document.querySelector<HTMLElement>('#slope')!.dataset.landing === 'Shifty' &&
           document.querySelector<HTMLElement>('#slope')!.dataset.airborne === 'false',
       )
+      // Use simulated time for a real hold and release. A single key
+      // press or an instantaneous flick should never buy a full trick.
+      await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 180)))
+      await page.keyboard.down('ArrowUp')
+      const airborne = () => page.getAttribute('#slope', 'data-airborne')
+      for (let i = 0; i < 90 && (await airborne()) !== 'true'; ++i) await page.clock.runFor(48)
+      assert.equal(await airborne(), 'true')
       if (mobile) {
         await page.mouse.move(210, 180)
         await page.mouse.down()
-      }
-      await page.keyboard.down('ArrowUp')
-      // Check each animation frame. Selector retries can deliver the
-      // command after the first jump's 400 ms trick window has closed.
-      await page.waitForFunction(
-        () => document.querySelector<HTMLElement>('#slope')!.dataset.airborne === 'true',
-      )
-      // Leave forward held and trigger the trick from the normal controls.
-      if (mobile) {
         await page.mouse.move(210, 250)
+        await page.clock.runFor(896)
         await page.mouse.up()
-      } else await page.keyboard.press('ArrowLeft')
+      } else {
+        await page.keyboard.down('ArrowLeft')
+        await page.clock.runFor(800)
+        await page.keyboard.up('ArrowLeft')
+      }
+      await page.clock.resume()
       // Assert the actual first landing before another ramp changes it.
       await page.waitForFunction(
         () => document.querySelector<HTMLElement>('#slope')!.dataset.airborne === 'false',

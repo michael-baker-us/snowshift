@@ -1,7 +1,7 @@
 import { Steering, turnKeys, forwardKey, backKey } from './steering.ts'
 import { CarveHook, type Swipes } from './swipes.ts'
 import type { Drive, GameInput } from '../types.ts'
-import { trickWindow, type Trick } from '../physics/aerial.ts'
+import type { Trick } from '../physics/aerial.ts'
 import { axis, clamp, smooth } from '../../shared/math.ts'
 
 export const trickKeys: Partial<Record<string, Trick>> = {
@@ -50,8 +50,11 @@ export class RideControls {
   private flying = false
   private grinding = false
   private spinning = false
-  private backHeld = false
-  private backflip = false
+  private dedicatedSpin = 0
+  private dedicatedFlip = 0
+  private pitchSign = 0
+  private pitchUp = 0
+  private pitchDown = 0
   private alignTime = 0
   private tapTime = 0
   private lastTap?: { x: number; y: number; time: number }
@@ -69,7 +72,8 @@ export class RideControls {
     this.changeStance = this.landingTap = false
     this.steering.reset()
     this.spin = this.flip = null
-    this.flying = this.grinding = this.spinning = this.backHeld = this.backflip = false
+    this.pitchSign = this.dedicatedSpin = this.dedicatedFlip = this.pitchUp = this.pitchDown = 0
+    this.flying = this.grinding = this.spinning = false
   }
 
   // A tap requests one short correction. Releasing a carve never does.
@@ -201,8 +205,8 @@ export class RideControls {
     }
   }
 
-  // Call after reading the ground controls. The existing aerial simulation
-  // decides whether there's time for a full rotation, a tweak, or neither.
+  // An edge arms an axis. Continuous pressure then owns the rotation,
+  // including easing a stick partway back without starting a new cue.
   applyTricks(
     input: Drive,
     airtime: number,
@@ -213,7 +217,7 @@ export class RideControls {
   ) {
     const leftRail = this.grinding && !grinding
     this.grinding = grinding
-    input.spinPressure = 0
+    input.spinPressure = input.flipPressure = 0
     // A tap may arrive on the first rendered frame after takeoff, one
     // physics step before 'flying' changes. Spend it only in this jump.
     if (this.landingTap && airtime) input.switchStance = true
@@ -228,17 +232,21 @@ export class RideControls {
 
     if (!airtime) {
       if (this.flying) this.spin = this.flip = null
-      this.flying = this.spinning = this.backHeld = this.backflip = false
+      this.flying = false
+      this.pitchSign = 0
+      if (!grinding) this.spinning = false
       if (grinding) {
         this.spin = this.flip = null
         // Keep J + direction available to aim a pop. A held spin must
         // not also lean the rider off the side of the rail.
         if (!input.jump && !input.jumpHeld) {
           input.trick ??= freshSpin
-          if (Math.abs(input.turn) >= push || freshSpin) {
-            input.spinPressure = input.turn
+          if (input.trick === 'left' || input.trick === 'right') this.spinning = true
+          if (this.spinning) {
+            input.spinPressure = this.dedicatedSpin || input.turn
             input.turn = 0
-          }
+            if (!input.spinPressure) this.spinning = false
+          } else if (Math.abs(input.turn) >= push) input.turn = 0
         }
         return
       }
@@ -246,13 +254,19 @@ export class RideControls {
       if (!input.jumpHeld && !input.jump) this.flip = null
       return
     }
-    if (!this.flying && !leftRail && !this.spin && Math.abs(input.turn) >= push)
-      this.queueSpin(input.turn)
+    if (leftRail) this.spinning = false
+    if (!this.flying && !leftRail) {
+      if (!this.spin && Math.abs(input.turn) >= push) this.queueSpin(input.turn)
+      // A dedicated key pressed at the lip may already have supplied the
+      // cue through the takeoff buffer. Keep the hold without a second cue.
+      if (this.dedicatedSpin) this.spinning = true
+      this.pitchSign = this.dedicatedFlip
+    }
     this.flying = true
 
-    // Send one gesture at a time. An explicit Trick swipe or key wins.
-    // A late pull opens the stance unless it repeats a backflip.
-    if (airtime > trickWindow(duration, true) && !this.backflip && this.flip === 'back')
+    // An explicit swipe or key wins. Near touchdown, pulling back
+    // opens the tuck unless a flip is already under way.
+    if (airtime > 0.5 && duration - airtime < 0.95 && !this.pitchSign && this.flip === 'back')
       this.flip = null
     if (input.trick) {
       this.spin = this.flip = null
@@ -261,20 +275,26 @@ export class RideControls {
       this.spin = null
     } else if (this.flip) {
       input.trick = this.flip
-      this.backHeld = this.flip === 'back'
       this.flip = null
     }
 
     if (input.trick === 'left' || input.trick === 'right') this.spinning = true
-    if (input.trick === 'back') this.backflip = true
+    if (input.trick === 'back' || input.trick === 'front') {
+      this.pitchSign = input.trick === 'back' ? -1 : 1
+    }
+    if (this.pitchSign) {
+      // Holding throttle into the jump must not turn a released backflip
+      // into a frontflip. Only follow the direction explicitly engaged.
+      input.flipPressure = this.pitchSign > 0 ? this.pitchUp : -this.pitchDown || 0
+      if (input.flipPressure < 0 && !space) input.brake = 0
+    }
     // Don't yaw across the landing or open out of a backflip just because
     // the player kept the direction held. Space always opens the tuck.
     if (this.spinning) {
-      input.spinPressure = input.turn
+      input.spinPressure = this.dedicatedSpin || input.turn
       input.turn = 0
     }
-    if (!input.brake) this.backHeld = false
-    if (!space && (this.backHeld || this.flip === 'back')) input.brake = 0
+    if (!space && this.flip === 'back') input.brake = 0
   }
 
   read(
@@ -329,6 +349,10 @@ export class RideControls {
     input.grab = shift
     input.slash = shift ? 1 : this.hook.pressure
     const drive = (this.speed ?? this.stick)?.drive ?? 0
+    this.dedicatedSpin = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'))
+    this.dedicatedFlip = Number(keys.has('KeyF')) - Number(keys.has('KeyB'))
+    this.pitchUp = this.dedicatedFlip > 0 || forwardKey(keys) ? 1 : Math.max(0, drive)
+    this.pitchDown = this.dedicatedFlip < 0 || backKey(keys) ? 1 : Math.max(0, -drive)
     const stop = keys.has('Space') || backKey(keys)
     input.brake = stop ? 1 : Math.max(0, -drive)
     input.brakeTurn = 0
@@ -345,7 +369,15 @@ export function swipeRide(
   swipes: Swipes,
   input: Pick<
     RideInput,
-    'turn' | 'slash' | 'throttle' | 'brake' | 'brakeTurn' | 'tuck' | 'rider' | 'spinPressure'
+    | 'turn'
+    | 'slash'
+    | 'throttle'
+    | 'brake'
+    | 'brakeTurn'
+    | 'tuck'
+    | 'rider'
+    | 'spinPressure'
+    | 'flipPressure'
   >,
   keys: ReadonlySet<string>,
   speed: number,
@@ -356,6 +388,7 @@ export function swipeRide(
   if (flying) swipes.takeoff()
   else if (turnKeys(keys) !== undefined || keys.has('KeyX')) swipes.center()
   if ((flying || grinding) && swipes.spinPressure) input.spinPressure = swipes.spinPressure
+  if (flying && swipes.flipPressure) input.flipPressure = swipes.flipPressure
   // A flick sets a new bearing. Keep its impulse short because the skis
   // carry that bearing after the turn instead of unwinding immediately.
   // Allow a little more time for the skier and boarder to load the

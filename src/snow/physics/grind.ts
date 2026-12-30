@@ -79,11 +79,26 @@ export class Grind {
   }
 
   private leave(s: Sled) {
-    this.spin.finish(s)
     this.cooldown = 0.18
     this.deck = null
     this.distance = 0
     s.ground = false
+  }
+
+  leaveToAir(s: Sled) {
+    const { angle, drive } = this.spin
+    if (!angle && !drive.speed) return
+    // A boardslide already includes a quarter turn. Unweight that part
+    // of the pose on departure. On a flat 50-50 retain all the yaw.
+    const across = Math.abs(Math.sin(this.slideAngle))
+    const yaw = angle + this.slideAngle
+    const projected = angle + 0.78 * this.slideAngle + drive.speed * 0.11
+    const halves = Math.round(projected / Math.PI)
+    if (halves % 2) s.air.switchStance = !s.air.switchStance
+    const residual = yaw - halves * Math.PI
+    this.slideAngle = across * residual
+    s.air.leaveRail(residual - this.slideAngle, drive.speed)
+    this.spin.reset()
   }
 
   private pose(amount: number, yaw: number) {
@@ -139,7 +154,7 @@ export class Grind {
   // Run after free integration. Test the swept base against the sloping
   // surface, not an axis-aligned proximity volume around the nose.
   contact(s: Sled, input: DriveCommand, hit: Impact) {
-    if (this.spin.angle || this.spin.lead) this.spin.release()
+    if (s.fallen) this.spin.reset()
     if (s.ground || s.fallen) this.transfer = 0
     this.cooldown = Math.max(0, this.cooldown - tick)
     this.balance = approach(this.balance, 0, 12, tick)
@@ -274,7 +289,7 @@ export class Grind {
     }
 
     if (!this.target && (input.slash ?? 0) > 0.45) this.target = this.orientation(s, f, input, 0)
-    this.spin.update(s, input, (f.end - s.d) / (s.v + 1))
+    this.spin.update(s, input)
     const pressure = Math.abs(this.balance)
     const across = Math.abs(Math.sin(this.angle))
     s.drag =

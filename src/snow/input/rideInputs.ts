@@ -28,6 +28,7 @@ export function bindRide(
   const stick = el('#stick')
   const speedStick = el('#speedStick')
   const jump = new JumpSwipe()
+  let grabTouch: number | undefined
   let fallen = false,
     canRise = false,
     heldGrab = false
@@ -35,6 +36,7 @@ export function bindRide(
     controls.reset()
     touch.reset()
     jump.reset()
+    grabTouch = undefined
     stick.style.display = speedStick.style.display = 'none'
   }
   function reset() {
@@ -44,7 +46,7 @@ export function bindRide(
     input.grab = input.jumpHeld = false
     input.jump = input.switchStance = false
     input.trick = null
-    input.spinPressure = 0
+    input.spinPressure = input.flipPressure = 0
     keys.clear()
     input.turn = input.tuck = input.throttle = 0
     input.straighten = false
@@ -128,6 +130,11 @@ export function bindRide(
     if (input.jump) touch.tricks = true
     const { pointerId, clientX, clientY } = e
     const swipes = touch.swipes
+    if (touch.tricks && swipes?.trick && grabTouch === undefined) {
+      grabTouch = pointerId
+      surface.setPointerCapture(pointerId)
+      return
+    }
     if (
       swipes &&
       !swipes.press(pointerId, clientX, clientY, innerWidth, innerHeight, preferences.sensitivity)
@@ -164,6 +171,10 @@ export function bindRide(
     surface.onpointerup =
     surface.onpointercancel =
       (e) => {
+        if (e.pointerId === grabTouch) {
+          grabTouch = undefined
+          return
+        }
         if (e.type === 'pointerup') move(e)
         const held = jump.release(e)
         if (held && e.type === 'pointerup') return discardStroke(e.pointerId)
@@ -186,6 +197,7 @@ export function bindRide(
       input.jumpHeld = input.grab = false
       input.turn = input.tuck = input.throttle = input.brake = input.slash = 0
       input.trick = null
+      input.spinPressure = input.flipPressure = 0
       return
     }
     const speed = Math.hypot(s.v, s.vx)
@@ -195,6 +207,8 @@ export function bindRide(
     if (inJump && keys.has('KeyJ')) heldGrab = true
     input.jumpHeld = jump.held(inJump) || (keys.has('KeyJ') && (inJump || !heldGrab))
     controls.read(input, keys, preferences.sensitivity, dt, speed, s.vx)
+    if (!inJump) grabTouch = undefined
+    if (grabTouch !== undefined) input.grab = true
     controls.applyTricks(
       input,
       inJump ? s.air.airtime : 0,

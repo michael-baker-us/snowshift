@@ -331,3 +331,38 @@ test('a quick nudge lasts two physics ticks and a fast run has finer steering un
     assert.equal(read(), 0)
   }
 })
+
+test('trick keys held at the lip apply pressure on independent axes until release', () => {
+  for (const [yaw, pitch, sign] of [
+    ['KeyQ', 'KeyB', -1],
+    ['KeyE', 'KeyF', 1],
+  ] as const) {
+    const { keys, frame } = flightControls()
+    keys.add(yaw)
+    keys.add(pitch)
+    frame(0)
+    const held = frame(0.08)
+    assert.equal(held.spinPressure, sign)
+    assert.equal(held.flipPressure, sign)
+    keys.delete(pitch)
+    assert.equal(frame(0.18).flipPressure, 0)
+    assert.equal(frame(0.28).spinPressure, sign)
+    keys.clear()
+    assert.equal(frame(0.38).spinPressure, 0)
+  }
+})
+
+test('holding the line onto steel is distinct from the next push and its release', () => {
+  const { controls, keys, frame } = flightControls()
+  keys.add('KeyD')
+  controls.keyDown('KeyD')
+  frame(0)
+  for (let i = 0; i < 8; i++) assert.equal(frame(0, tick, true).spinPressure, 0)
+  keys.clear()
+  frame(0, tick, true)
+  keys.add('KeyD')
+  controls.keyDown('KeyD')
+  for (let i = 0; i < 65; i++) assert.equal(frame(0, tick, true).spinPressure, 1)
+  keys.clear()
+  assert.equal(frame(0, tick, true).spinPressure, 0)
+})

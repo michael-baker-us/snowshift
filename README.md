@@ -24,7 +24,7 @@ Swipe to pick a mountain. Use **Style → Compare** to see two styles side by si
 | Speed up | Swipe up | W |
 | Brake | Swipe down | S |
 | Jump | Hold still, then swipe up | Hold and release J |
-| Spin or flip | Swipe in the air | A/D or W/S |
+| Spin or flip | Swipe and hold in the air | Hold A/D or W/S |
 | Switch stance | Double-tap the snow | Z |
 
 Tap the slope or press **X** to point downhill. Prefer a joystick? Choose **Pause → Controls**.

@@ -17,7 +17,7 @@ function help(swipe: boolean) {
     '\nHold, then swipe ↑ to jump.' +
     '\nIn air, ' +
     steer.toLowerCase() +
-    ' to spin or flip. Hold to grab.'
+    ' and hold to rotate. Hold still to grab.'
   )
 }
 

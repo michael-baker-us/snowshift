@@ -19,11 +19,19 @@ type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'timeSta
 
 export class JumpSwipe {
   lateral = 0
-  private start?: Pointer & { air: boolean; trick: boolean }
+  private start?: Pointer & { air: boolean; trick: boolean; grab: boolean }
 
   press({ pointerId, clientX, clientY, timeStamp }: Pointer, airborne: boolean) {
     this.lateral = 0
-    this.start = { pointerId, clientX, clientY, timeStamp, air: airborne, trick: false }
+    this.start = {
+      pointerId,
+      clientX,
+      clientY,
+      timeStamp,
+      air: airborne,
+      trick: false,
+      grab: false,
+    }
   }
 
   held(airborne: boolean, now = performance.now()) {
@@ -31,6 +39,7 @@ export class JumpSwipe {
     if (!p) return false
     // A stationary thumb can grab in flight, but never reload on landing.
     if (airborne) p.air = true
+    if (p.trick) return airborne && p.grab
     return (airborne || !p.air) && now - p.timeStamp >= holdMs
   }
 
@@ -39,9 +48,10 @@ export class JumpSwipe {
     if (p?.pointerId !== e.pointerId) return false
     const cue = direction(e.clientX - p.clientX, e.clientY - p.clientY)
     if (!cue) return false
-    // Holding the end of an airborne trick swipe closes the hand. Keep
-    // the stroke spent through landing so it cannot charge another pop.
+    // A long rotation alone must not also request a grab. Hold still
+    // first to keep the hand on the gear while steering the trick.
     if (p.air && airborne) {
+      if (!p.trick) p.grab = e.timeStamp - p.timeStamp >= holdMs
       p.trick = true
       return false
     }
@@ -113,7 +123,7 @@ type Stroke = {
   held: number
   peak: number
   trick: boolean
-  spin?: number
+  rotation?: number
   resting: number
 }
 
@@ -160,7 +170,13 @@ export class Swipes {
   }
 
   get spinPressure() {
-    return this.stroke?.spin ?? 0
+    const p = this.stroke
+    return p?.direction === 'left' || p?.direction === 'right' ? (p.rotation ?? 0) : 0
+  }
+
+  get flipPressure() {
+    const p = this.stroke
+    return p?.direction === 'up' || p?.direction === 'down' ? -(p.rotation ?? 0) : 0
   }
 
   press(id: number, x: number, y: number, width: number, height: number, sensitivity: number) {
@@ -176,22 +192,29 @@ export class Swipes {
     const p = this.stroke
     if (!p || id !== p.id) return
     if (p.trick) {
-      if ((!airborne && !grinding) || p.spin === undefined) return
-      if (grinding) {
-        this.hook.move(x, y, p.spin, y - p.y)
+      if ((!airborne && !grinding) || p.rotation === undefined) return
+      const horizontal = p.direction === 'left' || p.direction === 'right'
+      if (grinding && horizontal) {
+        this.hook.move(x, y, p.rotation, y - p.y)
         this.slash = this.hook.pressure
       }
-      // Follow the thumb so a deliberate pull back checks the rotation
-      // even near the bezel. Small retreats only soften the pressure.
-      const side = p.direction === 'left' ? -1 : 1
-      const travel = side * (x - p.x)
-      if (travel <= -Math.max(30, p.reach * 0.42)) {
-        p.x = x
-        p.spin = -side
-        return (p.direction = side > 0 ? 'left' : 'right')
+      // The farthest point follows the thumb. Relax over a short distance
+      // or cross neutral to check the turn, even at the screen edge.
+      const sign = p.direction === 'left' || p.direction === 'up' ? -1 : 1
+      const distance = sign * (horizontal ? x - p.x : y - p.y)
+      const retreat = p.peak - distance
+      if (retreat >= p.reach * 0.42) {
+        const next = horizontal ? (sign > 0 ? 'left' : 'right') : sign > 0 ? 'up' : 'down'
+        if (horizontal) p.x = x + sign * retreat
+        else p.y = y + sign * retreat
+        p.direction = next
+        p.peak = retreat
+        p.rotation = -sign * unit((retreat - 6) / (p.reach * 0.54))
+        return next
       }
-      if (travel > 0) p.x = x
-      p.spin = side * unit(1 + travel / (p.reach * 0.38))
+      p.peak = Math.max(p.peak, distance)
+      const amount = unit((p.peak - 6) / (p.reach * 0.54))
+      p.rotation = sign * amount * unit(1 - Math.max(0, retreat) / (p.reach * 0.38))
       return
     }
     const dx = x - p.x
@@ -205,11 +228,10 @@ export class Swipes {
       if (airborne || (grinding && sideways)) {
         this.center()
         p.trick = true
-        if (sideways) {
-          p.spin = cue === 'left' ? -1 : 1
-          p.x = x
-          if (grinding) this.hook.move(x, y, p.spin, 0)
-        }
+        const distance = sideways ? dx : dy
+        p.peak = Math.abs(distance)
+        p.rotation = Math.sign(distance) * unit((p.peak - 6) / (p.reach * 0.54))
+        if (grinding) this.hook.move(x, y, p.rotation, 0)
         return cue
       }
       if (cue === 'up' || cue === 'down') {

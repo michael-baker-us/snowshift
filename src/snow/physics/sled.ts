@@ -1,5 +1,6 @@
 import { approach, clamp, mix, smooth, sq } from '../../shared/math.ts'
 import type { Prop, DriveCommand, Runner, Rider, Impact } from '../types.ts'
+import { stanceBlend } from './rotation.ts'
 import { Revert } from './revert.ts'
 import { Stride } from './stride.ts'
 import { Wipeout } from './wipeout.ts'
@@ -162,13 +163,7 @@ export class Sled {
   get switchWeight() {
     let change = this.rail.spin.change
     if (this.revert.active) change = smooth((this.revert.phase - 0.07) / 0.77)
-    else if (!this.ground) {
-      const spin = this.air.spinMove
-      if (spin && !Number.isInteger(spin.target)) {
-        const lastHalf = spin.target * 2 - 1
-        change = smooth((Math.abs(this.air.spin) / Math.PI - lastHalf - 0.05) / 0.81)
-      }
-    }
+    else if (!this.ground && !this.motor) change = stanceBlend(this.air.spin)
     return this.air.switchStance ? 1 - change : change
   }
   step(input: DriveCommand, props: Prop[], impact: Impact) {

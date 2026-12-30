@@ -410,7 +410,7 @@ test('a diagonal or a brake stays on its axis and a short hook never crosses tak
   assert.equal(w.sample(tick), 0)
 })
 
-test('holding a trick swipe grabs without another turn or jump on touchdown', () => {
+test('holding a spin swipe alone never grabs or triggers a jump on touchdown', () => {
   const jump = new JumpSwipe()
   const w = new Swipes()
   start(w)
@@ -419,7 +419,7 @@ test('holding a trick swipe grabs without another turn or jump on touchdown', ()
   assert.equal(jump.move(end, true), false)
   assert.equal(w.move(1, 61, 409, true), 'left')
   assert.equal(jump.held(true, 225), false)
-  assert.equal(jump.held(true, 320), true)
+  assert.equal(jump.held(true, 320), false)
   assert.equal(w.move(1, 54, 409, true), undefined)
   assert.equal(jump.held(false, 720), false)
   assert.equal(jump.move(pointer(730, 61, 176), false), false)
@@ -495,4 +495,37 @@ test('a nearby double tap or Z requests one switch and a single tap still points
   c.tap(pointer(1020))
   read()
   assert.ok(!input.switchStance)
+})
+
+test('a stationary grab can be carried into rotation without arming another pop', () => {
+  const jump = new JumpSwipe()
+  jump.press(pointer(0), true)
+  assert.ok(jump.held(true, 230))
+  assert.equal(jump.move(pointer(260, 90, 410), true), false)
+  assert.ok(jump.held(true, 410))
+  assert.equal(jump.held(false, 450), false)
+  assert.equal(jump.release(pointer(480)), false)
+})
+
+test('rotation pressure follows distance, holds still, then relaxes and reverses on both axes', () => {
+  for (const horizontal of [true, false]) {
+    const w = new Swipes()
+    start(w)
+    const move = (d: number) => {
+      w.move(1, 150 + (horizontal ? d : 0), 410 - (horizontal ? 0 : d), true)
+      return horizontal ? w.spinPressure : w.flipPressure
+    }
+    const small = move(20)
+    assert.ok(small > 0 && small < 0.4)
+    assert.equal(move(20), small)
+    const medium = move(41)
+    assert.ok(medium > small && medium < 1)
+    assert.equal(move(64), 1)
+    assert.ok(move(46) < medium)
+    assert.equal(move(26), 0)
+    assert.equal(move(0), -1)
+    w.release(1, true)
+    assert.equal(w.spinPressure, 0)
+    assert.equal(w.flipPressure, 0)
+  }
 })

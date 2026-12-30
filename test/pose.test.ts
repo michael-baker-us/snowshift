@@ -366,7 +366,11 @@ test('a missed flip rolls through impact without snapping upright or burying the
     const head = new T.Vector3()
     for (let i = 0; i < 470; i++) {
       if (!s.ground) flight++
-      s.step({ trick: flight === 2 || flight === 26 ? 'back' : null }, [], () => {})
+      s.step(
+        { trick: flight === 2 ? 'back' : null, flipPressure: flight < 50 ? -1 : 0 },
+        [],
+        () => {},
+      )
       pose(s, i * tick, 1, tick)
       const origin = new T.Vector3(s.x, s.y, -s.d)
       const now = helmet.getWorldPosition(new T.Vector3()).sub(origin)
@@ -377,7 +381,7 @@ test('a missed flip rolls through impact without snapping upright or burying the
       head.copy(now)
       last.copy(root.quaternion)
       if (!s.fallen) continue
-      // The overshot backflip must keep rotating forward in angle
+      // The interrupted backflip must keep rotating forward in angle
       // through contact, even after wrapping at the end of the trick.
       if (previousPitch) assert.ok(s.air.flip >= previousPitch)
       else assert.ok(s.air.flip < -Math.PI)
@@ -537,7 +541,12 @@ test('landing a 180 spots the new line and a grounded pivot restores the origina
       s.v = 14
       for (let i = 0; i < 230; i++) {
         s.step(
-          { jump: i === 0, trick: i === 4 ? trick : null, switchStance: i === 120 },
+          {
+            jump: i === 0,
+            trick: i === 4 ? trick : null,
+            spinPressure: i >= 4 && i < 57 ? (trick === 'left' ? -1 : 1) : 0,
+            switchStance: i === 120,
+          },
           [],
           () => {},
         )

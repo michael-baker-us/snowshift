@@ -62,33 +62,35 @@ Start braking earlier on polished blue ice. In deep snow, a turn pushes powder o
 | --- | --- | --- |
 | Switch stance on snow | Double-tap the slope | Z |
 | Jump | Hold still, then swipe up | Hold and release J |
-| Spin left or right | Steer left or right | ← / → or A / D |
-| Frontflip | Push up | ↑ or W |
-| Backflip | Pull down | ↓ or S |
+| Spin left or right | Swipe sideways and hold | Hold ← / → or A / D |
+| Frontflip | Push up and hold | Hold ↑ or W |
+| Backflip | Pull down and hold | Hold ↓ or S |
 | Start a 180 or change landing stance | Tap once in the air | Z in the air |
-| Cut a half turn | Pull back against the spin | Press the opposite direction |
-| Try a 720 or double flip | Repeat the first swipe | Tap the same direction twice |
-| Open up to slow rotation | In Joystick mode, pull down late unless repeating a backflip | Space |
-| Grab on skis or a snowboard | Hold in the air or hold the end of a trick swipe | Hold Shift or J in the air |
+| Slow or reverse | Slide your thumb back | Release or hold the opposite direction |
+| Try a 720 or double flip | Hold through the first rotation | Keep holding through the first rotation |
+| Open up to slow rotation | In Joystick mode, pull back late if you haven’t started a flip | Space |
+| Grab on skis or a snowboard | Hold still before turning, or add a second thumb during a swipe | Hold Shift or J in the air |
 | Recover from a wipeout | Tap the slope after the initial fall | Press J after the initial fall |
 
 For a short hop, hold still for about a quarter of a second before swiping up. Hold for just over half a second to load a full jump. After takeoff, lift your thumb and swipe again to start a trick. You can also use **Q / E** to spin and **F / B** to flip.
 
-Start turning as you leave the lip. Hold to spin faster, release to ease off or steer against the spin to slow down. A half turn changes stance. Tap early during a 360 to aim for a 180, then tap again to ask for the full turn. Your speed and remaining airtime determine how much rotation you can finish. A sideways landing can catch an edge.
+A flick makes a small adjustment. Hold to build rotation, then let go a little before you’re lined up. Your feet keep moving briefly. Pull the other way to slow down, then keep pulling to reverse. A light push gives finer control. A half turn changes stance when you land. Touching down sideways can catch an edge, and letting go halfway through a flip can send you tumbling.
 
 ### Rails and boxes
 
 From the Summit Park gate, aim left for the first wide box or right for the narrow rail. Line up early and release the turn. On skis or a board, the rider hops sideways onto the narrow rail. You can also jump onto the middle of a feature.
 
-- **Spin** just like in the air. Swipe left or right, push the joystick sideways or press **← / →** or **A / D**. Hold to speed up the turn. Pull back or press the opposite direction early to finish a 360° at 180°. Shorter stretches allow a half turn or just a slide.
+- **Spin** once you’re on the feature. Swipe sideways and hold, lean the stick, or hold **← / →** or **A / D**. A full push takes about a second to turn 180°. Ease your thumb back for a slower turn. Release to hold a partial angle or reverse to unwind. Your momentum carries through a pop.
 - **Ride a box** straight for a 50-50. To slide sideways, hook a sideways swipe down or press **Shift**.
-- **Switch stance** with a double-tap or **Z**. The rider pivots 180° on the rail and keeps the new stance on exit.
+- **Switch stance** with a double-tap or **Z**. Leave enough room for the pivot. Steering again takes control immediately.
 - **Exit** by riding off the end, or hold briefly and swipe diagonally up toward the side you want. On a keyboard, release **J** while steering. A straight hop can land back on the same rail.
 
 <details>
 <summary>How the slide works</summary>
 
 The [grind simulation](../src/snow/physics/grind.ts) carries speed along the deck and measures the landing against its top. [DankNooner](https://github.com/ssebs/DankNooner/blob/ccffbe921ddfc5031c9b6532b8d7689708d0da47/v2/player/controllers/movement_controller.gd#L374-L452) informed momentum and directed exits. [Skate Park](https://github.com/StarKnightt/skate-park/blob/5215314c86de30a16f5a6d027f8f84c171852293/src/player/physics.ts#L1107-L1294) and [Whiteout](https://github.com/ErikBurdett/whiteout/blob/56744209860294721184a1c37bf9fbcb41acd1f3/src/features/snowboarding/systems/simulation.ts#L132-L165) informed balance, contact and release.
+
+The [rotation model](../src/snow/physics/rotation.ts) uses a slower angular speed on steel than in the air. [Skate Park](https://github.com/StarKnightt/skate-park/blob/5215314c86de30a16f5a6d027f8f84c171852293/src/player/physics.ts#L962-L968) informed the response to steering, [Shredsquatch](https://github.com/kase1111-hash/Shredsquatch/blob/7d5a3e976ce5d7c113413d615b73774b94851f27/Assets/Scripts/Tricks/Logic/SpinRules.cs#L21-L46) informed input thresholds and [Downhill](https://github.com/ethanplusai/downhill/blob/16659cf39d66a906a7ee157b0d0cfb60c72664c5/src/Sim.h#L342-L349) informed how we measure completed turns at touchdown.
 
 The poses draw on [Stomp It Camps’ ski progression](https://stompitcamps.com/blogs/boxes-and-rails/how-to-slide-rails-on-skis-an-intermediate-skiers-progression) and [Snowboard Addiction’s boardslide tips](https://snowboardaddiction.com/en-gb/blogs/training-education/58592964-improve-your-backside-boardslides). The [grind tests](../test/grind.test.ts) check how the bases meet the deck and how the rider moves through touchdown.
 

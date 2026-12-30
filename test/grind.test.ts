@@ -139,7 +139,7 @@ test('residual steering from the approach settles and a sustained lean can still
   assert.equal(held.crashReason, 'Lost balance')
 })
 
-test('fresh directional controls spin once without tipping, including a tap between ticks', () => {
+test('a tap barely pivots the feet and a hold builds speed without leaning off the deck', () => {
   for (const rider of riders)
     for (const f of [rail, box])
       for (const key of ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'stick']) {
@@ -176,97 +176,101 @@ test('fresh directional controls spin once without tipping, including a tap betw
         for (let i = 1; i < 111; i++) {
           assert.equal(frame(), null)
           assert.equal(input.turn, 0)
-          if (i === 45) assert.ok(s.rail.spin.angle * (left ? 1 : -1) > 2)
+          if (i === 45) {
+            const yaw = s.rail.spin.angle * (left ? 1 : -1)
+            if (key === 'KeyA') assert.ok(yaw > 0 && yaw < 0.23)
+            else assert.ok(yaw > 0.52 && yaw < 1)
+          }
         }
         assert.ok(!s.fallen && s.grind && !s.air.queueTime)
-        assert.equal(s.rail.spin.angle, 0)
+        const travel = Math.abs(s.rail.spin.angle)
+        if (key === 'KeyA') assert.ok(travel < 0.23)
+        else assert.ok(travel > 2 && travel < Math.PI)
         assert.equal(s.air.switchStance, false)
       }
 })
 
-test('checking a rail spin early lands switch without reversing or snapping', () => {
+test('a rail spin coasts on release, holds an arbitrary angle and checks before reversing', () => {
   for (const rider of riders)
     for (const f of [rail, box]) {
       const s = ride(f, rider)
-      let last = 0
-      for (let i = 0; i < 94; i++) {
-        step(s, {
-          trick: i === 0 ? 'right' : i === 26 ? 'left' : null,
-          spinPressure: i < 26 ? 1 : -1,
-        })
-        const angle = -s.rail.spin.angle + (s.air.switchStance ? Math.PI : 0)
-        assert.ok(angle >= last && angle - last < 0.13)
-        assert.ok(s.grind && !s.fallen)
-        last = angle
-      }
-      assert.ok(s.air.switchStance)
-      assert.equal(s.rail.spin.angle, 0)
+      const spin = s.rail.spin
+      for (let i = 0; i < 32; i++) step(s, { spinPressure: 1 })
+      const released = spin.angle
+      assert.ok(released < -0.38 && spin.drive.speed < -2)
+      for (let i = 0; i < 54; i++) step(s)
+      assert.ok(spin.angle < released - 0.18 && spin.angle > -0.95)
+      assert.ok(Math.abs(spin.drive.speed) < 0.09)
+      assert.ok(Math.abs(spin.lead) < 0.06 && !s.air.switchStance)
+      for (let i = 0; i < 16; i++) step(s, { spinPressure: 1 })
+      const before = spin.angle
+      step(s, { trick: 'left', spinPressure: -1 })
+      assert.ok(spin.angle < before)
+      for (let i = 0; i < 22; i++) step(s, { spinPressure: -1 })
+      assert.ok(spin.drive.speed > 1 && s.grind && !s.fallen)
     }
 })
 
-test('left and right spins stay planted, carry speed and preserve the starting stance', () => {
+test('a rail rotation follows analog pressure and ignores the time left on the feature', () => {
   for (const rider of riders)
     for (const f of [rail, box])
-      for (const trick of ['left', 'right'] as const) {
-        const s = ride(f, rider)
-        const switched = trick === 'right'
-        s.air.switchStance = switched
-        const speed = s.v
-        const sign = trick === 'left' ? 1 : -1
-        let arc = 0
-        for (let i = 0; i < 108; i++) {
-          const distance = s.grind
-          const yaw = s.rail.angle
-          step(s, { trick: i === 0 ? trick : null, turn: i < 16 ? 0.4 : 0 })
-          assert.ok(s.ground && s.grind > distance && !s.fallen)
-          assert.ok(Math.abs(s.y + baseLift - railHeight(f, s.d)) < 1e-8)
-          const delta = s.rail.angle - yaw
-          const rotation = Math.atan2(Math.sin(delta), Math.cos(delta))
-          assert.ok(Math.abs(rotation) < 0.13)
-          arc += sign * rotation
+      for (const side of [-1, 1]) {
+        const run = (pressure: number, late = false) => {
+          const s = ride(f, rider)
+          if (late) while (f.end - s.d > 0.37 * s.v) step(s)
+          const speed = s.v
+          for (let i = 0; i < 36; i++) {
+            const distance = s.grind
+            const yaw = s.rail.angle
+            step(s, { spinPressure: side * pressure })
+            assert.ok(s.ground && s.grind > distance && !s.fallen)
+            assert.ok(Math.abs(s.y + baseLift - railHeight(f, s.d)) < 1e-8)
+            assert.ok(Math.abs(s.rail.angle - yaw) < 0.032)
+          }
+          assert.ok(s.v > speed * 0.95 && !s.air.queueTime)
+          return -side * s.rail.spin.angle
         }
-        assert.ok(Math.abs(arc - 2 * Math.PI) < 0.1)
-        assert.ok(s.balance > 0 && s.v > speed * 0.95)
-        assert.equal(s.air.switchStance, switched)
-        assert.equal(s.air.queueTime, 0)
-        assert.equal(s.rail.spin.angle, 0)
+        const full = run(1)
+        assert.ok(full > 0.45 && full < 0.75)
+        assert.ok(Math.abs(full - run(1, true)) < 0.001)
+        assert.ok(run(0.35) < full * 0.5)
       }
 })
 
-test('a deliberate 180 or a late spin changes stance through the exit, with no last-instant snap', () => {
-  for (const f of [rail, box])
-    for (const [seconds, switched] of [
-      [1, true],
-      [0.6, true],
-      [0.2, false],
-    ] as const) {
-      const s = ride(f, 'skier')
-      while (s.grind && f.end - s.d > seconds * s.v) step(s)
-      assert.ok(s.grind)
-      step(s, seconds === 1 ? { switchStance: true } : { trick: 'left' })
-      for (let i = 0; i < 240 && (s.grind || !s.ground); i++) step(s)
-      assert.ok(!s.grind && s.ground && !s.fallen)
-      assert.equal(s.air.switchStance, switched)
-      assert.equal(s.air.moves.length, 0)
-      assert.ok(Math.abs(s.rail.angle) < 0.12)
-    }
+test('only an explicit stance request drives a pivot, and it yields to manual steering', () => {
+  for (const f of [rail, box]) {
+    const s = ride(f, 'skier')
+    step(s, { switchStance: true })
+    for (let i = 0; i < 240 && (s.grind || !s.ground); i++) step(s)
+    assert.ok(!s.grind && s.ground && !s.fallen && s.air.switchStance)
+    assert.equal(s.air.moves.length, 0)
+    const checked = ride(f, 'skier')
+    step(checked, { switchStance: true })
+    for (let i = 0; i < 20; i++) step(checked)
+    const dir = Math.sign(checked.rail.spin.angle)
+    for (let i = 0; i < 50; i++) step(checked, { spinPressure: dir })
+    assert.ok(checked.rail.spin.angle * dir < 0)
+  }
 })
 
-test('popping during a rail spin carries the nearest stance without replaying the spin in flight', () => {
-  for (const i of [12, 51, 90]) {
-    const s = ride(rail, 'snowboarder')
-    step(s, { trick: 'right' })
-    for (let j = 1; j < i; j++) step(s)
-    const before = s.rail.angle
-    step(s, { jump: true, turn: 1 })
-    const after = s.rail.angle + (s.air.switchStance ? Math.PI : 0)
-    assert.ok(!s.grind && !s.ground && Math.cos(after - before) > 0.98)
-    assert.equal(s.air.switchStance, i === 51)
-    for (let j = 0; j < 130 && !s.ground; j++) step(s)
-    assert.ok(s.ground && !s.grind && !s.fallen)
-    assert.equal(s.air.moves.length, 0)
-    assert.ok(Math.abs(s.rail.angle) < 0.01)
-  }
+test('popping during a rail spin preserves yaw and momentum without replaying an air trick', () => {
+  for (const f of [rail, box])
+    for (const i of [12, 51, 116]) {
+      const s = ride(f, 'snowboarder')
+      for (let j = 0; j < i; j++) step(s, { spinPressure: 1 })
+      const before = s.rail.angle
+      step(s, { jump: true, turn: 1 })
+      const after = s.rail.angle + s.air.spin + (s.air.switchStance ? Math.PI : 0)
+      assert.ok(!s.grind && !s.ground && Math.cos(after - before) > 0.99)
+      const air = s.air.spin
+      step(s)
+      assert.ok(s.air.spin < air && air - s.air.spin < 0.03)
+      for (let j = 0; j < 130 && !s.ground; j++) step(s)
+      assert.ok(s.ground && !s.grind)
+      assert.equal(s.fallen, f.box && i === 51)
+      assert.equal(s.air.moves.length, 0)
+      assert.ok(Math.abs(s.rail.angle) < 0.01)
+    }
 })
 
 test('a vertical pop can land back on steel, a diagonal swipe clears it to either side', () => {
@@ -318,10 +322,10 @@ test('the rider spins around the rail normal without lifting the gear or snappin
       const last = root.quaternion.clone()
       let turned = 0
       for (let i = 0; i < 108; i++) {
-        step(s, i === 0 ? spin : {})
+        step(s, 'trick' in spin ? { spinPressure: 1 } : i === 0 ? spin : {})
         pose(s, (i + 1) * tick, 1, tick)
         const delta = last.angleTo(root.quaternion)
-        assert.ok(delta < 0.13)
+        assert.ok(delta < 0.035)
         turned += delta
         last.copy(root.quaternion)
         for (const part of gear) {
@@ -334,8 +338,9 @@ test('the rider spins around the rail normal without lifting the gear or snappin
         }
       }
       const half = 'switchStance' in spin
-      assert.ok(Math.abs(turned - Math.PI * (half ? 1 : 2)) < 0.05)
-      assert.equal(s.air.switchStance, half)
+      assert.ok(turned > 2.2 && turned < Math.PI)
+      assert.equal(s.air.switchStance, false)
+      if (half) assert.ok(s.switchWeight > 0.95)
     }
 })
 
@@ -371,4 +376,41 @@ test('the real rig spots jump-ins without a hand hitch and keeps both bases flat
         assert.ok(Math.abs(foot.y - railHeight(f, -foot.z)) < 0.01)
       }
     }
+})
+
+test('on steel a single swipe can feather, reverse and coast without steering the rider off', () => {
+  const s = ride(rail, 'snowboarder')
+  const swipe = new Swipes()
+  const keys = new Set<string>()
+  swipe.press(1, 150, 400, 402, 780, 1)
+  for (const [x, ticks] of [
+    [180, 25],
+    [235, 30],
+    [160, 36],
+    [0, 26],
+  ]) {
+    if (x) swipe.move(1, x, 400, false, true)
+    else swipe.release(1)
+    for (let i = 0; i < ticks; i++) {
+      const input: RideInput = {
+        rider: 'snowboarder',
+        turn: 0,
+        throttle: 0,
+        brake: 0,
+        tuck: 0,
+        jump: false,
+        jumpHeld: false,
+        trick: null,
+      }
+      swipeRide(swipe, input, keys, s.v, false, tick, true)
+      assert.equal(input.turn, 0)
+      step(s, input)
+    }
+    const rate = s.rail.spin.drive.speed
+    if (x === 180) assert.ok(rate < -0.5 && rate > -1.6)
+    if (x === 235) assert.ok(rate < -2.5)
+    if (x === 160) assert.ok(rate > 2)
+    if (!x) assert.ok(rate > 0 && rate < 0.6)
+    assert.ok(s.grind && !s.fallen && Math.abs(s.balance) < 0.05)
+  }
 })
