@@ -1,3 +1,6 @@
+import { azimuth, nearAngle } from '../crown/layout.ts'
+import { CrownClock } from '../crown/clock.ts'
+import { resolve, roofGrade } from '../crown/contact.ts'
 import { crossing } from '../prism/route.ts'
 import { approach, clamp, mix, smooth, sq } from '../../shared/math.ts'
 import type { Prop, DriveCommand, Runner, Rider, Impact } from '../types.ts'
@@ -8,7 +11,7 @@ import { Wipeout } from './wipeout.ts'
 import { Aerial } from './aerial.ts'
 import { Grind } from './grind.ts'
 import { Trial } from '../prism/trial.ts'
-import { railSlope, inPark, inPrism } from '../terrain/park.ts'
+import { railSlope, inPark, inPrism, mountain } from '../terrain/park.ts'
 import { height, grade, powderDepth, surfaceIce } from '../terrain/heightfield.ts'
 import { tick } from './physicsClock.ts'
 import { rides, runner, type Contact } from './contact.ts'
@@ -29,6 +32,10 @@ export class Sled {
   d = 0
   y = height(0, 0)
   vx = 0
+  readonly crown?: CrownClock
+  constructor(timed = true) {
+    if (timed && mountain === 'crown') this.crown = new CrownClock()
+  }
   readonly trial = inPrism ? new Trial() : undefined
   // Only Summit Park needs a rolling drop-in for the first kicker.
   v = inPark ? 8 : 0
@@ -81,6 +88,8 @@ export class Sled {
     return this.contactYaw + this.revert.angle
   }
   pitch = Math.atan(grade(0, 0)[1])
+  roof = false
+  frame = 0
   ground = true
   air = new Aerial()
   slope: number[] | null = null
@@ -184,14 +193,22 @@ export class Sled {
       }
       input = {}
     } else this.tumble.stand(tick)
-    const slope = this.grind ? railSlope : grade(this.x, this.d)
+    const slope = this.grind
+      ? railSlope
+      : this.roof
+        ? roofGrade(this.x, this.d)
+        : grade(this.x, this.d)
     prepareTakeoff(this, input, slope)
     const pressure = clamp(Number(input.brake ?? 0), 0, 1)
     const turn = this.updateControls(input, pressure)
     if (this.grind && this.rail.advance(this, input)) return
+    if (mountain === 'crown') this.frame = nearAngle(azimuth(this.x, this.d, this.roof), this.frame)
     const contact = this.snowContact(input, turn, pressure)
-    const from = this.d
+    const from = this.d,
+      px = this.x,
+      py = this.y
     integrate(this, slope, contact, input)
+    if (mountain === 'crown') resolve(this, px, from, py)
     this.passBy = 0
     if (this.trial) {
       this.trial.cross(this, crossing(this.d))
@@ -213,6 +230,7 @@ export class Sled {
     collide(this, props, impact, slope, contact)
     this.stride.update(this, !!contact.pressure, tick)
     updateRunners(this, contact)
+    this.crown?.observe(this, px, from, py)
     if (landed) impact(null, this.compression)
   }
 
@@ -322,7 +340,8 @@ export class Sled {
       ? (0.052 - 0.013 * this.tuck) * sq(Math.max(0, speed - 15.1))
       : 0.017 * sq(Math.max(0, speed - 19))
     const previousYaw = pivot.active ? this.yaw : this.contactYaw
-    const bearing = Math.atan2(this.vx, inPark ? Math.max(0.1, this.v) : this.v)
+    const travel = Math.atan2(this.vx, inPark ? Math.max(0.1, this.v) : this.v)
+    const bearing = this.frame ? nearAngle(travel, this.frame) : travel
     // The sidecut bends the path. The tips lead it slightly, with the
     // tails washing further out on hard cuts and in loose snow.
     const slipAngle =
@@ -335,7 +354,7 @@ export class Sled {
       ? bearing + slipAngle * (1 - Math.abs(this.slide))
       : bearing + this.steer * 0.22
     const limit = inPark ? 1.35 : 1.89
-    const desired = -clamp(angle, -limit, limit) * engaged
+    const desired = -this.frame - clamp(angle - this.frame, -limit, limit) * engaged
     // Let the tails settle behind the new bearing as the edge unloads.
     const follow = this.motor
       ? mix(12, 26, smooth(Math.abs(turn) * 4))
@@ -353,17 +372,23 @@ export class Sled {
       this.brakeEdge = approach(this.brakeEdge, 0, 13, tick)
       this.wedgePressure = approach(this.wedgePressure, 0, 24, tick)
     } else if (this.motor) this.contactYaw = this.yaw
-    else this.setBrakeEdge(pressure, input.brakeTurn || turn, speed, bearing * engaged)
+    else
+      this.setBrakeEdge(
+        pressure,
+        input.brakeTurn || turn,
+        speed,
+        this.frame + (bearing - this.frame) * engaged,
+      )
     this.turnRate = (this.contactYaw - previousYaw) / tick + pivot.rate
     const cosine = Math.cos(this.gearYaw),
       sine = Math.sin(this.gearYaw)
     const sideSlip = this.vx * cosine + this.v * sine
     const dx = this.spacing * cosine + this.stagger * sine
     const dd = this.spacing * sine - this.stagger * cosine
-    const left = powderDepth(this.x - dx, this.d - dd)
-    const right = powderDepth(this.x + dx, this.d + dd)
+    const left = this.roof ? 0.065 : powderDepth(this.x - dx, this.d - dd)
+    const right = this.roof ? 0.065 : powderDepth(this.x + dx, this.d + dd)
     this.powder = (left + right) * 0.5
-    this.ice = surfaceIce(this.x, this.d, this.powder)
+    this.ice = this.roof ? 0 : surfaceIce(this.x, this.d, this.powder)
     return {
       speed,
       pressure,

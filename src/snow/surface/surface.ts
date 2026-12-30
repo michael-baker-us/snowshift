@@ -1,3 +1,4 @@
+import { deck, high } from '../crown/layout.ts'
 import { sharePiste } from './piste.ts'
 import { drawPiste, snowColumns } from './pisteGrid.ts'
 import { mountainLimit } from '../terrain/trails.ts'
@@ -148,6 +149,7 @@ export function surface(material?: T.Material, refine = false, limited = false, 
   const bed = new T.DataTexture(heights, w, h, refine ? T.RGFormat : T.RedFormat, T.HalfFloatType)
   bed.minFilter = bed.magFilter = T.LinearFilter
   const bounds = uniform(new T.Vector3())
+  let roof = false
   function updateBed(start: number, focusX: number) {
     const mid = split[(coarse - 1) / 2] * stride
     const left = Math.floor(focusX) - halfSpan
@@ -161,6 +163,15 @@ export function surface(material?: T.Material, refine = false, limited = false, 
         while (k < last && data[k + stride] < x) k += stride
         const f = T.MathUtils.clamp((x - data[k]) / (data[k + stride] - data[k]), 0, 1)
         const pixel = (j * w + i) * channels
+        // Replace only the local contact sampler. The lower mesh must
+        // remain intact and visible through the opening.
+        const d = start + j * 0.5
+        const a = roof ? deck(x, d) : undefined
+        if (a) {
+          heights[pixel] = T.DataUtils.toHalfFloat(high(a, x, d) + 0.096 - base)
+          if (refine) heights[pixel + 1] = 0
+          continue
+        }
         heights[pixel] = T.DataUtils.toHalfFloat(
           data[k + 1] - base + f * (data[k + stride + 1] - data[k + 1]),
         )
@@ -191,7 +202,14 @@ export function surface(material?: T.Material, refine = false, limited = false, 
     layout(focus)
     origin = NaN
   }
-  function follow(d: number, sections: ReadonlyMap<number, { mesh: T.Mesh }>, x = center(d)) {
+  function follow(
+    d: number,
+    sections: ReadonlyMap<number, { mesh: T.Mesh }>,
+    x = center(d),
+    upper = false,
+  ) {
+    const changed = roof !== upper
+    roof = upper
     const start = Math.floor(d / advance) * advance - 12
     const lateral = T.MathUtils.clamp(x - center(d), -mountainLimit, mountainLimit)
     // Centre the next band a little ahead of a traverse. Four metre cells
@@ -208,7 +226,7 @@ export function surface(material?: T.Material, refine = false, limited = false, 
       }
     }
     if (origin === start) {
-      if (Math.abs(x - bounds.value.x - halfSpan) > 12) updateBed(start, x)
+      if (changed || Math.abs(x - bounds.value.x - halfSpan) > 12) updateBed(start, x)
       return false
     }
     const shift = (start - origin) * 2 * along

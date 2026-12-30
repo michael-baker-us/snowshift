@@ -1,3 +1,4 @@
+import { roofHeight } from '../crown/contact.ts'
 import type { Position } from '../types.ts'
 import type * as T from 'three/webgpu'
 import {
@@ -114,7 +115,7 @@ export function shadowRig(light: T.DirectionalLight, size: number) {
     const projected = target.dot(axis)
     target.addScaledVector(axis, Math.round(projected / step) * step - projected)
   }
-  return (s: Position, sun: Vector3) => {
+  return (s: Position & { roof?: boolean }, sun: Vector3) => {
     // Follow the mean grade instead of lifting the shadow map on jumps.
     // Snap in the light's own axes so a fixed sun keeps the same texel
     // lattice on the snow as the rider advances and changes direction.
@@ -122,7 +123,8 @@ export function shadowRig(light: T.DirectionalLight, size: number) {
     // On a side trail the fall line can be 180 m away. Follow the
     // rider's corridor and terrain without chasing airborne height.
     const x = s.x + Math.max(-7, Math.min(7, (center(d) - s.x) * 0.5))
-    const y = height(s.x, s.d) * 0.25 + height(x, d) * 0.75
+    const y =
+      (s.roof ? roofHeight : height)(s.x, s.d) * 0.25 + (s.roof ? roofHeight : height)(x, d) * 0.75
     target.set(x, y - 1.45, -d)
     right.set(sun.z, 0, -sun.x).normalize()
     up.crossVectors(sun, right)

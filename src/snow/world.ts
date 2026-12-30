@@ -38,7 +38,7 @@ export async function createWorld(
   const { lens } = chase
   const conditions = new Conditions()
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
-  const clouds = loadClouds(compact)
+  const clouds = loadClouds(compact, initial)
   const models = mountainAssets(includePark, initial)
   const [display, assets, fields] = await Promise.all([
     createRenderer(canvas, 1.04, initialStyle),
@@ -84,7 +84,7 @@ export async function createWorld(
     selectLevel(level)
     const { fx, course } = graphics
     graphics.setMountain()
-    player = new Sled()
+    player = new Sled(!preview)
     view = rideView(player)
     chase.reset(player)
     conditions.reset()
@@ -201,7 +201,9 @@ export async function createWorld(
       while (physics.take()) {
         // Apply short taps for the same interval on 30, 60 and 120 Hz displays.
         sampleDrive?.(player, tick)
+        const roof = player.roof
         player.step(input, course.props, hit)
+        if (roof !== player.roof) wake.clear()
         input.switchStance = false
         input.jump = false
         input.trick = null

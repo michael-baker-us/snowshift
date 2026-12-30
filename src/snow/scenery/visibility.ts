@@ -1,4 +1,4 @@
-import { inPark } from '../terrain/park.ts'
+import { inPark, mountain } from '../terrain/park.ts'
 import type { Prop } from '../types.ts'
 import { length, section } from '../terrain/course.ts'
 import { smooth } from '../../shared/math.ts'
@@ -52,7 +52,9 @@ export function streamCourse<Part>(
     deadline?: number,
     ready?: ReadonlyMap<number, unknown>,
   ) {
-    const first = Math.floor((d - (inPark ? retain : 72)) / length)
+    // Keep the return bank resident as the rider turns through 270°.
+    const anchor = mountain === 'crown' && d >= 1050 && d <= 1300 ? 1050 : d
+    const first = Math.floor((anchor - (inPark ? retain : 72)) / length)
     const last = Math.floor((d + preload) / length)
     for (const [i, part] of live) {
       if (i >= first && i <= last) continue

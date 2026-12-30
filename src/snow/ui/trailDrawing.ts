@@ -1,3 +1,4 @@
+import { lanes, finish, sweep } from '../crown/layout.ts'
 import type { Mountain } from '../terrain/levels.ts'
 import { mountainLine, routes, trailColors, valleyLength } from '../terrain/trails.ts'
 export const difficulty = (i: number) => (i < 2 ? '● Easy' : i < 4 ? '■ Intermediate' : '◆ Expert')
@@ -14,27 +15,48 @@ export function draw(
   const g = canvas.getContext('2d')!
   const w = canvas.width,
     h = canvas.height
-  const start = full ? Math.floor(d / valleyLength) * valleyLength : d - 37
-  const span = full ? valleyLength : 308
-  const scale = (w - 24) / (full ? 446 : 391)
-  const origin = full ? 0 : x * 0.71
+  const crown = id === 'crown'
+  const start = full
+    ? crown
+      ? 0
+      : Math.floor(d / valleyLength) * valleyLength
+    : d - (crown ? 125 : 37)
+  const span = full ? (crown ? finish : valleyLength) : 308
+  const scale = (w - 24) / (crown ? 320 : full ? 446 : 391)
+  const origin = full ? (crown ? 25 : 0) : x * 0.71
   const screenX = (world: number) => w / 2 + (world - origin) * scale
   const screenY = (dist: number) => h - 11 - ((dist - start) / span) * (h - 22)
   const points = full ? 160 : 32
   g.clearRect(0, 0, w, h)
   g.lineJoin = g.lineCap = 'round'
   const lines = Array.from({ length: 7 }, () => new Path2D())
-  for (let j = 0; j <= points; j++) {
-    const dist = start + (span * j) / points
-    const offsets = routes(id, dist),
-      mid = mountainLine(id, dist)
-    for (let i = 0; i < 7; i++) {
-      const left = screenX(mid + offsets[i]),
-        top = screenY(dist)
-      if (j === 0) lines[i].moveTo(left, top)
-      else lines[i].lineTo(left, top)
+  // Each path has its own parameter. A single d scanline intersects
+  // the spiral up to four times and cannot describe its topology.
+  if (crown) {
+    for (const [index, branch] of [1, 2, 0].entries()) {
+      const line = lines[index]
+      const add = (u: number, v: number) => line.lineTo(screenX(u), screenY(v))
+      for (let v = 0; v <= (branch === 0 ? 1140 : finish); v += 5) add(lanes(v)[branch], v)
+      if (branch !== 0) continue
+      for (let u = -60; u <= 60; u += 3) add(u, sweep(u))
+      for (let j = 0; j <= 72; j++) {
+        const theta = (j * Math.PI) / 48
+        add(60 + 60 * Math.sin(theta), 1160 + 60 * Math.cos(theta))
+      }
+      add(0, finish)
     }
-  }
+  } else
+    for (let j = 0; j <= points; j++) {
+      const dist = start + (span * j) / points
+      const offsets = routes(id, dist),
+        mid = mountainLine(id, dist)
+      for (let i = 0; i < 7; i++) {
+        const left = screenX(mid + offsets[i]),
+          top = screenY(dist)
+        if (j === 0) lines[i].moveTo(left, top)
+        else lines[i].lineTo(left, top)
+      }
+    }
   for (const i of [5, 6, 0, 4, 1, 3, 2]) {
     const line = lines[i]
     g.lineWidth = i < 5 ? 10 : 3
@@ -58,9 +80,11 @@ export function draw(
   }
   if (full) {
     const mid = start + 0.48 * span
-    for (let i = 0; i < 5; i++) {
-      const px = screenX(mountainLine(id, mid) + routes(id, mid)[i]),
-        py = screenY(mid)
+    for (let i = 0; i < (crown ? 3 : 5); i++) {
+      const px = screenX(
+          crown ? lanes(505)[[1, 2, 0][i]] : mountainLine(id, mid) + routes(id, mid)[i],
+        ),
+        py = screenY(crown ? 505 : mid)
       g.fillStyle = trailColors[i]
       g.strokeStyle = '#fff'
       g.lineWidth = 2

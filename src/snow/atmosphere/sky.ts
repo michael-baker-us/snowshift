@@ -1,7 +1,7 @@
 import { polySky } from './polySky.ts'
 import { polyRange } from './polyRange.ts'
 import type { Landscape } from './landscape.ts'
-import { aurora, inversion } from './ranges.ts'
+import { aurora, inversion, fjord } from './ranges.ts'
 import { skyline } from './skyline.ts'
 import { cloudTextures, cloudSize } from './clouds.ts'
 import type { Sky } from '../rendering/renderTypes.ts'
@@ -217,6 +217,19 @@ export function atmosphere(
       })
       return result
     }
+    // High, windborne ice refracts sunlight into a 22-degree halo
+    // with two sundogs. Occlude the effect behind rock and storm cloud.
+    const haloLight = () => {
+      const delta = dir.sub(sun)
+      const r = delta.length()
+      const red = r.sub(0.373).abs().mul(-81).exp()
+      const blue = r.sub(0.397).abs().mul(-53).exp()
+      const dogs = delta.y.abs().mul(-36).exp()
+      return vec3(red, red.add(blue).mul(0.51), blue)
+        .mul(dogs.mul(0.33).add(0.065))
+        .mul(air.cover.oneMinus())
+        .mul(air.night.oneMinus())
+    }
     if (poly) {
       const vault = polySky(
         air,
@@ -229,7 +242,11 @@ export function atmosphere(
         curtains,
         range === 'cinder',
       )
-      return withLightning(vault, float(1), float(0.64))
+      return withLightning(
+        range === 'prism' ? vault.add(haloLight()) : vault,
+        float(1),
+        float(0.64),
+      )
     }
     const y = elevation.mul(1.42).add(0.61)
     const x = panorama
@@ -505,8 +522,14 @@ export function atmosphere(
     const skyView =
       range === 'cloudbreak'
         ? inversion(dir, layers.add(daylight), air, high, style)
-        : layers.add(daylight)
-    const view = mix(skyView, mist, fog.mul(0.42).mul(air.clear.oneMinus()))
+        : range === 'crown' && !poly
+          ? fjord(dir, layers.add(daylight), air)
+          : layers.add(daylight)
+    const view = mix(
+      range === 'prism' ? skyView.add(haloLight().mul(above)) : skyView,
+      mist,
+      fog.mul(0.42).mul(air.clear.oneMinus()),
+    )
     // Wind-sheared scud below the high cloud layer. Valley fog softens
     // the skyline progressively before it reaches the overhead deck.
     const cloudBase = colors.diffuse.mul(vec3(0.27, 0.255, 0.238))
@@ -553,7 +576,19 @@ export function atmosphere(
     const lift = miniature ? 0.033 * aspect : 0
     sunDirection(arc, hour, sun.value, bearing, lift)
     lightAt(hour, colors)
-    if (range === 'aurora') {
+    if (range === 'crown') {
+      const day = 1 - smooth(5.2, 8, Math.abs(hour - 12))
+      colors.zenith.value.lerp(tint.set(0.007, 0.066, 0.43), day * 0.58)
+      colors.horizon.value.lerp(tint.set(0.17, 0.57, 1.04), day * 0.48)
+      colors.direct.value.x *= 1 + 0.22 * day
+      colors.shadow.value.z += 0.097 * day
+      colors.fog.value.x *= 1 - 0.26 * day
+    } else if (range === 'prism') {
+      const day = 1 - smooth(5, 8.4, Math.abs(hour - 12))
+      colors.zenith.value.lerp(tint.set(0.006, 0.115, 0.19), day * 0.61)
+      colors.horizon.value.lerp(tint.set(0.56, 0.86, 0.94), day * 0.68)
+      colors.direct.value.z *= 1 + 0.14 * day
+    } else if (range === 'aurora') {
       const night = smooth(7, 9, Math.abs(hour - 12))
       colors.horizon.value.lerp(tint.set(0.014, 0.053, 0.123), night)
       colors.diffuse.value.y += night * 0.065

@@ -1,3 +1,5 @@
+import { mountain } from '../terrain/park.ts'
+import { roofHeight } from '../crown/contact.ts'
 import { batting, pileScale, pileBase, pileMip } from './batting.ts'
 import { bladeMargin } from './miniatureSnow.ts'
 import { flock } from './flock.ts'
@@ -28,6 +30,7 @@ import {
   renderGroup,
   uniform,
   smoothstep,
+  step,
   mix,
   normalize,
   cameraViewMatrix,
@@ -81,6 +84,11 @@ export function snow(
   const wedge = uniform(0).setGroup(renderGroup)
   const focus = uniform(5).setGroup(renderGroup)
   const lamps = uniform(new T.Vector3()).setGroup(renderGroup)
+  const upper = uniform(0).setGroup(renderGroup)
+  const sameFloor =
+    mountain === 'crown'
+      ? step(0.5, attribute('ao', 'float').lessThan(0).select(upper, upper.oneMinus()))
+      : float(1)
   const syncWake = (sled: Sled, distance = 5, heading = sled.yaw) => {
     // Match the actual nose in both riding and turntable poses.
     const aim = heading + sled.steering * 0.32
@@ -95,10 +103,11 @@ export function snow(
           ? Math.min(1, Math.hypot(sled.v, sled.vx) / 7) * Math.min(1, pushed)
           : 0
     }
+    upper.value = Number(sled.roof)
     contact.value.set(
       sled.x,
       sled.d,
-      1 / (1 + 2 * Math.max(0, sled.y - height(sled.x, sled.d))),
+      1 / (1 + 2 * Math.max(0, sled.y - (sled.roof ? roofHeight : height)(sled.x, sled.d))),
       sled.skiing || sled.board ? 2.25 : 1,
     )
     equipment.value.set(
@@ -126,7 +135,7 @@ export function snow(
   const oldUV = point.mul(vec2(1, -1)).sub(oldOrigin).mul(vec2(history.scaleX, history.scaleD))
   const edge = oldUV.sub(0.5).abs()
   const fade = smoothstep(0.43, 0.495, edge.x.max(edge.y)).oneMinus()
-  const mark = texture(field, wakeUV).rg.max(texture(older, oldUV).rg.mul(fade))
+  const mark = texture(field, wakeUV).rg.max(texture(older, oldUV).rg.mul(fade)).mul(sameFloor)
   const depth = mark.r
   const lip = mark.g
   // Round off the highest piles after a skid. Use the same bank
@@ -155,6 +164,7 @@ export function snow(
     .mul(density * 0.5)
     .clamp(-0.86, 0.86)
     .mul(settled.oneMinus())
+    .mul(sameFloor)
   const vertexUV = positionLocal.xz.mul(vec2(1, -1)).sub(origin).mul(texel).mul(density)
   const powder = attribute('powder', 'float')
   const frozen = attribute('ice', 'float')
@@ -166,7 +176,7 @@ export function snow(
     .level(float(4))
     .g.sub(0.82)
   const close = smoothstep(1.7, 3, positionLocal.z.negate().sub(contact.y)).oneMinus()
-  const local = texture(field, vertexUV).level(float(0))
+  const local = texture(field, vertexUV).level(float(0)).mul(sameFloor)
   const dunes = texture(detail, vec2(positionLocal.x.mul(0.061), positionLocal.z.mul(0.172)))
     .level(float(1))
     .r.sub(0.5)
@@ -238,13 +248,15 @@ export function snow(
       ? bladeMargin(lateralGap, forwardGap.negate(), equipment.z, wedge)
       : lateralGap.abs().sub(equipment.z)
   const runner = vec2(margin.mul(4.8), forwardGap.sub(equipment.w).mul(1.14))
-  const underSki = smoothstep(0.025, 1, runner.dot(runner)).oneMinus().mul(contact.z.pow(3))
+  const underSki = smoothstep(0.025, 1, runner.dot(runner))
+    .oneMinus()
+    .mul(contact.z.pow(3).mul(sameFloor))
   const offset = vec2(lateralGap.mul(0.63), forwardGap.mul(0.41)).mul(contact.w)
-  const occlusion = smoothstep(0.02, 1, offset.dot(offset)).oneMinus().mul(contact.z)
+  const occlusion = smoothstep(0.02, 1, offset.dot(offset)).oneMinus().mul(contact.z).mul(sameFloor)
   material.colorNode = tint
     .mul(style === 'poly' ? 1 : value)
     .mul(cavity.oneMinus())
-    .mul(attribute('ao', 'float'))
+    .mul(attribute('ao', 'float').abs())
     .mul(occlusion.mul(-0.49).add(1))
     .mul(underSki.mul(-0.29).add(1))
   // The red mask is spray dye. Powder softens the edge, old ruts
@@ -264,7 +276,10 @@ export function snow(
     .mul(old.mul(-0.38).add(1))
     .clamp()
   const frostLine = smoothstep(0.75, 0.94, scoured.r.add(fine.mul(0.7)))
-  const blue = mix(vec3(0.116, 0.405, 0.61), vec3(0.77, 0.94, 1), frostLine.mul(0.72))
+  const blue =
+    mountain === 'crown'
+      ? mix(vec3(0.009, 0.38, 0.59), vec3(0.38, 1, 1), frostLine)
+      : mix(vec3(0.116, 0.405, 0.61), vec3(0.77, 0.94, 1), frostLine.mul(0.72))
   material.colorNode = material.colorNode
     .mul(mix(vec3(1), vec3(0.007, 0.26, 0.77), ink))
     .mul(old.mul(-0.155).add(1))
@@ -386,6 +401,23 @@ export function snow(
     .add(air.spill)
     .add(amber.mul(air.lampStrength).mul(air.porch.w))
     .add(floodLight(air).mul(material.colorNode as T.Node<'vec3'>))
+  if (mountain === 'crown') {
+    // Expose the same bedrock on steep cuts as in the rock windows.
+    const bare = smoothstep(0.62, 0.79, normalWorldGeometry.y.add(grain.g.mul(0.052))).oneMinus()
+    const basalt = mix(vec3(0.036, 0.041, 0.104), vec3(0.135, 0.21, 0.34), grain.g)
+    const frost = vec3(0.014, 0.32, 0.43).mul(ice).mul(air.diffuse)
+    // Hard-packed lanes meet on one continuous snowfield at the Switchyard.
+    const distance = positionWorld.z.negate()
+    const glaze = smoothstep(0.04, 0.31, frozen)
+      .mul(smoothstep(504, 540, distance))
+      .mul(smoothstep(667, 705, distance).oneMinus())
+    material.colorNode = mix(material.colorNode as T.Node<'vec3'>, basalt, bare).mul(
+      mix(vec3(1), vec3(0.32, 0.6, 0.86), glaze),
+    )
+    material.emissiveNode = (material.emissiveNode as T.Node<'vec3'>)
+      .mul(bare.mul(-0.89).add(1))
+      .add(frost)
+  }
   const pile = { contact, equipment, wadding, motion, shear, wedge }
   if (style !== 'original') {
     material.outputNode = snowArt(style, air, {

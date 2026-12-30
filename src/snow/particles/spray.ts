@@ -1,8 +1,9 @@
+import { roofHeight, roofGrade } from '../crown/contact.ts'
 import type { SnowWake } from '../surface/wake.ts'
 import { powderFlow, type Breeze } from './flow.ts'
 import type { Sled } from '../physics/sled.ts'
 import type { Runner } from '../types.ts'
-import { blanket, grade, height, powderDepth } from '../terrain/heightfield.ts'
+import { blanket, grade, height, particleFloor, powderDepth } from '../terrain/heightfield.ts'
 import { clamp, random } from '../../shared/math.ts'
 
 export type Emission = ReturnType<typeof launch>
@@ -56,7 +57,7 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
   const reversing = s.brakeEdge * blade.side < 0
   const side = reversing && bite > 0.34 ? -blade.side : blade.side
   const deflect = reversing ? clamp(Math.abs(bite - 0.34) / 0.34, 0, 1) : 1
-  const [gx, gd] = grade(blade.x, blade.d)
+  const [gx, gd] = (s.roof ? roofGrade : grade)(blade.x, blade.d)
   const c = Math.cos(blade.yaw ?? s.yaw)
   const t = Math.sin(blade.yaw ?? s.yaw)
   const reach = s.ride.reach - 0.14 - Math.abs(s.stride.boardContact)
@@ -67,7 +68,7 @@ export function launch(s: Sled, blade: Runner, impact = 0) {
   return {
     x: blade.x + dx,
     d: blade.d + dd,
-    y: height(blade.x, blade.d) + blanket(blade.depth) + gx * dx + gd * dd,
+    y: (s.roof ? roofHeight : height)(blade.x, blade.d) + blanket(blade.depth) + gx * dx + gd * dd,
     c,
     t,
     reach: reach - tail,
@@ -99,7 +100,7 @@ export function trackSpray(s: Sled, side: number, impact = 0) {
   const e = launch(s, s.track, impact)
   e.x += 0.69 * e.t
   e.d -= 0.69 * e.c
-  e.y = height(e.x, e.d) + blanket(s.track.depth)
+  e.y = (s.roof ? roofHeight : height)(e.x, e.d) + blanket(s.track.depth)
   e.side = side
   e.reach = 0.115
   e.offset = 0.086
@@ -239,7 +240,8 @@ export function powderCloud(capacity: number, trailSlots = 0) {
         p.x += p.vx * dt
         p.d += p.v * dt
         p.y += p.vy * dt
-        const floor = height(p.x, p.d) + blanket(powderDepth(p.x, p.d)) + wake.offset(p.x, p.d)
+        const floor =
+          particleFloor(p.x, p.d, p.y) + blanket(powderDepth(p.x, p.d)) + wake.offset(p.x, p.d)
         if (p.y < floor + 0.035) {
           // Spread along the ground instead of accumulating downward speed.
           p.y = floor + 0.035

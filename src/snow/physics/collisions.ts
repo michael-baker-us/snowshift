@@ -1,3 +1,4 @@
+import { roofHeight } from '../crown/contact.ts'
 import { clamp, mix, smooth, sq } from '../../shared/math.ts'
 import type { Prop, Impact } from '../types.ts'
 import { inPark, parkFence } from '../terrain/park.ts'
@@ -110,7 +111,7 @@ export function collide(
     separation -= overlap
     sled.x += nx * overlap
     sled.d += nd * overlap
-    sled.y = Math.max(sled.y, height(sled.x, sled.d))
+    sled.y = Math.max(sled.y, (sled.roof ? roofHeight : height)(sled.x, sled.d))
     const closing = -(nx * sled.vx + nd * sled.v)
     // At walking pace step sideways or walk the track around the
     // obstruction. Holding the other edge chooses the exit side.

@@ -1,3 +1,4 @@
+import { roofHeight } from '../crown/contact.ts'
 import { approach, clamp, unit } from '../../shared/math.ts'
 import type { Sled } from '../physics/sled.ts'
 import { blanket, height, penetration } from '../terrain/heightfield.ts'
@@ -73,7 +74,7 @@ export class RiderMotion {
       const horizon = Math.min(0.17, 3 / speed)
       const dx = s.vx * horizon,
         dd = s.v * horizon
-      bump = height(s.x + dx, s.d + dd) - (s.y + dx * gx + dd * gd)
+      bump = (s.roof ? roofHeight : height)(s.x + dx, s.d + dd) - (s.y + dx * gx + dd * gd)
     }
     const plow = (left.plow + right.plow) * 0.5
     const pressure = clamp(3.8 * bump + 0.32 * plow - 0.22 * s.unload, -0.64, 1)

@@ -3,7 +3,7 @@ import type { SnowWake } from '../surface/wake.ts'
 import type { WindField } from '../atmosphere/wind.ts'
 import type { Sled } from '../physics/sled.ts'
 import * as T from 'three/webgpu'
-import { blanket, height, powderDepth } from '../terrain/heightfield.ts'
+import { blanket, particleFloor, powderDepth } from '../terrain/heightfield.ts'
 import { random } from '../../shared/math.ts'
 
 interface Fragment extends PowderSource {
@@ -72,7 +72,7 @@ export function clumps(
         fragments.push({
           x,
           d,
-          y: height(x, d) + blanket(e.depth) + 0.05,
+          y: particleFloor(x, d, e.y) + blanket(e.depth) + 0.05,
           vx,
           v,
           vy: kick + e.gx * vx + e.gd * v,
@@ -118,7 +118,8 @@ export function clumps(
           p.y += p.vy * dt
           p.spin += (p.vx + 0.4 * p.v) * dt * 4
         }
-        const floor = height(p.x, p.d) + blanket(powderDepth(p.x, p.d)) + wake.offset(p.x, p.d)
+        const floor =
+          particleFloor(p.x, p.d, p.y) + blanket(powderDepth(p.x, p.d)) + wake.offset(p.x, p.d)
         const floorSpeed = dt > 0 ? (floor - (p.floor ?? floor)) / dt : 0
         p.floor = floor
         if (p.shedAt !== Infinity && !p.bounced && !p.landed && dt > 0) {

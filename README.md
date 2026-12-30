@@ -6,7 +6,7 @@
 
 <img src="docs/runs/styles.jpg" width="760" alt="A skier in red carves beneath a gondola in Original, past a blue peak in Painterly, into a Pixel art sunset, beside a glowing cabin in Miniature and through sunlit peaks in Poly.">
 
-Free roam on skis, a snowboard or a snowmobile, or [race Prism Plunge](https://michael-baker-us.github.io/snowshift/?home=prism). Tap a clip to start with the same rider, art style, weather and light.
+Free roam on skis, a snowboard or a snowmobile, or race [Prism Plunge](https://michael-baker-us.github.io/snowshift/?home=prism) and [Hollow Crown](https://michael-baker-us.github.io/snowshift/?home=crown). Tap a clip to start with the same rider, art style, weather and light.
 
 [![Original. A skier links sweeping turns beneath the gondolas in light flurries.](docs/runs/original.gif)][original]
 [![Painterly. A skier grabs a ski over a ridge and carves the other way on landing.](docs/runs/painterly.gif)][painterly]
@@ -36,6 +36,10 @@ Tap the **equipment** icon or press **4** to switch between skis, snowboard and 
 Choose **Prism Plunge → Race** for a 1.24-mile alpine time trial. The clock starts at the first arch. Follow blue or red flags around the ravines, or carry speed between the yellow double diamonds to jump them. Green poles mark two lower trails that cross beneath the jumps. You can leave the marked runs anywhere.
 
 Your best time and splits are saved on this device for each rider. Change riders during a race to set a mixed time.
+
+## ♦♦ Hollow Crown
+
+Start on the left to cross Crown Gate, stay in the middle to ride under it, or drop right into the ice gully. At the X, take the right exit over the ice tunnel. Stay high on the left, cross the last bridge and carve right around the spire to pass beneath the same bridge. Only the start and finish count.
 
 ## Run locally
 

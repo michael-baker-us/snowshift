@@ -1,3 +1,4 @@
+import { deck, high, crownIce } from '../crown/layout.ts'
 import { mountainHeight, mountainLine, shoulderRise, trailGap } from './trails.ts'
 import { clamp, mix, smooth, sq } from '../../shared/math.ts'
 import { crossing, lipWidth, raceHeight, routeDistance, ravine } from '../prism/route.ts'
@@ -21,6 +22,7 @@ export function powderDepth(
   u = x - center(d),
   lane = inPrism ? routeDistance(x, d) : mountain ? trailGap(mountain, u, d) : Math.abs(u),
 ) {
+  if (mountain === 'crown') return 0.065 + 0.69 * smooth((lane - 5) / 9)
   if (inPrism) {
     // The approaches and landing zones are packed. The open shoulders
     // collect powder, with the same resistance as the other mountains.
@@ -47,6 +49,7 @@ export function powderDepth(
 // Wind strips shallow cover from exposed ribs. The same world-space
 // field drives the streamed piste, the loaded edges and their sound.
 export function surfaceIce(x: number, d: number, depth: number) {
+  if (mountain === 'crown') return crownIce(x, d)
   if (inPrism) return ravine(x, d)
   if (!mountain || d < 40 || depth >= 0.32) return 0
   const shift =
@@ -118,4 +121,15 @@ export function grade(x: number, d: number, plantedGear = false) {
     (height(x + 0.62, d) - height(x - 0.62, d)) / 1.24,
     (height(x, mid + 0.94) - height(x, mid - 0.94)) / 1.88,
   ]
+}
+
+export function particleFloor(x: number, d: number, y: number) {
+  if (mountain === 'crown') {
+    const a = deck(x, d)
+    if (a) {
+      const roof = high(a, x, d)
+      if (y >= roof - 0.8) return roof
+    }
+  }
+  return height(x, d)
 }

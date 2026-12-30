@@ -1,3 +1,5 @@
+import { nearAngle } from '../crown/layout.ts'
+import { roofHeight } from '../crown/contact.ts'
 import { projectFlow } from './optics.ts'
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { approach, clamp, mix, smooth } from '../../shared/math.ts'
@@ -90,10 +92,10 @@ export function chaseCamera(camera: PerspectiveCamera) {
   // Keep a diagonal view across the slope. Lead the path of travel, so
   // pivoting into switch or spinning in the air never swings the view.
   function overhead(s: Sled, zoom: number, portrait: number, time: number, reduced: boolean) {
-    const heading = reduced ? 0 : direction
+    const heading = reduced ? s.frame : direction
     // On a narrow screen, turn farther into a traverse. Keep the rider
     // slightly inside the turn so a right-hand exit stays in frame.
-    const yaw = -0.67 + 0.36 * portrait + heading * (0.43 + 0.45 * portrait)
+    const yaw = -0.67 + 0.36 * portrait + s.frame + (heading - s.frame) * (0.43 + 0.45 * portrait)
     const aim = yaw + clamp((heading - yaw) * (1 - 0.5 * portrait), 0.06, 1.05)
     // At speed bring the near snow closer and open up the sightline
     // downhill. Leave room for the landing as the rider rises.
@@ -141,15 +143,17 @@ export function chaseCamera(camera: PerspectiveCamera) {
     const anticipation = clamp(lateral * 0.006 + intent * 0.016, -0.087, 0.087) * motion
     lead = approach(lead, reduced ? 0 : anticipation, 9, dt)
     // Swing behind a traverse, independent of any spin or switch stance.
-    const bearing = Math.atan2(s.vx, Math.max(4, s.v))
-    const heading = bearing * (reduced ? 0.3 : 0.57)
-    orbit = approach(orbit, heading * motion, 6.2, dt)
+    const bearing = s.frame
+      ? nearAngle(Math.atan2(s.vx, s.v), s.frame)
+      : Math.atan2(s.vx, Math.max(4, s.v))
+    const heading = (bearing - s.frame) * (reduced ? 0.3 : 0.57)
+    orbit = approach(orbit, s.frame + heading * motion, 6.2, dt)
     skim = reduced ? 0 : approach(skim, s.passBy, 13, dt)
     // Let the knees take the impact before the camera follows them.
     dip = reduced ? 0 : approach(dip, touchdown, 17, dt)
     touchdown = reduced ? 0 : touchdown * Math.exp(-dt * 9)
     // Let the vehicle move vertically in frame on takeoff and soak up landings.
-    const rise = Math.max(0, s.y - height(s.x, s.d))
+    const rise = Math.max(0, s.y - (s.roof ? roofHeight : height)(s.x, s.d))
     const flight = clamp(rise * 0.78, 0, 1)
     anchorY = approach(
       anchorY,
@@ -160,7 +164,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
     lens.update(s, portrait, flight, reduced, dt)
     camRoll = approach(camRoll, reduced ? 0 : -s.edge * (0.032 + lens.rush * 0.021), 5, dt)
     shake = reduced ? 0 : shake * Math.exp(-dt * 8)
-    direction = approach(direction, bearing * motion, 3.8, dt)
+    direction = approach(direction, s.frame + (bearing - s.frame) * motion, 3.8, dt)
     // Keep the skier and the converging tracks in the bottom half of a
     // portrait frame. Pull back for landings and aerial rotation.
     const close = styled && human && !inPark ? portrait * (1 - lens.lift) : 0
@@ -176,7 +180,10 @@ export function chaseCamera(camera: PerspectiveCamera) {
     trickFocus = approach(trickFocus, show, show > trickFocus ? 7 : 5, dt)
     // In flight follow the arc gently. Avoid pitching down at the
     // knuckle when the terrain rolls away underneath the rider.
-    const ahead = height(s.x + Math.sin(orbit) * 13, s.d + Math.cos(orbit) * 13)
+    const ahead = (s.roof ? roofHeight : height)(
+      s.x + Math.sin(orbit) * 13,
+      s.d + Math.cos(orbit) * 13,
+    )
     const gradeLook = 0.312 + clamp((s.y - ahead - 4) * 0.026, -0.1, 0.16)
     // A steep in-run should open onto the valley. At the apex, look
     // down the flight path so the painted landing comes into view.
@@ -219,7 +226,7 @@ export function chaseCamera(camera: PerspectiveCamera) {
     const camX = s.x - lag + shoulder - reach * Math.sin(orbit) - 0.16 * skim
     const camY = Math.max(
       anchorY + up - (human ? 0.19 * dip : 0.16 * touchdown),
-      height(camX, s.d - back) + 1.1 - 0.35 * lens.rush,
+      (s.roof ? roofHeight : height)(camX, s.d - back) + 1.1 - 0.35 * lens.rush,
     )
     camera.position.set(
       camX + shake * (human ? 0.046 * Math.sin(43 * time) : 0.1 * Math.sin(102 * time)),
@@ -228,7 +235,9 @@ export function chaseCamera(camera: PerspectiveCamera) {
     )
     camera.rotation.set(
       -look - railView * 0.044 + close * 0.017 - (reduced ? 0 : 0.1 * s.fall),
-      -Math.atan2(s.x - camX + shoulder, back) - lead + Math.atan2(shoulder, back) * 0.81,
+      -Math.atan2(s.x - camX + shoulder, back) -
+        lead +
+        Math.atan2(shoulder, s.frame ? reach : back) * 0.81,
       camRoll - skim * 0.036,
       'YXZ',
     )

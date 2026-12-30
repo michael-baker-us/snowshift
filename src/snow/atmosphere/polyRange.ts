@@ -1,11 +1,12 @@
+import { fjord } from './ranges.ts'
 import * as T from 'three/webgpu'
 import { attribute, cameraPosition, mix, sin, positionLocal, smoothstep, vec3 } from 'three/tsl'
 import { random, unit } from '../../shared/math.ts'
 import type { Air } from './weather.ts'
-import type { Mountain } from '../terrain/levels.ts'
+import type { Landscape } from './landscape.ts'
 
 type Point = { angle: number; height: number }
-type Range = Mountain | null
+type Range = Landscape['range']
 
 // Each summit fans out into rock ribs. Keep deep saddles along the path of
 // the sun so the three ridgelines remain readable from the chase camera.
@@ -13,6 +14,38 @@ function profile(angle: number, layer: number, range: Range) {
   const a = angle * (range === 'cinder' ? -1 : 1)
   const tooth = (center: number, rise: number, left: number, right: number) =>
     rise - Math.abs(a - center) * (a < center ? left : right)
+  if (range === 'crown') {
+    const stacks = Math.max(
+      tooth(-0.25, 0.094, 2.35, 3.4),
+      tooth(-0.307, 0.063, 2.3, 3.1),
+      tooth(-0.17, 0.017, 3.6, 4.1),
+      tooth(0.17, -0.089, 6, 4.5),
+      tooth(0.32, 0.119, 1.94, 1.34),
+      tooth(0.39, 0.087, 1.83, 1.96),
+    )
+    const isles = -0.134 + 0.039 * Math.sin(24 * a + layer) + 0.021 * Math.cos(9 * a)
+    return (
+      (layer === 0 ? Math.max(stacks, isles) : isles - 0.052 * layer) + 0.005 * Math.cos(123 * a)
+    )
+  }
+  if (range === 'prism') {
+    if (layer > 0) {
+      // Hanging ice shelves recede towards the V between the high peaks.
+      // Offset the terrace breaks so their lips never form parallel bands.
+      const rib = 0.043 * Math.cos(13 * a + 2.1 * layer) + 0.024 * Math.cos(37 * a - layer)
+      const cut = 0.081 * (1 - unit(Math.abs(a + 0.015) * 5))
+      return -0.021 - 0.076 * layer - cut + rib + 0.014 * Math.sin(83 * a)
+    }
+    const massif = Math.max(
+      tooth(-0.246, 0.207, 1.05, 1.32),
+      tooth(-0.35, 0.114, 1.36, 1.86),
+      tooth(-0.113, 0.013, 1.43, 2.05),
+      tooth(0.209, 0.158, 1.76, 0.81),
+      tooth(0.145, 0.051, 1.46, 2.24),
+      tooth(0.58, 0.118, 0.96, 1.24),
+    )
+    return Math.max(massif, -0.13 + 0.048 * Math.cos(26 * a)) + 0.009 * Math.sin(185 * a)
+  }
   const peak = range === 'cloudbreak' ? 0.125 : range === 'cinder' ? 0.172 : 0.078
   const crest = Math.max(
     tooth(0.151, peak, 0.91, 1.17),
@@ -38,7 +71,17 @@ function profile(angle: number, layer: number, range: Range) {
 // carries its own facing and amount of rock exposed beneath the snowline.
 export function ridgeGeometry(range: Range) {
   const rand = random(
-    range === 'aurora' ? 222 : range === 'cinder' ? 442 : range === 'cloudbreak' ? 152 : 954,
+    range === 'crown'
+      ? 716
+      : range === 'prism'
+        ? 748
+        : range === 'aurora'
+          ? 222
+          : range === 'cinder'
+            ? 442
+            : range === 'cloudbreak'
+              ? 152
+              : 954,
   )
   const positions: number[] = [],
     facets: number[] = []
@@ -128,6 +171,7 @@ export function polyRange(air: Air, range: Range) {
     const tops = air.diffuse.mul(mix(vec3(0.51, 0.69, 0.81), vec3(2.09, 1.88, 1.024), band))
     ridges = mix(ridges, tops, sea.mul(air.storm.oneMinus()))
   }
+  if (range === 'crown') ridges = fjord(dir, ridges, air)
   ridges = mix(ridges, air.fog, air.storm.mul(0.51))
   const valley = smoothstep(-0.16, 0.154, dir.y).mul(-0.45).add(1.06)
   const haze = air.hazeAmount.mul(valley).add(air.cover.mul(0.18)).clamp()

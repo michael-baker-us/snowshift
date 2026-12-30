@@ -95,3 +95,19 @@ export function inversion(
   const lit = mix(air.fog, air.diffuse.mul(vec3(1.85, 1.49, 1.13)), smoothstep(0.06, 0.65, roll))
   return mix(sky, lit, layer)
 }
+
+// Sheltered water below the volcanic stacks. Horizontal wind streaks
+// compress with distance. Keep the same waterline under the Poly mesh.
+export function fjord(dir: Node<'vec3'>, sky: Node<'vec3'>, air: Air) {
+  const phase = dir.x.mul(24).add(dir.z.mul(13))
+  const shore = dir.y.add(sin(phase).mul(0.005)).add(sin(phase.mul(2.4)).mul(0.003))
+  const depth = smoothstep(-0.21, -0.095, shore)
+  const wave = sin(dir.y.mul(560).add(air.clock.mul(0.52)).add(phase.mul(6).sin().mul(3.4)))
+  const water = air.diffuse.mul(mix(vec3(0.026, 0.26, 0.42), vec3(0.26, 0.66, 0.83), depth))
+  const glint = wave.max(0).pow(11).mul(0.018).mul(air.solar)
+  return mix(
+    sky,
+    water.add(glint).add(air.fog.mul(0.23)),
+    smoothstep(-0.177, -0.161, shore).oneMinus(),
+  )
+}

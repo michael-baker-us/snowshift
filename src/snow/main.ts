@@ -64,7 +64,10 @@ const map = guide(
     if (state === 'paused') start()
   },
 )
-const race = level === 'prism' && !preview ? scoreboard(restart) : undefined
+const race =
+  (level === 'prism' || level === 'crown') && !preview
+    ? scoreboard(restart, level === 'crown')
+    : undefined
 if (race) {
   race.reset()
   el('#start').firstChild!.textContent = 'Race '

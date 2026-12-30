@@ -1,10 +1,12 @@
+import { mountain, inPrism } from '../terrain/park.ts'
 import * as T from 'three/webgpu'
 import { random } from '../../shared/math.ts'
 
 // One mesh per species. The ridges and valleys of each folded bough run
 // through the snow, the exposed band of needles and the shaded underside.
 export function polyPine(winter: boolean, variant = 0) {
-  const rand = random(2387 + variant)
+  const coastal = mountain === 'crown'
+  const rand = random((coastal ? 377 : inPrism ? 539 : 2387) + variant)
   const positions: number[] = []
   const colors: number[] = []
   const tint = new T.Color()
@@ -27,13 +29,13 @@ export function polyPine(winter: boolean, variant = 0) {
     face(p, q, r, 0x663b46, 1)
     face(q, s, r, 0x663b46, 1)
   }
-  const count = [6, 5, 7][variant]
+  const count = [6, 5, 7][variant] + (coastal ? -2 : inPrism ? 2 : 0)
   const arms = [7, 6, 5][variant]
-  const width = [2.57, 2.36, 2.1][variant]
+  const width = [2.57, 2.36, 2.1][variant] * (coastal ? 1.13 : inPrism ? 0.83 : 1)
   const fir = [0x086065, 0x07565f, 0x115171][variant]
   for (let j = 0; j < count; j++) {
     const t = j / (count - 1)
-    const low = 1.31 + t * 6.04 + rand() * 0.22
+    const low = 1.31 + (coastal ? 1.15 * (1 - t) : 0) + t * 6.04 + rand() * 0.22
     const radius = width * (1 - 0.643 * t)
     const phase = j * 2.4 + variant + rand() * 0.55
     const top = new T.Vector3((rand() - 0.5) * 0.42, low + 3.35 + (1 - t) * 0.04, 0)

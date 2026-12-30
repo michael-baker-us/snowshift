@@ -1,3 +1,4 @@
+import { roofGrade, roofHeight } from '../crown/contact.ts'
 import { approach, clamp, mix, smooth } from '../../shared/math.ts'
 import { spotsRail } from './grind.ts'
 import { inPark, railSlope } from '../terrain/park.ts'
@@ -37,7 +38,7 @@ export function alignToTerrain(sled: Sled, { cosine, sine }: Contact) {
     ? sled.slope!
     : inPark && !sled.motor && !sled.fallen && spotsRail(sled, reach)
       ? railSlope
-      : grade(sled.x + reach * sled.vx, sled.d + reach * sled.v)
+      : (sled.roof ? roofGrade : grade)(sled.x + reach * sled.vx, sled.d + reach * sled.v)
   const surfacePitch = Math.atan(fall * Math.cos(yaw) - bank * Math.sin(yaw))
   const ballistic = Math.atan2(sled.vy, Math.max(4, sled.v))
   // Cancelling a trick clears its landing prediction. Use the actual
@@ -45,7 +46,7 @@ export function alignToTerrain(sled: Sled, { cosine, sine }: Contact) {
   const align = sled.ground
     ? 1
     : sled.fallen
-      ? smooth(1 - (sled.y - height(sled.x, sled.d)) / 1.6)
+      ? smooth(1 - (sled.y - (sled.roof ? roofHeight : height)(sled.x, sled.d)) / 1.6)
       : 1 - clamp((sled.air.remaining - 0.05) / 0.31, 0, 1)
   sled.pitch = approach(sled.pitch, mix(ballistic, surfacePitch, align), 5 + align * 14, tick)
   sled.roll = approach(
@@ -68,7 +69,13 @@ export function updateRunners(
       blade.x -= ride.axle * sine
       blade.d += ride.axle * cosine
     }
-    blade.depth = sled.motor ? powderDepth(blade.x, blade.d) : blade.side < 0 ? left : right
+    blade.depth = sled.roof
+      ? 0.065
+      : sled.motor
+        ? powderDepth(blade.x, blade.d)
+        : blade.side < 0
+          ? left
+          : right
     // Tail slip includes the sideways sweep behind the centre of mass.
     blade.yaw = sled.gearYaw + blade.side * sled.wedge + sled.steering
     blade.slip = sideSlip + sled.turnRate * ride.reach * 0.615 + blade.side * sled.v * sled.wedge
@@ -114,7 +121,7 @@ export function updateRunners(
     track.x = sled.x + 0.575 * sine
     track.d = sled.d - 0.575 * cosine
     track.yaw = sled.yaw
-    track.depth = powderDepth(track.x, track.d)
+    track.depth = sled.roof ? 0.065 : powderDepth(track.x, track.d)
     track.load = sled.ground ? 1.29 + sled.compression * 0.6 : 0
     track.slip = sideSlip + 0.575 * sled.turnRate
     track.churn = clamp(

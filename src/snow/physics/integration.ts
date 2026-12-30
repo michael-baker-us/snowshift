@@ -35,7 +35,9 @@ export function integrate(sled: Sled, [gx, gd]: number[], contact: Contact, inpu
       (ride.cap - 6 * sled.powder) * traction * (1 + sled.slash * (sled.motor ? 0.22 : 0.38))
     // Pressure steers the actual travel direction, even while the upper
     // body is catching up. Ease off as the skis turn up the mountain.
-    const sideAngle = Math.sign(sled.steer) * bearing
+    const headingOnSlope = bearing - sled.frame
+    const lateral = sled.frame ? speed * Math.sin(headingOnSlope) : sled.vx
+    const sideAngle = Math.sign(sled.steer) * headingOnSlope
     const across = smooth((sideAngle - (inPark ? 0.76 : 1.12)) / 0.63)
     // Releasing pressure ends the cut before the rider finishes standing up.
     const straighten = input.straighten && !input.turn
@@ -56,15 +58,15 @@ export function integrate(sled: Sled, [gx, gd]: number[], contact: Contact, inpu
     // Neutral means glide along the current velocity. Resist gravity
     // across the runners while allowing full acceleration along them.
     // Steep banks, powder and near-stalls still wash the edge downhill.
-    const traverse = smooth((Math.abs(bearing) - 0.64) / 0.78)
+    const traverse = smooth((Math.abs(headingOnSlope) - 0.64) / 0.78)
     const hold = smooth((speed - 3) / 6) * (1 - traverse) * traction * (1 - 0.46 * sled.powder)
     const crossSlope = (gravity * (gx * sled.v - gd * sled.vx)) / Math.max(1, speed)
     // Near straight, damp small lateral drift. At low speeds a loaded
     // edge skids more readily than a flat ski.
-    const carry = smooth((speed - 3 - 9 * weight) / 6) * smooth(Math.abs(sled.vx) / 1.2)
+    const carry = smooth((speed - 3 - 9 * weight) / 6) * smooth(Math.abs(lateral) / 1.2)
     const resistance = mix(1.32, 0.09 + 0.16 * sled.powder + 0.88 * traverse, carry)
     const scrub =
-      sled.vx *
+      lateral *
       biteOnIce *
       (straighten
         ? 5 + 1.25 * smooth((speed - 12) / 8)
@@ -75,10 +77,10 @@ export function integrate(sled: Sled, [gx, gd]: number[], contact: Contact, inpu
     const bankForce = 5 * sled.powder * traction
     // Reward an intentional edge change across a fast traverse. Fade
     // out as the line straightens and keep the same traction ceiling.
-    const counter = smooth(-bearing * sled.steer * 1.6)
+    const counter = smooth(-headingOnSlope * sled.steer * 1.6)
     const redirect =
       !sled.motor && turn * sled.steer > 0
-        ? smooth(-bearing * turn * 3) * smooth((speed - 6) / 10)
+        ? smooth(-headingOnSlope * turn * 3) * smooth((speed - 6) / 10)
         : 0
     const force =
       (cap + bankForce) *

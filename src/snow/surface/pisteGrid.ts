@@ -1,6 +1,6 @@
 import { BufferAttribute, type BufferGeometry, type Frustum } from 'three/webgpu'
 import { length, pisteOffsets } from '../terrain/course.ts'
-import { inPark, inPrism } from '../terrain/park.ts'
+import { inPark, inPrism, mountain } from '../terrain/park.ts'
 
 // Keep the same samples under every jump, rail, spectator and tree on
 // the banks. Beyond them the park is an unrideable, nearly linear slope.
@@ -15,7 +15,7 @@ const raceOffsets = pisteOffsets.map((_, i) => {
   return Math.sign(u) * (Math.abs(u) * 0.75 + Math.max(0, Math.abs(u) - 72) * 3.7)
 })
 export function snowColumns() {
-  if (inPrism) return raceOffsets
+  if (inPrism || mountain === 'crown') return raceOffsets
   return inPark ? parkOffsets : pisteOffsets
 }
 

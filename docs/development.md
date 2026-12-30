@@ -27,7 +27,7 @@ Desktop multisampling is reserved for viewports up to 1.8 million CSS pixels at 
 
 Lite activates with `?lite`, a data saver request, or a browser reporting four or fewer logical processors or 4 GB of memory or less. [Processor count](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/hardwareConcurrency) and [memory](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/deviceMemory) are optional hints. Frame times drive [resolution adjustments](../src/game/quality.ts) during a ride. Phones retain the measured scale between looks and defer resizing through takeoff, flight, rails and landing. Resolution recovers up to the starting budget.
 
-All six courses are available in Lite. Below 21 FPS, Lite can try rendering below 86% of its starting width and height. Each such step has to gain at least 2 FPS in the next 1.2-second sample. Otherwise Lite restores the previous scale and waits for full resolution before retrying that step.
+All seven courses are available in Lite. Below 21 FPS, Lite can try rendering below 86% of its starting width and height. Each such step has to gain at least 2 FPS in the next 1.2-second sample. Otherwise Lite restores the previous scale and waits for full resolution before retrying that step.
 
 On mobile, reopening an interrupted level load within two minutes tries WebGL 2 in Original at Lite resolution if the tab retained session storage. This recovery profile prioritizes smaller buffers and skips the FPS gain check. A second interruption offers Retry and Home. Use `?level=pass&webgl&lite` for that recovery profile.
 
@@ -46,6 +46,7 @@ Within a ride, [main](../src/snow/main.ts) owns the UI and run state, [world](..
 | Handling and impacts | [Sled.step](../src/snow/physics/sled.ts) runs at 120 Hz. Follow it into [takeoff and landing](../src/snow/physics/flight.ts), [velocity and drag](../src/snow/physics/integration.ts), [collisions](../src/snow/physics/collisions.ts) and [ski, board and track contact](../src/snow/physics/runners.ts). |
 | Rider appearance and movement | [Rig](../src/snow/rider/rig.ts) builds the model and [materials](../src/snow/rider/riderMaterials.ts) once. [Rider](../src/snow/rider/rider.ts) samples [stance](../src/snow/rider/stance.ts) and poses the [body](../src/snow/rider/body.ts), [legs](../src/snow/rider/legs.ts) and [arms](../src/snow/rider/arms.ts). [Snowmobile](../src/snow/rider/snowmobile.ts) handles the machine. |
 | Mountain shape and routes | [Terrain](../src/snow/terrain/) defines the height field, trails, park features and obstacle placement. The simulation, trail map and scenery share these coordinates. |
+| Hollow Crown time trial | [Layout](../src/snow/crown/layout.ts) supplies the snowfield, bounded upper floors, soffits, switchback and map. [Contact](../src/snow/crown/contact.ts) selects a support surface after integration. The [clock](../src/snow/crown/clock.ts) observes the two timing planes and never drives the rider. Records use `snowshift.crown.v1.*`. |
 | Prism Plunge time trial | [Route](../src/snow/prism/route.ts) defines the fixed course used by [physics and timing](../src/snow/prism/trial.ts), the snow mesh and [track geometry](../src/snow/prism/track.ts). [Scoreboard](../src/snow/prism/score.ts) saves splits locally. Bump the storage key version after changes that invalidate old times. |
 | Snow and tracks | [Surface](../src/snow/surface/) builds [distant tiles](../src/snow/surface/piste.ts) and the [close surface](../src/snow/surface/surface.ts). [Wake](../src/snow/surface/wake.ts) records displaced snow. [Particles](../src/snow/particles/) handle airborne snow and spray. |
 | Trees, buildings and lifts | [Forest](../src/snow/scenery/forest.ts) streams scenery. [Crowns](../src/snow/scenery/crowns.ts), [materials](../src/snow/scenery/forestMaterials.ts) and [instance batches](../src/snow/scenery/forestBatches.ts) control geometry, shading and drawing. |
@@ -72,7 +73,7 @@ npm run bench -- --pages --live --park --sustained --retina
 npm run bench -- --pages --snow
 ```
 
-The smoke test covers the menu, previews, Gear, all six courses and live switches in fresh WebKit and Chromium sessions. The benchmarks check Summit Park in desktop WebKit and full-speed runs on each mountain in mobile WebKit. Add `--pages` to any benchmark to use GitHub Pages directly. The URL printed at startup identifies the target.
+The smoke test covers the menu, previews, Gear, all seven courses and live switches in fresh WebKit and Chromium sessions. The benchmarks check Summit Park in desktop WebKit and full-speed runs on each mountain in mobile WebKit. Add `--pages` to any benchmark to use GitHub Pages directly. The URL printed at startup identifies the target.
 
 ## Verify
 
@@ -106,7 +107,7 @@ npm run bench -- --park
 npm run bench -- --live --park --sustained --retina
 ```
 
-The snow benchmark rides all six courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records median, 95th and 99th percentile frame intervals after warmup, plus frames over 33.3 ms. WebGPU captures draw calls, estimated triangles across all passes and the 99th percentile of bytes sent through `GPUQueue.writeBuffer` per frame. The load benchmark reports encoded resource sizes and cumulative WebGPU allocation requests through the first four frames. Driver memory and browser overhead are excluded. Compare runs on the same hardware at the same render size.
+The snow benchmark rides all seven courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records median, 95th and 99th percentile frame intervals after warmup, plus frames over 33.3 ms. WebGPU captures draw calls, estimated triangles across all passes and the 99th percentile of bytes sent through `GPUQueue.writeBuffer` per frame. The load benchmark reports encoded resource sizes and cumulative WebGPU allocation requests through the first four frames. Driver memory and browser overhead are excluded. Compare runs on the same hardware at the same render size.
 
 The [ride benchmark](../scripts/rideBench.ts) enters through the live menu in mobile WebKit. It cycles five styles on every mountain and varies weather, time, rider, wind, camera, zoom, steering and movement. Use `--desktop` for Chromium or `--retina` for desktop WebKit. Add `--webgl` or `--lite` to check lower tiers. The standard run holds 175 scenarios for 1.6 seconds each. The `--all-presets` stress run visits all 3,675 mountain, style, weather, rider and lighting combinations for 80 ms each. This tests rapid changes. Use `--ms=5000` for longer samples.
 
@@ -197,5 +198,7 @@ The model script replaces the scene and export. It loads [art/scenery.py](../art
 The rider script builds both outfits and their equipment in `src/assets/rider.glb`, baking occlusion into vertex colors. At runtime, the [rider rig](../src/snow/rider/rider.ts) bends the clothing around the hips, knees, and elbows and keeps the boots aligned with the bindings.
 
 The spindrift script separately rebuilds the snow clump and powder atlas in `src/assets/aggregate.glb` and `src/assets/spindrift.png`. Keep hand-edited variants in separate files.
+
+For the two trials use `.venv/bin/python art/clouds.py prism` and `.venv/bin/python art/clouds.py crown` with the Blender wheel and Pillow. Each writes a dedicated pair of density fields at both resolutions. Run `.venv/bin/python art/alpine.py` to rebuild the windswept and frost firs and illustrated cloud decks. Rebuild the game before baking previews for either course.
 
 The [cloud generator](../art/clouds.py) bakes the local density maps `src/assets/clouds.bin` and `src/assets/cirrus.bin`. The sky renderer projects the moving layers above a distant mountain panorama. The snow texture and evergreen atlas are generated raster assets. Snow, runner marks, contact shading, weather, suspension response, collisions, and ambient sound run locally. Third-party asset, font and Three.js notices ship in [licenses.txt](../public/licenses.txt).

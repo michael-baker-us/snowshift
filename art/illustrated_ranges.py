@@ -26,6 +26,8 @@ profiles = {
 inks = {
     "aurora": ["172448", "2a416c", "385a89", "5484ad", "74aacd", "b3dfec", "edfaff"],
     "cinder": ["392952", "604070", "805789", "ad7b99", "f59870", "ffc592", "fff2d0"],
+    "prism": ["171d44", "30375b", "325482", "418ab2", "6fd5eb", "bbf0f9", "fffaf2"],
+    "crown": ["181b41", "303462", "515783", "667bbb", "56cddd", "b6f3ff", "ffede5"],
     "ice": ["192c5c", "27487c", "3a689c", "5e93bb", "85badb", "c0e2f8", "fffdf5"],
     "pass": ["282958", "3d497f", "5074af", "779dd5", "b9ccea", "ffd49c", "fff3d1"],
 }
@@ -72,6 +74,9 @@ def bake(name, style, seed):
             dx = (u[:, cols] - cx) * (width_factor / span) + drop * rng.uniform(-0.42, 0.42)
             radius = 0.021 if felt else 0.001
             fold = drop - np.hypot(dx, radius) + radius * 0.84
+            if name=="crown" and layer:
+                ledge = np.abs(dx)
+                fold = drop - .56 * ledge - .143 * unit((ledge - .061)*11)
             front = fold > relief[:, cols]
             relief[:, cols] = np.maximum(relief[:, cols], fold)
             side[:, cols] = np.where(front, dx, side[:, cols])
@@ -86,6 +91,8 @@ def bake(name, style, seed):
         face = side * sun + 0.025 * trough + 0.009 * streak
         if spires:
             face -= 0.018 + 0.07 * depth
+        if name == "prism":
+            face += 0.018 * np.sin(v * 104 + u * 8 + trough) * unit(depth * 6)
         light = unit(0.51 + face * (14 if felt else 56))
         top = unit(1 - depth * (7.1 if spires else 4.8))
         haze = unit(depth * 4.4) * (0.6 if layer == 1 else 0.32)
@@ -126,7 +133,9 @@ def bake(name, style, seed):
     # The height of the valley floor rises out to either side of the pass.
     for i in range(3):
         hill = -0.164 - i * 0.075 + np.minimum(0.124, abs(x) * 0.32)
-        if spires or name == "aurora":
+        if name=="prism":
+            hill -= .056+.027*np.sin(x*21+i)
+        if spires or name in ("aurora","crown"):
             hill -= 0.063
         hill += 0.058 * noise(rng, x, 0, 4) + 0.015 * noise(rng, x, 0, 15)
         hill += 0.004 * noise(rng, x, 0, 97) + 0.012 * rng.random(x.shape)
@@ -156,4 +165,4 @@ if __name__ == "__main__":
         for art in ["pixel", "painterly", "miniature"]:
             if course != "pass" or art == "pixel":
                 print("Baking", art, course, flush=True)
-                bake(course, art, 407 + i)
+                bake(course, art, 410 if course == "pass" else 407 + i)

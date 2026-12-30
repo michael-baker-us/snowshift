@@ -1,3 +1,4 @@
+import { roofHeight, roofGrade, landingHeight } from '../crown/contact.ts'
 import { crossing, lipWidth } from '../prism/route.ts'
 import { landingSurface } from './grind.ts'
 import { airCoast, gravityAcceleration } from './integration.ts'
@@ -73,7 +74,7 @@ export function updateGrab(sled: Sled, input: DriveCommand) {
 }
 
 export function updateFlight(sled: Sled, gx: number, input: DriveCommand) {
-  const floor = height(sled.x, sled.d)
+  const floor = (sled.roof ? roofHeight : height)(sled.x, sled.d)
   // A cut lip ends contact at the edge. Sample the last length
   // of the takeoff only, excluding the drop behind the deck.
   if ((inPark || inPrism) && sled.ground && !sled.fallen && sled.v > 3) {
@@ -101,7 +102,7 @@ export function updateFlight(sled: Sled, gx: number, input: DriveCommand) {
     if (!sled.ground) {
       // Lose the component into the snow, keeping momentum along the
       // actual landing slope. The normal is (-gx, -gd, 1).
-      const contact = grade(sled.x, sled.d)
+      const contact = (sled.roof ? roofGrade : grade)(sled.x, sled.d)
       sled.slope = contact
       const [nx, nd] = contact
       const normal2 = 1 + nx * nx + nd * nd
@@ -124,7 +125,7 @@ export function updateFlight(sled: Sled, gx: number, input: DriveCommand) {
   if (!sled.ground && !sled.fallen) {
     if (!sled.air.airtime) {
       sled.grabTime = 0
-      const surface = inPark ? landingSurface(sled) : height
+      const surface = inPark ? landingSurface(sled) : sled.roof ? landingHeight : height
       sled.air.start(sled, surface, airCoast, tick)
       if (inPark) sled.rail.leaveToAir(sled)
     }

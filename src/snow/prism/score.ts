@@ -1,3 +1,6 @@
+import type { CrownClock } from '../crown/clock.ts'
+import { start } from '../crown/clock.ts'
+import { finish as end } from '../crown/layout.ts'
 import { riders } from '../../game/riders.ts'
 import { el, setText } from '../../shared/dom.ts'
 import type { Sled } from '../physics/sled.ts'
@@ -5,23 +8,27 @@ import { finish, gaps, sectors, startLine } from './route.ts'
 import { raceTime, type Trial, type Category } from './trial.ts'
 import './score.css'
 
-const key = (category: Category) => 'snowshift.prism.v4.' + category
-function record(category: Category): number[] {
-  try {
-    const times = JSON.parse(localStorage.getItem(key(category)) ?? '[]')
-    if (
-      Array.isArray(times) &&
-      times.length === sectors.length &&
-      times.every((t, i) => Number.isFinite(t) && t > (times[i - 1] ?? 0))
-    )
-      return times
-  } catch {
-    /* A private session can still race. */
+export function scoreboard(restart: () => void, crown = false) {
+  const labels = crown ? ['Hollow Crown'] : sectors
+  const from = crown ? start : startLine,
+    to = crown ? end : finish
+  const key = (category: Category) =>
+    (crown ? 'snowshift.crown.v1.' : 'snowshift.prism.v4.') + category
+  function record(category: Category): number[] {
+    try {
+      const times = JSON.parse(localStorage.getItem(key(category)) ?? '[]')
+      if (
+        Array.isArray(times) &&
+        times.length === labels.length &&
+        times.every((t, i) => Number.isFinite(t) && t > (times[i - 1] ?? 0))
+      )
+        return times
+    } catch {
+      /* A private session can still race. */
+    }
+    return []
   }
-  return []
-}
 
-export function scoreboard(restart: () => void) {
   el('.instruments').insertAdjacentHTML(
     'beforeend',
     `
@@ -35,11 +42,11 @@ export function scoreboard(restart: () => void) {
   result.id = 'race-result'
   result.setAttribute('aria-labelledby', 'finish-title')
   result.innerHTML = `
-    <div class="race-kicker">♦♦ &nbsp; Prism Plunge &nbsp; / &nbsp; <span id="finish-rider"></span></div>
+    <div class="race-kicker">♦♦ &nbsp; ${crown ? 'Hollow Crown' : 'Prism Plunge'} &nbsp; / &nbsp; <span id="finish-rider"></span></div>
     <h2 id="finish-title"></h2>
     <time id="finish-time"></time>
     <div id="race-best"></div>
-    <ol>${sectors.map((name) => '<li><span>' + name + '</span><time></time></li>').join('')}</ol>
+    <ol>${labels.map((name) => '<li><span>' + name + '</span><time></time></li>').join('')}</ol>
     <div id="race-stats"></div>
     <button id="retry" class="primary" autofocus>Race again <svg><use href="#return" /></svg></button>
     <button id="race-home">Choose a mountain</button>`
@@ -63,8 +70,8 @@ export function scoreboard(restart: () => void) {
   }
   let current: Category | undefined
   let best: number[] = []
-  function show(t: Trial, category: Category) {
-    const pb = best[sectors.length - 1]
+  function show(t: Trial | CrownClock, category: Category) {
+    const pb = best[labels.length - 1]
     const improved = !pb || t.elapsed < pb
     if (improved) {
       try {
@@ -81,17 +88,19 @@ export function scoreboard(restart: () => void) {
       el('#race-best'),
       pb && improved
         ? 'Faster by ' + (pb - t.elapsed).toFixed(3) + ' s'
-        : 'Personal best  ' + raceTime(best[sectors.length - 1]),
+        : 'Personal best  ' + raceTime(best[labels.length - 1]),
     )
     times.forEach((node, i) => setText(node, raceTime(t.splits[i] - (t.splits[i - 1] ?? 0))))
     setText(
       el('#race-stats'),
-      t.cleared +
-        ' / ' +
-        gaps.length +
-        ' gaps cleared   ·   ' +
-        t.misses +
-        (t.misses === 1 ? ' ravine drop' : ' ravine drops'),
+      !('cleared' in t)
+        ? ''
+        : t.cleared +
+            ' / ' +
+            gaps.length +
+            ' gaps cleared   ·   ' +
+            t.misses +
+            (t.misses === 1 ? ' ravine drop' : ' ravine drops'),
     )
     result.showModal()
   }
@@ -104,7 +113,7 @@ export function scoreboard(restart: () => void) {
       setText(label, 'Start')
     },
     update(s: Sled) {
-      const trial = s.trial!
+      const trial = s.crown ?? s.trial!
       const category = trial.category
       if (!category) return false
       if (current !== category) {
@@ -112,12 +121,24 @@ export function scoreboard(restart: () => void) {
         best = record(category)
       }
       setText(clock, raceTime(trial.elapsed))
-      hud.toggleAttribute('data-cleared', trial.justCleared)
-      fill.style.transform =
-        'scaleX(' + Math.max(0, Math.min(1, (s.d - startLine) / (finish - startLine))) + ')'
+      hud.toggleAttribute('data-cleared', s.trial?.justCleared ?? false)
+      fill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, (s.d - from) / (to - from))) + ')'
       if (trial.complete) {
         show(trial, category)
         return true
+      }
+      if (crown) {
+        setText(
+          label,
+          s.d < 430
+            ? 'Crown Gate'
+            : s.d < 1000
+              ? 'Switchyard'
+              : s.d < 1340
+                ? 'Crown Spiral'
+                : 'Finish bowl',
+        )
+        return false
       }
       const i = trial.splits.length
       const split = trial.splits[i - 1]
@@ -128,7 +149,10 @@ export function scoreboard(restart: () => void) {
           : raceTime(split)
         setText(label, 'Split ' + i + '   ' + time)
       } else {
-        setText(label, trial.justCleared ? 'Gap cleared' : '0' + (i + 1) + ' / ' + sectors[i])
+        setText(
+          label,
+          (s.trial?.justCleared ?? false) ? 'Gap cleared' : '0' + (i + 1) + ' / ' + sectors[i],
+        )
       }
       return false
     },

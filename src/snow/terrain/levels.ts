@@ -21,6 +21,7 @@ export const courses = {
     name: 'Prism Plunge',
     sport: '♦♦  Time trial',
   },
+  crown: { name: 'Hollow Crown', sport: '♦♦  Time trial' },
   cloudbreak: {
     name: 'Cloudbreak',
     sport: 'High alpine',

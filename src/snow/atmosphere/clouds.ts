@@ -6,7 +6,21 @@ import * as T from 'three/webgpu'
 export const cloudSize = (bytes: Uint8Array) => (bytes.length === 48 ** 3 ? 48 : 72)
 export const cirrusSize = (bytes: Uint8Array) => (bytes.length === 384 ** 2 ? 384 : 768)
 
-export function loadClouds(compact: boolean) {
+export function loadClouds(compact: boolean, level?: string) {
+  if (level === 'prism' || level === 'crown') {
+    const source = import.meta.glob<string>(
+      [
+        '../../assets/*-clouds.bin',
+        '../../assets/*-cirrus.bin',
+        '../../assets/mobile/*-clouds.bin',
+        '../../assets/mobile/*-cirrus.bin',
+      ],
+      { eager: true, query: '?url', import: 'default' },
+    )
+    const prefix = '../../assets/' + (compact ? 'mobile/' : '') + level + '-'
+    const load = (kind: string) => bytes(new URL(source[prefix + kind + '.bin'], import.meta.url))
+    return Promise.all([load('clouds'), load('cirrus')])
+  }
   return Promise.all([
     bytes(
       compact

@@ -21,7 +21,8 @@ try {
       page.setDefaultTimeout(published ? 45000 : 15000)
       page.on('pageerror', (e) => errors.push(page.url() + ' · ' + e.message))
       page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(m.text())
+        if (m.type() === 'error')
+          errors.push(page.url() + ' · ' + m.text() + ' ' + m.location().url)
       })
       page.on('response', (r) => {
         if (!r.ok() && r.status() !== 304) errors.push(r.url())
@@ -373,7 +374,10 @@ try {
         for (const id of ids) {
           await press('next-course')
           assert.equal(await page.getAttribute('#hero', 'data-course'), id)
-          assert.equal(await page.textContent('#play strong'), id === 'prism' ? 'Race' : 'Drop in')
+          assert.equal(
+            await page.textContent('#play strong'),
+            id === 'prism' || id === 'crown' ? 'Race' : 'Drop in',
+          )
           assert.equal(await selectedStyle(), 'poly')
           assert.equal(await page.textContent('#machine span'), 'Snowboarder')
           assert.match(await page.innerText('#report'), /Snowfall/i)
@@ -381,9 +385,9 @@ try {
           assert.equal(await page.locator(`#style-list img[src$="/${id}-tile.webp"]`).count(), 5)
         }
       }
-      await cycle(['park', 'aurora', 'cinder', 'prism', 'cloudbreak', 'pass'])
+      await cycle(['park', 'aurora', 'cinder', 'prism', 'crown', 'cloudbreak', 'pass'])
       await press('course-list')
-      assert.equal(await page.locator('#grid button').count(), 6)
+      assert.equal(await page.locator('#grid button').count(), 7)
       await press('dismiss')
       {
         await press('course-list')
@@ -706,7 +710,7 @@ try {
       await page.click('[data-level="pass"]')
       assert.equal(await page.textContent('#levelName'), 'Frostline Pass')
       assert.equal(await chosen(), 'snowboarder')
-      assert.equal(await page.locator('#levels button').count(), 6)
+      assert.equal(await page.locator('#levels button').count(), 7)
       assert.equal(await page.locator('[data-level=glacier]').count(), 0)
       assert.equal(await page.locator('#rides button:enabled').count(), 3)
       await page.click('[data-level=park]')
@@ -716,6 +720,7 @@ try {
       for (const [level, ride] of [
         ['park', 'snowboarder'],
         ['prism', 'snowboarder'],
+        ['crown', 'skier'],
         ['cinder', 'snowmobile'],
       ]) {
         await page.goto(url + '?home=' + level + '&rider=' + ride)
@@ -735,13 +740,13 @@ try {
           await run.click('#resume')
         }
         assert.equal(await run.inputValue('#rider'), ride)
-        if (level === 'prism') {
+        if (level === 'prism' || level === 'crown') {
           await run.waitForFunction(() => {
             const progress = document.querySelector('#race-line span')
             return progress && progress.getBoundingClientRect().width > 4
           })
           assert.notEqual(await run.textContent('#race-time'), '0:00.000')
-          assert.equal(await run.isVisible('#trail-guide'), false)
+          if (level === 'prism') assert.equal(await run.isVisible('#trail-guide'), false)
           await run.click('#hold')
           const stopped = await run.textContent('#race-time')
           await page.waitForTimeout(150)

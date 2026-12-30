@@ -2,7 +2,7 @@
 
 [Play](https://michael-baker-us.github.io/snowshift/) · [Mountains](#mountains) · [Controls](#controls) · [Jumps and tricks](#jumps-and-tricks) · [Weather](#weather-and-light)
 
-Swipe sideways to browse mountains or tap the mountain name to see all five. Choose a category under **Drop in** to preview a different rider, forecast, time or art style. Tap the category again to browse mountains. Swipe up or tap **Drop in** to start.
+Swipe sideways to browse mountains or tap the mountain name to see all seven. Choose a category under **Drop in** to preview a different rider, forecast, time or art style. Tap the category again to browse mountains. Swipe up or tap **Drop in** to start.
 
 - **Gear** lets you rotate a model and change its color.
 - **Style → Compare** shows two views of the same mountain. Use the arrows on either side to change that style. Drag the divider, then choose **Use** under either view or close to keep your current style.
@@ -20,6 +20,8 @@ Every mountain supports skis, a snowboard and a snowmobile. Your rider, style an
 | [Aurora Vale](https://michael-baker-us.github.io/snowshift/?level=aurora) | Follow Lantern Way left, then turn left again for the long route past the village on Hearthside. |
 | [Cinder Chute](https://michael-baker-us.github.io/snowshift/?level=cinder) | Follow the banked chute between the spires or take Hot Ash right to Inferno. |
 | [Cloudbreak](https://michael-baker-us.github.io/snowshift/?level=cloudbreak) | Ride Cirrus for gentler powder or head far right to launch off the wind lips on Freefall. |
+| [Prism Plunge](https://michael-baker-us.github.io/snowshift/?level=prism) | Carry speed across the glacial ravines or take the marked bypasses. |
+| [Hollow Crown](https://michael-baker-us.github.io/snowshift/?level=crown) | Follow the left shelf to the upper arch, or peel right into the gully. At the X, exit right for the high switchback and follow the orange flags around the tower. |
 | [Summit Park](https://michael-baker-us.github.io/snowshift/?level=park) | Link five jumps or take the side rail and box lines. |
 
 On the four open mountains, choose **Trail map** before dropping in. Follow the dashed line or leave it anywhere. Tap the map during a run to pause and pick another route. Tap the active route to clear it. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/snowshift/?level=aurora&trail=1).

@@ -42,6 +42,16 @@ export function section(index: number) {
     props.push(p)
     return p
   }
+  if (mountain === 'crown') {
+    for (let i = 0; i < 76; i++) {
+      const x = (rand() - 0.5) * 225,
+        t = length * rand()
+      const gap = trailGap('crown', x, base + t)
+      if ((base + t > 990 && base + t < 1340) || gap < 16 || Math.abs(x) < 58) continue
+      add(rand() < 0.32 ? 'Rock' : 'Spruce', x, t, 1 + rand() * 1.55, rand() * 6.28)
+    }
+    return growForest(props, center, random(412 + index))
+  }
   if (inPrism) {
     // Broken ribs of granite divide the packed trails. Clear all three
     // lines through the approaches and keep the lower chutes rideable.

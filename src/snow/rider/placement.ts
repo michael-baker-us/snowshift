@@ -40,7 +40,7 @@ export function placeRider(
       : 0
   const bed =
     s.ground && !s.grind
-      ? blanket(powderDepth(s.x, s.d)) - Math.min(pressed * 0.74, s.travel)
+      ? blanket(s.roof ? 0.065 : powderDepth(s.x, s.d)) - Math.min(pressed * 0.74, s.travel)
       : baseLift
   root.position.set(s.x, s.y + bed + 0.003, -s.d)
   root.rotation.set(pitch, yaw, roll, 'YXZ')

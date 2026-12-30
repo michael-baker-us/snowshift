@@ -7,7 +7,7 @@ import type { Prop } from '../types.ts'
 import * as T from 'three/webgpu'
 import { flurries } from './flurries.ts'
 import { random } from '../../shared/math.ts'
-import { height, blanket, powderDepth } from '../terrain/heightfield.ts'
+import { particleFloor, blanket, powderDepth } from '../terrain/heightfield.ts'
 import { crystals } from './crystals.ts'
 import { mist } from './mist.ts'
 import { launch, trackSpray, powderFan } from './spray.ts'
@@ -208,7 +208,8 @@ export function effects(
           p.vy -= 9.81 * dt
           p.y += p.vy * dt
           p.d += p.v * dt
-          const floor = height(p.x, p.d) + blanket(powderDepth(p.x, p.d)) + wake.offset(p.x, p.d)
+          const floor =
+            particleFloor(p.x, p.d, p.y) + blanket(powderDepth(p.x, p.d)) + wake.offset(p.x, p.d)
           if (p.y < floor && p.vy < 0) {
             p.settled = true
             p.y = floor

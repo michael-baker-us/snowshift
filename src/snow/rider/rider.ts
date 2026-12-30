@@ -1,3 +1,4 @@
+import { roofGrade } from '../crown/contact.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Sled } from '../physics/sled.ts'
@@ -33,7 +34,9 @@ export function createRider(
     mode: IdleMode = 'riding',
     stance = previewStance,
   ) {
-    const [gx, gd] = s.grind ? railSlope : grade(s.x, s.d, s.ground && !s.motor)
+    const [gx, gd] = s.grind
+      ? railSlope
+      : (s.roof ? roofGrade : grade)(s.x, s.d, s.ground && !s.motor)
     stance.update(s, motion, dt, gx, gd, style, mode)
     const bed = placeRider(rig, s, motion, gx, gd, stance.landing, vehicle)
 

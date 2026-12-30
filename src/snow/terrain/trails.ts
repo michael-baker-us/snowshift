@@ -1,3 +1,4 @@
+import { crownPaths, ground, spiralGap } from '../crown/layout.ts'
 import type { Mountain } from './levels.ts'
 import { smooth, sq } from '../../shared/math.ts'
 
@@ -7,6 +8,7 @@ export const trailNames: Record<Mountain, string[]> = {
   pass: ['Hare Run', 'Aspen Way', 'Frostline', 'Split Rock', 'Razorback'],
   aurora: ['Hearthside', 'Lantern Way', 'North Star', 'Wolf Pine', 'Polar Drop'],
   cinder: ['Pumice', 'West Rim', 'The Chute', 'Hot Ash', 'Inferno'],
+  crown: ['The Narrows', 'Rime Gully', 'High Bank'],
   cloudbreak: ['Cirrus', 'Snowfield', 'Skyline', 'Hang Time', 'Freefall'],
 }
 export const trailColors = [
@@ -40,6 +42,10 @@ export function routes(id: Mountain, d: number) {
   if (d === lastD && id === lastMountain) return paths
   lastD = d
   lastMountain = id
+  if (id === 'crown') {
+    crownPaths(d, paths)
+    return paths
+  }
   const q = d - Math.floor(d / valleyLength) * valleyLength
   const { seed: k, west, east, traverse } = profiles[id]
   for (const side of [-1, 1]) {
@@ -61,8 +67,9 @@ export function routes(id: Mountain, d: number) {
 
 export function trailGap(id: Mountain, u: number, d: number) {
   const p = routes(id, d)
+  if (id === 'crown' && d > 1085 && d < 1240) return min(abs(u - p[3]), spiralGap(u, d))
   return min(
-    abs(u),
+    abs(id === 'crown' ? u - p[2] : u),
     abs(u - p[1]),
     abs(u - p[3]),
     abs(u - p[0]),
@@ -80,6 +87,7 @@ export function closestTrail(id: Mountain, u: number, d: number) {
 }
 
 export function mountainLine(id: Mountain, d: number) {
+  if (id === 'crown') return 0
   if (id === 'aurora') return 11 * sin(0.017 * d) - 4 * sin(0.038 * d) + 8 * sin(0.009 * d)
   if (id === 'cinder') return 8 * sin(0.029 * d) - 3 * sin(0.056 * d) - 6 * sin(0.012 * d)
   if (id === 'cloudbreak') return 17 * sin(0.012 * d) - 5 * sin(0.033 * d)
@@ -100,6 +108,7 @@ export function mountainHeight(
   d: number,
   gap = trailGap(id, u, d),
 ) {
+  if (id === 'crown') return ground(u, d)
   const left = smooth((-u - 8) / 63)
   const right = smooth((u - 46) / 110)
   const bank = smooth((gap - 3) / (id === 'cinder' ? 17 : 31))

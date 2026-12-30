@@ -102,7 +102,7 @@ export function homeCarousel(
     const mountain = category === 'mountain'
     const label = groups[category][0]
     setText(el('#terrain'), course.sport)
-    setText(el('#play strong'), level() === 'prism' ? 'Race' : 'Drop in')
+    setText(el('#play strong'), level() === 'prism' || level() === 'crown' ? 'Race' : 'Drop in')
     const art = readStyle(query)
     setText(el('#look span'), artStyles[art])
     el('#look path').setAttribute('d', styleIcons[art])

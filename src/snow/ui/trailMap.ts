@@ -1,3 +1,4 @@
+import { lanes } from '../crown/layout.ts'
 import { el, setText } from '../../shared/dom.ts'
 import { courses, type Mountain } from '../terrain/levels.ts'
 import { mountain } from '../terrain/park.ts'
@@ -9,7 +10,12 @@ import { query } from '../../game/links.ts'
 export function guide(pause: () => void, resume: () => void) {
   function selection() {
     const requested = query.get('trail')
-    return mountain && requested && /^[1-5]$/.test(requested) ? Number(requested) - 1 : -1
+    return mountain &&
+      requested &&
+      /^[1-5]$/.test(requested) &&
+      Number(requested) <= trailNames[mountain].length
+      ? Number(requested) - 1
+      : -1
   }
   let route = selection()
   if (mountain && route >= 0)
@@ -76,7 +82,16 @@ export function guide(pause: () => void, resume: () => void) {
     lastD = d
     lastX = x
     previous = id
-    if (route >= 0) {
+    if (id === 'crown') {
+      const [high, mid, low] = lanes(d)
+      const distances = [mid, low, high].map((lane) => Math.abs(x - lane))
+      const nearest = distances.indexOf(Math.min(...distances))
+      const target = route < 0 ? nearest : route
+      const bend = d > 1085 && d < 1250
+      const hint = route >= 0 && !bend ? lanes(d + 26)[[1, 2, 0][target]] - x : 0
+      const name = bend ? 'Crown Spiral' : d > 1250 ? 'Finish bowl' : trailNames.crown[target]
+      setText(label, (hint > 6 ? '↗ ' : hint < -6 ? '↖ ' : '') + name)
+    } else if (route >= 0) {
       const ahead = d + 26
       const delta = center(ahead) + routes(id, ahead)[route] - x
       const arrow = delta < -6 ? '↖' : delta > 6 ? '↗' : '↑'

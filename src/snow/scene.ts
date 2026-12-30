@@ -1,3 +1,5 @@
+import { crownGeometry } from './crown/formation.ts'
+import { glaciers } from './prism/glaciers.ts'
 import { prepareFleece } from './rider/miniatureKit.ts'
 import { raceTrack } from './prism/track.ts'
 import { rideHost } from '../game/rideHost.ts'
@@ -112,9 +114,17 @@ export async function createScene(
     display.mobile ? display.renderer : undefined,
   )
   if (pause) await pause()
-  const signs = inPrism
-    ? raceTrack(scene)
-    : wayfinding(scene, air, mountain ?? 'pass', style, detail)
+  const ice = inPrism ? glaciers(scene, style) : undefined
+  const markers =
+    mountain === 'crown'
+      ? crownGeometry(scene, course, style)
+      : inPrism
+        ? raceTrack(scene)
+        : wayfinding(scene, air, mountain ?? 'pass', style, detail)
+  const signs = (d: number) => {
+    ice?.(d)
+    markers(d)
+  }
   const rails = parkModels ? parkRails(stadium, style, detail) : undefined
   const fx = effects(scene, powder, air, wake, {
     view: course.parkView.view,

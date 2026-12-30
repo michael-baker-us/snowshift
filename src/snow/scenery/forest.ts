@@ -1,3 +1,4 @@
+import { roofHeight } from '../crown/contact.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import type { Maps } from '../rendering/renderTypes.ts'
 import type { SnowWake } from '../surface/wake.ts'
@@ -187,6 +188,9 @@ export function forest(
   const parkView = { view, sunlight, eyeZ: 0 }
   return {
     parkView,
+    ground,
+    rider,
+    eye,
     syncWake,
     // Keep impacts and tree movement, never the old style's meshes.
     snapshot: () => new Map(Array.from(lists, ([id, part]) => [id, part.items])),
@@ -208,7 +212,7 @@ export function forest(
         !pooled &&
         (!shared || headroom)
       )
-        layer.follow(shared ? sled.d : sled.d - 1.5, lists, sled.x)
+        layer.follow(shared ? sled.d : sled.d - 1.5, lists, sled.x, sled.roof)
     },
     park() {
       source = undefined
@@ -266,7 +270,7 @@ export function forest(
     },
     prepare(sled: Sled, time: number) {
       stream.follow(sled.d)
-      piste.rebuilt = layer.follow(sled.d, lists, sled.x)
+      piste.rebuilt = layer.follow(sled.d, lists, sled.x, sled.roof)
       active.length = trees.length = 0
       for (const l of lists.values())
         for (const p of l.items) {
@@ -280,7 +284,11 @@ export function forest(
             trees.push(p)
         }
       air.flow.update(time, sled, trees)
-      sled.wind = air.flow.at(sled.x, sled.d, Math.max(0, sled.y - height(sled.x, sled.d)))
+      sled.wind = air.flow.at(
+        sled.x,
+        sled.d,
+        Math.max(0, sled.y - (sled.roof ? roofHeight : height)(sled.x, sled.d)),
+      )
     },
     update(
       sled: Sled,

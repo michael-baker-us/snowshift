@@ -6,6 +6,7 @@ export type Forecast = Pick<GameInput, 'lighting' | 'weather'>
 
 export const defaultForecast: Forecast = { lighting: 'dawn', weather: 'variable' }
 export const localWind: Partial<Record<SnowLevel, GameInput['wind']>> = {
+  crown: 'breeze',
   aurora: 'breeze',
   cinder: 'gusty',
   cloudbreak: 'variable',

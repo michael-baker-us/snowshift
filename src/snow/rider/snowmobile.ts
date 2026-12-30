@@ -1,3 +1,4 @@
+import { roofGrade, roofHeight } from '../crown/contact.ts'
 import type { ArtStyle } from '../../shared/art.ts'
 import { modelMesh, modelPart } from '../rendering/models.ts'
 import type { Air } from '../atmosphere/weather.ts'
@@ -102,10 +103,12 @@ export function snowmobile(
     body.visible = s.motor
     if (!body.visible) return
     const yaw = s.yaw - 0.97 * (1 - motion)
-    const [gx, gd] = grade(s.x, s.d)
+    const [gx, gd] = (s.roof ? roofGrade : grade)(s.x, s.d)
     const pitch = Math.atan(gd * Math.cos(yaw) - gx * Math.sin(yaw))
     const roll = Math.atan((gx * Math.cos(yaw) + gd * Math.sin(yaw)) * Math.cos(pitch))
-    const bed = blanket(powderDepth(s.x, s.d)) - 0.046 * (1 - s.ice) * Math.min(s.travel * 4, 1)
+    const bed =
+      blanket(s.roof ? 0.065 : powderDepth(s.x, s.d)) -
+      0.046 * (1 - s.ice) * Math.min(s.travel * 4, 1)
     body.position.set(s.x, s.y + bed - 0.025 * s.compression - 0.043 * (s.coil ?? 0), -s.d)
     body.rotation.set(
       s.ground ? pitch : s.pitch,
@@ -120,10 +123,14 @@ export function snowmobile(
       const part = skis[i]
       part.position.set(blade.side * s.spacing, 0, -s.ride.axle)
       probe.copy(part.position).applyQuaternion(body.quaternion).add(body.position)
-      const depth = powderDepth(probe.x, -probe.z)
+      const depth = s.roof ? 0.065 : powderDepth(probe.x, -probe.z)
       const cut = penetration(depth, blade.load, blade.churn, s.ice) * Math.min(1, s.travel * 4)
       part.position.y = s.ground
-        ? clamp(height(probe.x, -probe.z) + blanket(depth) - cut - probe.y, -0.13, 0.13)
+        ? clamp(
+            (s.roof ? roofHeight : height)(probe.x, -probe.z) + blanket(depth) - cut - probe.y,
+            -0.13,
+            0.13,
+          )
         : -0.072
       part.rotation.set(0, s.steering, s.edge * 0.065, 'YXZ')
     }

@@ -8,7 +8,15 @@ export const mountainGrade = 0.315
 
 // Broad fronts pass over narrower ribbons of valley mist. Use travelled
 // wind distance so pausing, changing speed and reversing stay continuous.
-const phase = { pass: 0, park: 2.3, aurora: 1.4, cinder: 5.7, cloudbreak: 3.3, prism: 4.2 }
+const phase = {
+  pass: 0,
+  park: 2.3,
+  aurora: 1.4,
+  cinder: 5.7,
+  cloudbreak: 3.3,
+  prism: 4.2,
+  crown: 6.6,
+}
 export const cloudOrigin = (level: SnowLevel) => phase[level] * 100
 export function weatherBank(level: SnowLevel, p: Position, wind: number) {
   const cross = p.x - wind
