@@ -24,7 +24,7 @@ Vite bundles the TypeScript app. Node runs the tests and tools by stripping type
 | Other phones and tablets | 520,000 pixels at up to 1.25× across all styles | 1024² |
 | [Lite](https://michael-baker-us.github.io/snowshift/?lite) | 400,000 pixels at up to 1× | 768² |
 
-Desktop multisampling is reserved for viewports up to 1.8 million CSS pixels at 1.25× density or less. Pixel art caps its scene at 380 pixels on the long edge. Phones keep a stable output size and sample Pixel’s smaller scene with nearest filtering. Phones and Lite use smaller models, textures, cloud fields and close snow grids, with no multisampling. Lite and iOS also reduce spray counts. All profiles keep the same terrain, 120 Hz physics and draw distance.
+Desktop multisampling is reserved for viewports up to 1.8 million CSS pixels at 1.25× density or less. Pixel caps its scene at 380 pixels on the long edge. Phones keep a stable output size and sample Pixel’s smaller scene with nearest filtering. Phones and Lite use smaller models, textures, cloud fields and close snow grids, with no multisampling. Lite and iOS also reduce spray counts. All profiles keep the same terrain, 120 Hz physics and draw distance.
 
 Lite activates with `?lite`, a data saver request, or a browser reporting four or fewer logical processors or 4 GB of memory or less. [Processor count](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/hardwareConcurrency) and [memory](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/deviceMemory) are optional hints. Frame times drive [resolution adjustments](../src/game/quality.ts) during a ride. Phones retain the measured scale between looks and defer resizing through takeoff, flight, rails and landing. Resolution recovers up to the starting budget.
 
@@ -174,7 +174,7 @@ After building, run `npm run bench -- --styles` for Chrome and touch WebKit. It 
 
 ### Preparing artwork
 
-With NumPy and Pillow installed, run `.venv/bin/python art/ranges.py` for Original and `.venv/bin/python art/illustrated_ranges.py` for Painterly, Miniature and Pixel art. [Landscape selection](../src/snow/atmosphere/landscape.ts) picks the art for each mountain. Poly builds its ridges from geometry at runtime. [The sky shader](../src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](../src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
+With NumPy and Pillow installed, run `.venv/bin/python art/ranges.py` for Original and `.venv/bin/python art/illustrated_ranges.py` for Painterly, Miniature and Pixel. [Landscape selection](../src/snow/atmosphere/landscape.ts) picks the art for each mountain. Poly builds its ridges from geometry at runtime. [The sky shader](../src/snow/atmosphere/sky.ts) lights the terrain at runtime. [Sky effects](../src/snow/atmosphere/ranges.ts) animate the aurora and valley clouds.
 
 Run `npm run build` before taking captures and again to include them in the site. Use `npm run bake:styles -- aurora` for comparison shots, tiles and standalone loading screens. Use `npm run bake:summits -- aurora` for the carousel. Both scripts accept optional mountain, style and camera filters. Omit them to capture everything or use `all` to skip a filter.
 

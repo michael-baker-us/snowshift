@@ -6,7 +6,7 @@ Swipe sideways to browse mountains or tap the mountain name to see all seven. Ch
 
 - **Gear** lets you rotate a model and change its color.
 - **Style → Compare** shows two views of the same mountain. Use the arrows on either side to change that style. Drag the divider, then choose **Use** under either view or close to keep your current style.
-- Tap the **style dial** or press **3** to cycle Original → Miniature → Painterly → Poly → Pixel art. After Pixel art, the dial returns to Original. The ring advances with every tap. On phones, rapid taps can skip ahead to the last style you chose.
+- Tap the **style dial** or press **3** to cycle Original → Miniature → Painterly → Poly → Pixel. After Pixel, the dial returns to Original. The ring advances with every tap. On phones, rapid taps can skip ahead to the last style you chose.
 - **Pause → Ride** lets you pick a specific art style or change riders. Resume from the same spot.
 - **Pause → Mountains** takes you back to the picker. Restart returns to the top of the current run.
 

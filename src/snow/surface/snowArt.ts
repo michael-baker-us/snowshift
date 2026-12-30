@@ -37,7 +37,7 @@ export interface SnowSurface {
   lateralGap: Scalar
 }
 
-// Nearest filtering preserves the hard edges of Pixel art.
+// Nearest filtering preserves the hard edges of Pixel.
 function pixelSnow(point: T.Node<'vec2'>, bank: Scalar) {
   const size = 128
   const bytes = new Uint8Array(size * size * 4)

@@ -4,7 +4,7 @@ The original illustrations use the Wildline concept boards as ImageGen reference
 
 ## Conifer atlas
 
-The two rows are winter and summer. The three columns are Pixel art, Painterly and Miniature. The game uses the two 512 × 512 winter exports below. Miniature uses the village atlas.
+The two rows are winter and summer. The three columns are Pixel, Painterly and Miniature. The game uses the two 512 × 512 winter exports below. Miniature uses the village atlas.
 
 - `src/assets/styles/pixel-fir.webp`
 - `src/assets/styles/painterly-fir.webp`
@@ -21,7 +21,7 @@ LEFT COLUMN both seasons in exquisite low-resolution 16-bit pixel art with clear
 
 [Landscape selection](../src/snow/atmosphere/landscape.ts) chooses the backdrop, its projection, the tree atlas and the moving cloud deck together. Frostline Pass and Summit Park look across the same valley from different angles. Keep their texture sets identical so a direct level switch can reuse the scene. Aurora Vale, Cinder Chute and Cloudbreak have their own ridge profiles. The illustrated skies load one panorama at a time.
 
-Run `.venv/bin/python art/ranges.py` to build Original's four angular landscapes and `.venv/bin/python art/illustrated_ranges.py` to build the other thirteen textures. Both use NumPy and Pillow. [The illustrated generator](illustrated_ranges.py) shares the crest locations and angular projection with [the relief generator](ranges.py). Painterly follows the fall line with brush strokes. Miniature rounds the ridges and adds a textured snow mantle. Pixel art uses a seven-colour palette and a native grid for all five valleys. The other styles have separate mobile sizes. Poly uses [mesh ridges](../src/snow/atmosphere/polyRange.ts).
+Run `.venv/bin/python art/ranges.py` to build Original's four angular landscapes and `.venv/bin/python art/illustrated_ranges.py` to build the other thirteen textures. Both use NumPy and Pillow. [The illustrated generator](illustrated_ranges.py) shares the crest locations and angular projection with [the relief generator](ranges.py). Painterly follows the fall line with brush strokes. Miniature rounds the ridges and adds a textured snow mantle. Pixel uses a seven-colour palette and a native grid for all five valleys. The other styles have separate mobile sizes. Poly uses [mesh ridges](../src/snow/atmosphere/polyRange.ts).
 
 [Scenery shading](../src/snow/scenery/stylizedMaterials.ts) reads the same Blender attributes across styles. Only Original loads rock, timber and bark scans. [Pigment](../src/snow/scenery/pigment.ts) uses model coordinates to keep surface marks attached to moving props. Check the railings, banners and windshield at close range as well as the distant skyline.
 
@@ -66,7 +66,7 @@ Use case: photorealistic-natural. ONE ULTRA-WIDE transparent horizontal panorama
 
 ## Surface rendering
 
-The downhill slope uses a two-channel field for compressed and displaced snow. [Pixel art](../src/snow/surface/snowArt.ts) samples a repeating 128 × 128 grid of hard-edged cells. [Painterly snow](../src/snow/surface/paintedSnow.ts) samples a single 256 × 256 brush texture at three scales fixed to the slope. Mipmaps soften the bristle marks first, keeping broad strokes visible farther downhill. Only the selected style is compiled.
+The downhill slope uses a two-channel field for compressed and displaced snow. [Pixel](../src/snow/surface/snowArt.ts) samples a repeating 128 × 128 grid of hard-edged cells. [Painterly snow](../src/snow/surface/paintedSnow.ts) samples a single 256 × 256 brush texture at three scales fixed to the slope. Mipmaps soften the bristle marks first, keeping broad strokes visible farther downhill. Only the selected style is compiled.
 
 Miniature uses a layer of loose fibres over a compressible bed. [Batting](../src/snow/surface/batting.ts) generates a repeating height and slope map, a crystal mask and sixteen clusters with translucent fringes. [The powder shader](../src/snow/surface/miniatureSnow.ts) samples the pile at several scales. The main relief, shading and [raised tufts](../src/snow/surface/flock.ts) share the same world coordinates. Moving the camera changes the highlights while each tuft stays planted.
 

@@ -171,7 +171,7 @@ function screenPass(
   scene: T.Scene,
   camera: T.PerspectiveCamera,
 ) {
-  // Keep the phone's drawable at a stable size, even in Pixel art. Only
+  // Keep the phone's drawable at a stable size, even in Pixel. Only
   // the little nearest-sampled scene pass runs on the coarse pixel grid.
   const low = mobile && style === 'pixel'
   const beauty = (!low && sharedBeauty.get(renderer)) || pass(scene, camera)

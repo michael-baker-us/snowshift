@@ -4,7 +4,7 @@
 
 **[Try the demo](https://michael-baker-us.github.io/snowshift/)** · [Lite demo](https://michael-baker-us.github.io/snowshift/?lite) · [Riding guide](docs/riding.md) · [Development](docs/development.md)
 
-<img src="docs/runs/styles.jpg" width="760" alt="A red-jacketed skier beneath a gondola in Original, beside a glowing cabin in Miniature, below a blue peak in Painterly, among sunlit peaks in Poly and carving into a Pixel art sunset.">
+<img src="docs/runs/styles.jpg" width="760" alt="A red-jacketed skier beneath a gondola in Original, beside a glowing cabin in Miniature, below a blue peak in Painterly, among sunlit peaks in Poly and carving at sunset in Pixel.">
 
 Free roam on skis, a snowboard or a snowmobile, or race [Prism Plunge](https://michael-baker-us.github.io/snowshift/?home=prism) and [Hollow Crown](https://michael-baker-us.github.io/snowshift/?home=crown). Tap a clip to start with the same rider, art style, weather and light.
 
@@ -12,7 +12,7 @@ Free roam on skis, a snowboard or a snowmobile, or race [Prism Plunge](https://m
 [![Miniature. A snowboarder pivots 180 degrees by the cabins and rides away switch.](docs/runs/miniature.gif)][miniature]
 [![Painterly. A skier grabs a ski over a ridge and carves the other way on landing.](docs/runs/painterly.gif)][painterly]
 [![Poly. A snowboarder lands a 360 with an Indy grab and carves into the next jump.](docs/runs/poly.gif)][poly]
-[![Pixel art. A skier carves across sunset-lit ice and throws up powder in a hockey stop.](docs/runs/pixel.gif)][pixel]
+[![Pixel. A skier carves across sunset-lit ice and throws up powder in a hockey stop.](docs/runs/pixel.gif)][pixel]
 
 ## How to ride
 
