@@ -231,12 +231,13 @@ export function liveMountain(level: () => SnowLevel, onHome: () => void) {
     frame?.toggleAttribute('data-browsing', !current)
     if (current) return sync()
     if (editing || (switching && key === selection())) return prepare()
-    // Start the first mountain immediately. Only back off when several
-    // swipes arrive together. Drop in always bypasses this delay.
+    // A run of taps roughly 700 ms apart can start a renderer for
+    // every skipped peak. Give those taps time to settle after the
+    // second change. Editing and Drop in always bypass the delay.
     const now = performance.now()
-    burst = now - previousSelection < 720 ? burst + 1 : 0
+    burst = now - previousSelection < 980 ? burst + 1 : 0
     if (key) previousSelection = now
-    const delay = !key ? 0 : canRestyle() ? 85 : [135, 270, 460, 740][Math.min(3, burst)]
+    const delay = !key ? 0 : canRestyle() ? 85 : [135, 300, 825][Math.min(2, burst)]
     timer = window.setTimeout(prepare, delay)
   }
 
