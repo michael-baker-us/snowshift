@@ -63,7 +63,15 @@ Keep feature-specific code next to its callers. [Shared](../src/shared/) holds s
 
 The [workflow](../.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/wildline/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-After deployment, run `npm run smoke -- --pages` to check the public site in fresh WebKit and Chromium sessions. This exercises the menu, live rider and weather preview, Gear, all five courses and a Miniature free-roam start.
+Use the published site for the primary post-deployment check. Run these commands separately to avoid competing for the GPU.
+
+```sh
+npm run smoke -- --pages
+npm run bench -- --pages --live --park --sustained --retina
+npm run bench -- --pages --snow
+```
+
+The smoke test covers the menu, previews, Gear, all five courses and live switches in fresh WebKit and Chromium sessions. The benchmarks check Summit Park in desktop WebKit and full-speed runs on each mountain in mobile WebKit. Add `--pages` to any benchmark to use GitHub Pages directly. The URL printed at startup identifies the target.
 
 ## Verify
 

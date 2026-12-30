@@ -1,13 +1,9 @@
 // Run the same checks against the local build or the published Pages site.
-import { preview } from 'vite'
+import { browserTarget } from './browserTarget.ts'
 import { webkit, chromium, type Frame } from 'playwright'
 import assert from 'node:assert/strict'
 
-const published = process.argv.includes('--pages')
-const server = published
-  ? null
-  : await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4388 } })
-const url = server ? server.resolvedUrls!.local[0] : 'https://michael-baker-us.github.io/wildline/'
+const { url, published, server } = await browserTarget(4388)
 console.log('Checking', url)
 try {
   for (const mobile of [true, false]) {
@@ -603,16 +599,23 @@ try {
         await page.mouse.down()
       }
       await page.keyboard.down('ArrowUp')
-      await page.waitForSelector('#slope[data-airborne=true]', { state: 'attached' })
+      // Check each animation frame. Selector retries can deliver the
+      // command after the first jump's 400 ms trick window has closed.
+      await page.waitForFunction(
+        () => document.querySelector<HTMLElement>('#slope')!.dataset.airborne === 'true',
+      )
       // Leave forward held and trigger the trick from the normal controls.
       if (mobile) {
         await page.mouse.move(210, 250)
         await page.mouse.up()
       } else await page.keyboard.press('ArrowLeft')
+      // Assert the actual first landing before another ramp changes it.
       await page.waitForFunction(
-        (expected) =>
-          document.querySelector<HTMLElement>('#slope')!.dataset.landing === 'Landed · ' + expected,
-        mobile ? 'Backflip' : 'Left 360',
+        () => document.querySelector<HTMLElement>('#slope')!.dataset.airborne === 'false',
+      )
+      assert.equal(
+        await page.getAttribute('#slope', 'data-landing'),
+        mobile ? 'Landed · Backflip' : 'Landed · Left 360',
       )
 
       await page.keyboard.up('ArrowUp')

@@ -2,10 +2,10 @@ import { measureStyles } from './styleBench.ts'
 import { measureLive } from './liveBench.ts'
 import { measureSnow } from './snowBench.ts'
 import { measureLoads } from './loading.ts'
-import { preview } from 'vite'
+import { browserTarget } from './browserTarget.ts'
 import { chromium, webkit, type Page } from 'playwright'
-const server = await preview({ base: '/wildline/', preview: { host: '127.0.0.1', port: 4389 } })
-const url = server.resolvedUrls!.local[0]
+const { url, published, server } = await browserTarget(4389)
+console.log('Benchmarking', url)
 const menu = process.argv.includes('--menu')
 const loads = process.argv.includes('--load')
 const styles = process.argv.includes('--styles')
@@ -136,6 +136,7 @@ try {
         isMobile: mobile,
         hasTouch: mobile,
       })
+      if (published) page.setDefaultTimeout(45000)
       page.on('pageerror', (e) => console.error(e))
       page.on('console', (m) => {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
@@ -218,5 +219,5 @@ try {
     }
   }
 } finally {
-  await server.close()
+  await server?.close()
 }

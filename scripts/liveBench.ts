@@ -11,9 +11,16 @@ export async function measureLive(page: Page, address: URL) {
   address.searchParams.set('rider', 'skier')
   await page.goto(address.href)
   await page.waitForSelector('#mountain[data-live]', { timeout: 60000 })
+  const previewMs = await page.evaluate(() => Math.round(performance.now()))
   const ride = page.frames().find((frame) => frame.parentFrame())!
   await page.click('#play')
   await ride.waitForSelector('body[data-state=running] #live-style')
+  console.log(
+    'Navigation to live preview (ms)',
+    previewMs,
+    '·',
+    await ride.getAttribute('#game', 'data-renderer'),
+  )
   const options = {
     looks: [...styleOrder.slice(1), styleOrder[0]],
     sustained: process.argv.includes('--sustained'),
