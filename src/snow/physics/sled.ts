@@ -1,3 +1,4 @@
+import { crossing } from '../prism/route.ts'
 import { approach, clamp, mix, smooth, sq } from '../../shared/math.ts'
 import type { Prop, DriveCommand, Runner, Rider, Impact } from '../types.ts'
 import { stanceBlend } from './rotation.ts'
@@ -189,7 +190,7 @@ export class Sled {
     const turn = this.updateControls(input, pressure)
     if (this.grind && this.rail.advance(this, input)) return
     const contact = this.snowContact(input, turn, pressure)
-    if (this.trial) this.trial.run(this, slope[0], slope[1], impact, turn, input.straighten)
+    if (this.trial) this.trial.run(this, slope[0], slope[1], turn, input.straighten)
     else {
       integrate(this, slope, contact, input)
       this.passBy = 0
@@ -202,6 +203,7 @@ export class Sled {
     }
     updateGrab(this, input)
     const landed = updateFlight(this, slope[0], input)
+    this.trial?.checkLanding(this, crossing(this.d), impact)
     alignToTerrain(this, contact)
     collide(this, props, impact, slope, contact)
     this.stride.update(this, !!contact.pressure, tick)

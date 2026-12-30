@@ -1,4 +1,3 @@
-import { spectrum } from '../prism/spectrum.ts'
 import { batting, pileScale, pileBase, pileMip } from './batting.ts'
 import { bladeMargin } from './miniatureSnow.ts'
 import { flock } from './flock.ts'
@@ -9,13 +8,12 @@ import type { Sled } from '../physics/sled.ts'
 import type { SnowWake } from './wake.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import { floodLight } from '../scenery/stands.ts'
-import { parkCycle, inPrism } from '../terrain/park.ts'
+import { parkCycle } from '../terrain/park.ts'
 import { cutScale, bankScale } from './wake.ts'
 import { height } from '../terrain/heightfield.ts'
 import * as T from 'three/webgpu'
 import {
   attribute,
-  output,
   texture,
   positionWorld,
   positionView,
@@ -401,8 +399,6 @@ export function snow(
       focus,
     })
   }
-  if (inPrism)
-    material.outputNode = spectrum((material.outputNode ?? output) as T.Node<'vec4'>, air, style)
   const flockLayer = (ground: SnowHeight, bedIce: SnowHeight, phone: boolean) => {
     return flock(
       air,

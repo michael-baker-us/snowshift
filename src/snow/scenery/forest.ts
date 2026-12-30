@@ -4,7 +4,7 @@ import type { SnowWake } from '../surface/wake.ts'
 import type { Air } from '../atmosphere/weather.ts'
 import type { Sled } from '../physics/sled.ts'
 import type { Prop, Release } from '../types.ts'
-import { mountain, inPark, inPrism } from '../terrain/park.ts'
+import { mountain, inPark } from '../terrain/park.ts'
 import { uploadActive } from '../rendering/uploads.ts'
 import * as T from 'three/webgpu'
 import { treeForm } from '../terrain/woodland.ts'
@@ -140,7 +140,7 @@ export function forest(
   const patchFront = patch(layer.mesh)
   const patchWrap = patch(layer.wrap)
   scene.add(patchFront, patchWrap)
-  if (miniature && !inPrism) scene.add(flockLayer(layer.bedHeight, layer.bedIce, phone))
+  if (miniature) scene.add(flockLayer(layer.bedHeight, layer.bedIce, phone))
 
   const materials = forestMaterials(ground, atlas, air, detail, peaks, maps, style)
   const { overhead, rider, eye, sightSlope, pine } = materials

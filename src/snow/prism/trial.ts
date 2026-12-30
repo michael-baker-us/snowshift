@@ -3,22 +3,9 @@ import { airCoast, gravityAcceleration } from '../physics/integration.ts'
 import { tick } from '../physics/physicsClock.ts'
 import type { Sled } from '../physics/sled.ts'
 import type { Impact, Rider } from '../types.ts'
-import {
-  finish,
-  halfWidth,
-  lips,
-  pads,
-  padHalfWidth,
-  padLength,
-  raceHeight,
-  raceLine,
-  raceTangent,
-  gates,
-  startLine,
-} from './route.ts'
+import { chute, finish, gates, lipWidth, raceHeight, ravine, startLine, type Gap } from './route.ts'
 
 export const boostDuration = 1.15
-const airDamping = 2.8
 export type Category = Rider | 'mixed'
 export function raceTime(seconds: number) {
   const ms = Math.round(seconds * 1000)
@@ -39,9 +26,9 @@ export class Trial {
   category?: Category
   boost = 0
   boosts = 0
-  strikes = 0
-  private nextPad = 0
-  private nextLip = 0
+  misses = 0
+  private attempt?: Gap
+  private entered?: Gap
   get complete() {
     return this.splits.length === gates.length - 1
   }
@@ -61,107 +48,88 @@ export class Trial {
     this.elapsed += from < startLine ? (tick * (to - startLine)) / (to - from) : tick
   }
 
-  // The trick timer forecasts the landing in world coordinates. Predict
-  // the same decaying cross-track carry as the simulation on a curved jump.
-  landingSurface(s: Sled) {
-    const offset = s.x - raceLine(s.d)
-    const across = s.vx - raceTangent(s.d) * s.v
-    return (_: number, d: number) => {
-      const t = (d - s.d) / Math.max(s.v, 1)
-      return raceHeight(offset - (across * Math.expm1(-airDamping * t)) / airDamping, d)
-    }
-  }
-
-  // Measure steering across the track. A rider parallel to a rail has
-  // zero lateral speed here, even on a bend that needs 40 m/s in world X.
-  run(s: Sled, gx: number, gd: number, impact: Impact, turn: number, straighten = false) {
+  // The two routes describe the snow, never the rider's steering frame.
+  // Releasing an edge settles on the current X. In flight the takeoff
+  // velocity carries across the gap, independent of trick rotation.
+  run(s: Sled, gx: number, gd: number, turn: number, straighten = false) {
     const from = s.d
-    const tangent = raceTangent(from)
-    let across = s.vx - tangent * s.v
     const drive = s.motor ? s.throttle : s.tuck
     this.boost = Math.max(0, this.boost - tick)
+    s.passBy = 0
     if (s.ground) {
       const speed = Math.max(s.v, 0)
       const grip = clamp(speed / 12, 0, 1)
-      // Start the correction while the rider is still changing edges.
-      // The rest of the pressure follows the normal steering spring.
-      const carve = s.fallen ? 0 : mix(s.steer, turn, 0.2) * (1 + s.slash * 0.28)
-      const side = carve * Math.min(19, 5 + speed * 0.4) * grip
-      // At speed a flat ski carries some of its previous heading into a
-      // bend. Limit that slip and give a steering correction priority
-      // while the ski is still rolling onto the new edge.
-      const drift = clamp(raceTangent(from - 0.26 * speed) - tangent, -0.16, 0.16)
-      const flat = 1 - smooth(Math.max(Math.abs(turn), Math.abs(s.edge)) / 0.18)
-      const slide = drift * speed * smooth((speed - 14) / 26) * flat
-      const target = straighten || turn ? side : side + slide
-      across = approach(across, target, 17, tick)
+      const carve = s.fallen || straighten ? 0 : mix(s.steer, turn, 0.22) * (1 + s.slash * 0.28)
+      // The high valley walls eventually become too steep to climb.
+      const uphill =
+        s.x * carve > 0 && Math.abs(s.x) > 128
+          ? Math.max(
+              smooth((Math.abs(s.x) - 128) / 43),
+              smooth((gx * Math.sign(carve) - 0.3) / 0.8),
+            )
+          : 0
+      const side = carve * Math.min(25, 5 + speed * 0.51) * grip * (1 - uphill)
+      s.vx = approach(s.vx, side, straighten ? 24 : turn ? 14 : 19, tick)
       s.edge = approach(s.edge, carve * grip, 12, tick)
-      s.skid = approach(s.skid, clamp(s.brake + Math.abs(across - side) * 0.038, 0, 1), 10, tick)
-      const drag =
-        speed * speed * (0.0055 - drive * 0.0011) +
-        Math.abs(slide) * 1.6 +
-        1.9 * carve * carve +
-        s.brake * 23 +
+      s.skid = approach(s.skid, clamp(s.brake + Math.abs(s.vx - side) * 0.038, 0, 1), 10, tick)
+      s.drag =
+        speed * speed * (0.0055 - drive * 0.00115 + s.powder * 0.005) +
+        2.6 * carve * carve +
+        s.brake * 24 +
         s.slash * 2 +
-        (s.fallen ? 11 : 0)
-      s.drag = drag
-      const thrust = 4.2 + drive * 2.6 - 7 * gd + (this.boost > 0 ? 10 : 0)
-      s.v = clamp(speed + tick * (thrust - drag), 0, 52)
+        (s.fallen ? 14 : 0)
+      const thrust = 4.4 + drive * 2.65 - 7 * clamp(gd, -0.85, 0.32) + (this.boost > 0 ? 9 : 0)
+      s.v = clamp(speed + tick * (thrust - s.drag), 0, 54)
+      s.vy = s.vx * gx + s.v * gd
     } else {
-      across *= Math.exp(-airDamping * tick)
-      s.v *= airCoast(s.v, tick)
+      const coast = airCoast(Math.hypot(s.v, s.vx), tick)
+      s.v *= coast
+      s.vx *= coast
       s.vy -= gravityAcceleration * tick
       s.edge = approach(s.edge, 0, 7, tick)
     }
-    const u = s.x - raceLine(from) + tick * across
+    s.x += tick * s.vx
     s.d += tick * s.v
-    const limit = halfWidth - s.ride.radius - 0.23
-    const side = Math.sign(u)
-    s.passBy = side * smooth((Math.abs(u) - limit + 3) / 3)
-    if (Math.abs(u) > limit) {
-      const closing = Math.max(0, across * side)
-      // Lose momentum relative to the moving edge of a bend. A scrape
-      // keeps costing time even if the rider just holds into the fence.
-      if (s.hit <= 0 && closing > 3) {
-        s.v *= 1 - clamp(closing * 0.024, 0.1, 0.48)
-        this.boost = 0
-        this.strikes++
-        s.hit = 0.48
-        impact(null, clamp(closing / 22, 0.24, 1), 'brush')
-      }
-      s.v = Math.max(0, s.v - Math.min(s.v, 24) * 0.45 * tick)
-      across = -side * Math.min(closing * 0.24, 4)
-    }
-    const pad = pads[this.nextPad]
-    if (pad && s.d >= pad[0]) {
-      if (s.d > pad[0] + padLength) this.nextPad++
-      else if (s.ground && !s.fallen && Math.abs(u - pad[1]) < padHalfWidth) {
-        this.nextPad++
-        this.boosts++
-        this.boost = boostDuration
-        s.v = Math.min(52, s.v + 8)
-      }
-    }
-    // Convert back only after boosts and rail impacts have settled the
-    // forward speed. Neither should change which way the rider is aiming.
-    s.x = raceLine(s.d) + clamp(u, -limit, limit)
-    s.vx = raceTangent(s.d) * s.v + across
-    if (s.ground) s.vy = s.vx * gx + s.v * gd
     s.y += tick * s.vy
-    if (this.nextLip < lips.length && s.d >= lips[this.nextLip]) {
-      this.nextLip++
-      if (s.ground && !s.fallen && s.v > 9) {
-        s.ground = false
-        s.unload = 0
-        // Launch relative to the mean grade of the landing hill. The last
-        // drop is a longer flight. Keep the rider's own lateral momentum.
-        const flight = this.nextLip === lips.length ? 2.35 : 1.9
-        const floor = raceHeight(s.x - raceLine(s.d), s.d)
-        s.y = floor + 0.025
-        s.vy =
-          (raceHeight(0, s.d + flight * s.v) - floor) / flight + 0.5 * gravityAcceleration * flight
+    this.advance(from, s.d, s.motor ? 'snowmobile' : s.board ? 'snowboarder' : 'skier')
+  }
+
+  cross(s: Sled, gap: Gap) {
+    const past = s.d - gap.lip
+    if (past < 0 || past >= tick * s.v || s.fallen) return
+    const x = s.x - (past * s.vx) / s.v
+    if (Math.abs(x - gap.x) > lipWidth) return
+    this.attempt = gap
+    if (!s.ground || s.v < 8) return
+    const slope = (raceHeight(x, gap.lip) - raceHeight(x - (2 * s.vx) / s.v, gap.lip - 2)) / 2
+    s.ground = false
+    s.unload = 0
+    s.vy = slope * s.v
+    if (s.air.pop > 0 || s.air.preload > 0) s.air.push(s, 0, slope, true)
+    s.y = raceHeight(x, gap.lip) + 0.01 + past * slope
+  }
+
+  checkLanding(s: Sled, gap: Gap, impact: Impact) {
+    if (!s.ground) return
+    if (this.entered !== gap && ravine(s.x, s.d) > 0.48) {
+      this.entered = gap
+      if (gap.crossing && s.d < gap.lip && Math.abs(s.x - chute(gap, s.d)) < 4) return
+      this.attempt = undefined
+      this.misses++
+      this.boost = 0
+      const hit = s.v
+      s.v *= 0.48
+      if (hit > 16 && !s.fallen) {
+        s.crash('Ravine', Math.sign(s.x - gap.x) || 1, hit * 0.6, hit)
+        impact(null, Math.min(1, hit / 35))
       }
     }
-    this.advance(from, s.d, s.motor ? 'snowmobile' : s.board ? 'snowboarder' : 'skier')
+    if (!this.attempt) return
+    const { lip, length, x } = this.attempt
+    this.attempt = undefined
+    if (s.fallen || s.d < lip + length + 8 || Math.abs(s.x - x) > 13) return
+    this.boosts++
+    this.boost = boostDuration
+    s.v = Math.min(54, s.v + 6)
   }
 }

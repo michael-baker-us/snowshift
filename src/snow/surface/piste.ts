@@ -1,7 +1,8 @@
+import { routeDistance } from '../prism/route.ts'
 import { finishPiste, normalRow, snowColumns } from './pisteGrid.ts'
 import type { Prop } from '../types.ts'
 import { trailGap } from '../terrain/trails.ts'
-import { mountain } from '../terrain/park.ts'
+import { mountain, inPrism } from '../terrain/park.ts'
 import { blanket, center, height, powderDepth, surfaceIce } from '../terrain/heightfield.ts'
 import * as T from 'three/webgpu'
 
@@ -121,7 +122,7 @@ export function* buildPiste(
       const u = pisteOffsets[i],
         x = mid + u
       const k = j * w + i
-      const lane = mountain ? trailGap(mountain, u, d) : Math.abs(u)
+      const lane = inPrism ? routeDistance(x, d) : mountain ? trailGap(mountain, u, d) : Math.abs(u)
       const edge = Math.min(1, Math.max(0, (lane - 6) * 0.41))
       const roughness =
         0.12 * Math.sin(x * 2 + d) * Math.cos(1.76 * d - x * 0.83) +
@@ -138,7 +139,7 @@ export function* buildPiste(
       points[3 * k + 2] = -d
       ice[k] = frozen
       loose[k] = depth
-      occlusion[k] = 1 - 0.87 * contacts[i] - 0.1 * edge
+      occlusion[k] = 1 - 0.87 * contacts[i] - 0.1 * edge - (inPrism ? 0.62 * frozen : 0)
       lateral[k] = u
       const y = points[3 * k + 1]
       bounds.min.y = Math.min(bounds.min.y, y)

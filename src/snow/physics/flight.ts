@@ -1,3 +1,4 @@
+import { crossing, lipWidth } from '../prism/route.ts'
 import { landingSurface } from './grind.ts'
 import { airCoast, gravityAcceleration } from './integration.ts'
 import { approach, clamp } from '../../shared/math.ts'
@@ -9,14 +10,17 @@ import type { Sled } from './sled.ts'
 
 export function prepareTakeoff(sled: Sled, input: DriveCommand, slope: number[]) {
   const [gx, gd] = slope
-  const lipDistance = inPark ? -pastLip(sled.d) : Infinity
+  const gap = sled.trial && crossing(sled.d)
+  const lipDistance = gap ? gap.lip - sled.d : inPark ? -pastLip(sled.d) : Infinity
   // Don't catch a jump press in a bypass lane just because a ramp is
   // alongside. The takeoff rises above the underlying 31.5% grade.
   const onRamp =
     lipDistance > 0 &&
     sled.v > 3 &&
     lipDistance < sled.v * 0.37 &&
-    parkHeight(sled.x, sled.d + lipDistance) + parkGrade * (sled.d + lipDistance) > 1
+    (gap
+      ? Math.abs(sled.x - gap.x) < lipWidth
+      : parkHeight(sled.x, sled.d + lipDistance) + parkGrade * (sled.d + lipDistance) > 1)
   const toLip = onRamp ? lipDistance / sled.v : Infinity
   if (sled.air.prepare(sled, input, tick, toLip)) {
     sled.ground = false
@@ -69,6 +73,7 @@ export function updateGrab(sled: Sled, input: DriveCommand) {
 }
 
 export function updateFlight(sled: Sled, gx: number, input: DriveCommand) {
+  sled.trial?.cross(sled, crossing(sled.d))
   const floor = height(sled.x, sled.d)
   // A cut park lip ends contact at the edge. Sample the last length
   // of the takeoff only, excluding the drop behind the deck.
@@ -119,7 +124,7 @@ export function updateFlight(sled: Sled, gx: number, input: DriveCommand) {
   if (!sled.ground && !sled.fallen) {
     if (!sled.air.airtime) {
       sled.grabTime = 0
-      const surface = sled.trial?.landingSurface(sled) ?? (inPark ? landingSurface(sled) : height)
+      const surface = inPark ? landingSurface(sled) : height
       sled.air.start(sled, surface, airCoast, tick)
       if (inPark) sled.rail.leaveToAir(sled)
     }

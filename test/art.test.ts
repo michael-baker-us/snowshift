@@ -86,8 +86,7 @@ test('each course resolves the selected sky and tree set on desktop and mobile',
   for (const style of Object.keys(artStyles).filter(isStyle)) {
     for (const level of snowLevels) {
       const art = landscape(level, style)
-      assert.equal(art.orbit, level === 'prism')
-      const valley = level === 'park' || level === 'prism' ? 'pass' : level
+      const valley = level === 'park' ? 'pass' : level === 'prism' ? 'cloudbreak' : level
       assert.equal(art.range, valley === 'pass' ? null : valley)
       if (style === 'poly') {
         assert.equal(art.backdrop, null)
@@ -100,7 +99,7 @@ test('each course resolves the selected sky and tree set on desktop and mobile',
       files(art.trees)
       assert.equal(art.angular, art.backdrop.startsWith('ranges/'))
       if (style === 'original') {
-        assert.equal(art.backdrop, art.range ? 'ranges/' + level + '.webp' : 'sky.jpg')
+        assert.equal(art.backdrop, art.range ? 'ranges/' + valley + '.webp' : 'sky.jpg')
         assert.equal(art.clouds, null)
         continue
       }

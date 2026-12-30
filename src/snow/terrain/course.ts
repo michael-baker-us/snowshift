@@ -1,15 +1,8 @@
+import { crossing, routeDistance, gates } from '../prism/route.ts'
 import { mountainLimit, trailGap } from './trails.ts'
 import { random, sq } from '../../shared/math.ts'
 import type { Prop, PropKind } from '../types.ts'
-import {
-  mountain,
-  galleries,
-  inPark,
-  inPrism,
-  parkLength,
-  towers,
-  underBoard,
-} from './park.ts'
+import { mountain, galleries, inPark, inPrism, parkLength, towers, underBoard } from './park.ts'
 import { center, height, trailDistance } from './heightfield.ts'
 import { growForest } from './woodland.ts'
 
@@ -41,7 +34,6 @@ export function section(index: number) {
   const rand = random(92573 + index * 829)
   const base = index * length,
     props: Prop[] = []
-  if (inPrism) return props
   function add(type: PropKind, u: number, t: number, scale = 1, yaw = 0) {
     const d = base + t,
       x = center(d) + u
@@ -49,6 +41,43 @@ export function section(index: number) {
     if (type === 'Rock') p.rock = rockShape(x, d, scale, Math.abs(u))
     props.push(p)
     return p
+  }
+  if (inPrism) {
+    // Broken ribs of granite divide the packed trails. Clear all three
+    // lines through the approaches and keep the lower chutes rideable.
+    for (const side of [-1, 1]) {
+      // Tall rock teeth flank the cut, breaking up the ice walls.
+      const cut = crossing(base)
+      for (let n = 0; n < 5; n++) {
+        const d = cut.lip + 6 + ((cut.length - 11) * (n + (side + 1) * 0.21)) / 5
+        if (d < base || d >= base + length) continue
+        const x = cut.x + side * (15.6 + rand() * 1.6)
+        const rock = add('Rock', x, d - base, 1.4 + rand() * 1.4, rand() * 6)
+        rock.rock!.top *= 2.1
+        rock.rock!.rise *= 2.1
+      }
+      for (let i = 0; i < 94; i++) {
+        const t = rand() * (length - 4) + 2
+        const d = base + t
+        const gap = crossing(d)
+        const x = side * (3 + 174 * rand() ** 1.76)
+        const flank = Math.abs(x) > 48
+        const rock = rand() < (flank ? 0.37 : 0.56)
+        const scale = rock ? 1.2 + rand() * (flank ? 5.8 : 2.3) : 0.7 + rand() * 1.23
+        if (Math.abs(x) < 14 && gates.some((g) => Math.abs(d - g) < 24)) continue
+        if (d > gap.lip - 75 && d < gap.lip + gap.length + 75 && Math.abs(x - gap.x) < 17) continue
+        if (routeDistance(x, d) < (rock ? 6 + scale : 7.8)) continue
+        if (props.some((p) => sq(p.x - x) + sq(p.d - d) < sq(scale + solidRadius(p) + 0.8)))
+          continue
+        const prop = add(rock ? 'Rock' : 'Spruce', x, t, scale, rand() * 6.28)
+        if (prop.rock && flank) {
+          const spire = 1.35 + rand() * 1.6
+          prop.rock.top *= spire
+          prop.rock.rise *= spire
+        }
+      }
+    }
+    return growForest(props, center, random(924 + index * 611))
   }
   if (inPark) {
     const stands = galleries(index)

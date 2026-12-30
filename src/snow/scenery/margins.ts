@@ -21,7 +21,6 @@ export interface Canopy {
 export function forestMargins(i: number, items: Prop[]) {
   const rand = random(510491 + i * 37)
   const margins: (Canopy & { ridge: boolean })[] = []
-  if (inPrism) return margins
   function extra(x: number, d: number, scale: number, ridge: boolean) {
     margins.push({
       x,
@@ -37,7 +36,8 @@ export function forestMargins(i: number, items: Prop[]) {
       if (i % 3 === 0 && Math.abs(t - liftOffset) < 6) continue
       const d = i * length + t
       extra(
-        center(d) + side * ((mountain ? mountainLimit + 1 : inPark ? 34 : 116) + rand() * 9),
+        center(d) +
+          side * ((mountain ? mountainLimit + 1 : inPark ? 34 : inPrism ? 140 : 116) + rand() * 9),
         d,
         0.51 + rand() * 1.03,
         true,

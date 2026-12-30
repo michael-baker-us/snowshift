@@ -33,7 +33,7 @@ body:not([data-state='running']) #race-hud {
 #race-line span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #3affff, #ffa2ff, #ffce78);
+  background: linear-gradient(90deg, #44bafa, #e0f5ff);
   transform-origin: left;
 }
 #race-hud[data-boost] #race-sector {
@@ -45,8 +45,8 @@ body #race-result {
   border-top: 0;
   border-radius: 16px;
   background:
-    linear-gradient(90deg, #43efff, #ae7aff, #ff5896) top / 100% 5px no-repeat,
-    linear-gradient(136deg, #151f47f7, #110e2dfa);
+    linear-gradient(90deg, #39b5fc, #e5faff) top / 100% 5px no-repeat,
+    linear-gradient(136deg, #102f49f7, #071421fa);
   padding: clamp(18px, 4vh, 32px);
 }
 #race-result .race-kicker {
@@ -78,7 +78,7 @@ body #race-result {
   font-variant-numeric: tabular-nums;
 }
 #race-stats {
-  color: #cbc6f9;
+  color: #b6d6eb;
   font-size: 11px;
 }
 #race-home {

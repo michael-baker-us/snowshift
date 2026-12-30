@@ -33,7 +33,9 @@ Tap the **equipment** icon or press **4** to switch between skis, snowboard and 
 
 ## ♦♦ Prism Plunge
 
-Choose **Prism Plunge → Race** for a fixed 1.24-mile time trial in orbit. The clock starts under the first arch. Aim for the gold arrows, line up before each jump and stay off the rails. Your best time and splits are saved on this device for each rider. Change riders during a race to set a mixed time.
+Choose **Prism Plunge → Race** for a 1.24-mile alpine time trial. The clock starts at the first arch. Follow blue or red flags around the ravines, or carry speed between the yellow double diamonds to jump them. Green poles mark two lower trails that cross beneath the jumps. You can leave the marked runs anywhere.
+
+Your best time and splits are saved on this device for each rider. Change riders during a race to set a mixed time.
 
 ## Run locally
 

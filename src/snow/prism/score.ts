@@ -1,11 +1,11 @@
 import { riders } from '../../game/riders.ts'
 import { el, setText } from '../../shared/dom.ts'
 import type { Sled } from '../physics/sled.ts'
-import { finish, pads, sectors, startLine } from './route.ts'
+import { finish, gaps, sectors, startLine } from './route.ts'
 import { raceTime, type Trial, type Category } from './trial.ts'
 import './score.css'
 
-const key = (category: Category) => 'snowshift.prism.v1.' + category
+const key = (category: Category) => 'snowshift.prism.v2.' + category
 function record(category: Category): number[] {
   try {
     const times = JSON.parse(localStorage.getItem(key(category)) ?? '[]')
@@ -88,10 +88,10 @@ export function scoreboard(restart: () => void) {
       el('#race-stats'),
       t.boosts +
         ' / ' +
-        pads.length +
-        ' boosts   ·   ' +
-        t.strikes +
-        (t.strikes === 1 ? ' rail hit' : ' rail hits'),
+        gaps.length +
+        ' gaps cleared   ·   ' +
+        t.misses +
+        (t.misses === 1 ? ' ravine drop' : ' ravine drops'),
     )
     result.showModal()
   }
@@ -128,7 +128,7 @@ export function scoreboard(restart: () => void) {
           : raceTime(split)
         setText(label, 'Split ' + i + '   ' + time)
       } else {
-        setText(label, trial.boost ? 'Boost  ×' + trial.boosts : '0' + (i + 1) + ' / ' + sectors[i])
+        setText(label, trial.boost ? 'Gap cleared' : '0' + (i + 1) + ' / ' + sectors[i])
       }
       return false
     },

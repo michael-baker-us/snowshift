@@ -22,7 +22,7 @@ import { forest } from './scenery/forest.ts'
 import type { Display } from './rendering/renderer.ts'
 import type { Sled } from './physics/sled.ts'
 import type { Conditions } from './atmosphere/conditions.ts'
-import { mountain, inPark } from './terrain/park.ts'
+import { mountain, inPark, inPrism } from './terrain/park.ts'
 import * as T from 'three/webgpu'
 
 export function yieldToBrowser() {
@@ -112,8 +112,8 @@ export async function createScene(
     display.mobile ? display.renderer : undefined,
   )
   if (pause) await pause()
-  const signs = assets.terrain.orbit
-    ? raceTrack(scene, air)
+  const signs = inPrism
+    ? raceTrack(scene)
     : wayfinding(scene, air, mountain ?? 'pass', style, detail)
   const rails = parkModels ? parkRails(stadium, style, detail) : undefined
   const fx = effects(scene, powder, air, wake, {
