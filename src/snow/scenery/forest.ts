@@ -27,7 +27,7 @@ import {
   visibility,
 } from './visibility.ts'
 import { snow } from '../surface/snowMaterial.ts'
-import { drawRear } from '../surface/pisteGrid.ts'
+import { drawRear, drawVisiblePiste } from '../surface/pisteGrid.ts'
 import { buildPiste, sharePiste } from '../surface/piste.ts'
 import { forestBatches } from './forestBatches.ts'
 import { forestMargins, hasCanopy, type Canopy } from './margins.ts'
@@ -98,13 +98,17 @@ export function forest(
     },
     ({ mesh, rear }) => {
       scene.remove(mesh, rear)
+      // The shared topology lives for the whole renderer. Three otherwise
+      // destroys its GPU buffer whenever an individual tile is retired.
+      rear.geometry.setIndex(null)
+      mesh.geometry.setIndex(null)
       rear.geometry.dispose()
       mesh.geometry.dispose()
     },
   )
   const lists = stream.live
   const layer = surface(ground, miniature, limited)
-  scene.add(layer.mesh)
+  scene.add(layer.mesh, layer.wrap)
   if (miniature) scene.add(flockLayer(layer.bedHeight, layer.bedIce, phone))
 
   const materials = forestMaterials(ground, atlas, air, detail, peaks, maps, style)
@@ -131,7 +135,7 @@ export function forest(
       corner.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, 1).unproject(camera)
       z = Math.max(z, corner.z)
     }
-    return -z - 2
+    return -z - 0.25
   }
   function frustum(out: T.Frustum, camera: T.Camera) {
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -261,6 +265,7 @@ export function forest(
       const fogEnd = 2.8 / air.fogDensity.value + 20
       const limit = Math.min(sceneryEnd, fogEnd)
       const uphill = camera ? uphillLimit(camera) : -Infinity
+      layer.show(uphill)
       for (const [i, l] of lists) {
         l.rear.visible = drawRear(l.rear.geometry, i * length, layer.back, uphill)
         const start = i * length - sled.d
@@ -268,8 +273,11 @@ export function forest(
           l.mesh.visible = false
           continue
         }
-        // surface.follow only changes draw ranges once every three metres.
-        if (start > 12) l.mesh.visible = true
+        // Only crop complete tiles. The tile meeting the moving patch
+        // already has a row cut and must keep every vertex at the seam.
+        if (i * length > layer.front)
+          l.mesh.visible =
+            !camera || !sun || drawVisiblePiste(l.mesh.geometry, view, i * length - layer.front >= 108)
         if (start > limit + 12) continue
         for (const p of l.margins) {
           const dist = p.d - sled.d

@@ -10,10 +10,10 @@ export function limitedHardware(cores?: number, memoryGB?: number, saveData = fa
   return saveData || (!!cores && cores <= 4) || (!!memoryGB && memoryGB <= 4)
 }
 
-// A 30 Hz phone can still have plenty of time between frames. Check the
-// main thread too, leaving room for an 8 ms compiler slice at 60 Hz.
+// Preload a second scene only while meeting the frame budget and leaving
+// enough main-thread time for an 8 ms compiler slice. Taps always work.
 export function styleHeadroom(previous: number, elapsed: number, cpuMs: number) {
-  return elapsed <= 1 / 27 && cpuMs <= 7 ? previous + 1 : 0
+  return elapsed <= 1 / 48 && cpuMs <= 6 ? previous + 1 : 0
 }
 
 // A high-DPI viewport already samples above CSS resolution. Avoid stacking
@@ -52,7 +52,11 @@ export function artResolution(canGrow: boolean, lite = false) {
   let steady = 0,
     slow = 0,
     retry = 0
-  return (fps: number) => {
+  // Count long intervals as well as throughput. On a 120 Hz panel the
+  // average can exceed 60 despite repeated missed 60 Hz deadlines.
+  return (fps: number, lateFraction = 0) => {
+    const capped = fps >= 27 && fps <= 31
+    const smooth = fps >= 58.5 && lateFraction < 0.02
     // Lite already starts at 400k pixels or less. Keep a deeper cut only
     // if it buys at least 2 FPS over the next sampling window. When the CPU
     // is the bottleneck, avoid repeating the same resize until we recover.
@@ -76,7 +80,7 @@ export function artResolution(canGrow: boolean, lite = false) {
         if (lite && next < normalFloor) trial = { scale, fps }
         scale = next
       }
-    } else if (fps < 47 && (scale > 1 || fps > 31)) {
+    } else if ((fps < 55 || lateFraction > 0.05) && (scale > 1 || !capped)) {
       // Give expensive vistas a second sample. Drop supersampling first,
       // then make a modest cut if we're repeatedly missing 60 Hz.
       steady = 0
@@ -91,8 +95,9 @@ export function artResolution(canGrow: boolean, lite = false) {
       slow = 0
       // Recover after a temporary slowdown even on a 30 Hz display.
       const recovering = scale < 1
-      steady = (recovering ? fps >= 29 : !retry && fps >= 51) ? steady + 1 : 0
-      if (steady >= (recovering ? 3 : 2)) {
+      const ready = recovering ? smooth || (capped && fps >= 29) : !retry && smooth
+      steady = ready ? steady + 1 : 0
+      if (steady >= (recovering ? 3 : 4)) {
         scale = recovering ? Math.min(1, scale + 0.12) : Math.min(ceiling, scale + 0.2)
         steady = 0
       }

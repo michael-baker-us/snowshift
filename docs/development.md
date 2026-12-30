@@ -91,6 +91,10 @@ npm run smoke
 npm run bench
 npm run bench -- --snow
 npm run bench -- --snow --webgl --lite
+npm run bench -- --matrix --frames
+npm run bench -- --matrix --all-presets --pages
+npm run bench -- --matrix --park --webgl
+CHROME_CHANNEL=chrome npm run bench -- --matrix --desktop
 npm run bench -- --load
 npm run bench -- --load --lite
 npm run bench -- --menu
@@ -102,6 +106,10 @@ npm run bench -- --live --park --sustained --retina
 ```
 
 The snow benchmark rides all five courses in mobile WebKit at 402 × 844 CSS pixels with 3× device scale. Each run accelerates, makes three turns and records median, 95th and 99th percentile frame intervals after warmup, plus frames over 33.3 ms. WebGPU captures draw calls, estimated triangles across all passes and the 99th percentile of bytes sent through `GPUQueue.writeBuffer` per frame. The load benchmark reports encoded resource sizes and cumulative WebGPU allocation requests through the first four frames. Driver memory and browser overhead are excluded. Compare runs on the same hardware at the same render size.
+
+The [ride benchmark](../scripts/rideBench.ts) enters through the live menu in mobile WebKit. It cycles five styles on every mountain and varies weather, time, rider, wind, camera, zoom, steering and movement. Use `--desktop` for Chromium or `--retina` for desktop WebKit. Add `--webgl` or `--lite` to check lower tiers. The standard run holds 175 scenarios for 1.6 seconds each. The `--all-presets` stress run visits all 3,675 mountain, style, weather, rider and lighting combinations for 80 ms each. This tests rapid changes. Use `--ms=5000` for longer samples.
+
+Each JSON line reports animation frame intervals, frames over 25 ms and stalls of at least 50 ms. Style preparation runs while riding and gets separate timing fields on the following row. Include `--frames` for paired interval and speed arrays. Compare total frames divided by total seconds and inspect the worst intervals. A browser viewport simulates layout and touch capabilities, not a phone’s GPU or thermal limits.
 
 ### Reference measurements
 

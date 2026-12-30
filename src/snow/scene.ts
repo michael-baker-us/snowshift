@@ -109,6 +109,7 @@ export async function createScene(
   const signs = wayfinding(scene, air, mountain ?? 'pass', style, detail)
   const rails = parkModels ? parkRails(stadium, style, detail) : undefined
   const fx = effects(scene, powder, air, wake, {
+    view: course.parkView.view,
     snowHeight: course.snowHeight,
     display,
     spindrift,

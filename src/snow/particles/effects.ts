@@ -14,6 +14,7 @@ import { launch, trackSpray, powderFan } from './spray.ts'
 import { clumps } from './clumps.ts'
 
 interface EffectOptions {
+  view: T.Frustum
   snowHeight: SnowHeight
   display: Display
   spindrift: T.Texture
@@ -103,6 +104,7 @@ export function effects(
   scene.add(debris)
 
   return {
+    compile: grains.compile,
     reset() {
       chunks.length = 0
       trackSide = 0
@@ -192,7 +194,7 @@ export function effects(
       grains.update(s, s.wind * 0.49)
       fragments.update(s, dt, weather.flow)
       dust.update(s, camera)
-      snow.update(s, dt, time, camera.position, rush)
+      snow.update(s, dt, time, camera.position, rush, options.view)
       debris.count = 0
       for (let j = chunks.length - 1; j >= 0; j--) {
         const p = chunks[j]

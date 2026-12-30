@@ -1,6 +1,6 @@
 import type { Position } from '../types.ts'
 import type * as T from 'three/webgpu'
-import { DirectionalLight, ShadowNode, Vector3 } from 'three/webgpu'
+import { DirectionalLight, Mesh, ShadowNode, Sprite, Vector3 } from 'three/webgpu'
 import { center, height } from '../terrain/heightfield.ts'
 
 // At golden hour the light runs almost parallel to the course. A tree
@@ -12,23 +12,31 @@ export const shadowRange = {
   casterEnd: 134,
 }
 
-// The regular compile only sees the colour pass. The snowmobile's instanced
-// tread and two-sided panels also need distinct depth pipelines. Reuse the
-// light's shadow material and target without drawing into the live map.
-export async function compileMachineShadows(
+// The regular compile only sees the colour pass. On WebGL prepare the
+// detached view's depth programs with parallel shader compilation. On a
+// fresh scene only the hidden snowmobile needs extra depth programs.
+export async function compileDepth(
   renderer: T.WebGPURenderer,
   scene: T.Scene,
-  machine: T.Object3D,
+  casters: T.Object3D,
 ) {
   const sun = scene.children.find((part) => part instanceof DirectionalLight)
   if (!sun?.shadow.map) return
   const target = renderer.getRenderTarget()
   const override = scene.overrideMaterial
+  const hidden: T.Object3D[] = []
   try {
+    casters.traverseVisible((part) => {
+      if ((part instanceof Mesh || part instanceof Sprite) && !part.castShadow) {
+        hidden.push(part)
+        part.visible = false
+      }
+    })
     scene.overrideMaterial = new ShadowNode(sun).getShadowMaterial()
     renderer.setRenderTarget(sun.shadow.map)
-    await renderer.compileAsync(machine, sun.shadow.camera, scene)
+    await renderer.compileAsync(casters, sun.shadow.camera, scene)
   } finally {
+    for (const part of hidden) part.visible = true
     renderer.setRenderTarget(target)
     scene.overrideMaterial = override
   }

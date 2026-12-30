@@ -73,6 +73,7 @@ export function flurries(
   drift.frustumCulled = false
   drift.count = n
   scene.add(drift)
+  const bound = new T.Sphere(new T.Vector3(), 0.42)
   const rand = random(7661)
   const seeds = Array.from({ length: count }, (_, i) => ({
     x: rand() * 24,
@@ -99,7 +100,7 @@ export function flurries(
       for (const f of seeds) f.offset = f.vx = f.descent = 0
       for (const g of trails) g.offset = g.velocity = 0
     },
-    update(s: Sled, dt: number, time: number, eye: T.Vector3, rush: number) {
+    update(s: Sled, dt: number, time: number, eye: T.Vector3, rush: number, view: T.Frustum) {
       const amount = Math.min(count, Math.round(baseCount * front.snow))
       fall.visible = amount > 0
       fall.count = amount
@@ -137,6 +138,7 @@ export function flurries(
       }
       spots.needsUpdate = sizes.needsUpdate = true
       if (!amount) return
+      let visible = 0
       const groundResponse = 1 - Math.exp(-dt * 6.5)
       const airResponse = 1 - Math.exp(-dt * 3.6)
       for (let i = 0; i < amount; i++) {
@@ -150,6 +152,7 @@ export function flurries(
         f.vx += (gust * (f.low ? 0.86 : 0.68) - f.vx) * (f.low ? groundResponse : airResponse)
         f.offset += dt * (f.vx + 0.41 * Math.sin(time * 2.1 + f.phase))
         const lift = clamp((Math.abs(f.vx) - 1.9) * 0.29, 0, 1)
+        if (f.low && !lift) continue
         const y = f.low
           ? height(x, d) +
             blanket(powderDepth(x, d)) +
@@ -157,6 +160,10 @@ export function flurries(
             0.029 +
             (0.07 + lift * 0.37) * Math.abs(Math.sin(f.phase + time * 4.4))
           : s.y + drop
+        // Keep the wind and descent of every snowflake continuous, but
+        // only stretch, upload and draw sprites that can reach the lens.
+        bound.center.set(x, y, -d)
+        if (!view.intersectsSphere(bound)) continue
         const radius = f.size * (f.low ? 0.71 : 1 + heavy * 0.68 - squall * 0.24)
         // Relative motion across the lens. Flakes close to the path stay
         // round while those passing the camera stretch out to the sides.
@@ -173,11 +180,20 @@ export function flurries(
         const edge = Math.min(12 - Math.abs(x - s.x), 11 - Math.abs(d - s.d - 3))
         const alpha =
           (0.65 + 0.25 * Math.sin(f.phase + time * 4.6)) * (f.low ? lift : 1) * smooth(edge / 2.6)
-        pos.setXYZ(i, x, y, -d)
-        style.setXYZW(i, radius, alpha * (1 - (0.45 * blur) / tail), tail, Math.atan2(across, fall))
+        pos.setXYZ(visible, x, y, -d)
+        style.setXYZW(
+          visible++,
+          radius,
+          alpha * (1 - (0.45 * blur) / tail),
+          tail,
+          Math.atan2(across, fall),
+        )
       }
-      uploadActive(pos, amount)
-      uploadActive(style, amount)
+      fall.count = visible
+      fall.visible = visible > 0
+      if (!visible) return
+      uploadActive(pos, visible)
+      uploadActive(style, visible)
     },
   }
 }

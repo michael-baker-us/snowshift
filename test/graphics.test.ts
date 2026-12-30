@@ -10,9 +10,10 @@ import {
 } from '../src/game/quality.ts'
 
 test('style preparation needs consecutive frames with time to spare on both CPU and display', () => {
-  const first = styleHeadroom(0, 1 / 30, 5)
+  const first = styleHeadroom(0, 1 / 60, 5)
   const second = styleHeadroom(first, 1 / 60, 6)
-  assert.equal(styleHeadroom(second, 1 / 30, 7), 3)
+  assert.equal(styleHeadroom(second, 1 / 60, 5), 3)
+  assert.equal(styleHeadroom(second, 1 / 30, 5), 0)
   assert.equal(styleHeadroom(second, 1 / 60, 12), 0)
   assert.equal(styleHeadroom(second, 1 / 24, 4), 0)
 })
@@ -69,6 +70,8 @@ test('extra resolution requires sustained headroom and an eligible device', () =
   assert.equal(scale(60), 1)
   assert.equal(scale(48), 1)
   assert.equal(scale(60), 1)
+  assert.equal(scale(60), 1)
+  assert.equal(scale(60), 1)
   assert.equal(scale(60), 1.2)
   for (let i = 0; i < 8; i++) scale(60)
   assert.equal(scale(30), 1.4)
@@ -115,7 +118,7 @@ test('coarse resource hints select reduced assets without treating missing data 
 
 test('a brief dip holds supersampling while persistent missed frames reduce it', () => {
   const adjust = artResolution(true)
-  for (let i = 0; i < 6; i++) adjust(60)
+  for (let i = 0; i < 8; i++) adjust(60)
   assert.equal(adjust(40), 1.4)
   assert.equal(adjust(40), 1.2)
   adjust(30)
@@ -134,4 +137,14 @@ test('Retina and large desktops avoid stacked MSAA without shrinking standard 10
   assert.equal(hd.antialias, false)
   assert.equal(renderRatio(1920, 1080, 1, 2, hd.pixels, false, false), 1)
   assert.equal(desktopSampling(1440, 900, 1).antialias, true)
+})
+
+test('frequent long frames stop resolution growth even at high average FPS', () => {
+  const adjust = artResolution(true)
+  for (let i = 0; i < 10; i++) assert.equal(adjust(56), 1)
+  assert.equal(adjust(74, 0.08), 1)
+  assert.ok(adjust(74, 0.08) < 1)
+  for (let i = 0; i < 12; i++) assert.ok(adjust(52) < 1)
+  for (let i = 0; i < 8; i++) adjust(60)
+  assert.ok(adjust(60) >= 1)
 })

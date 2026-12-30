@@ -15,7 +15,7 @@ The level entry starts both model requests while Three.js loads. The loader cons
 
 During menu loading, [terrain generation](../src/snow/scenery/visibility.ts) yields after about 7 ms of work at row batch boundaries. [web.dev’s long task guidance](https://web.dev/articles/optimize-long-tasks) describes the scheduler API and timer fallback. Normals accumulate as each row is built. During a ride the streamer builds ahead, filling visible gaps immediately after a reset.
 
-The [close snow mesh](../src/snow/surface/surface.ts) stores 18 metres of terrain in a ring. A normal three-metre advance transfers the new rows through [Three.js update ranges](https://threejs.org/docs/pages/InterleavedBuffer.html) and repairs the two seams. A large sideways traverse or teleport can still require a full upload. The camera frustum clips uphill rows independently so photo mode and isometric views can reveal the retained trail.
+The [close snow mesh](../src/snow/surface/surface.ts) stores 18 metres of terrain in a ring. A normal three-metre advance transfers the new rows through [Three.js update ranges](https://threejs.org/docs/pages/InterleavedBuffer.html) and repairs the two seams. A large sideways traverse or teleport can still require a full upload. The camera frustum clips uphill rows independently so photo mode and isometric views can reveal the retained trail. Complete terrain tiles share one index buffer per layout. A second ordering of the same triangles skips offscreen columns while the tile at the seam keeps its row cut.
 
 ## What changed the picture
 
@@ -53,7 +53,7 @@ At 120 Hz the simulation compares the old and new slopes along the current veloc
 
 The near snow mesh changes once per three metres. Its 3.91 MB vertex buffer now uploads only on those changes. Scenery and snowfall update only active entries in pooled instance buffers. Wind above the trees and sheltered wind near the ground share a sampled grid. In dense fog, scenery fades after light transmission falls below 0.1%. Terrain streaming continues to the normal horizon.
 
-The renderer checks average frame intervals every 1.2 seconds during play. Above 24 ms it reduces pixel density. Three consecutive intervals below 18 ms allow a small increase. The contact simulation and touch coordinates stay independent of render resolution.
+Every 1.2 seconds the renderer checks throughput and the fraction of frames over 25 ms. Repeated misses reduce pixel density. Four steady windows near 60 fps allow extra resolution on eligible displays. A stable 30 Hz cadence is treated as a possible display cap. Pixel uses a fixed grid. The contact simulation and touch coordinates stay independent of render resolution.
 
 ## Edges, ice and grabs
 

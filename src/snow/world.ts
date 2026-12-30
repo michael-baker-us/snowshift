@@ -19,7 +19,7 @@ import { createScene, yieldToBrowser } from './scene.ts'
 import { Conditions, weatherBank } from './atmosphere/conditions.ts'
 import { createRenderer, pixelRatio, initialStyle } from './rendering/renderer.ts'
 import { styleSlot } from './rendering/styleSlot.ts'
-import { compileMachineShadows, warmShadows, warmOutput } from './rendering/shadows.ts'
+import { compileDepth, warmShadows, warmOutput } from './rendering/shadows.ts'
 import { nextStyle, type ArtStyle } from '../shared/art.ts'
 
 export async function createWorld(
@@ -86,7 +86,8 @@ export async function createWorld(
   reset(initial)
   let density = 1,
     sampleTimeSec = 0,
-    sampleCount = 0
+    sampleCount = 0,
+    lateFrames = 0
   function resize() {
     const w = innerWidth,
       h = innerHeight
@@ -138,13 +139,14 @@ export async function createWorld(
       // Use wall time so a struggling phone needn't wait 90 slow frames.
       sampleTimeSec += dt
       sampleCount++
+      if (dt > 0.025) lateFrames++
       if (sampleTimeSec >= 1.2) {
-        const next = display.artQuality(sampleCount / sampleTimeSec)
+        const next = display.artQuality(sampleCount / sampleTimeSec, lateFrames / sampleCount)
         if (next !== density) {
           density = next
           resize()
         }
-        sampleCount = sampleTimeSec = 0
+        lateFrames = sampleCount = sampleTimeSec = 0
       }
     }
   }
@@ -313,7 +315,7 @@ export async function createWorld(
     await compile(graphics)
   }
   async function compile(
-    { scene, display, machine, pose, mistScene, art, compilePasses }: Graphics,
+    { scene, display, machine, pose, mistScene, art, compilePasses, fx }: Graphics,
     pause?: () => Promise<void>,
   ) {
     // Hidden outfits, equipment and weather sprites need pipelines too.
@@ -334,10 +336,13 @@ export async function createWorld(
         else if (compilePasses) await compilePasses()
         else await display.renderer.compileAsync(scene, camera)
       } else if (warmMachine) await display.renderer.compileAsync(machine, camera, scene)
-      if (pause && display.gpu && !standby.requested) {
+      await fx.compile()
+      if (pause && display.gpu) {
         await pause()
         await warmShadows(display.renderer, scene, pause)
-      } else if (warmMachine) await compileMachineShadows(display.renderer, scene, machine)
+      } else if (pause || warmMachine) {
+        await compileDepth(display.renderer, scene, pause ? scene : machine)
+      }
     } finally {
       for (const part of hidden) part.visible = false
     }
@@ -481,9 +486,10 @@ export async function createWorld(
       }
       await compile(next, pause)
       await pause()
-      // A waiting tap already draws the latest state at handoff. Only warm
-      // the output passes here if this scene will stay on standby.
-      if (!standby.requested) warmOutput(display.renderer, next.scene, () => draw(next, distance))
+      // Finish binding the detached view even if the rider already tapped.
+      // Otherwise the handoff frame pays for the pipelines AND a full draw.
+      warmOutput(display.renderer, next.scene, () => draw(next, distance))
+      await pause()
       signal.throwIfAborted()
       if (display.deviceLost) throw new Error('Standby graphics device lost')
       return next
@@ -515,7 +521,7 @@ export async function createWorld(
       next.wake.copyTracks(previous.wake)
       next.air.cloudMotion = previous.air.cloudMotion
       graphics = next
-      sampleTimeSec = sampleCount = 0
+      lateFrames = sampleTimeSec = sampleCount = 0
       predicted = true
       renderFrame(elapsed, playing)
       canvas.replaceWith(next.display.canvas)
@@ -528,7 +534,7 @@ export async function createWorld(
       throw error
     }
     density = 1
-    sampleTimeSec = sampleCount = warmFrames = 0
+    lateFrames = sampleTimeSec = sampleCount = warmFrames = 0
     predicted = false
     // Present the new canvas before tearing down hundreds of GPU objects.
     // The next build can load images meanwhile, but must not open a third device.

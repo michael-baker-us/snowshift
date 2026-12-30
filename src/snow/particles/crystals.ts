@@ -11,6 +11,7 @@ import {
   textureLoad,
   hash,
   uniform,
+  uint,
   float,
   vec2,
   vec3,
@@ -28,6 +29,34 @@ import {
 // One second of fixed-step launch records. Only the launch parameters cross
 // from CPU to GPU, even during a skid with thousands of live grains.
 const slots = 256
+const lifetimeLimit = 0.95
+
+// Keep the same launch and seed for a grain throughout its flight. Issue
+// groups of four (a Miniature tuft) only up to the densest live emission.
+export function sprayBudget(batch: number, miniature: boolean) {
+  const sizes = new Uint8Array(slots)
+  const times = new Float64Array(slots)
+  return {
+    reset() {
+      sizes.fill(0)
+    },
+    emit(slot: number, flux: number, time: number) {
+      const fraction = miniature ? Math.pow(flux, 0.471) : flux
+      sizes[slot] = Math.min(batch, 4 * Math.ceil((fraction * batch) / 4))
+      times[slot] = time
+    },
+    width(time: number) {
+      let max = 0
+      for (let i = 0; i < slots; i++) {
+        if (sizes[i] <= max || time - times[i] > lifetimeLimit) continue
+        max = sizes[i]
+        if (max === batch) break
+      }
+      return max
+    },
+  }
+}
+
 export function crystals(
   scene: T.Object3D,
   { renderer, style: art, gpu, compact, limited }: Display,
@@ -39,6 +68,8 @@ export function crystals(
   const illustrated = art !== 'original'
   const batch = poly || (limited && !gpu) ? 16 : !gpu || limited ? 24 : compact ? 48 : 80
   const count = slots * batch
+  const budget = sprayBudget(batch, miniature)
+  const issued = uniform(batch, 'uint')
   const launches = new T.DataTexture(
     new Float32Array(slots * 16),
     4,
@@ -60,9 +91,10 @@ export function crystals(
   // horizontal position, then let the grain make a small second hop.
   // Exponential drag shifts tiny crystals toward the moving air more quickly.
   function evaluate() {
-    const id = instanceIndex
-    const row = id.div(batch).toInt()
-    const read = (i: number) => textureLoad(launches, ivec2(i, row))
+    const row = instanceIndex.div(issued)
+    const rank = instanceIndex.mod(issued)
+    const id = row.mul(uint(batch)).add(rank)
+    const read = (i: number) => textureLoad(launches, ivec2(i, row.toInt()))
     const source = read(0),
       axis = read(1),
       energy = read(2),
@@ -119,10 +151,16 @@ export function crystals(
     const y = floor.add(lift).add(bounce)
     const location = source.xyz.add(vec3(x, y, d.negate()))
     const far = sledDistance.add(location.z)
-    const active = sample(6)
-      .lessThan(miniature ? energy.w.pow(0.471) : energy.w)
+    // Stratify the random test by tuft so reducing the dispatch can
+    // never remove a visible grain or reroll one already in the air.
+    const fraction = miniature ? energy.w.pow(0.471) : energy.w
+    const active = rank
+      .div(uint(4))
+      .toFloat()
+      .add(sample(6))
+      .lessThan(fraction.mul(batch / 4))
       .select(1, 0)
-    const lifetime = flight.add(entry.mul(0.0469)).add(0.02).min(0.95)
+    const lifetime = flight.add(entry.mul(0.0469)).add(0.02).min(lifetimeLimit)
     const alpha = smoothstep(0.0, 0.078, lifetime.sub(age))
       .mul(active)
       .mul(smoothstep(5.3, 8.8, far).oneMinus())
@@ -211,12 +249,12 @@ export function crystals(
   if (miniature) {
     material.colorNode = material.colorNode.mul(vec3(1.13, 0.904, 0.787))
   }
-  let cursor = 0,
-    last = -2
+  let cursor = 0
   return {
+    compile: () => step && renderer.compileComputeAsync(step),
     reset() {
       cursor = 0
-      last = -2
+      budget.reset()
       clock.value = 0
       launches.image.data!.fill(0)
       launches.needsUpdate = true
@@ -225,37 +263,40 @@ export function crystals(
       clock.value += dt
     },
     emit(e: Emission) {
-      const k = (cursor++ % slots) * 16
+      const slot = cursor++ % slots
+      budget.emit(slot, e.flux, clock.value)
+      const k = slot * 16
       const data = launches.image.data!
-      data.set(
-        [
-          e.x,
-          e.y,
-          -e.d,
-          clock.value,
-          e.c,
-          e.t,
-          e.side,
-          e.reach,
-          e.speed,
-          e.jet,
-          e.rise,
-          e.flux,
-          e.gx,
-          e.gd,
-          e.offset,
-          Math.floor(cursor / slots),
-        ],
-        k,
-      )
+      data[k] = e.x
+      data[k + 1] = e.y
+      data[k + 2] = -e.d
+      data[k + 3] = clock.value
+      data[k + 4] = e.c
+      data[k + 5] = e.t
+      data[k + 6] = e.side
+      data[k + 7] = e.reach
+      data[k + 8] = e.speed
+      data[k + 9] = e.jet
+      data[k + 10] = e.rise
+      data[k + 11] = e.flux
+      data[k + 12] = e.gx
+      data[k + 13] = e.gd
+      data[k + 14] = e.offset
+      data[k + 15] = Math.floor(cursor / slots)
       launches.needsUpdate = true
-      last = clock.value
     },
     update(s: Sled, v: number) {
       sledDistance.value = s.d
       wind.value = v
-      points.visible = clock.value - last < 1
-      if (points.visible && gpu) renderer.compute(step!)
+      const width = budget.width(clock.value)
+      points.visible = width > 0
+      if (!width) return
+      issued.value = width
+      points.count = width * slots
+      if (step) {
+        step.count = points.count
+        renderer.compute(step)
+      }
     },
   }
 }

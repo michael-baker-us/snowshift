@@ -1,3 +1,4 @@
+import { measureRides } from './rideBench.ts'
 import { measureStyles } from './styleBench.ts'
 import { measureLive } from './liveBench.ts'
 import { measureSnow } from './snowBench.ts'
@@ -9,6 +10,7 @@ console.log('Benchmarking', url)
 const menu = process.argv.includes('--menu')
 const loads = process.argv.includes('--load')
 const styles = process.argv.includes('--styles')
+const matrix = process.argv.includes('--matrix')
 const live = process.argv.includes('--live')
 const snow = process.argv.includes('--snow')
 const garage = process.argv.includes('--garage')
@@ -118,6 +120,7 @@ const configs = retina
     ] as const)
 try {
   for (const [name, engine, mobile, path] of configs) {
+    if (matrix && (path || (!retina && mobile === process.argv.includes('--desktop')))) continue
     if ((loads || snow) && (!mobile || path)) continue
     if ((garage || menu) && path) continue
     const browser = await engine.launch(
@@ -125,7 +128,7 @@ try {
     )
     try {
       const page = await browser.newPage({
-        viewport: loads
+        viewport: loads || (mobile && matrix)
           ? { width: 440, height: 956 }
           : mobile
             ? { width: 402, height: 780 }
@@ -141,11 +144,12 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error') console.error(m.text().slice(0, 500))
       })
-      if (styles || live) {
+      if (styles || live || matrix) {
         console.log(name)
         const address = new URL(url + path)
         for (const [name, value] of profile) address.searchParams.set(name, value)
-        if (live) await measureLive(page, address)
+        if (matrix) await measureRides(page, address)
+        else if (live) await measureLive(page, address)
         else await measureStyles(page, address)
         continue
       }

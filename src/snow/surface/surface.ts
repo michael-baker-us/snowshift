@@ -1,3 +1,4 @@
+import { sharePiste } from './piste.ts'
 import { drawPiste, snowColumns } from './pisteGrid.ts'
 import { mountainLimit } from '../terrain/trails.ts'
 import * as T from 'three/webgpu'
@@ -119,6 +120,20 @@ export function surface(material?: T.Material, refine = false, limited = false) 
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
   mesh.receiveShadow = true
+  // A visible interval of the ring takes at most two draw ranges. Both
+  // read the very same buffers. Do not draw the gap or rows behind the lens.
+  const wrap = sharePiste(geo, material)
+  wrap.frustumCulled = wrap.visible = false
+  function show(visibleFrom: number) {
+    const skip = T.MathUtils.clamp(Math.floor((visibleFrom - origin) * 2 * along), 0, rows - 1)
+    const start = row(skip)
+    const count = rows - 1 - skip
+    const first = Math.min(count, rows - start)
+    mesh.visible = first > 0
+    geo.setDrawRange(start * strip, first * strip)
+    wrap.visible = count > first
+    if (wrap.visible) wrap.geometry.setDrawRange(0, (count - first) * strip)
+  }
   // Resample the curved grid onto world-aligned cells for GPU particle
   // collisions. Local heights preserve centimetres over a long descent.
   // Only the local spray needs collision samples, even on the widest faces.
@@ -245,6 +260,11 @@ export function surface(material?: T.Material, refine = false, limited = false) 
   }
   return {
     mesh,
+    wrap,
+    show,
+    get front() {
+      return origin + span
+    },
     get back() {
       return origin
     },
