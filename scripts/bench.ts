@@ -5,7 +5,7 @@ import { measureLive } from './liveBench.ts'
 import { measureSnow } from './snowBench.ts'
 import { measureLoads } from './loading.ts'
 import { browserTarget } from './browserTarget.ts'
-import { chromium, webkit, type Page } from 'playwright'
+import { chromium, webkit, devices, type Page } from 'playwright'
 
 // Compare specific mountains through the carousel (--live --jumps) or
 // standalone (--styles). Reject typos rather than timing the default level.
@@ -175,6 +175,9 @@ try {
               ? { width: 1512, height: 891 }
               : { width: 1440, height: 900 },
         deviceScaleFactor: mobile ? 3 : retina ? 2 : 1,
+        // WebKit keeps the Mac user agent and can report zero touch points
+        // even with touch events enabled. Exercise the iOS renderer as well.
+        userAgent: mobile && engine === webkit ? devices['iPhone 16 Pro Max'].userAgent : undefined,
         isMobile: mobile,
         hasTouch: mobile,
       })

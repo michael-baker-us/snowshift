@@ -18,6 +18,8 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
+import { ios } from '../../game/launch.ts'
+import { styleOrder, type ArtStyle } from '../../shared/art.ts'
 import type { Display } from './renderer.ts'
 
 type RGB = T.Node<'vec3'>
@@ -163,14 +165,12 @@ function miniature(map: T.TextureNode, viewZ: Scalar, focus: Scalar, mobile: boo
 // targets across looks, including during async pipeline compilation.
 const sharedBeauty = new WeakMap<T.WebGPURenderer, T.PassNode>()
 
-// Build just this look's output transform. Precompile with the same target
-// format, samples and color space that the beauty pass draws into.
-export function artPass(
-  { renderer, style, mobile }: Display,
+function screenPass(
+  { renderer, mobile }: Display,
+  style: ArtStyle,
   scene: T.Scene,
   camera: T.PerspectiveCamera,
 ) {
-  if (style === 'original' && !mobile) return
   // Keep the phone's drawable at a stable size, even in Pixel art. Only
   // the little nearest-sampled scene pass runs on the coarse pixel grid.
   const low = mobile && style === 'pixel'
@@ -179,13 +179,6 @@ export function artPass(
   if (low) {
     const target = beauty.getTexture('output')
     target.magFilter = target.minFilter = T.NearestFilter
-  }
-  function activate() {
-    beauty.scene = scene
-    if (low) {
-      const ratio = Math.min(0.31, 380 / Math.max(innerWidth, innerHeight))
-      beauty.setResolutionScale(ratio / renderer.getPixelRatio())
-    }
   }
   const image = beauty.getTextureNode('output')
   const focus = uniform(7)
@@ -200,20 +193,56 @@ export function artPass(
             ? poly(image.rgb)
             : miniature(image, beauty.getViewZNode(), focus, mobile)
   const output = vec4(color.clamp(), 1)
+  return { beauty, low, focus, output }
+}
+
+function phoneScreen(screen: ReturnType<typeof screenPass>) {
+  const material = new T.NodeMaterial()
+  material.vertexNode = vec4(positionGeometry, 1)
+  material.fragmentNode = screen.output
+  return { ...screen, quad: new T.QuadMesh(material) }
+}
+
+// WebKit can block even on KHR_parallel_shader_compile's completion
+// query. Warm only the five screen quads before the first WebGL ride.
+// They reuse the same two render targets and need no extra mountain assets.
+const fallbackScreens = new WeakMap<
+  T.WebGPURenderer,
+  Map<ArtStyle, ReturnType<typeof phoneScreen>>
+>()
+
+export function artPass(display: Display, scene: T.Scene, camera: T.PerspectiveCamera) {
+  const { renderer, style, mobile, gpu } = display
+  if (style === 'original' && !mobile) return
+  const warm: T.QuadMesh[] = []
+  if (ios && !gpu && !fallbackScreens.has(renderer)) {
+    const screens = new Map<ArtStyle, ReturnType<typeof phoneScreen>>()
+    for (const look of styleOrder) {
+      const screen = phoneScreen(screenPass(display, look, scene, camera))
+      screens.set(look, screen)
+      if (look !== style) warm.push(screen.quad)
+    }
+    fallbackScreens.set(renderer, screens)
+  }
+  const prepared = fallbackScreens.get(renderer)?.get(style)
+  const screen = prepared ?? screenPass(display, style, scene, camera)
+  const { beauty, low, focus, output } = screen
+  function activate() {
+    beauty.scene = scene
+    if (low) {
+      const ratio = Math.min(0.31, 380 / Math.max(innerWidth, innerHeight))
+      beauty.setResolutionScale(ratio / renderer.getPixelRatio())
+    }
+  }
   if (mobile) {
-    // Precompile the final display transform too. RenderPipeline normally
-    // creates this shader synchronously on the first visible frame.
-    const material = new T.NodeMaterial()
-    material.vertexNode = vec4(positionGeometry, 1)
-    material.fragmentNode = output
-    const quad = new T.QuadMesh(material)
-    function present(compile: boolean) {
+    const { quad } = prepared ?? phoneScreen(screen)
+    function present(compile: boolean, mesh = quad) {
       const mapping = renderer.toneMapping
       const space = renderer.outputColorSpace
       try {
         renderer.toneMapping = T.NoToneMapping
         renderer.outputColorSpace = T.ColorManagement.workingColorSpace
-        if (compile) return renderer.compileAsync(quad, quad.camera)
+        if (compile) return renderer.compileAsync(mesh, mesh.camera)
         renderer.render(quad, quad.camera)
       } finally {
         renderer.toneMapping = mapping
@@ -230,6 +259,8 @@ export function artPass(
         }
         if (batch) await batch(compileScene)
         else await compileScene()
+        for (const mesh of warm) await present(true, mesh)
+        warm.length = 0
         await present(true)
       },
       render(distance: number) {

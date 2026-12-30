@@ -131,7 +131,7 @@ Compared with [89dd4e0](https://github.com/michael-baker-us/snowshift/commit/89d
 
 For the cold load, alternate builds with a fresh browser context on each visit to `?standalone&level=pass&rider=skier&webgl`. Use a 440 × 956 mobile viewport at 3×, 4× CPU slowdown, 70 ms latency and 10 Mbps download. Measure from navigation through four animation frames after the start button appears. The table shows the median of three visits per build. On WebGPU, both builds rendered at 502 × 1055 with a 17 ms median frame interval. The repeated wide turns on Cinder Chute still require full snow uploads.
 
-To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. WebKit emulation helps compare builds on the same machine. Check sustained performance on an iPhone separately.
+To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. Mobile WebKit uses the iPhone 16 Pro Max user agent to exercise iOS scheduling. Emulation helps compare builds on the same machine. Check sustained performance on an iPhone separately.
 
 | Benchmark | What it measures |
 | --- | --- |
@@ -156,7 +156,7 @@ Mobile keeps one renderer per mountain. Each visited look retains its own materi
 
 The [mountain loader](../src/snow/rendering/assets.ts) reuses decoded models. Preparation [yields between tasks](https://web.dev/articles/optimize-long-tasks) and [compiles shaders asynchronously](https://threejs.org/docs/pages/Renderer.html#compileAsync). Shadow and colour warmup restore the active renderer before yielding. A live switch uses the next scheduled draw and carries forward the rider pose, tracks, cloud motion and obstacle state.
 
-On iOS, the ride targets 60 draws per second. WebGPU allows two outstanding ride frames. The [phone scheduler](../src/snow/rendering/phone.ts) prepares incoming materials in small batches and defers unused snowmobile shaders until requested. The previous rider stays visible while the new equipment warms. The physics clock still runs at 120 Hz.
+On iOS, the ride targets 60 draws per second. WebGPU allows two outstanding ride frames. The [phone scheduler](../src/snow/rendering/phone.ts) prepares incoming materials in small batches and defers unused snowmobile shaders until requested. The previous rider stays visible while the new equipment warms. On iOS WebGL 2, startup also compiles the five final color shaders so WebKit can finish linking them before the run begins. The physics clock still runs at 120 Hz.
 
 After building, run `npm run bench -- --styles` for Chrome and touch WebKit. It allows 2.6 seconds of riding between presses and reports the time to display the style, the next animation frame, requests and frame gaps during preparation. The frame measurement excludes display scanout. Add `--quick` to shorten the interval to 175 ms after each switch or `--lite` to measure on-demand switches.
 

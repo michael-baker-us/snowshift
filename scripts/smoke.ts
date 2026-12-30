@@ -1,7 +1,7 @@
 import type { MountainFrame } from '../src/game/rideHost.ts'
 // Run the same checks against the local build or the published Pages site.
 import { browserTarget } from './browserTarget.ts'
-import { webkit, chromium, type Frame } from 'playwright'
+import { webkit, chromium, devices, type Frame } from 'playwright'
 import assert from 'node:assert/strict'
 
 const { url, published, server } = await browserTarget(4388)
@@ -16,6 +16,7 @@ try {
       const page = await browser.newPage({
         viewport: mobile ? { width: 402, height: 780 } : { width: 1366, height: 768 },
         deviceScaleFactor: mobile ? 3 : 1,
+        userAgent: mobile ? devices['iPhone 16 Pro Max'].userAgent : undefined,
         isMobile: mobile,
         hasTouch: mobile,
       })
@@ -688,17 +689,27 @@ try {
       await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 180)))
       await page.keyboard.down('ArrowUp')
       const airborne = () => page.getAttribute('#slope', 'data-airborne')
-      for (let i = 0; i < 90 && (await airborne()) !== 'true'; ++i) await page.clock.runFor(48)
+      // WebGPU completion runs on the real device clock. Feeding a whole
+      // second of synthetic rAFs in one task fills the iOS frame queue
+      // before the GPU can acknowledge even the first draw.
+      async function advance(ms: number) {
+        if (!mobile) return page.clock.runFor(ms)
+        for (let elapsed = 0; elapsed < ms; elapsed += 16) {
+          await page.clock.runFor(16)
+          await page.waitForTimeout(16)
+        }
+      }
+      for (let i = 0; i < 90 && (await airborne()) !== 'true'; ++i) await advance(48)
       assert.equal(await airborne(), 'true')
       if (mobile) {
         await page.mouse.move(210, 180)
         await page.mouse.down()
         await page.mouse.move(210, 250)
-        await page.clock.runFor(896)
+        await advance(896)
         await page.mouse.up()
       } else {
         await page.keyboard.down('ArrowLeft')
-        await page.clock.runFor(800)
+        await advance(800)
         await page.keyboard.up('ArrowLeft')
       }
       await page.clock.resume()
@@ -825,7 +836,12 @@ try {
         assert.equal(await page.textContent('#play strong'), 'Retry')
         assert.equal(await page.locator('#mountain, #wl-retry, #levels, #start').count(), 0)
         await press('play')
-        await drop()
+        const recovered = await drop()
+        for (const look of ['pixel', 'miniature']) {
+          await recovered.tap('#live-style')
+          await recovered.waitForSelector('#game[data-style=' + look + ']')
+        }
+        await page.evaluate(() => localStorage.setItem('wildline.artStyle', 'painterly'))
         await page.goto(url + '?home=pass')
         await waitForPoster('painterly/pass')
         assert.equal(await selectedStyle(), 'painterly')
