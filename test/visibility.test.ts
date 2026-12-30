@@ -2,7 +2,7 @@ import { length, pisteColumns } from '../src/snow/terrain/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildPiste } from '../src/snow/surface/piste.ts'
-import { end as cableEnd, lift, liftProfile } from '../src/snow/scenery/lift.ts'
+import { lift, liftProfile } from '../src/snow/scenery/lift.ts'
 import {
   branchDetail,
   horizon,
@@ -104,27 +104,27 @@ test('a streamed piste joins its neighbour without gaps in height or contact sha
   }
 })
 
-test('gondolas and glazing stay visible until inside the return bay and wrap together', () => {
+test('cabins cross the old turnarounds at full visibility without jumping as the phase wraps', () => {
   const profile = liftProfile(0)
-  const cabins: number[] = [],
-    windows: number[] = []
-  lift(
-    (type, ...args) => {
-      if (type === 'Lift') {
-        const weight = args.at(-1)!
-        if (Math.abs(args[0] - profile.a) <= cableEnd - 2) assert.equal(weight, 0.7)
-        cabins.push(weight)
-      }
-      if (type === 'Glazing') windows.push(args.at(-1)!)
-    },
-    profile,
-    (cableEnd / 2 - 8) / 3.22,
-    0,
-    0.7,
-  )
-  assert.deepEqual(cabins, windows)
-  assert.ok(cabins.some((v) => v === 0))
-  assert.ok(cabins.some((v) => v === 0.7))
+  for (const side of [-1, 1]) {
+    const wrap = (38 - (side > 0 ? 8 : 19)) / 3.22
+    for (const dt of [-0.01, 0, 0.01]) {
+      const expected = profile.a + side * (76 + dt * 3.22)
+      const parts: string[] = []
+      lift(
+        (name, x, _y, d, _ry, _sx, _sy, _sz, _rz, _rx, weight) => {
+          if (d !== profile.d + side * 2 || Math.abs(x - expected) > 1e-8) return
+          assert.equal(weight, 0.7)
+          parts.push(name)
+        },
+        profile,
+        wrap + dt,
+        0,
+        0.7,
+      )
+      assert.deepEqual(parts, side > 0 ? ['Lift', 'Glazing', 'Basket'] : ['Lift', 'Glazing'])
+    }
+  }
 })
 
 test('rebuilding graphics preserves impacted objects without keeping the old scenery', () => {

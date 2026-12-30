@@ -5,11 +5,11 @@ import type { forestMaterials } from './forestMaterials.ts'
 import type { Canopy } from './margins.ts'
 import { crown } from './crowns.ts'
 import { cableGeometry } from './lift.ts'
-import { terminalKit } from './liftTerminal.ts'
-import { inPark, mountain } from '../terrain/park.ts'
 import { shadowBatch } from './shadowBatch.ts'
 
 const capacity = 960
+// Up to 15 cabins per lane in range. Budget two lanes on three crossings.
+const liftCapacity = 96
 const dummy = new T.Object3D()
 
 // Every attribute has one entry per instance, including batches built
@@ -61,31 +61,19 @@ export function forestBatches(
 
   if (miniature) {
     add('Lodge', village ?? prop, model('DioramaLodge'))
-    add('Lift', village ?? coach, model('DioramaLift'))
+    add('Lift', village ?? coach, model('DioramaLift'), liftCapacity)
   } else {
     add('Lodge', prop)
-    add('Lift', coach)
-    add('Glazing', materials.glazing)
-    add('Basket', coach)
+    add('Lift', coach, model('Lift'), liftCapacity)
+    add('Glazing', materials.glazing, model('Glazing'), liftCapacity)
+    add('Basket', coach, model('Basket'), liftCapacity)
   }
   add('Fence', prop)
-  const cable = cableGeometry(style === 'pixel', style !== 'original')
-  attribute(cable, 'cableGrade', 3)
-  add('Cable', materials.wire, cable)
-  add('Tower', prop)
-  // Only the pass has crossings. The park can share a scene with it.
-  if (mountain === 'pass' || inPark) {
-    const { housing, trestle } = terminalKit()
-    // Two visible crossings, with room for a third during streaming.
-    add('Terminal', prop, housing, 6)
-    add('Trestle', prop, trestle, 64)
-  }
+  add('Cable', materials.wire, cableGeometry(style), liftCapacity)
+  add('Tower', prop, model('Tower'), liftCapacity)
 
   const batches = Object.values(heaps)
-  // Suspension cables have per-instance endpoints in the vertex shader.
-  const orderShadows = batches
-    .filter((mesh) => mesh.castShadow && mesh !== heaps.Cable)
-    .map(shadowBatch)
+  const orderShadows = batches.filter((mesh) => mesh.castShadow).map(shadowBatch)
   function put(
     type: string,
     x: number,
@@ -98,6 +86,7 @@ export function forestBatches(
     rz = 0,
     rx = 0,
     weight = 1,
+    shearYX = 0,
   ) {
     if (weight <= 0) return
     const mesh = heaps[type]
@@ -107,6 +96,7 @@ export function forestBatches(
     dummy.rotation.set(rx, ry, rz, 'YXZ')
     dummy.scale.set(sx, sy, sz)
     dummy.updateMatrix()
+    if (shearYX) dummy.matrix.elements[1] += shearYX
     mesh.setMatrixAt(mesh.count++, dummy.matrix)
   }
   function canopy(

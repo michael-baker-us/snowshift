@@ -285,20 +285,18 @@ export function forest(
         }
         if (l.crossing) {
           const dist = l.crossing.d - sled.d
-          if (dist > -retain && dist < limit) {
-            const batch = heaps.Cable
-            const first = batch.count
+          // A wide isometric view can still see a crossing behind the rider.
+          if (dist > -64 && dist < limit) {
             lift(
               put,
               l.crossing,
-              style === 'original' ? time : time + 0.24,
+              time,
               air.flow,
-              visibility('Lift', dist, 1) * fade(dist, fogEnd - 16, fogEnd),
+              visibility('Lift', dist, 1) * fade(dist, fogEnd - 16, fogEnd) * fade(-dist, 48, 64),
               style !== 'original',
+              sled.x,
+              camera && sun ? (x, y, d, r) => inRange(x, y, d, dist, r) : undefined,
             )
-            for (let j = first; j < batch.count; j++) {
-              l.crossing.grade.toArray(batch.geometry.attributes.cableGrade.array, j * 3)
-            }
           }
         }
         for (const p of l.items) {
@@ -467,7 +465,6 @@ export function forest(
         const attrs = obj.geometry.attributes as Record<string, T.BufferAttribute>
         uploadActive(obj.instanceMatrix, count)
         uploadActive(attrs.rangeWeight, count)
-        if (attrs.cableGrade) uploadActive(attrs.cableGrade, count)
         if (attrs.hoist) uploadActive(attrs.hoist, count)
         if (attrs.weatherMotion) uploadActive(attrs.weatherMotion, count)
         if (attrs.crownForm) uploadActive(attrs.crownForm, count)

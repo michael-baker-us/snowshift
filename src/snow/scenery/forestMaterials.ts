@@ -24,9 +24,13 @@ import {
   sin,
   interleavedGradientNoise,
   screenCoordinate,
+  screenSize,
+  cameraProjectionMatrix,
+  modelViewMatrix,
   renderGroup,
   uniform,
 } from 'three/tsl'
+import { cableRadius } from './lift.ts'
 import { gateFabric } from './gates.ts'
 import { surfaces } from './materials.ts'
 import { pisteOffsets } from '../terrain/course.ts'
@@ -239,7 +243,14 @@ export function forestMaterials(
   // opacityNode so walking past a trunk never erases its cast shadow.
   foliage.opacityNode = visible
   const wire = new T.MeshStandardNodeMaterial({ color: 0x182638 })
-  const climb = attribute('cableRun', 'vec3').dot(attribute('cableGrade', 'vec3'))
+  // Hold a continuous silhouette when the cable projects to less than a
+  // pixel. Expand only the tube radius so the curve still meets every grip.
+  const view = modelViewMatrix.mul(vec4(positionLocal, 1))
+  const clipW = cameraProjectionMatrix.mul(view).w
+  const scaleY = cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y
+  const pixelRadius = clipW.mul(1.42).div(scaleY.mul(screenSize.y))
+  const expand = pixelRadius.min(0.24).sub(cableRadius(style)).max(0)
+  wire.positionNode = positionLocal.add(normalGeometry.mul(expand))
   if (miniature) {
     const cable = texture(detail, positionGeometry.xy.mul(0.12)).a
     wire.emissiveNode = vec3(2.68, 1.72, 1.23)
@@ -247,7 +258,6 @@ export function forestMaterials(
       .mul(cable)
       .mul(smoothstep(0.092, 0.81, normalGeometry.y))
   }
-  wire.positionNode = positionLocal.add(vec3(0, climb, 0))
   const reveal = attribute('rangeWeight', 'float')
   const show = reveal.greaterThan(noise)
   // Both tree meshes have the same primary shell. Keep it casting through

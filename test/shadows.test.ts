@@ -72,7 +72,7 @@ test('the downhill shadow camera covers the piste and leaves room for distant ca
             const p = new Vector3(u, height(u, z), -z).applyMatrix4(matrix)
             assert.ok(p.x > 0.01 && p.x < 0.99 && p.y > 0.01 && p.y < 0.99)
           }
-          // Include both ends of a 152 m cable right up to the end of
+          // Include the lift over the central trails right up to the end of
           // the fade. No near-plane clipping while the caster is visible.
           for (const ahead of [80, shadowRange.casterFull, shadowRange.casterEnd]) {
             const profile = liftProfile(3 * Math.floor(d / (3 * length) + 1))
@@ -80,7 +80,7 @@ test('the downhill shadow camera covers the piste and leaves room for distant ca
             const riderX = center(approach) + side
             const view = aim({ x: riderX, d: approach, y: height(riderX, approach) }, sun)
             for (const u of [-76, -19, 0, 19, 76]) {
-              const p = new Vector3(profile.a + u, profile.y + cableY(u, profile), -profile.d)
+              const p = new Vector3(profile.a + u, cableY(profile.a + u, profile), -profile.d)
               p.applyMatrix4(view)
               assert.ok(p.z > 0 && p.z < 1)
             }

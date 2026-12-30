@@ -3,8 +3,7 @@ import { modelMesh } from '../src/snow/rendering/models.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readModel } from '../scripts/readModel.ts'
-import { end as cableEnd, cableGeometry, cableY, lift, liftProfile } from '../src/snow/scenery/lift.ts'
-import { deck, deckHalfWidth, deckInset, deckThickness, pierX, pierZ, trussHeight } from '../src/snow/scenery/liftTerminal.ts'
+import { cableGeometry, cableY, lift, liftProfile } from '../src/snow/scenery/lift.ts'
 import { flagMotion } from '../src/snow/scenery/gates.ts'
 import { detailMap } from '../src/snow/scenery/materials.ts'
 import { piste } from '../src/snow/surface/piste.ts'
@@ -76,61 +75,42 @@ test('the miniature chalet and gondola fit the shared atlas and surveyed clearan
   }
 })
 
-test('each moving gondola hangs on the correct cable through the sag and over the towers', () => {
-  const profile = liftProfile(3)
-  const mid = (cableY(-19, profile) + cableY(19, profile)) / 2
-  assert.ok(Math.abs(mid - cableY(0, profile) - 0.52) < 1e-8)
-  for (const time of [0, 3, 6.1, 10.56, 83.9]) {
-    const batch: { name: string; x: number; y: number; d: number }[] = []
-    lift((name, x, y, d) => batch.push({ name, x, y, d }), profile, time, 11)
-    const wires = batch.filter((p) => p.name === 'Cable')
-    const cabins = batch.filter((p) => p.name === 'Lift')
-    assert.equal(wires.length, 2)
-    assert.equal(cabins.length, 8)
-    const panes = batch.filter((p) => p.name === 'Glazing')
-    assert.deepEqual(
-      panes.map(({ x, y, d }) => [x, y, d]),
-      cabins.map(({ x, y, d }) => [x, y, d]),
-    )
-    for (const cabin of cabins) {
-      const wire = wires.find((w) => w.d === cabin.d)
-      assert.ok(wire)
-      assert.ok(Math.abs(cabin.y - wire.y - cableY(cabin.x - wire.x, profile)) < 1e-8)
-    }
-  }
-})
-
-test('the rendered cable follows the hanger curve on both rising banks', () => {
+test('both lanes continue past the ridges with the same sag and no gaps at the towers', () => {
   const tube = cableGeometry()
-  const { position, cableRun } = tube.attributes
-  for (const profile of [liftProfile(0), liftProfile(3), liftProfile(15)]) {
-    const grade = profile.grade
-    for (let i = 0; i < position.count; i++) {
-      const climb = cableRun.getX(i) * grade.x + cableRun.getY(i) * grade.y + cableRun.getZ(i) * grade.z
-      const offset = position.getY(i) + climb - cableY(position.getX(i), profile)
-      assert.ok(Math.abs(offset) <= 0.03401)
-    }
-  }
-  tube.dispose()
-})
-
-test('each cable reaches two grounded return bays in both one and two lane layouts', () => {
+  const { position } = tube.attributes
   for (const [single, miniature] of [
     [false, false],
     [true, false],
     [true, true],
   ]) {
-    for (let index = 0; index < 300; index += 3) {
+    for (const index of [0, 3, 15]) {
       const profile = liftProfile(index, miniature)
-      const { a, y, d } = profile
-      const parts: { name: string; x: number; y: number; yaw: number; sy: number }[] = []
+      const { a, d, supports, spans } = profile
+      const mid = (cableY(a - 19, profile) + cableY(a + 19, profile)) / 2
+      assert.ok(Math.abs(mid - cableY(a, profile) - 0.52) < 1e-8)
+      const lanes = new Map<number, number>()
+      let towers = 0
       lift(
-        (name, x, y, depth, yaw, _sx, sy, _sz, _rz, _rx, weight) => {
-          if (name === 'Lift' || name === 'Glazing' || name === 'Basket') return
+        (name, x, y, depth, _yaw, sx, _sy, _sz, _rz, _rx, weight, shear = 0) => {
+          if (name === 'Tower') {
+            towers++
+            assert.ok(Math.abs(y - cableY(x, profile)) < 1e-8)
+          }
+          if (name !== 'Cable') return
           assert.equal(weight, 0.63)
-          if (name === 'Cable') assert.equal(Math.abs(depth - d), 2)
-          else assert.equal(depth, d)
-          parts.push({ name, x, y, yaw, sy })
+          assert.equal(Math.abs(depth - d), 2)
+          const previous = lanes.get(depth)
+          if (previous === undefined) assert.ok(x < a - 700)
+          else assert.ok(Math.abs(previous - x) < 1e-8)
+          let end = x
+          for (let i = 0; i < position.count; i++) {
+            const u = position.getX(i)
+            const worldX = x + u * sx
+            const worldY = y + position.getY(i) + u * shear
+            assert.ok(Math.abs(worldY - cableY(worldX, profile)) <= 0.03401)
+            end = Math.max(end, worldX)
+          }
+          lanes.set(depth, end)
         },
         profile,
         4,
@@ -138,25 +118,43 @@ test('each cable reaches two grounded return bays in both one and two lane layou
         0.63,
         single,
       )
-      assert.equal(parts.filter((p) => p.name === 'Cable').length, single ? 1 : 2)
+      assert.equal(lanes.size, single ? 1 : 2)
+      for (const end of lanes.values()) assert.ok(end > a + 700)
+      assert.equal(towers, supports.length)
+      assert.equal(towers, spans.length - 1)
+    }
+  }
+  tube.dispose()
+})
+
+test('the moving grips follow both lanes as the rider traverses the entire mountain', () => {
+  const profile = liftProfile(3)
+  for (const dx of [-215, 0, 215]) {
+    for (const time of [0, 3, 6.1, 10.56, 83.9]) {
+      const rider = profile.a + dx
+      const cabins: number[][] = [],
+        panes: number[][] = []
+      lift(
+        (name, x, y, d) => {
+          if (name === 'Lift') cabins.push([x, y, d])
+          if (name === 'Glazing') panes.push([x, y, d])
+        },
+        profile,
+        time,
+        11,
+        1,
+        false,
+        rider,
+      )
+      assert.deepEqual(panes, cabins)
       for (const side of [-1, 1]) {
-        const end = parts.find((p) => p.name === 'Terminal' && p.x === a + side * cableEnd)!
-        assert.ok(end)
-        assert.equal(end.y, y + cableY(side * cableEnd, profile))
-        assert.equal(Math.cos(end.yaw), side)
-        const floor = end.y - (deck - deckThickness / 2) * end.sy
-        const approach = cableEnd - deckInset - deckHalfWidth - 2.2
-        assert.ok(y + cableY(side * approach, profile) - 4.4 > floor)
-        const base = end.x - side * deckInset
-        const legs = parts.filter((p) => p.name === 'Trestle' && p.x === base)
-        assert.ok(legs.length)
-        let bottom = end.y - deck * end.sy
-        for (const leg of legs) {
-          assert.ok(Math.abs(leg.y - bottom) < 1e-8)
-          bottom -= trussHeight
+        const lane = cabins.filter(([, , d]) => d === profile.d + side * 2)
+        assert.ok(lane.some(([x]) => x < rider - 215))
+        assert.ok(lane.some(([x]) => x > rider + 215))
+        for (const [i, [x, y]] of lane.entries()) {
+          if (i) assert.ok(Math.abs(x - lane[i - 1][0] - 38) < 1e-8)
+          assert.ok(Math.abs(y - cableY(x, profile)) < 1e-8)
         }
-        for (const dx of [-pierX, pierX])
-          for (const dz of [-pierZ, pierZ]) assert.ok(bottom < height(base + dx, d + dz))
       }
     }
   }
@@ -168,18 +166,15 @@ test('swaying cabins clear the snow mesh on both lanes and tower bases stay buri
     const snow = piste(undefined, d - 4, d + 4, section(index))
     const pos = snow.geometry.attributes.position
     for (const profile of [liftProfile(index), liftProfile(index, true)]) {
-      const { a, y } = profile
       for (let i = 0; i < pos.count; i++) {
         // An uphill corner can be higher above the valley than the grip.
-        const u = pos.getX(i) - a
         for (const offset of [-2.2, 0, 2.2]) {
-          if (Math.abs(u + offset) > cableEnd) continue
-          const floor = y + cableY(u + offset, profile) - 4.4
+          const floor = cableY(pos.getX(i) + offset, profile) - 4.4
           assert.ok(floor - pos.getY(i) > 2, 'low gondola in section ' + index)
         }
       }
       for (const post of profile.supports)
-        if (post.sections === undefined) assert.ok(post.y - 18 * post.scale < height(post.x, d))
+        assert.ok(post.y - 18 * post.scale < height(post.x, d))
     }
     snow.geometry.dispose()
   }
