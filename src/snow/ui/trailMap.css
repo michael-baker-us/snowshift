@@ -74,7 +74,7 @@ body #trail-sheet[open] {
   line-height: 22px;
   margin: 3px 7px 0 0;
 }
-#trail-sheet li:last-child b {
+#trail-sheet li:nth-child(5) b {
   color: white;
 }
 #trail-sheet small,

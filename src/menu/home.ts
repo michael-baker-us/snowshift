@@ -1,6 +1,6 @@
 import { liveMountain } from './liveMountain.ts'
 import {
-  mountainCourse,
+  hasTrailMap,
   snowCourse,
   courses,
   snowLevels,
@@ -11,8 +11,7 @@ import './chooser.css'
 import { rideColor, saveRideColor, paints } from '../game/finishColor.ts'
 import { changeMountain } from '../game/rideSetup.ts'
 import { mountainPreview } from './mountainPreview.ts'
-import { trailNames, trailColors } from '../snow/terrain/trails.ts'
-import { difficulty, draw } from '../snow/ui/trailDrawing.ts'
+import { draw, mapNames, routeColor, routeDetail } from '../snow/ui/trailDrawing.ts'
 import { readCamera, readStyle, posterURL } from '../shared/art.ts'
 import { stylePicker } from './stylePicker.ts'
 import './mountain.css'
@@ -98,15 +97,15 @@ document.body.innerHTML = `
 const planner = el<HTMLDialogElement>('#trail-picker')
 el('#plan-close').onclick = () => planner.close()
 el('#plan-trail').onclick = () => {
-  if (!mountainCourse(course)) return
+  if (!hasTrailMap(course)) return
   const id = course
   setText(el('#trail-title'), courses[id].name)
   const canvas = planner.querySelector('canvas')!
   const preview = (route = -1) => draw(canvas, id, 0, 0, true, route)
   el('#route-list').replaceChildren(
-    ...trailNames[id].map((name, i) => {
+    ...mapNames[id].map((name, i) => {
       const button = document.createElement('button')
-      button.innerHTML = `<b style="background:${trailColors[i]}">${i + 1}</b><span>${name}<small>${difficulty(i)}</small></span>${icon('next')}`
+      button.innerHTML = `<b style="background:${routeColor(id, i)}">${i + 1}</b><span>${name}<small>${routeDetail(id, i)}</small></span>${icon('next')}`
       button.onpointerenter = button.onfocus = () => preview(i)
       button.onclick = () => {
         planner.close()

@@ -758,7 +758,12 @@ try {
         assert.equal(await page.locator('#rider-options button:enabled').count(), 3)
         assert.equal(await page.getAttribute('[data-rider=' + ride + ']', 'aria-pressed'), 'true')
         await category('mountain')
-        await press('play')
+        if (level === 'prism') {
+          await press('plan-trail')
+          assert.equal(await page.textContent('#trail-title'), 'Prism Plunge')
+          assert.equal(await page.locator('#route-list button').count(), 3)
+          await page.click('#route-list button:first-child')
+        } else await press('play')
         const run = await drop()
         assert.equal(new URL(page.url()).searchParams.get('level'), level)
         if (mobile && level === 'park') {
@@ -776,7 +781,23 @@ try {
             return progress && progress.getBoundingClientRect().width > 4
           })
           assert.notEqual(await run.textContent('#race-time'), '0:00.000')
-          if (level === 'prism') assert.equal(await run.isVisible('#trail-guide'), false)
+          await run.waitForSelector('#trail-guide')
+          if (level === 'prism') {
+            assert.match(await run.innerText('#trail-guide span'), /West Ridge/)
+            await run.click('#trail-guide')
+            await run.waitForSelector('body[data-state=paused] #trail-sheet[open]')
+            const pausedTime = await run.textContent('#race-time')
+            const jump = run.locator('#trail-sheet li:nth-child(3) button')
+            await jump.click()
+            assert.equal(await jump.getAttribute('aria-pressed'), 'true')
+            assert.equal(await run.textContent('#race-time'), pausedTime)
+            await run.click('#trail-sheet .primary')
+            await run.waitForSelector('#trail-guide:has-text("Jump Line")')
+            await run.waitForFunction(
+              (time) => document.querySelector('#race-time')?.textContent !== time,
+              pausedTime,
+            )
+          }
           await run.click('#hold')
           const stopped = await run.textContent('#race-time')
           await page.waitForTimeout(150)

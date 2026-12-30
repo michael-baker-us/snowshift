@@ -29,7 +29,11 @@ export const courses = {
 }
 export type SnowLevel = keyof typeof courses
 export const snowLevels = Object.keys(courses) as SnowLevel[]
-export type Mountain = Exclude<SnowLevel, 'park' | 'prism'>
+export type MappedCourse = Exclude<SnowLevel, 'park'>
+export type Mountain = Exclude<MappedCourse, 'prism'>
+export function hasTrailMap(id: SnowLevel): id is MappedCourse {
+  return id !== 'park'
+}
 export function snowCourse(id: string | null): id is SnowLevel {
   return id !== null && Object.hasOwn(courses, id)
 }

@@ -47,7 +47,7 @@
   border: 1px solid #fff9;
   font-size: 14px;
 }
-#route-list button:last-child b {
+#route-list button:nth-child(5) b {
   color: white;
 }
 #route-list small {

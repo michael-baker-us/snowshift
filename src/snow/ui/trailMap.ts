@@ -1,25 +1,29 @@
 import { lanes } from '../crown/layout.ts'
 import { el, setText } from '../../shared/dom.ts'
-import { courses, type Mountain } from '../terrain/levels.ts'
-import { mountain } from '../terrain/park.ts'
+import { courses, type MappedCourse } from '../terrain/levels.ts'
+import { inPrism, mountain } from '../terrain/park.ts'
 import { center } from '../terrain/heightfield.ts'
-import { closestTrail, routes, trailColors, trailGap, trailNames } from '../terrain/trails.ts'
-import { draw, difficulty } from './trailDrawing.ts'
+import { closestTrail, routes, trailGap } from '../terrain/trails.ts'
+import { prismLabel } from './prismMap.ts'
+import { draw, mapNames, routeColor, routeDetail } from './trailDrawing.ts'
 import { query } from '../../game/links.ts'
+
+function mapCourse() {
+  return inPrism ? 'prism' : mountain
+}
 
 export function guide(pause: () => void, resume: () => void) {
   function selection() {
+    const id = mapCourse()
     const requested = query.get('trail')
-    return mountain &&
-      requested &&
-      /^[1-5]$/.test(requested) &&
-      Number(requested) <= trailNames[mountain].length
+    return id && requested && /^[1-5]$/.test(requested) && Number(requested) <= mapNames[id].length
       ? Number(requested) - 1
       : -1
   }
   let route = selection()
-  if (mountain && route >= 0)
-    el('#start').firstChild!.textContent = 'Ride ' + trailNames[mountain][route] + ' '
+  const initial = mapCourse()
+  if (initial && route >= 0)
+    el('#start').firstChild!.textContent = 'Ride ' + mapNames[initial][route] + ' '
   const toggle = document.createElement('button')
   toggle.id = 'trail-guide'
   toggle.hidden = true
@@ -37,17 +41,17 @@ export function guide(pause: () => void, resume: () => void) {
     label = toggle.querySelector('span')!
   let lastD = NaN,
     lastX = NaN,
-    previous: Mountain | null
+    previous: MappedCourse | null
   toggle.onclick = () => {
-    const id = mountain
+    const id = mapCourse()
     if (!id || !Number.isFinite(lastD)) return
     pause()
     sheet.querySelector('h3')!.textContent = courses[id].name
     const list = sheet.querySelector('ol')!
-    list.innerHTML = trailNames[id]
+    list.innerHTML = mapNames[id]
       .map(
         (name, i) =>
-          `<li><button aria-pressed="${route === i}"><b style="background:${trailColors[i]}">${i + 1}</b>${name}<small>${difficulty(i)}</small></button></li>`,
+          `<li><button aria-pressed="${route === i}"><b style="background:${routeColor(id, i)}">${i + 1}</b>${name}<small>${routeDetail(id, i)}</small></button></li>`,
       )
       .join('')
     const refresh = () => draw(sheet.querySelector('canvas')!, id, lastX, lastD, true, route)
@@ -70,7 +74,7 @@ export function guide(pause: () => void, resume: () => void) {
   for (const b of sheet.querySelectorAll('button')) b.onclick = () => sheet.close()
   sheet.onclose = resume
   function update(x: number, d: number) {
-    const id = mountain
+    const id = mapCourse()
     const hidden = !id
     if (hidden !== toggle.hidden) toggle.hidden = hidden
     if (
@@ -82,24 +86,26 @@ export function guide(pause: () => void, resume: () => void) {
     lastD = d
     lastX = x
     previous = id
-    if (id === 'crown') {
+    if (id === 'prism') {
+      setText(label, prismLabel(x, d, route))
+    } else if (id === 'crown') {
       const [high, mid, low] = lanes(d)
       const distances = [mid, low, high].map((lane) => Math.abs(x - lane))
       const nearest = distances.indexOf(Math.min(...distances))
       const target = route < 0 ? nearest : route
       const bend = d > 1085 && d < 1250
       const hint = route >= 0 && !bend ? lanes(d + 26)[[1, 2, 0][target]] - x : 0
-      const name = bend ? 'Crown Spiral' : d > 1250 ? 'Finish bowl' : trailNames.crown[target]
+      const name = bend ? 'Crown Spiral' : d > 1250 ? 'Finish bowl' : mapNames.crown[target]
       setText(label, (hint > 6 ? '↗ ' : hint < -6 ? '↖ ' : '') + name)
     } else if (route >= 0) {
       const ahead = d + 26
       const delta = center(ahead) + routes(id, ahead)[route] - x
       const arrow = delta < -6 ? '↖' : delta > 6 ? '↗' : '↑'
-      setText(label, arrow + ' ' + trailNames[id][route])
+      setText(label, arrow + ' ' + mapNames[id][route])
     } else {
       const u = x - center(d)
       const trail = closestTrail(id, u, d)
-      setText(label, trailGap(id, u, d) > 10 ? 'Off piste' : (trailNames[id][trail] ?? 'Traverse'))
+      setText(label, trailGap(id, u, d) > 10 ? 'Off piste' : (mapNames[id][trail] ?? 'Traverse'))
     }
     draw(mini, id, x, d, false, route)
   }

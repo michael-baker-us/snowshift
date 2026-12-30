@@ -2,7 +2,7 @@ import './homeCarousel.css'
 import { el, setText } from '../shared/dom.ts'
 import { lightIcons, styleIcons, weatherIcons } from '../shared/rideIcons.ts'
 import { artStyles, cameraOptions, readCamera, readStyle, styleOrder } from '../shared/art.ts'
-import { courses, mountainCourse, snowLevels, type SnowLevel } from '../snow/terrain/levels.ts'
+import { courses, hasTrailMap, snowLevels, type SnowLevel } from '../snow/terrain/levels.ts'
 import { query } from '../game/links.ts'
 import { bindCarousel, wrapped } from './carousel.ts'
 import type { mountainPreview, Section } from './mountainPreview.ts'
@@ -114,7 +114,7 @@ export function homeCarousel(
     setText(el('#back-mountain span'), course.name)
     back.setAttribute('aria-label', 'Back to mountain selection, ' + course.name)
     setText(el('#option-name'), name)
-    el('#plan-trail').hidden = !mountain || !mountainCourse(level())
+    el('#plan-trail').hidden = !mountain || !hasTrailMap(level())
     camera.setAttribute(
       'aria-label',
       view + ' camera. Switch to ' + wrapped(cameraOptions, view, 1),

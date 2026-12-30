@@ -24,9 +24,9 @@ Every mountain supports skis, a snowboard and a snowmobile. Your rider, style an
 | [Hollow Crown](https://michael-baker-us.github.io/snowshift/?level=crown) | Link eight jumps between the gold flags on the middle line. The right gully bypasses the jumps. Take the high exit at the X for the spiral. |
 | [Summit Park](https://michael-baker-us.github.io/snowshift/?level=park) | Link five jumps or take the side rail and box lines. |
 
-On the four open mountains, choose **Trail map** before dropping in. Follow the dashed line or leave it anywhere. Tap the map during a run to pause and pick another route. Tap the active route to clear it. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/snowshift/?level=aurora&trail=1).
+On every mountain except Summit Park, choose **Trail map** before dropping in. Follow the dashed line or leave it anywhere. Tap the map during a run to pause and pick another route. Tap the active route to clear it. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/snowshift/?level=aurora&trail=1).
 
-Green circles, blue squares and black diamonds mark easier, intermediate and expert trails. Thin lines connect them. The runs meet about every 1.15 km.
+On the four open mountains, green circles, blue squares and black diamonds mark easier, intermediate and expert trails. Thin lines connect them. The runs meet about every 1.15 km.
 
 ## Controls
 
