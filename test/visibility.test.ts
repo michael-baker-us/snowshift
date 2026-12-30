@@ -2,7 +2,7 @@ import { length, pisteColumns } from '../src/snow/terrain/course.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildPiste } from '../src/snow/surface/piste.ts'
-import { lift, liftProfile } from '../src/snow/scenery/lift.ts'
+import { end as cableEnd, lift, liftProfile } from '../src/snow/scenery/lift.ts'
 import {
   branchDetail,
   horizon,
@@ -104,16 +104,21 @@ test('a streamed piste joins its neighbour without gaps in height or contact sha
   }
 })
 
-test('gondolas fade before wrapping around the cable and their glazing follows', () => {
+test('gondolas and glazing stay visible until inside the return bay and wrap together', () => {
+  const profile = liftProfile(0)
   const cabins: number[] = [],
     windows: number[] = []
   lift(
     (type, ...args) => {
-      if (type === 'Lift') cabins.push(args.at(-1)!)
+      if (type === 'Lift') {
+        const weight = args.at(-1)!
+        if (Math.abs(args[0] - profile.a) <= cableEnd - 2) assert.equal(weight, 0.7)
+        cabins.push(weight)
+      }
       if (type === 'Glazing') windows.push(args.at(-1)!)
     },
-    liftProfile(0),
-    (34 - 8) / 3.22,
+    profile,
+    (cableEnd / 2 - 8) / 3.22,
     0,
     0.7,
   )

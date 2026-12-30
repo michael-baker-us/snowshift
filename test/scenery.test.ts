@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readModel } from '../scripts/readModel.ts'
 import { end as cableEnd, cableGeometry, cableY, lift, liftProfile } from '../src/snow/scenery/lift.ts'
+import { deck, deckHalfWidth, deckInset, deckThickness, pierX, pierZ, trussHeight } from '../src/snow/scenery/liftTerminal.ts'
 import { flagMotion } from '../src/snow/scenery/gates.ts'
 import { detailMap } from '../src/snow/scenery/materials.ts'
 import { piste } from '../src/snow/surface/piste.ts'
@@ -113,6 +114,54 @@ test('the rendered cable follows the hanger curve on both rising banks', () => {
   tube.dispose()
 })
 
+test('each cable reaches two grounded return bays in both one and two lane layouts', () => {
+  for (const [single, miniature] of [
+    [false, false],
+    [true, false],
+    [true, true],
+  ]) {
+    for (let index = 0; index < 300; index += 3) {
+      const profile = liftProfile(index, miniature)
+      const { a, y, d } = profile
+      const parts: { name: string; x: number; y: number; yaw: number; sy: number }[] = []
+      lift(
+        (name, x, y, depth, yaw, _sx, sy, _sz, _rz, _rx, weight) => {
+          if (name === 'Lift' || name === 'Glazing' || name === 'Basket') return
+          assert.equal(weight, 0.63)
+          if (name === 'Cable') assert.equal(Math.abs(depth - d), 2)
+          else assert.equal(depth, d)
+          parts.push({ name, x, y, yaw, sy })
+        },
+        profile,
+        4,
+        0,
+        0.63,
+        single,
+      )
+      assert.equal(parts.filter((p) => p.name === 'Cable').length, single ? 1 : 2)
+      for (const side of [-1, 1]) {
+        const end = parts.find((p) => p.name === 'Terminal' && p.x === a + side * cableEnd)!
+        assert.ok(end)
+        assert.equal(end.y, y + cableY(side * cableEnd, profile))
+        assert.equal(Math.cos(end.yaw), side)
+        const floor = end.y - (deck - deckThickness / 2) * end.sy
+        const approach = cableEnd - deckInset - deckHalfWidth - 2.2
+        assert.ok(y + cableY(side * approach, profile) - 4.4 > floor)
+        const base = end.x - side * deckInset
+        const legs = parts.filter((p) => p.name === 'Trestle' && p.x === base)
+        assert.ok(legs.length)
+        let bottom = end.y - deck * end.sy
+        for (const leg of legs) {
+          assert.ok(Math.abs(leg.y - bottom) < 1e-8)
+          bottom -= trussHeight
+        }
+        for (const dx of [-pierX, pierX])
+          for (const dz of [-pierZ, pierZ]) assert.ok(bottom < height(base + dx, d + dz))
+      }
+    }
+  }
+})
+
 test('swaying cabins clear the snow mesh on both lanes and tower bases stay buried', () => {
   for (let index = 0; index < 300; index += 3) {
     const d = index * length + liftOffset
@@ -129,9 +178,8 @@ test('swaying cabins clear the snow mesh on both lanes and tower bases stay buri
           assert.ok(floor - pos.getY(i) > 2, 'low gondola in section ' + index)
         }
       }
-      for (const x of [-19, 19]) {
-        assert.ok(y + cableY(x, profile) - 18 < height(a + x, d))
-      }
+      for (const post of profile.supports)
+        if (post.sections === undefined) assert.ok(post.y - 18 * post.scale < height(post.x, d))
     }
     snow.geometry.dispose()
   }

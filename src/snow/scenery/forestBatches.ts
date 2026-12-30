@@ -5,6 +5,8 @@ import type { forestMaterials } from './forestMaterials.ts'
 import type { Canopy } from './margins.ts'
 import { crown } from './crowns.ts'
 import { cableGeometry } from './lift.ts'
+import { terminalKit } from './liftTerminal.ts'
+import { inPark, mountain } from '../terrain/park.ts'
 import { shadowBatch } from './shadowBatch.ts'
 
 const capacity = 960
@@ -12,11 +14,8 @@ const dummy = new T.Object3D()
 
 // Every attribute has one entry per instance, including batches built
 // from the Blender kit and those with procedural geometry.
-function attribute(geometry: T.BufferGeometry, name: string, size: number) {
-  geometry.setAttribute(
-    name,
-    new T.InstancedBufferAttribute(new Float32Array(capacity * size), size),
-  )
+function attribute(geometry: T.BufferGeometry, name: string, size: number, count = capacity) {
+  geometry.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(count * size), size))
 }
 
 export function forestBatches(
@@ -29,9 +28,9 @@ export function forestBatches(
   const { pine, foliage, trunk, stone, winterWood, prop, coach, village } = materials
   const heaps: Record<string, T.InstancedMesh> = {}
   const model = (name: string) => modelMesh(assets, name).geometry
-  function add(name: string, material: T.Material, geometry = model(name)) {
-    attribute(geometry, 'rangeWeight', 1)
-    const mesh = new T.InstancedMesh(geometry, material, capacity)
+  function add(name: string, material: T.Material, geometry = model(name), count = capacity) {
+    attribute(geometry, 'rangeWeight', 1, count)
+    const mesh = new T.InstancedMesh(geometry, material, count)
     mesh.frustumCulled = false
     mesh.castShadow = name !== 'Glazing'
     mesh.receiveShadow = true
@@ -74,6 +73,13 @@ export function forestBatches(
   attribute(cable, 'cableGrade', 3)
   add('Cable', materials.wire, cable)
   add('Tower', prop)
+  // Only the pass has crossings. The park can share a scene with it.
+  if (mountain === 'pass' || inPark) {
+    const { housing, trestle } = terminalKit()
+    // Two visible crossings, with room for a third during streaming.
+    add('Terminal', prop, housing, 6)
+    add('Trestle', prop, trestle, 64)
+  }
 
   const batches = Object.values(heaps)
   // Suspension cables have per-instance endpoints in the vertex shader.

@@ -3,6 +3,15 @@ import * as T from 'three/webgpu'
 import { fade } from './visibility.ts'
 import { center, height } from '../terrain/heightfield.ts'
 import { length, liftOffset } from '../terrain/course.ts'
+import {
+  deck,
+  deckHalfWidth,
+  deckInset,
+  deckThickness,
+  pierX,
+  pierZ,
+  trussHeight,
+} from './liftTerminal.ts'
 
 type Place = (
   name: string,
@@ -20,6 +29,8 @@ type Place = (
 
 const tower = 19
 export const end = 76
+const spacing = end / 2 // Four cabins per lane, from one terminal to the other.
+const mastHeight = 18 // Blender Tower origin is at the sheaves.
 const sag = 0.52
 
 // Survey both lanes once when streaming the crossing. A cabin hangs 4.05 m
@@ -52,7 +63,29 @@ export function liftProfile(index: number, miniature = false) {
   const left = bank(-1)
   const right = bank(1)
   const grade = new T.Vector3(left.grade, (right.anchor - left.anchor) / (2 * tower), right.grade)
-  return { index, miniature, a, d, y: (left.anchor + right.anchor) / 2, grade }
+  const line = { y: (left.anchor + right.anchor) / 2, grade }
+  // Survey once. A terminal straddling a hollow needs all four feet
+  // below the lowest corner, even on the downhill side of the platform.
+  const supports = [-end, -tower, tower, end].map((u) => {
+    const x = a + u
+    const y = line.y + cableY(u, line)
+    if (Math.abs(u) === tower)
+      return { x, y, scale: Math.max(1, (y - height(x, d) + 2) / mastHeight) }
+    const side = Math.sign(u)
+    const base = x - side * deckInset
+    // At the threshold the front of the basket reaches the deck before
+    // its hanger. Lower the floor on steep spans without shifting the grip.
+    const entry = end - deckInset - deckHalfWidth - reach
+    const fall = y - (line.y + cableY(side * entry, line))
+    const scale = Math.max(1, (fall + drop + 0.2) / (deck - deckThickness / 2))
+    const platform = y - deck * scale
+    let low = Infinity
+    for (const dx of [-pierX, pierX])
+      for (const dz of [-pierZ, pierZ]) low = Math.min(low, height(base + dx, d + dz))
+    const sections = Math.max(1, Math.ceil((platform - low + 2) / trussHeight))
+    return { x, y, scale, base, platform, sections }
+  })
+  return { index, miniature, a, d, ...line, supports }
 }
 
 // The three spans meet at the sheaves. Bake their horizontal distances and
@@ -72,7 +105,7 @@ function dip(x: number) {
 }
 
 const spanRun = new T.Vector3()
-export function cableY(x: number, profile: ReturnType<typeof liftProfile>) {
+export function cableY(x: number, profile: { grade: T.Vector3 }) {
   return runs(x, spanRun).dot(profile.grade) - dip(x)
 }
 
@@ -99,14 +132,21 @@ export function lift(
   singleLine = false,
 ) {
   const { index, d, a, y } = profile
+  for (const post of profile.supports) {
+    if (post.sections === undefined) {
+      put('Tower', post.x, post.y, d, 0, 1, post.scale, 1, 0, 0, weight)
+      continue
+    }
+    put('Terminal', post.x, post.y, d, post.x < a ? Math.PI : 0, 1, post.scale, 1, 0, 0, weight)
+    for (let i = 0; i < post.sections; i++)
+      put('Trestle', post.base, post.platform - i * trussHeight, d, 0, 1, 1, 1, 0, 0, weight)
+  }
   for (const side of [-1, 1]) {
-    const x = side * tower
-    put('Tower', a + x, y + cableY(x, profile), d, 0, 1, 1, 1, 0, 0, weight)
-    if (singleLine && side > 0) continue
+    if (singleLine && side > 0) break
     put('Cable', a, y, d + side * 2, 0, 1, 1, 1, 0, 0, weight)
-    const offset = (time * 3.22 + index * 4.1 + (side > 0 ? 8 : 19)) % 34
+    const offset = (time * 3.22 + index * 4.1 + (side > 0 ? 8 : 19)) % spacing
     for (let i = -2; i < 2; i++) {
-      const u = (offset + i * 34) * side
+      const u = (offset + i * spacing) * side
       const gust = typeof wind === 'number' ? wind : wind.at(a + u, d + side * 2, 10)
       const sway = 0.006 * Math.sin(time * 2.57 + u * 0.041) + gust * 0.0036
       const angle = 0.004 * Math.cos(u * 0.19 + time) + gust * 0.0016
@@ -122,7 +162,8 @@ export function lift(
           1,
           sway * side,
           angle * side,
-          weight * fade(Math.abs(u), 54, 68),
+          // Only wrap once the cabin is inside the covered return bay.
+          weight * fade(Math.abs(u), end - 2, end),
         )
       cabin('Lift')
       // The curved miniature hull already includes the glazing and trim.
