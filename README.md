@@ -4,15 +4,15 @@
 
 **[Try the demo](https://michael-baker-us.github.io/snowshift/)** · [Lite demo](https://michael-baker-us.github.io/snowshift/?lite) · [Riding guide](docs/riding.md) · [Development](docs/development.md)
 
-<img src="docs/runs/styles.jpg" width="760" alt="A skier in red carves beneath a gondola in Original, past a blue peak in Painterly, into a Pixel art sunset, beside a glowing cabin in Miniature and through sunlit peaks in Poly.">
+<img src="docs/runs/styles.jpg" width="760" alt="A red-jacketed skier beneath a gondola in Original, beside a glowing cabin in Miniature, below a blue peak in Painterly, among sunlit peaks in Poly and carving into a Pixel art sunset.">
 
 Free roam on skis, a snowboard or a snowmobile, or race [Prism Plunge](https://michael-baker-us.github.io/snowshift/?home=prism) and [Hollow Crown](https://michael-baker-us.github.io/snowshift/?home=crown). Tap a clip to start with the same rider, art style, weather and light.
 
 [![Original. A skier links sweeping turns beneath the gondolas in light flurries.](docs/runs/original.gif)][original]
-[![Painterly. A skier grabs a ski over a ridge and carves the other way on landing.](docs/runs/painterly.gif)][painterly]
-[![Pixel art. A skier carves across sunset-lit ice and throws up powder in a hockey stop.](docs/runs/pixel.gif)][pixel]
 [![Miniature. A snowboarder pivots 180 degrees by the cabins and rides away switch.](docs/runs/miniature.gif)][miniature]
+[![Painterly. A skier grabs a ski over a ridge and carves the other way on landing.](docs/runs/painterly.gif)][painterly]
 [![Poly. A snowboarder lands a 360 with an Indy grab and carves into the next jump.](docs/runs/poly.gif)][poly]
+[![Pixel art. A skier carves across sunset-lit ice and throws up powder in a hockey stop.](docs/runs/pixel.gif)][pixel]
 
 ## How to ride
 
@@ -53,7 +53,7 @@ npm run dev
 [Source layout](docs/development.md#source-layout) · [Testing](docs/development.md#verify) · [Rendering](docs/rendering.md) · [Artwork](art/style-prompts.md) · [Sound credits](docs/foley.md) · [Wildline Extras](https://github.com/michael-baker-us/wildline-extras)
 
 [original]: https://michael-baker-us.github.io/snowshift/?level=pass&rider=skier&style=original&lighting=golden&weather=flurry&camera=chase
-[painterly]: https://michael-baker-us.github.io/snowshift/?level=cloudbreak&rider=skier&style=painterly&lighting=day&weather=flurry&camera=chase
-[pixel]: https://michael-baker-us.github.io/snowshift/?level=cinder&rider=skier&style=pixel&lighting=sunset&weather=clear&camera=chase
 [miniature]: https://michael-baker-us.github.io/snowshift/?level=aurora&rider=snowboarder&style=miniature&lighting=sunset&weather=clear&camera=chase
+[painterly]: https://michael-baker-us.github.io/snowshift/?level=cloudbreak&rider=skier&style=painterly&lighting=day&weather=flurry&camera=chase
 [poly]: https://michael-baker-us.github.io/snowshift/?level=park&rider=snowboarder&style=poly&lighting=golden&weather=clear&camera=chase
+[pixel]: https://michael-baker-us.github.io/snowshift/?level=cinder&rider=skier&style=pixel&lighting=sunset&weather=clear&camera=chase

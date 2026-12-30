@@ -121,11 +121,11 @@ test('summit warms in dial order, skips cached views and only fetches one ahead'
     () => {},
   )
   assert.deepEqual(calls, [
-    'load poly',
     'load painterly',
-    'draw poly',
-    'load pixel',
+    'load poly',
     'draw painterly',
+    'load pixel',
+    'draw poly',
     'draw pixel',
   ])
 })

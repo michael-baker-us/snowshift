@@ -2,7 +2,7 @@
 import { chromium } from 'playwright'
 import { localPreview } from './browserTarget.ts'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { artStyles, cameraOptions, isStyle, posterFolder } from '../src/shared/art.ts'
+import { cameraOptions, posterFolder, styleOrder } from '../src/shared/art.ts'
 
 const server = await localPreview(4392)
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined })
@@ -20,7 +20,7 @@ try {
   for (const option of cameraOptions) {
     const camera = option.toLowerCase()
     if (view && view !== camera) continue
-    for (const style of Object.keys(artStyles).filter(isStyle)) {
+    for (const style of styleOrder) {
       if (look && look !== 'all' && look !== style) continue
       const folder = 'public/scenes/' + posterFolder(style, option)
       await mkdir(folder, { recursive: true })

@@ -1,3 +1,4 @@
+import { styleOrder } from '../src/shared/art.ts'
 import type { MountainFrame } from '../src/game/rideHost.ts'
 // Run the same checks against the local build or the published Pages site.
 import { browserTarget } from './browserTarget.ts'
@@ -297,7 +298,12 @@ try {
       }
       await category('style')
       const selectedStyle = () => page.getAttribute('#style-list [aria-pressed=true]', 'data-style')
-      assert.equal(await page.locator('#style-list button:visible').count(), 5)
+      assert.deepEqual(
+        await page.locator('#style-list button:visible').evaluateAll((buttons) =>
+          buttons.map((button) => button.getAttribute('data-style')),
+        ),
+        styleOrder,
+      )
       const isometricPressed = () => page.getAttribute('#change-camera', 'aria-pressed')
       assert.equal(await selectedStyle(), 'original')
       assert.equal(await isometricPressed(), 'false')
@@ -309,9 +315,12 @@ try {
         await waitForPoster('scenes/pass')
         await page.focus('[data-style=original]')
         await page.keyboard.press('ArrowLeft')
-        assert.equal(await selectedStyle(), 'poly')
+        assert.equal(await selectedStyle(), 'pixel')
         await page.keyboard.press('ArrowLeft')
-        assert.equal(await selectedStyle(), 'miniature')
+        assert.equal(await selectedStyle(), 'poly')
+        // Compare remembers the previous selection. Use the same opening
+        // pair as the touch test after checking reverse navigation.
+        await page.click('[data-style=miniature]')
         await page.click('[data-style=original]')
         assert.equal(await selectedStyle(), 'original')
         assert.equal(await page.getAttribute('#hero', 'data-course'), 'pass')
@@ -338,12 +347,13 @@ try {
       assert.equal(await page.inputValue('#split'), split)
       assert.match((await page.getAttribute('#split', 'aria-valuetext'))!, /Painterly, .*Poly/)
       await press('previous-left')
-      await press('previous-left')
       assert.equal(await page.textContent('#current-look'), 'Miniature')
       await press('style-close')
       assert.equal(await selectedStyle(), 'original')
       await press('style-open')
       assert.equal(await page.textContent('#current-look'), 'Original')
+      await press('following-left')
+      assert.equal(await page.textContent('#current-look'), 'Miniature')
       await press('following-left')
       await press('style-apply-left')
       assert.equal(await selectedStyle(), 'painterly')
@@ -426,6 +436,9 @@ try {
         assert.equal(new URL(page.url()).search, '?home=pass')
       }
       await category('style')
+      await dragPreview(-95)
+      assert.equal(await selectedStyle(), 'pixel')
+      await waitForPoster('isometric/pixel/pass')
       await dragPreview(-95)
       assert.equal(await selectedStyle(), 'original')
       await waitForPoster('isometric/original/pass')
@@ -837,7 +850,7 @@ try {
         assert.equal(await page.locator('#mountain, #wl-retry, #levels, #start').count(), 0)
         await press('play')
         const recovered = await drop()
-        for (const look of ['pixel', 'miniature']) {
+        for (const look of ['poly', 'pixel']) {
           await recovered.tap('#live-style')
           await recovered.waitForSelector('#game[data-style=' + look + ']')
         }
@@ -936,6 +949,7 @@ try {
       const styles = await page.locator('#art-style option').evaluateAll(options =>
         options.map(option => (option as HTMLOptionElement).value),
       )
+      assert.deepEqual(styles, styleOrder)
       const current = styles.indexOf(await page.inputValue('#art-style'))
       const next = styles[(current + 1) % styles.length]
       const distance = await page.textContent('#meters')

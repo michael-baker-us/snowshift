@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { artStyles, defaultStyle, nextStyle, type ArtStyle } from '../src/shared/art.ts'
+import { defaultStyle, nextStyle, styleOrder, type ArtStyle } from '../src/shared/art.ts'
 import { styleSlot } from '../src/snow/rendering/styleSlot.ts'
 
 test('the live style button walks the same five looks as the picker and wraps', () => {
   let style: ArtStyle = defaultStyle
-  for (const key of Object.keys(artStyles)) {
+  assert.deepEqual(styleOrder, ['original', 'miniature', 'painterly', 'poly', 'pixel'])
+  for (const key of styleOrder) {
     assert.equal(style, key)
     style = nextStyle(style)
   }

@@ -2,10 +2,10 @@
 // the default here for new players without overwriting a saved choice.
 export const artStyles = {
   original: 'Original',
-  painterly: 'Painterly',
-  pixel: 'Pixel art',
   miniature: 'Miniature',
+  painterly: 'Painterly',
   poly: 'Poly',
+  pixel: 'Pixel art',
 }
 export type ArtStyle = keyof typeof artStyles
 export const defaultStyle: ArtStyle = 'original'

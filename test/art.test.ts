@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import {
-  artStyles,
+  styleOrder,
   cameraOptions,
   defaultStyle,
   isStyle,
@@ -34,7 +34,7 @@ test('posters use relative paths under a Pages subdirectory', () => {
 })
 
 test('art and camera can be selected independently, including old Poly links', () => {
-  for (const style of ['original', 'painterly', 'pixel', 'miniature', 'poly', 'gridlock']) {
+  for (const style of [...styleOrder, 'gridlock']) {
     const q = new URLSearchParams({ style })
     assert.equal(readCamera(q), 'Chase')
     const look = readStyle(q)
@@ -53,7 +53,7 @@ test('art and camera can be selected independently, including old Poly links', (
 test('every course has exactly the menu artwork it needs', () => {
   const paths = new Set<string>()
   for (const course of snowLevels)
-    for (const style of Object.keys(artStyles).filter(isStyle))
+    for (const style of styleOrder)
       for (const view of cameraOptions) {
         for (const rider of Object.keys(riders))
           for (const tall of [false, true]) {
@@ -83,7 +83,7 @@ test('each course resolves the selected sky and tree set on desktop and mobile',
     )
       assert.ok(existsSync('src/assets/mobile/' + asset), 'mobile/' + asset)
   }
-  for (const style of Object.keys(artStyles).filter(isStyle)) {
+  for (const style of styleOrder) {
     for (const level of snowLevels) {
       const art = landscape(level, style)
       const valley = level === 'park' ? 'pass' : level
@@ -144,7 +144,7 @@ test('the two trial skies have independent cloud fields at both resolutions', ()
 })
 
 test('trial panoramas and illustrated sky decks are unique to each mountain', () => {
-  for (const style of Object.keys(artStyles).filter(isStyle)) {
+  for (const style of styleOrder) {
     for (const field of ['backdrop', 'clouds'] as const) {
       const sources = snowLevels.map((level) => landscape(level, style)[field])
       for (const dir of ['src/assets/', 'src/assets/mobile/']) {
