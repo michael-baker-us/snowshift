@@ -4,7 +4,7 @@
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "dev": "vite",
-    "build": "npm run typecheck && vite build --base=./",
+    "build": "npm run typecheck && npm run notices:check && vite build --base=./",
     "preview": "vite preview",
     "smoke": "node --experimental-strip-types scripts/smoke.ts",
     "bake:garage": "node --experimental-strip-types scripts/garage.ts",
@@ -14,7 +14,11 @@
     "bench:ios": "node --experimental-strip-types scripts/iosBench.ts",
     "bench:audio": "node --experimental-strip-types scripts/benchAudio.ts",
     "typecheck": "tsc --noEmit",
-    "pack:kits": "node --experimental-strip-types scripts/packKits.ts"
+    "pack:kits": "node --experimental-strip-types scripts/packKits.ts",
+    "notices": "node --experimental-strip-types scripts/notices.ts",
+    "notices:check": "npm run notices -- --check",
+    "docs:check": "node --experimental-strip-types scripts/docs.ts",
+    "prepack": "npm run build"
   },
   "description": "Snowshift is a browser tech demo for switching between five art styles mid-run on the same mountain.",
   "type": "module",
@@ -33,5 +37,16 @@
     "typescript": "~6.0",
     "vite": "^8.4.6"
   },
-  "private": true
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md",
+    "docs/dependency-licenses.txt",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ]
 }

@@ -1,6 +1,6 @@
 # <img src="public/snowshift.svg" width="34" alt=""> Snowshift
 
-**One run. Five art styles.** Snowshift is a browser tech demo that lets you change how the mountain looks while you ride. Tap the **style dial** or press **3** mid-turn to switch styles without losing your line.
+**One run. Five art styles.** Snowshift is a Three.js browser tech demo that lets you change how the mountain looks while you ride. Tap the **style dial** or press **3** mid-turn to switch styles without losing your line.
 
 **[Try the demo](https://michael-baker-us.github.io/snowshift/)** · [Lite demo](https://michael-baker-us.github.io/snowshift/?lite) · [Riding guide](docs/riding.md) · [Development](docs/development.md)
 
@@ -14,43 +14,26 @@ Free roam on skis, a snowboard or a snowmobile, or race [Prism Plunge](https://m
 [![Poly. A snowboarder lands a 360 with an Indy grab and carves into the next jump.](docs/runs/poly.gif)][poly]
 [![Pixel. A skier carves across sunset-lit ice and throws up powder in a hockey stop.](docs/runs/pixel.gif)][pixel]
 
-## How to ride
+## Take a run
 
-Swipe to pick a mountain. Use **Style → Compare** to see two styles side by side, then tap **Drop in**.
+Swipe to choose a mountain. Try **Style → Compare**, then **Drop in**. Swipe sideways to steer, up to accelerate or down to brake. On a keyboard, use **A/D**, **W** and **S**. Change camera (**C**), weather (**1**), light (**2**), style (**3**) or equipment (**4**) mid-run.
 
-| Action | Touch | Keys |
-| --- | --- | --- |
-| Turn | Swipe sideways | A / D |
-| Speed up | Swipe up | W |
-| Brake | Swipe down | S |
-| Jump | Hold still, then swipe up | Hold and release J |
-| Spin or flip | Swipe and hold in the air | Hold A/D or W/S |
-| Switch stance | Double-tap the snow | Z |
-
-Tap the slope or press **X** to point downhill. Prefer a joystick? Choose **Pause → Controls**.
-
-Tap the **equipment** icon or press **4** to switch between skis, snowboard and snowmobile mid-run. You can also cycle the camera (**C**), weather (**1**), time of day (**2**) and art style (**3**).
-
-## ♦♦ Prism Plunge
-
-Choose **Prism Plunge → Race** for a 1.24-mile alpine time trial. The clock starts at the first arch. Follow blue or red flags around six ravines, or carry speed between the yellow double diamonds to jump them. Green poles mark two lower trails that cross beneath the jumps. You can leave the marked runs anywhere.
-
-Your best time and splits are saved on this device for each rider. Change riders during a race to set a mixed time.
-
-## ♦♦ Hollow Crown
-
-Follow the double gold flags down the middle to link eight jumps through the rock arches. Take the right-hand ice gully to skip the jumps, or start left to ride over Crown Gate. At the X, the high exit leads to a banked spiral that passes back under its own bridge. Only the start and finish count.
+See [controls and tricks](docs/riding.md#controls) or [take a time trial](docs/riding.md#time-trials).
 
 ## Run locally
 
-Use Node.js 22.13 or newer.
+Use Node.js 22.13 or newer and npm. The models, textures and sounds are included.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-[Source layout](docs/development.md#source-layout) · [Testing](docs/development.md#verify) · [Rendering](docs/rendering.md) · [Artwork](art/style-prompts.md) · [Sound credits](docs/foley.md) · [Wildline Extras](https://github.com/michael-baker-us/wildline-extras)
+Open the local URL printed by Vite. For a production build, run `npm run build` and serve `dist/` with `npm run preview`.
+
+[Contributing](CONTRIBUTING.md) · [Testing](docs/development.md#verify) · [Rendering](docs/rendering.md) · [Artwork](art/style-prompts.md) · [Sound](docs/foley.md) · [Releases](docs/releasing.md) · [Changelog](CHANGELOG.md)
+
+[Security and privacy](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Wildline Extras](https://github.com/michael-baker-us/wildline-extras)
 
 [original]: https://michael-baker-us.github.io/snowshift/?level=pass&rider=skier&style=original&lighting=golden&weather=flurry&camera=chase
 [miniature]: https://michael-baker-us.github.io/snowshift/?level=aurora&rider=snowboarder&style=miniature&lighting=sunset&weather=clear&camera=chase

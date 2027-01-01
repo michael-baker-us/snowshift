@@ -1,3 +1,7 @@
 *.bin binary
 *.glb binary
 *.blend binary
+*.md text eol=lf
+*.txt text eol=lf
+LICENSE text eol=lf
+docs/dependency-licenses.txt linguist-generated=true

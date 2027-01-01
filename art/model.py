@@ -3,7 +3,10 @@ Run from the root using bpy, or blender -b -P art/model.py.
 All dimensions are in metres. +Y is downhill, +Z is up.
 """
 
-import bpy, math, os
+import math
+import os
+
+import bpy
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -94,9 +97,9 @@ def hull(m, rows, power=0.56, offset=0):
             a = j * tau / n
             verts.append((offset + w * sq(cos(a)), y, (lo + hi) / 2 + (hi - lo) * 0.5 * sq(sin(a))))
             k = i * n + j
-            l = i * n + (j + 1) % n
+            adjacent = i * n + (j + 1) % n
             if i:
-                faces.append((k - n, k, l, l - n))
+                faces.append((k - n, k, adjacent, adjacent - n))
     faces += [tuple(range(n)), tuple(reversed(range(len(verts) - n, len(verts))))]
     return part(mesh("Skin", verts, faces), m, (0, 0, 0), (0, 0, 0), smooth=True)
 
@@ -395,8 +398,7 @@ for i in range(6):
     rod(steel, (-0.008, cos(t) * 0.033, sin(t) * 0.033), (0.008, cos(t) * 0.033, sin(t) * 0.033), 0.007, 6)
 group("Spokes")
 scenery.build()
-ctx.preferences.filepaths.save_version = 0
-ops.wm.save_as_mainfile(filepath=os.path.abspath("art/Alpine.blend"), compress=True)
+scenery.save_project("art/Alpine.blend")
 ops.export_scene.gltf(
     filepath=os.path.abspath("src/assets/alpine.glb"),
     export_format="GLB",

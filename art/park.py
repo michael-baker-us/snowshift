@@ -308,10 +308,7 @@ def gallery():
 tower()
 gallery()
 bpy.data.objects["Gallery"].location.x = 10
-bpy.context.preferences.filepaths.save_version = 0
-bpy.ops.wm.save_as_mainfile(
-    filepath=str(Path("art/Summit.blend").resolve()), compress=True
-)
+kit.save_project("art/Summit.blend")
 bpy.ops.export_scene.gltf(
     filepath=str(Path("src/assets/summit.glb").resolve()),
     export_format="GLB",

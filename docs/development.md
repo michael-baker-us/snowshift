@@ -1,6 +1,6 @@
 # Developing Snowshift
 
-[Play](https://michael-baker-us.github.io/snowshift/) · [README](../README.md) · [Source layout](#source-layout) · [Tests](#verify) · [Blender](#rebuild-the-models)
+[Play](https://michael-baker-us.github.io/snowshift/) · [README](../README.md) · [Source layout](#source-layout) · [Tests](#verify) · [Blender](#rebuild-the-models) · [Troubleshooting](#troubleshooting) · [Releases](releasing.md)
 
 ## Run locally
 
@@ -8,10 +8,10 @@ Use Node.js 22.13 or newer. Run commands from the repository root. The game ship
 
 ```sh
 npm ci
-npm run dev -- --host 0.0.0.0
+npm run dev
 ```
 
-Open the network URL shown by Vite on an iPhone connected to the same Wi-Fi. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Open `?level=pass&stats` to display the backend and frame rate. Try `?level=pass&webgl&stats` to force fallback or `?level=pass&lite&stats` to test the reduced graphics settings on desktop.
+Open the local URL printed by Vite. No environment file or API key is needed. For an iPhone on trusted Wi-Fi, start Vite with `npm run dev -- --host 0.0.0.0` and open the network URL on the phone. An ordinary HTTP LAN URL exercises the WebGL 2 path. Use localhost on the development machine or an HTTPS deployment to test WebGPU with a supporting browser. Open `?level=pass&stats` to display the backend and frame rate. Try `?level=pass&webgl&stats` to force fallback or `?level=pass&lite&stats` to test the reduced graphics settings on desktop.
 
 Vite bundles the TypeScript app. Node runs the tests and tools by stripping types, so include the `.ts` extension in local imports and use `import type` for types.
 
@@ -68,7 +68,7 @@ Keep feature-specific code next to its callers. [Shared](../src/shared/) holds s
 
 ## Publish on GitHub Pages
 
-The [workflow](../.github/workflows/pages.yml) tests and builds on pushes to main or a manual run. Select **GitHub Actions** in the repository's **Settings → Pages → Build and deployment** before running it. The workflow publishes only `dist/`. Relative asset URLs allow the same build to work at a site root or at `/snowshift/`. See [GitHub's Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+See [release instructions](releasing.md) for the [workflow](../.github/workflows/pages.yml), packaging and deployment checks.
 
 Use the published site for the primary post-deployment check. Run these commands separately to avoid competing for the GPU.
 
@@ -82,10 +82,11 @@ The smoke test covers the menu, previews, Gear, all seven courses and live switc
 
 ## Verify
 
-Run `npm run typecheck` for a standalone check of the game, tests and tools. The development server and `npm test` strip types for speed. The production build runs the full check before bundling, including during GitHub Pages deployment.
+Run `npm run typecheck` for a standalone check of the game, tests and tools. The development server and `npm test` strip types for speed. The production build checks types and [license notices](releasing.md#update-notices) before bundling. Run `npm run docs:check` to check local links, heading references and script names without network access.
 
 ```sh
 npm test
+npm run docs:check
 npm run build
 npm run preview
 ```
@@ -143,6 +144,13 @@ To use an installed copy of Chrome, set `CHROME_CHANNEL=chrome`. Mobile WebKit u
 | `--live --sustained` | Hold forward through the drop, 8.5 seconds of cruising, 3.3 seconds per style and a five-tap burst with rider, camera and conditions changing too. Compare 95th and 99th percentile frame times, frames over 33 ms and triangles submitted. Add `--park` for Summit Park and `--retina` to isolate desktop WebKit at 1512 × 891 and 2× density. |
 | `--garage` | Time to first model draw, paint changes and reopening Gear. |
 
+## Troubleshooting
+
+- **Blank page or missing assets.** Serve a fresh build with `npm run preview`. Opening `dist/index.html` directly bypasses HTTP module loading. On a subpath, serve the whole directory, including `assets/`.
+- **Renderer stalls.** Start with `?home=pass&webgl&lite`. Compare `?level=pass&stats` on the same browser and record the backend and frame rate. Include the selected mountain, style and device in reports. See [browser data](../SECURITY.md#browser-data) before clearing storage.
+- **Missing Playwright executable.** Install both browsers after upgrading Playwright. To use a local Edge installation for the Chromium leg, run `CHROME_CHANNEL=msedge npm run smoke`. WebKit is still required. Only the optional iOS simulator benchmark uses `SNOWSHIFT_SIM` to select an existing simulator by ID.
+- **Stale license inventory.** Follow [Update notices](releasing.md#update-notices) after intentional dependency changes. A normal build checks the recorded files offline.
+
 ## Art styles and mountain scenery
 
 Use `?level=pass&style=painterly` to try a look without changing the saved preference. Other values are `original`, `pixel`, `miniature` and `poly`. Change `defaultStyle` in [src/shared/art.ts](../src/shared/art.ts) to set the default for new players. See [scenery art and preview generation](../art/style-prompts.md) for the texture sources and menu capture workflow.
@@ -151,7 +159,7 @@ Use `?level=pass&style=painterly` to try a look without changing the saved prefe
 
 Run `npm run build` and then `npm run bench:ios -- --all` on a Mac with Xcode and a compatible iOS simulator runtime. The [Safari benchmark](../scripts/iosBench.ts) creates a disposable iPhone 16 Pro Max simulator, starts a loopback preview and opens Safari. The default run allows first-boot services to settle before launching Safari, without visiting the game or populating its caches. Add `--cold-boot` to launch immediately after the simulator boots and stress the game during OS setup. Both modes use the same hitch limits. The command shuts down and removes its simulator when finished. To target one mountain use `npm run bench:ios -- --level=park`. Add `--webgl` to force WebGL 2. To reuse a running test simulator, set `SNOWSHIFT_SIM` to its UDID.
 
-Use `npm run bench:ios -- --webview --level=park` to repeat the test in a [temporary WKWebView app](../scripts/iosWebView.swift). It uses a fresh website data store, phone browser insets and a Chrome iOS user agent. [Chrome for iOS uses WebKit](https://chromium.googlesource.com/chromium/src/+/HEAD/ios/web). This fixture exercises the embedded engine and the site's browser detection. It cannot simulate Chrome's own UI, extensions or resource limits. The test removes its app on exit. To exercise the same browser identifier against the public deployment, run `npm run bench -- --pages --chrome-ios --live --jumps --level=park` in Playwright WebKit.
+Use `npm run bench:ios -- --webview --level=park` to repeat the test in a [temporary WKWebView app](../scripts/iosWebView.swift). It uses a fresh website data store, phone browser insets and a Chrome iOS user agent. [Chrome for iOS uses WebKit](https://github.com/chromium/chromium/tree/main/ios/web). This fixture exercises the embedded engine and the site's browser detection. It cannot simulate Chrome's own UI, extensions or resource limits. The test removes its app on exit. To exercise the same browser identifier against the public deployment, run `npm run bench -- --pages --chrome-ios --live --jumps --level=park` in Playwright WebKit.
 
 The probe requests a run immediately, accelerates, triggers jumps and cycles the dial twice. It logs preview and launch times separately. It records style handoff time, the backend actually used, frame intervals, and pipeline creation counts. On WebGPU it measures completion of queue submissions that acquired a canvas texture. On WebGL it counts draws submitted to the screen. Neither measure can guarantee when a frame reached the physical display. A gap above 250 ms, a switch above one second or missing frames fails the check. These are regression limits for freezes, not a 60 FPS target. The local server injects the probe only during this test. No player telemetry is sent.
 
@@ -199,13 +207,13 @@ The browser loads `src/assets/alpine.glb` or its compact counterpart in `src/ass
 
 ```sh
 python3.11 -m venv .venv
-.venv/bin/pip install bpy==4.3.0 'numpy<2'
+.venv/bin/pip install bpy==4.3.0 'numpy<2' Pillow
 .venv/bin/python art/model.py
 .venv/bin/python art/rider.py
 .venv/bin/python art/figurine.py
+.venv/bin/python art/park.py
 npm run pack:kits
 npm run bake:garage
-.venv/bin/python art/park.py
 .venv/bin/python art/spindrift.py
 .venv/bin/python art/clouds.py
 ```

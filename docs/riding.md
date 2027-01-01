@@ -1,6 +1,6 @@
 # Riding Snowshift
 
-[Play](https://michael-baker-us.github.io/snowshift/) · [Mountains](#mountains) · [Controls](#controls) · [Jumps and tricks](#jumps-and-tricks) · [Weather](#weather-and-light)
+[Play](https://michael-baker-us.github.io/snowshift/) · [Mountains](#mountains) · [Time trials](#time-trials) · [Controls](#controls) · [Jumps and tricks](#jumps-and-tricks) · [Weather](#weather-and-light)
 
 Swipe sideways to browse mountains or tap the mountain name to see all seven. Choose a category under **Drop in** to preview a different rider, forecast, time or art style. Tap the category again to browse mountains. Swipe up or tap **Drop in** to start.
 
@@ -27,6 +27,13 @@ Every mountain supports skis, a snowboard and a snowmobile. Your rider, style an
 On every mountain except Summit Park, choose **Trail map** before dropping in. Follow the dashed line or leave it anywhere. Tap the map during a run to pause and pick another route. Tap the active route to clear it. Try [Hearthside in Aurora Vale](https://michael-baker-us.github.io/snowshift/?level=aurora&trail=1).
 
 On the four open mountains, green circles, blue squares and black diamonds mark easier, intermediate and expert trails. Thin lines connect them. The runs meet about every 1.15 km.
+
+## Time trials
+
+Select **Race** on either trial mountain. Cross the start and finish to record a time. Choose your own line between them. Best times are stored in this browser for each rider. Change equipment during a race to set a mixed time.
+
+- **Prism Plunge** starts the clock at the first arch. Watch the splits along the 1.24-mile descent. Keep your speed for the jumps or duck under the main line at the green poles.
+- **Hollow Crown** records one finish time. Start left to ride over Crown Gate, then take the high exit at the X to pass back beneath your own bridge.
 
 ## Controls
 
@@ -94,7 +101,7 @@ The [grind simulation](../src/snow/physics/grind.ts) carries speed along the dec
 
 The [rotation model](../src/snow/physics/rotation.ts) uses a slower angular speed on steel than in the air. [Skate Park](https://github.com/StarKnightt/skate-park/blob/5215314c86de30a16f5a6d027f8f84c171852293/src/player/physics.ts#L962-L968) informed the response to steering, [Shredsquatch](https://github.com/kase1111-hash/Shredsquatch/blob/7d5a3e976ce5d7c113413d615b73774b94851f27/Assets/Scripts/Tricks/Logic/SpinRules.cs#L21-L46) informed input thresholds and [Downhill](https://github.com/ethanplusai/downhill/blob/16659cf39d66a906a7ee157b0d0cfb60c72664c5/src/Sim.h#L342-L349) informed how we measure completed turns at touchdown.
 
-The poses draw on [Stomp It Camps’ ski progression](https://stompitcamps.com/blogs/boxes-and-rails/how-to-slide-rails-on-skis-an-intermediate-skiers-progression) and [Snowboard Addiction’s boardslide tips](https://snowboardaddiction.com/en-gb/blogs/training-education/58592964-improve-your-backside-boardslides). The [grind tests](../test/grind.test.ts) check how the bases meet the deck and how the rider moves through touchdown.
+The poses draw on [Stomp It Camps’ ski progression](https://stompitcamps.com/blogs/boxes-and-rails/how-to-slide-rails-on-skis-an-intermediate-skiers-progression) and [Snowboard Addiction’s boardslide tips](https://snowboardaddiction.com/blogs/training-education/58592964-improve-your-backside-boardslides). The [grind tests](../test/grind.test.ts) check how the bases meet the deck and how the rider moves through touchdown.
 
 </details>
 

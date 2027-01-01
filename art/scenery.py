@@ -12,6 +12,18 @@ import bmesh
 from mathutils import Vector, noise, Euler
 from mathutils.bvhtree import BVHTree
 
+
+def save_project(path):
+    # Blender stores the local home directory in the file browser workspace.
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == "FILE_BROWSER" and space.params:
+                    space.params.directory = b"//"
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(Path(path).resolve()), compress=True)
+
+
 rng = random.Random(388)
 rand = rng.uniform
 WOOD, SNOW, METAL, GLASS, LIGHT, PAINT, STONE, FABRIC = range(1, 9)
@@ -98,8 +110,8 @@ def skin(rows, h, kind, closed=True):
     for i in range(len(rows) - 1):
         for j in range(n if closed else n - 1):
             k = i * n + j
-            l = i * n + (j + 1) % n
-            faces.append((k, l, l + n, k + n))
+            adjacent = i * n + (j + 1) % n
+            faces.append((k, adjacent, adjacent + n, k + n))
     if closed:
         faces.extend([tuple(reversed(range(n))), tuple(range((len(rows) - 1) * n, len(rows) * n))])
     poly([v for row in rows for v in row], faces, h, kind, True)
@@ -283,8 +295,8 @@ def spruce():
     for i in range(39):
         h = 0.69 + i * 0.174
         a = 2.4 * i + rand(-0.2, 0.2)
-        l = rand(0.59, 0.94) * (1 - h * 0.087)
-        v = Vector((cos(a) * l, sin(a) * l, 0))
+        radius = rand(0.59, 0.94) * (1 - h * 0.087)
+        v = Vector((cos(a) * radius, sin(a) * radius, 0))
         p = Vector((0, 0, h))
         q = p + v + Vector((0, 0, -0.21))
         length = 0.26 if i < 5 else 1

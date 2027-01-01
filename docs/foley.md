@@ -27,9 +27,9 @@ Run `npm run bench:audio` with Playwright WebKit and Chromium installed. Use `CH
 The normal web build uses the checked-in bank. To change the cuts, use a separate environment from Blender. The following versions were used for this bank.
 
 ```sh
-python3.11 -m venv /tmp/wildline-foley-venv
-/tmp/wildline-foley-venv/bin/pip install numpy==2.4.6 scipy==1.17.1 soundfile==0.14.0
-/tmp/wildline-foley-venv/bin/python art/foley.py
+python3.11 -m venv .venv-foley
+.venv-foley/bin/pip install numpy==2.4.6 scipy==1.17.1 soundfile==0.14.0
+.venv-foley/bin/python art/foley.py
 ```
 
 [The builder](../art/foley.py) caches the HQ previews under `~/.cache/wildline-foley` or a directory passed as its first argument. It checks the source digests, trims, downmixes, resamples, filters and limits each excerpt. It crossfades the ends of the four loops. Listen across each seam before changing the in and out points. Keep the gap after each sound and update the region times in `src/snow/audio/foley.ts` from the printed table if the lengths change.
